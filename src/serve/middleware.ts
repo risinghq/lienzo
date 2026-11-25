@@ -25,6 +25,12 @@ function sendStatus(response: ServerResponse, status: number, text = "") {
   response.end(text);
 }
 
+function siteOf(request: IncomingMessage) {
+  const encrypted = "encrypted" in request.socket && request.socket.encrypted === true;
+
+  return `${encrypted ? "https" : "http"}://${request.headers.host}/`;
+}
+
 async function sendShell(response: ServerResponse, relative: string) {
   const wanted = path.join(SHELL, relative);
   const inside = !path.relative(SHELL, wanted).startsWith("..");
@@ -76,7 +82,11 @@ export function middleware(project: Project, client: string | null) {
 
     if (route === "run") {
       const { name, params } = await bodyOf(request);
-      const result = await run(recording, String(name), (params ?? {}) as Record<string, string>);
+      const result = await run(
+        { ...recording, site: siteOf(request) },
+        String(name),
+        (params ?? {}) as Record<string, string>,
+      );
       return sendJson(response, result);
     }
 

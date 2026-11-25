@@ -1,0 +1,8 @@
+{
+  "name": "fixture-storybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --port 6006 --no-open --ci"
+  }
+}

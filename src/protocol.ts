@@ -61,6 +61,11 @@ export type SelectionData = { frame: string; at: string; index: number; count: n
 // `url` is the page on the origin the canvas serves it from.
 export type FrameData = { id: string; path: string; url: string; width: number; height: number };
 
+// One row of `story.list`: a story in the project's Storybook index. `file`
+// holds its stories file, relative to the project root, and `export` the
+// named export that declares it.
+export type StoryData = { id: string; title: string; name: string; file: string; export: string };
+
 // One row of `change.list`: a file lienzo wrote that differs from the last
 // commit, and its diff. `foreign` says why the file holds changes lienzo did
 // not make, which `change.commit` leaves to a person.
