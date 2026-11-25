@@ -6,13 +6,14 @@ export type ClassAttribute = "className" | "class";
 
 // A refusal carries the reason the source has no single span to change. The
 // caller hands it to an agent, which can read the surrounding code.
-export type Patch = { ok: true; code: string } | { ok: false; reason: string };
+export type Refusal = { ok: false; reason: string };
+export type Patch = { ok: true; code: string } | Refusal;
 
-function refuse(reason: string): Patch {
+export function refuse(reason: string): Refusal {
   return { ok: false, reason };
 }
 
-function moved(at: Location): Patch {
+export function moved(at: Location): Refusal {
   return refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
 }
 

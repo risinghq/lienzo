@@ -5,7 +5,7 @@ bun src/cli.ts <command> [--root DIR] [--class-attribute className|class] [--par
 ```
 
 ```sh
-bun src/cli.ts element.get --root fixture --at src/App.tsx:10:7
+bun src/cli.ts element.get --root fixture --at src/App.tsx:11:7
 ```
 
 ```json
@@ -65,6 +65,42 @@ bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#f
 
 Pass `file` when more than one stylesheet declares the token.
 
+## CSS modules
+
+The rule commands edit the rule behind a class attribute that is exactly
+`{styles.card}` or `{styles["card"]}`, where `styles` is the default import of a
+`.module.css` file named by a relative path. The rule is the one whose selector
+list is exactly `.card`, outside `@media`, `@supports`, `@container` and any
+other rule.
+
+| Command    | Parameters                | Does                                                      |
+| ---------- | ------------------------- | --------------------------------------------------------- |
+| `rule.get` | `at`                      | Reads the stylesheet, the selector and each declaration.  |
+| `rule.set` | `at`, `property`, `value` | Replaces the property's value, or adds the property last. |
+
+```sh
+bun src/cli.ts rule.get --root fixture --at src/App.tsx:22:7
+```
+
+```json
+{
+  "ok": true,
+  "changed": [],
+  "data": {
+    "file": "src/card.module.css",
+    "selector": ".card",
+    "declarations": [
+      { "property": "padding", "value": "4px" },
+      { "property": "color", "value": "#0f172a" }
+    ]
+  }
+}
+```
+
+`file` is relative to the project root, and the declarations keep their source
+order. `rule.set` adds a property the rule does not declare after the rule's
+last declaration, in that declaration's indentation.
+
 ## Results
 
 A command prints one JSON object and exits 0, or 1 when it refuses. A bad
@@ -84,11 +120,19 @@ A command refuses instead of guessing. The reasons:
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
 | The element holds elements or expressions, not only text.                | `text.set`                  |
 | The new text holds `{`, `}`, `<` or `>`.                                 | `text.set`                  |
+| The class is not exactly `{name.member}` or `{name["member"]}`.          | `rule.get`, `rule.set`      |
+| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.      | `rule.get`, `rule.set`      |
+| `name` is not the default import of a relative `.module.css` path.       | `rule.get`, `rule.set`      |
+| The stylesheet has no rule `.member`, or more than one.                  | `rule.get`, `rule.set`      |
+| The rule declares the property more than once.                           | `rule.set`                  |
+| The property is not a property name.                                     | `rule.set`                  |
 | No stylesheet declares the token.                                        | `token.set`                 |
 | Several stylesheets declare the token and `file` is not given.           | `token.set`                 |
 | One stylesheet declares the token more than once.                        | `token.set`                 |
-| The new value is empty or holds `;`, `{` or `}`.                         | `token.set`                 |
+| The new value is empty or holds `;`, `{` or `}`.                         | `token.set`, `rule.set`     |
+| The new value leaves a comment, a string or a bracket open.              | `token.set`, `rule.set`     |
 | A stylesheet does not parse.                                             | `token.list`, `token.set`   |
+| The rule's stylesheet does not parse.                                    | `rule.get`, `rule.set`      |
 
 In `element.get`, `classes` is `null` when the class is computed, and `text` is
 `null` when the element does not hold only text.

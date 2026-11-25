@@ -1,4 +1,5 @@
 import { useState } from "react";
+import styles from "./card.module.css";
 
 const tone = "text-slate-900";
 
@@ -17,6 +18,9 @@ export function App() {
       <p id="plain">No classes yet</p>
       <p id="brand" className="text-brand">
         Brand
+      </p>
+      <p id="module" className={styles.card}>
+        Module
       </p>
     </main>
   );

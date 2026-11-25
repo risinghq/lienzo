@@ -24,12 +24,3 @@ export function groupsOf(tokens: TokenData[]): Group[] {
 
   return [...groups].map(([name, held]) => ({ name, tokens: held }));
 }
-
-// The value as `#rrggbb`, which a colour input needs, when it is a hex colour
-// with no alpha.
-export function hexOf(value: string): string | undefined {
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
-  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
-
-  return /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
-}

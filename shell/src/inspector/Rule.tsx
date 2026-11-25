@@ -1,0 +1,80 @@
+import { For } from "solid-js";
+import type { Result, RuleData } from "../../../src/protocol.ts";
+import { Field } from "../parts/Field.tsx";
+import { ValueRow } from "../parts/ValueRow.tsx";
+import { apply, setNotice } from "../state/edits.ts";
+
+type Set = (property: string, value: string) => Promise<Result>;
+
+// `color: red;` is the property `color` and the value `red`.
+function declarationOf(text: string): [string, string] | undefined {
+  const typed = text.trim().replace(/;$/, "");
+  const colon = typed.indexOf(":");
+
+  return colon > 0 ? [typed.slice(0, colon).trim(), typed.slice(colon + 1).trim()] : undefined;
+}
+
+function AddDeclaration(props: { set: Set }) {
+  let input!: HTMLInputElement;
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (!input.value.trim()) return;
+
+    const declaration = declarationOf(input.value);
+    if (!declaration) {
+      setNotice("Escribe la declaración como propiedad: valor, por ejemplo gap: 8px");
+      return;
+    }
+
+    // A refused declaration stays in the field, so it can be corrected.
+    const result = await props.set(...declaration);
+    if (result.ok) input.value = "";
+  }
+
+  return (
+    <form class="mt-2" onSubmit={submit}>
+      <input
+        ref={input}
+        name="declaration"
+        aria-label="Añadir declaración"
+        placeholder="Añadir, por ejemplo gap: 8px"
+        autocomplete="off"
+        spellcheck={false}
+        class="w-full rounded border border-line bg-white px-2 py-1.5 font-mono outline-none focus:border-accent"
+        style={{ "font-size": "12px" }}
+      />
+    </form>
+  );
+}
+
+// The CSS module rule the element's class names: its selector, its
+// stylesheet, a row per declaration and a field to add one.
+export function Rule(props: { at: string; rule: RuleData }) {
+  const set: Set = (property, value) => apply("rule.set", { at: props.at, property, value });
+
+  return (
+    <Field label="Regla CSS">
+      <div class="font-mono" style={{ "font-size": "12px" }}>
+        {props.rule.selector}
+      </div>
+
+      <div class="mt-1 mb-2 font-mono break-all text-muted" style={{ "font-size": "11px" }}>
+        {props.rule.file}
+      </div>
+
+      <For each={props.rule.declarations}>
+        {(declaration) => (
+          <ValueRow
+            name={declaration.property}
+            label={declaration.property}
+            value={declaration.value}
+            set={(value) => void set(declaration.property, value)}
+          />
+        )}
+      </For>
+
+      <AddDeclaration set={set} />
+    </Field>
+  );
+}

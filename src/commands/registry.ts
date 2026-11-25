@@ -3,6 +3,7 @@ import type { Result } from "../protocol.ts";
 import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import { elementGet } from "./element.ts";
+import { ruleGet, ruleSet } from "./rule.ts";
 import { textSet } from "./text.ts";
 import { tokenList, tokenSet } from "./token.ts";
 
@@ -12,6 +13,8 @@ export const commands: Command[] = [
   classSet,
   classRemove,
   textSet,
+  ruleGet,
+  ruleSet,
   tokenList,
   tokenSet,
 ];

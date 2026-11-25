@@ -37,7 +37,7 @@ test("the server lists every command", async () => {
 });
 
 test("an agent reads an element, edits it, and reads the edit back", async () => {
-  const at = "src/App.tsx:17:7";
+  const at = "src/App.tsx:18:7";
   expect((await call("element.get", { at })).result.data).toEqual({
     tag: "p",
     classes: "",
@@ -56,7 +56,7 @@ test("an agent reads an element, edits it, and reads the edit back", async () =>
 });
 
 test("a refusal comes back as a tool error with its reason", async () => {
-  const reply = await call("text.set", { at: "src/App.tsx:8:5", text: "x" });
+  const reply = await call("text.set", { at: "src/App.tsx:9:5", text: "x" });
   expect(reply.isError).toBe(true);
   expect(reply.result.reason).toBe("<main> holds elements or expressions, not only text");
 });

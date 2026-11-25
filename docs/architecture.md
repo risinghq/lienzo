@@ -32,6 +32,13 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 ([mcp.ts](../src/serve/mcp.ts)) enter at step 6 with the same registry.
 
+An edit to a CSS module class writes the stylesheet, not the JSX file
+([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
+reads the element's `{styles.card}` and the import of `styles`, and names the
+stylesheet and the selector. [rules.ts](../src/source/rules.ts) finds that rule
+and patches it. It reads the CSS through [css.ts](../src/source/css.ts), as
+[tokens.ts](../src/source/tokens.ts) does.
+
 ## The data
 
 | Type       | Is                                                         | Defined in                                      |
@@ -79,8 +86,9 @@ component.
 - Source is the only state. The shell holds no copy of a class list; it reads
   the file again after each edit.
 - An edit changes one span. [patch.ts](../src/source/patch.ts) overwrites the
-  attribute value or the text, [tokens.ts](../src/source/tokens.ts) overwrites
-  the value of a declaration, and both leave every other byte alone.
+  attribute value or the text. [tokens.ts](../src/source/tokens.ts) overwrites
+  the value of a declaration. [rules.ts](../src/source/rules.ts) overwrites a
+  value or inserts one declaration. Each leaves every other byte alone.
 - A command that cannot name one span refuses with a reason.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.

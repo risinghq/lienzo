@@ -54,12 +54,23 @@ test("rewrites only the value", () => {
   const patch = patchToken("style.css", sheet, "--color-brand", " #ff0000 ");
 
   expect(patch).toEqual({ ok: true, code: sheet.replace("#0f172a", "#ff0000") });
+
+  const loud = ":root { --gap: 1rem !important; }\n";
+  expect(tokens("a.css", loud).map(({ value }) => value)).toEqual(["1rem !important"]);
+  expect(patchToken("a.css", loud, "--gap", "2rem !important")).toEqual({
+    ok: true,
+    code: ":root { --gap: 2rem !important; }\n",
+  });
 });
 
 test("refuses a value that would end the declaration", () => {
   const patch = patchToken("style.css", sheet, "--gap", "1rem; color: red");
 
   expect(patch).toEqual({ ok: false, reason: `"1rem; color: red" cannot be a token value` });
+  expect(patchToken("style.css", sheet, "--gap", "1rem /*")).toEqual({
+    ok: false,
+    reason: `"1rem /*" cannot be a token value`,
+  });
 });
 
 test("refuses a token the file declares twice or not at all", () => {

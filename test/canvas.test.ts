@@ -40,7 +40,7 @@ const padding = () =>
 test("a click in a frame selects the element and does not reach the page", async () => {
   await phone().locator("#save").click();
   await expect(inspector().getByText("<button>").waitFor()).resolves.toBeUndefined();
-  expect(await inspector().getByText("src/App.tsx:10:7").count()).toBe(1);
+  expect(await inspector().getByText("src/App.tsx:11:7").count()).toBe(1);
   expect(await page.locator("[data-selection]").textContent()).toStartWith("button ");
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
@@ -104,4 +104,48 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
       document.querySelector<HTMLInputElement>(`[data-tokens] input[name="--color-brand"]`)
         ?.value === "#0f172a",
   );
+}, 30_000);
+
+test("a CSS module rule edited in the inspector lands in the stylesheet and in the frame", async () => {
+  const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const styled = (property: "color" | "marginTop", value: string) =>
+    page.waitForFunction(
+      ([name, wanted]) => {
+        const frame = document.querySelector("iframe")!.contentDocument!;
+        return getComputedStyle(frame.querySelector("#module")!)[name] === wanted;
+      },
+      [property, value] as const,
+    );
+
+  await phone().locator("#module").click();
+  await inspector().getByText("src/card.module.css").waitFor();
+  expect(await inspector().getByText(".card", { exact: true }).count()).toBe(1);
+
+  const original = await stylesheet();
+  const field = inspector().locator("input[name=color]");
+  expect(await field.inputValue()).toBe("#0f172a");
+  await field.fill("");
+  await field.pressSequentially("#ff0000");
+  expect(await stylesheet()).toBe(original);
+  await field.blur();
+
+  await styled("color", "rgb(255, 0, 0)");
+  expect(await stylesheet()).toBe(".card {\n  padding: 4px;\n  color: #ff0000;\n}\n");
+
+  // One undo returns the original value: typing wrote no partial value.
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await styled("color", "rgb(15, 23, 42)");
+  expect(await stylesheet()).toBe(original);
+  await page.getByRole("button", { name: "Rehacer" }).click();
+  await styled("color", "rgb(255, 0, 0)");
+
+  const add = inspector().locator("input[name=declaration]");
+  await add.fill("margin-top: 12px;");
+  await add.press("Enter");
+
+  await styled("marginTop", "12px");
+  expect(await stylesheet()).toBe(
+    ".card {\n  padding: 4px;\n  color: #ff0000;\n  margin-top: 12px;\n}\n",
+  );
+  expect(await add.inputValue()).toBe("");
 }, 30_000);

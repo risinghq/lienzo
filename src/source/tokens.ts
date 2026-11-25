@@ -1,30 +1,15 @@
 import MagicString from "magic-string";
-import postcss, {
-  type AtRule,
-  type Container,
-  type Declaration,
-  type Document,
-  type Rule,
-} from "postcss";
+import type { AtRule, Declaration, Rule } from "postcss";
+import { cleanValue, conditional, parseCss, valueOf, type Value } from "./css.ts";
 import type { Patch } from "./patch.ts";
 
 // A design token: a custom property a stylesheet declares for the whole
 // project. `start` and `end` are the offsets of its value.
-export type Token = { name: string; value: string; start: number; end: number };
-
-const CONDITIONS = ["media", "supports", "container"];
-
-// A `:root` rule inside `@media` overrides a token for some screens. The
-// token is the declaration that holds everywhere.
-function conditional(node: Container | Document | undefined): boolean {
-  if (!node || node.type === "root" || node.type === "document") return false;
-  if (node.type === "atrule" && CONDITIONS.includes((node as AtRule).name)) return true;
-
-  return conditional(node.parent);
-}
+export type Token = Value & { name: string };
 
 // Tailwind reads tokens from `@theme`; plain CSS declares them on `:root`.
-// A variable set under any other selector belongs to that selector.
+// A variable set under any other selector belongs to that selector, and one
+// inside a condition overrides the token for some screens.
 function projectWide(declaration: Declaration): boolean {
   const parent = declaration.parent;
   if (conditional(parent)) return false;
@@ -35,26 +20,18 @@ function projectWide(declaration: Declaration): boolean {
   return false;
 }
 
-function tokenOf(declaration: Declaration): Token {
-  const raw = declaration.raws.value?.raw ?? declaration.value;
-  const value = raw.trimEnd();
-
-  const opening = declaration.source!.start!.offset;
-  const start = opening + declaration.prop.length + (declaration.raws.between ?? ":").length;
-
-  return { name: declaration.prop, value, start, end: start + value.length };
-}
-
 // Every token in a stylesheet, in source order. Throws when the CSS does not
 // parse, with the line that failed.
 export function tokens(file: string, source: string): Token[] {
   const found: Token[] = [];
 
-  postcss.parse(source, { from: file }).walkDecls((declaration) => {
+  parseCss(file, source).walkDecls((declaration) => {
     // `--color-*: initial` clears a namespace. It is not a token.
     const named = declaration.prop.startsWith("--") && !declaration.prop.includes("*");
 
-    if (named && projectWide(declaration)) found.push(tokenOf(declaration));
+    if (named && projectWide(declaration)) {
+      found.push({ name: declaration.prop, ...valueOf(declaration) });
+    }
   });
 
   return found;
@@ -69,10 +46,8 @@ export function patchToken(file: string, source: string, name: string, value: st
     return { ok: false, reason: `${file} declares ${name} ${held.length} times` };
   }
 
-  const next = value.trim();
-  if (!next || /[;{}]/.test(next)) {
-    return { ok: false, reason: `"${value}" cannot be a token value` };
-  }
+  const next = cleanValue(value);
+  if (next === undefined) return { ok: false, reason: `"${value}" cannot be a token value` };
 
   const out = new MagicString(source);
   out.overwrite(held[0]!.start, held[0]!.end, next);

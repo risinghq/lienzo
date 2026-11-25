@@ -47,6 +47,18 @@ tag, its `file:line:column`, its text and its classes.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
 
+When the class is one CSS module class, such as `className={styles.card}`, the
+inspector shows that rule instead: its selector, its stylesheet and one row per
+declaration.
+
+- A row's field holds the value as the stylesheet states it. A new value is
+  written when you leave the field. A hex colour has a swatch.
+- The field under the rows adds a declaration typed as `property: value`, for
+  example `gap: 8px`.
+
+When the code computes the class in any other way, the inspector says so and
+offers no field.
+
 Each edit is a [command](commands.md). When a command refuses, the reason shows
 at the bottom of the window.
 

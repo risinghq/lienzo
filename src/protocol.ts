@@ -17,6 +17,14 @@ export type ElementData = { tag: string; classes: string | null; text: string | 
 // One row of `token.list`. `file` is the stylesheet that declares the token.
 export type TokenData = { name: string; value: string; file: string };
 
+// What `rule.get` returns: the rule a CSS module class names. `file` is the
+// stylesheet, and the declarations keep their source order.
+export type RuleData = {
+  file: string;
+  selector: string;
+  declarations: { property: string; value: string }[];
+};
+
 export type ProjectInfo = {
   name: string;
   classAttribute: "className" | "class";

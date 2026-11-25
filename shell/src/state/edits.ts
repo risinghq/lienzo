@@ -8,11 +8,13 @@ export const [revision, setRevision] = createSignal(0);
 // The reason the last edit was refused, shown until the next one.
 export const [notice, setNotice] = createSignal<string>();
 
-async function settle(pending: Promise<Result>) {
+async function settle(pending: Promise<Result>): Promise<Result> {
   const result = await pending;
 
   setNotice(result.ok ? undefined : result.reason);
   setRevision((count) => count + 1);
+
+  return result;
 }
 
 export function apply(name: string, params: Record<string, string>) {

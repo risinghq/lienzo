@@ -52,7 +52,7 @@ const padding = (selector: string) =>
 
 test("a class set from the page's own location lands in source and on the page", async () => {
   const at = await page.getAttribute("#save", "data-lz");
-  expect(at).toBe("src/App.tsx:10:7");
+  expect(at).toBe("src/App.tsx:11:7");
   expect(await padding("#save")).toBe("8px");
   await page.click("#save");
   await page.click("#save");

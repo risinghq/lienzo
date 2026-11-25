@@ -7,9 +7,10 @@ reload shows the result. There is no design file, so the design cannot drift
 from the code.
 
 It works on a Vite project that writes React JSX. It edits a class list or a
-text that the source states as a literal, and a design token in a stylesheet.
-When the code computes the value, lienzo refuses and says why. The spacing, text
-and radius scales need Tailwind classes.
+text that the source states as a literal, the rule behind a CSS module class,
+and a design token in a stylesheet. When the code computes the value in any
+other way, lienzo refuses and says why. The spacing, text and radius scales need
+Tailwind classes.
 
 A person uses the canvas. An agent uses the same commands through the CLI or an
 MCP server.
@@ -47,6 +48,8 @@ because Tailwind does not let one override the other.
 - Change padding, gap, text size and radius from scales. Add or remove any class
   by name.
 - Edit the text of an element that holds only text.
+- Edit the rule behind a CSS module class, such as `className={styles.card}`:
+  change a declaration's value or add a declaration.
 - Change a design token, a variable in `@theme` or `:root`, and see every
   element that uses it change.
 - Undo and redo.
