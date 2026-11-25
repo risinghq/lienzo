@@ -1,6 +1,6 @@
 import { parse as parseSvelte } from "svelte/compiler";
 import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
-import type { Attribute, Element } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../language.ts";
 
 // The style blocks `preprocess` in svelte/compiler hands a style
 // preprocessor, with the same expression.
@@ -24,7 +24,12 @@ function blankStyles(source: string): string {
   });
 }
 
-type Root = { fragment: Node; instance?: { content: Node }; module?: { content: Node } };
+type Root = {
+  fragment: Node;
+  instance?: { content: Node };
+  module?: { content: Node };
+  css?: { attributes: Node[]; content: { start: number; end: number } } | null;
+};
 
 function parse(source: string): Root {
   return parseSvelte(blankStyles(source), { modern: true }) as unknown as Root;
@@ -114,4 +119,25 @@ export function defaultImports(_file: string, source: string): Map<string, strin
   if (instance) defaultImportsOf(instance.content, found);
 
   return found;
+}
+
+// The value of an attribute as the source writes it, without quotes.
+function written(source: string, node: Node): string {
+  const value = node.value as true | Node | Node[];
+  if (value === true) return "";
+
+  const parts = Array.isArray(value) ? value : [value];
+  return source.slice(parts[0]!.start, parts.at(-1)!.end);
+}
+
+// The top-level `<style>`, which the compiler scopes to the component. A
+// `<style>` inside an element is markup the page gets as written.
+export function styles(_file: string, source: string): StyleBlock[] {
+  const css = parse(source).css;
+  if (!css) return [];
+
+  const { start, end } = css.content;
+  const lang = css.attributes.find((node) => node.type === "Attribute" && node.name === "lang");
+
+  return [{ start, css: source.slice(start, end), lang: lang && written(source, lang) }];
 }

@@ -32,3 +32,25 @@ test("a class added to a Vue component's element lands in source and in the fram
     `<section id="card" class="card roomy">`,
   );
 }, 30_000);
+
+// The compiler serves `h1[data-v-…]` from the component's second block; the
+// rule is the `h1` that block writes.
+test("a Vue component's scoped rule is found in the page and written in its style block", async () => {
+  const { page, root } = canvas;
+  const inspector = page.locator("[data-inspector]");
+
+  await page.frameLocator("iframe").first().locator("#title").click();
+  await inspector.getByText("src/App.vue", { exact: true }).waitFor();
+
+  const add = inspector.locator("input[name=declaration]");
+  await add.fill("letter-spacing: 2px;");
+  await add.press("Enter");
+
+  await page.waitForFunction(() => {
+    const title = document.querySelector("iframe")?.contentDocument?.querySelector("#title");
+    return title !== null && title !== undefined && getComputedStyle(title).letterSpacing === "2px";
+  });
+  expect(await Bun.file(path.join(root, "src/App.vue")).text()).toContain(
+    "<style scoped>\nh1 {\n  font-size: 24px;\n  letter-spacing: 2px;\n}\n</style>",
+  );
+}, 30_000);

@@ -20,3 +20,9 @@ main {
   gap: 16px;
 }
 </style>
+
+<style scoped>
+h1 {
+  font-size: 24px;
+}
+</style>

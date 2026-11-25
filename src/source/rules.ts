@@ -1,6 +1,10 @@
 import MagicString from "magic-string";
+import path from "node:path";
 import type { Container, Declaration, Document, Rule } from "postcss";
+import { blocksOf } from "./blocks.ts";
 import { cleanValue, conditional, parseCss, valueOf } from "./css.ts";
+import type { StyleBlock } from "./language.ts";
+import { offsetOf } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
@@ -22,25 +26,40 @@ const normal = (selector: string) =>
     .replace(/ ?([>+~,]) ?/g, "$1")
     .trim();
 
+// A rule and the block of the file it sits in. The rule's offsets count from
+// the block's start.
+type Placed = { rule: Rule; block: StyleBlock };
+
+// The rules of the file outside any condition or other rule, across its
+// blocks.
+function plainRules(file: string, source: string): { ok: true; rules: Placed[] } | Refusal {
+  const css = blocksOf(file, source);
+  if (!css.ok) return css;
+
+  const rules: Placed[] = [];
+  for (const block of css.blocks) {
+    parseCss(file, block.css).walkRules((rule) => {
+      if (!nested(rule.parent) && !conditional(rule.parent)) rules.push({ rule, block });
+    });
+  }
+
+  return { ok: true, rules };
+}
+
 // The one rule whose whole selector list is `selector`, outside any condition.
-function ruleIn(
-  file: string,
-  source: string,
-  selector: string,
-): { ok: true; rule: Rule } | Refusal {
-  const found: Rule[] = [];
+// A component's blocks count together, so a selector two blocks state is
+// refused.
+function ruleIn(file: string, source: string, selector: string): ({ ok: true } & Placed) | Refusal {
+  const all = plainRules(file, source);
+  if (!all.ok) return all;
+
   const wanted = normal(selector);
-
-  parseCss(file, source).walkRules((rule) => {
-    const same = normal(rule.selector) === wanted;
-
-    if (same && !nested(rule.parent) && !conditional(rule.parent)) found.push(rule);
-  });
+  const found = all.rules.filter(({ rule }) => normal(rule.selector) === wanted);
 
   if (found.length === 0) return refuse(`${file} has no rule ${selector}`);
   if (found.length > 1) return refuse(`${file} has ${found.length} rules ${selector}`);
 
-  return { ok: true, rule: found[0]! };
+  return { ok: true, ...found[0]! };
 }
 
 function declarationsOf(rule: Rule): Declaration[] {
@@ -73,18 +92,28 @@ export function ruleOf(
 // and column of the rule's selector, from 1.
 export type Origin = { file: string; line: number; column: number };
 
+// A source a map names relative to the stylesheet, as vite-plugin-svelte
+// writes `App.svelte`. A path from `/` or a URL is not.
+const relative = (source: string) => !path.isAbsolute(source) && !/^[a-z][\w+.-]*:/i.test(source);
+
 // The source of the rule at `index` among the top-level rules of a stylesheet
 // the browser holds. The CSSOM counts them as `cssRules` does, without
 // comments. The dev server writes the source map into the text, and `selector`,
 // as the CSSOM states it, checks that the text is the one the index counts in.
+// `from` is the absolute path of the file the stylesheet was served from, which
+// a relative source in the map is resolved against.
 export function originOf(
   css: string,
   index: number,
   selector: string,
+  from?: string,
 ): ({ ok: true } & Origin) | Refusal {
+  if (from !== undefined && !path.isAbsolute(from))
+    return refuse(`${from} is not an absolute path`);
+
   let root;
   try {
-    root = parseCss("stylesheet", css);
+    root = parseCss(from ?? "stylesheet", css);
   } catch {
     return refuse("the stylesheet does not parse");
   }
@@ -94,9 +123,20 @@ export function originOf(
     return refuse(`the stylesheet has no rule ${selector} at ${index}`);
   }
 
-  const start = rule.source!.start!;
-  const origin = rule.source!.input.origin(start.line, start.column);
-  if (!origin || !origin.file) return refuse(`the stylesheet of ${selector} has no source map`);
+  const { input, start } = rule.source!;
+  const mapped = input.map?.consumer().originalPositionFor({
+    line: start!.line,
+    column: start!.column - 1,
+  });
+  if (!mapped?.source) return refuse(`the stylesheet of ${selector} has no source map`);
+  if (from === undefined && relative(mapped.source)) {
+    return refuse(
+      `the source map of ${selector} names ${mapped.source}, relative to an unnamed file`,
+    );
+  }
+
+  const origin = input.origin(start!.line, start!.column);
+  if (!origin || !origin.file) return refuse(`the source of ${selector} is not a file`);
 
   return { ok: true, file: origin.file, line: origin.line, column: origin.column };
 }
@@ -109,18 +149,17 @@ export function selectorAt(
   line: number,
   column: number,
 ): { ok: true; selector: string } | Refusal {
-  let selector: string | undefined;
+  const all = plainRules(file, source);
+  if (!all.ok) return all;
 
-  parseCss(file, source).walkRules((rule) => {
-    const start = rule.source!.start!;
-    const here = start.line === line && start.column === column;
+  const offset = offsetOf(source, { line, column });
+  const found = all.rules.find(
+    ({ rule, block }) => block.start + rule.source!.start!.offset === offset,
+  );
 
-    if (here && !nested(rule.parent) && !conditional(rule.parent)) selector = rule.selector;
-  });
-
-  return selector === undefined
-    ? refuse(`${file} has no rule at ${line}:${column} outside a condition`)
-    : { ok: true, selector };
+  return found
+    ? { ok: true, selector: found.rule.selector }
+    : refuse(`${file} has no rule at ${line}:${column} outside a condition`);
 }
 
 const PROPERTY = /^(--|-?[a-zA-Z_])[\w-]*$/;
@@ -171,13 +210,14 @@ export function patchRule(
   }
 
   const out = new MagicString(source);
+  const { start, css } = found.block;
 
   if (held[0]) {
     const span = valueOf(held[0]);
-    out.overwrite(span.start, span.end, next);
+    out.overwrite(start + span.start, start + span.end, next);
   } else {
-    const { at, insert } = addition(source, found.rule, `${name}: ${next}`);
-    out.appendLeft(at, insert);
+    const { at, insert } = addition(css, found.rule, `${name}: ${next}`);
+    out.appendLeft(start + at, insert);
   }
 
   return { ok: true, code: out.toString() };

@@ -1,7 +1,7 @@
 import { parse as parseSfc } from "@vue/compiler-sfc";
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type MemberName, type Node } from "../estree.ts";
-import type { Attribute, Element } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../language.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
 // ELEMENT=1, TEXT=2, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
@@ -36,6 +36,7 @@ type Descriptor = {
   template?: { ast: { children: TemplateNode[] }; lang?: string };
   script?: Block | null;
   scriptSetup?: Block | null;
+  styles: (Block & { loc: Loc })[];
 };
 
 function sfc(file: string, source: string): Descriptor {
@@ -205,4 +206,14 @@ export function defaultImports(file: string, source: string): Map<string, string
   }
 
   return found;
+}
+
+// Every `<style>`, scoped, module or global. A block's content is the text
+// between its tags.
+export function styles(file: string, source: string): StyleBlock[] {
+  return sfc(file, source).styles.map((block) => ({
+    start: block.loc.start.offset,
+    css: block.content,
+    lang: block.lang,
+  }));
 }

@@ -32,3 +32,25 @@ test("a class added to a Svelte component's element lands in source and in the f
     `<section id="card" class="card roomy">`,
   );
 }, 30_000);
+
+// The compiler serves `h1.svelte-…`; the rule is the `h1` the component's
+// style block writes.
+test("a Svelte component's scoped rule is found in the page and written in its style block", async () => {
+  const { page, root } = canvas;
+  const inspector = page.locator("[data-inspector]");
+
+  await page.frameLocator("iframe").first().locator("#title").click();
+  await inspector.getByText("src/App.svelte", { exact: true }).waitFor();
+
+  const add = inspector.locator("input[name=declaration]");
+  await add.fill("letter-spacing: 2px;");
+  await add.press("Enter");
+
+  await page.waitForFunction(() => {
+    const title = document.querySelector("iframe")?.contentDocument?.querySelector("#title");
+    return title !== null && title !== undefined && getComputedStyle(title).letterSpacing === "2px";
+  });
+  expect(await Bun.file(path.join(root, "src/App.svelte")).text()).toContain(
+    "  h1 {\n    font-size: 24px;\n    letter-spacing: 2px;\n  }",
+  );
+}, 30_000);
