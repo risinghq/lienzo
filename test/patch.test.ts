@@ -25,6 +25,14 @@ test("adds the attribute when the element has none", () => {
   expect(patch).toEqual({ ok: true, code: source.replace("<img />", `<img className="p-8" />`) });
 });
 
+test("removes the attribute when its list empties, so an added class removed gives back the source", () => {
+  const at = { file: "Card.tsx", line: 6, column: 5 };
+  const added = patchClasses(source, at, "className", () => "p-8");
+  if (!added.ok) throw new Error(added.reason);
+
+  expect(patchClasses(added.code, at, "className", () => "")).toEqual({ ok: true, code: source });
+});
+
 test("refuses a list that would break out of the quotes, whether it replaces or adds", () => {
   for (const [line, column] of [
     [3, 3],

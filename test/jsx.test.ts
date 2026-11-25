@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { stamp } from "../src/source/jsx/stamp.ts";
+import { jsx } from "../src/source/jsx/jsx.ts";
+import { stamp } from "../src/source/stamp.ts";
 
 const source = `const tone = "x";
 export const Card = (props) => (
@@ -13,7 +14,7 @@ export const Card = (props) => (
 `;
 
 test("stamps DOM elements and leaves components alone", () => {
-  const code = stamp("Card.tsx", source)!.code;
+  const code = stamp(jsx, "Card.tsx", source)!.code;
   expect(code).toContain(`<section data-lz="Card.tsx:3:3" className="p-2 ñ">`);
   expect(code).toContain(`<h1 data-lz="Card.tsx:4:5" className={tone}>`);
   expect(code).toContain(`<img data-lz="Card.tsx:6:5" />`);
