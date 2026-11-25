@@ -1,0 +1,11 @@
+{
+  "name": "fixture-solid",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun server.ts"
+  },
+  "dependencies": {
+    "solid-js": "^1.9"
+  }
+}

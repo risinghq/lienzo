@@ -1,0 +1,42 @@
+import { cp, mkdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright-core";
+import { loadProject } from "../src/project/project.ts";
+import { dev, type Running } from "../src/serve/dev.ts";
+
+export const repo = path.resolve(import.meta.dir, "..");
+
+export type Canvas = {
+  root: string;
+  page: Page;
+  close(): Promise<void>;
+};
+
+// The canvas in Chrome, on a copy of a fixture that `lienzo dev` serves. The
+// copy sits inside the repo, so it resolves the repo's node_modules.
+export async function openCanvas(fixture: "react" | "solid"): Promise<Canvas> {
+  const root = path.join(repo, ".tmp", `canvas-${fixture}-${process.pid}`);
+  await mkdir(root, { recursive: true });
+  await cp(path.join(repo, "fixture", fixture), root, { recursive: true });
+
+  let running: Running | undefined;
+  let browser: Browser | undefined;
+
+  const close = async () => {
+    await browser?.close();
+    await running?.close();
+    await rm(root, { recursive: true, force: true });
+  };
+
+  try {
+    running = await dev(await loadProject(root), 0);
+    browser = await chromium.launch({ channel: "chrome" });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await page.goto(running.canvas);
+
+    return { root, page, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["bun", "vite/client"]
   },
-  "include": ["src", "fixture"]
+  "include": ["src", "fixture/react"]
 }

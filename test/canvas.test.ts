@@ -1,33 +1,19 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
-import { loadProject } from "../src/project/project.ts";
-import { dev } from "../src/serve/dev.ts";
+import type { Page } from "playwright-core";
+import { openCanvas, repo, type Canvas } from "./canvas.ts";
 
-const repo = path.resolve(import.meta.dir, "..");
-const root = path.join(repo, ".tmp", `canvas-${process.pid}`);
-const app = path.join(root, "src/App.tsx");
-const source = () => Bun.file(app).text();
-
-let running: Awaited<ReturnType<typeof dev>>;
-let browser: Browser;
+let canvas: Canvas;
+let root: string;
 let page: Page;
+const source = () => Bun.file(path.join(root, "src/App.tsx")).text();
 
 beforeAll(async () => {
-  await mkdir(root, { recursive: true });
-  await cp(path.join(repo, "fixture"), root, { recursive: true });
-  running = await dev(await loadProject(root), 0);
-  browser = await chromium.launch({ channel: "chrome" });
-  page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  await page.goto(running.canvas);
+  canvas = await openCanvas("react");
+  ({ root, page } = canvas);
 }, 60_000);
 
-afterAll(async () => {
-  await browser?.close();
-  await running?.server.close();
-  await rm(root, { recursive: true, force: true });
-});
+afterAll(() => canvas?.close());
 
 // The narrow frame, where the fixture's `md:` classes do not apply.
 const phone = () => page.frameLocator("iframe").first();
@@ -64,7 +50,7 @@ test("undo restores the file and the frame", async () => {
         .paddingTop === "8px",
   );
   expect(await padding()).toBe("8px");
-  expect(await source()).toBe(await Bun.file(path.join(repo, "fixture/src/App.tsx")).text());
+  expect(await source()).toBe(await Bun.file(path.join(repo, "fixture/react/src/App.tsx")).text());
 }, 30_000);
 
 test("a computed class shows as not editable", async () => {

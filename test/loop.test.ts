@@ -18,7 +18,7 @@ let page: Page;
 
 beforeAll(async () => {
   await mkdir(root, { recursive: true });
-  await cp(path.join(repo, "fixture"), root, { recursive: true });
+  await cp(path.join(repo, "fixture", "react"), root, { recursive: true });
   server = await createServer({
     root,
     configFile: false,

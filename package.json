@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "vite build --config shell/vite.config.ts --logLevel warn",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p shell",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p shell && tsc --noEmit -p fixture/solid",
     "test": "bun test",
     "lint": "oxlint",
     "format": "oxfmt",

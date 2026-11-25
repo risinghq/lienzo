@@ -62,7 +62,7 @@ test("class.set replaces nothing in a project without Tailwind", async () => {
 });
 
 test("a project that depends on tailwindcss has Tailwind", async () => {
-  const fixture = await loadProject(path.resolve(import.meta.dir, "..", "fixture"));
+  const fixture = await loadProject(path.resolve(import.meta.dir, "..", "fixture", "react"));
 
   expect(fixture.tailwind).toBe(true);
 });

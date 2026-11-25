@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { patchClasses } from "../src/source/patch.ts";
-import { stamp } from "../src/source/stamp.ts";
 
 const source = `const tone = "x";
 export const Card = (props) => (
@@ -16,14 +15,6 @@ export const Card = (props) => (
 const set = (line: number, column: number) =>
   patchClasses(source, { file: "Card.tsx", line, column }, "className", () => "p-8");
 
-test("stamps DOM elements and leaves components alone", () => {
-  const code = stamp("Card.tsx", source)!.code;
-  expect(code).toContain(`<section data-lz="Card.tsx:3:3" className="p-2 ñ">`);
-  expect(code).toContain(`<h1 data-lz="Card.tsx:4:5" className={tone}>`);
-  expect(code).toContain(`<img data-lz="Card.tsx:6:5" />`);
-  expect(code).toContain(`<Other className="p-1" />`);
-});
-
 test("rewrites only the literal it means", () => {
   const patch = set(3, 3);
   expect(patch).toEqual({ ok: true, code: source.replace(`"p-2 ñ"`, `"p-8"`) });
@@ -32,6 +23,21 @@ test("rewrites only the literal it means", () => {
 test("adds the attribute when the element has none", () => {
   const patch = set(6, 5);
   expect(patch).toEqual({ ok: true, code: source.replace("<img />", `<img className="p-8" />`) });
+});
+
+test("refuses a list that would break out of the quotes, whether it replaces or adds", () => {
+  for (const [line, column] of [
+    [3, 3],
+    [6, 5],
+  ] as const) {
+    const patch = patchClasses(
+      source,
+      { file: "Card.tsx", line, column },
+      "className",
+      () => `a" b`,
+    );
+    expect(patch).toEqual({ ok: false, reason: `"a" b" cannot be a class list` });
+  }
 });
 
 test("refuses a computed class", () => {

@@ -11,7 +11,7 @@ const client = new Client({ name: "test", version: "0" });
 
 beforeAll(async () => {
   await mkdir(root, { recursive: true });
-  await cp(path.join(repo, "fixture"), root, { recursive: true });
+  await cp(path.join(repo, "fixture", "react"), root, { recursive: true });
   await client.connect(
     new StdioClientTransport({
       command: "bun",
