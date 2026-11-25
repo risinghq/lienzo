@@ -7,6 +7,7 @@ import { countOf, nodeOf, selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { rulesOf } from "./matched.ts";
 import { Rule } from "./Rule.tsx";
+import { Structure } from "./Structure.tsx";
 import { Style } from "./Style.tsx";
 
 function Heading(props: { target: Target; tag: string }) {
@@ -95,6 +96,7 @@ function Details(props: { target: Target; read: Read }) {
   return (
     <>
       <Heading target={props.target} tag={data().tag} />
+      <Structure at={props.target.at} />
 
       <Show when={data().text !== null}>
         <Text at={props.target.at} text={data().text ?? ""} />

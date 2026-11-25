@@ -315,3 +315,37 @@ test("Alt+↓ moves an element past its next sibling, and Subir moves it back", 
   await phone().locator("#plain + #brand").waitFor();
   expect(await source()).toBe(before);
 }, 30_000);
+
+test("a wrapper and a new element are selected as they land, and undo takes them out", async () => {
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  const before = await source();
+  const plain = /<p id="plain">.*<\/p>/.exec(before)![0];
+  const tag = inspector().locator("input[name=tag]");
+
+  await tag.fill("section");
+  await inspector().getByRole("button", { name: "Envolver" }).click();
+  await phone().locator("section > #plain").waitFor();
+  await inspector().getByText("<section>", { exact: true }).waitFor();
+  expect(await source()).toBe(
+    before.replace(plain, `<section>\n        ${plain}\n      </section>`),
+  );
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await inspector().getByText("<p>", { exact: true }).waitFor();
+  expect(await source()).toBe(before);
+
+  await tag.fill("p");
+  await inspector().getByRole("button", { name: "Insertar después" }).click();
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  const text = inspector().locator("textarea[name=text]");
+  await text.fill("Nuevo");
+  await text.blur();
+  await phone().locator("#plain + p").getByText("Nuevo").waitFor();
+  expect(await source()).toBe(before.replace(plain, `${plain}\n      <p>Nuevo</p>`));
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  expect(await source()).toBe(before);
+}, 30_000);

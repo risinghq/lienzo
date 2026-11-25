@@ -52,6 +52,10 @@ tag, its `file:line:column`, its text and its classes.
 - "Duplicar" copies the element right after itself and selects the copy.
   "Eliminar" removes it. Undo brings it back and selects it again. "Subir" and
   "Bajar" move it past its previous or next sibling, and keep it selected.
+- "Etiqueta nueva" names a tag, `div` by default. "Envolver" wraps the element
+  in it, "Insertar dentro" adds an empty one after its last child, and "Insertar
+  después" adds one after the element. The new element is selected, so its text
+  and classes are edited next.
 
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its

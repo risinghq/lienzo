@@ -2,7 +2,7 @@ import type { Absent, ClassAttribute, Element, Listed, Member, Tag } from "./lan
 import { refuse, type Refusal } from "./refusal.ts";
 
 // Elements that never have content, in every language.
-const VOID = new Set([
+export const VOID = new Set([
   "area",
   "base",
   "br",

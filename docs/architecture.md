@@ -118,7 +118,9 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax. [structure.ts](../src/source/structure.ts) duplicates, moves
 and removes whole elements from the same reading: each element's end and the
-list of siblings it stands in.
+list of siblings it stands in. [insert.ts](../src/source/insert.ts) wraps an
+element or adds an empty one from the same reading. It writes only the tags
+`html-tag-names` lists that the page draws.
 
 There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
@@ -269,8 +271,10 @@ component.
   declaration. [rules.ts](../src/source/rules.ts) overwrites a value or inserts
   one declaration. [structure.ts](../src/source/structure.ts) removes, copies or
   moves one element's span, with its lines when it stands alone on them. A move
-  also changes the indent of the lines it carries. Each leaves every other byte
-  alone.
+  also changes the indent of the lines it carries.
+  [insert.ts](../src/source/insert.ts) writes a tag pair around one element's
+  span, or one empty element at one offset. A wrap also indents the lines it
+  encloses. Each leaves every other byte alone.
 - A command that cannot name one span refuses with a reason.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.
