@@ -48,8 +48,11 @@ function report(server: http.Server) {
   const address = server.address();
   if (typeof address !== "object" || !address) return;
 
+  // A report that fails leaves `dev` to fail at its bound, not Next's server.
   const site = `http://localhost:${address.port}/`;
-  void fetch(new URL("listening", canvas), { method: "POST", body: JSON.stringify({ site }) });
+  fetch(new URL("listening", canvas), { method: "POST", body: JSON.stringify({ site }) }).catch(
+    () => undefined,
+  );
 }
 
 // Next's server answers every request it gets, so the canvas is taken before
