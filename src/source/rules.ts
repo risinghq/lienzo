@@ -13,6 +13,15 @@ function nested(node: Container | Document | undefined): boolean {
   return node.type === "rule" || nested(node.parent);
 }
 
+// A selector list as it compares: the browser writes `.a, .b` and `a > b` for
+// a source's `.a,.b` and `a>b`. A descendant space stays, so `.a .b` is not
+// `.a.b`.
+const normal = (selector: string) =>
+  selector
+    .replace(/\s+/g, " ")
+    .replace(/ ?([>+~,]) ?/g, "$1")
+    .trim();
+
 // The one rule whose whole selector list is `selector`, outside any condition.
 function ruleIn(
   file: string,
@@ -20,11 +29,12 @@ function ruleIn(
   selector: string,
 ): { ok: true; rule: Rule } | Refusal {
   const found: Rule[] = [];
+  const wanted = normal(selector);
 
   parseCss(file, source).walkRules((rule) => {
-    const alone = rule.selectors.length === 1 && rule.selectors[0] === selector;
+    const same = normal(rule.selector) === wanted;
 
-    if (alone && !nested(rule.parent) && !conditional(rule.parent)) found.push(rule);
+    if (same && !nested(rule.parent) && !conditional(rule.parent)) found.push(rule);
   });
 
   if (found.length === 0) return refuse(`${file} has no rule ${selector}`);
@@ -57,6 +67,60 @@ export function ruleOf(
   }));
 
   return { ok: true, declarations };
+}
+
+// Where a rule the browser holds was written: an absolute path, and the line
+// and column of the rule's selector, from 1.
+export type Origin = { file: string; line: number; column: number };
+
+// The source of the rule at `index` among the top-level rules of a stylesheet
+// the browser holds. The CSSOM counts them as `cssRules` does, without
+// comments. The dev server writes the source map into the text, and `selector`,
+// as the CSSOM states it, checks that the text is the one the index counts in.
+export function originOf(
+  css: string,
+  index: number,
+  selector: string,
+): ({ ok: true } & Origin) | Refusal {
+  let root;
+  try {
+    root = parseCss("stylesheet", css);
+  } catch {
+    return refuse("the stylesheet does not parse");
+  }
+
+  const rule = (root.nodes ?? []).filter((node) => node.type !== "comment")[index];
+  if (rule?.type !== "rule" || normal(rule.selector) !== normal(selector)) {
+    return refuse(`the stylesheet has no rule ${selector} at ${index}`);
+  }
+
+  const start = rule.source!.start!;
+  const origin = rule.source!.input.origin(start.line, start.column);
+  if (!origin || !origin.file) return refuse(`the stylesheet of ${selector} has no source map`);
+
+  return { ok: true, file: origin.file, line: origin.line, column: origin.column };
+}
+
+// The selector of the rule that starts at the line and column, outside any
+// condition or other rule.
+export function selectorAt(
+  file: string,
+  source: string,
+  line: number,
+  column: number,
+): { ok: true; selector: string } | Refusal {
+  let selector: string | undefined;
+
+  parseCss(file, source).walkRules((rule) => {
+    const start = rule.source!.start!;
+    const here = start.line === line && start.column === column;
+
+    if (here && !nested(rule.parent) && !conditional(rule.parent)) selector = rule.selector;
+  });
+
+  return selector === undefined
+    ? refuse(`${file} has no rule at ${line}:${column} outside a condition`)
+    : { ok: true, selector };
 }
 
 const PROPERTY = /^(--|-?[a-zA-Z_])[\w-]*$/;
