@@ -67,11 +67,13 @@ function Details(props: { target: Target; data: ElementData }) {
   );
 }
 
-async function read(at: string): Promise<ElementData | undefined> {
+type Read = { at: string; data: ElementData };
+
+async function read(at: string): Promise<Read | undefined> {
   const result = await run("element.get", { at });
   if (!result.ok) setNotice(result.reason);
 
-  return result.ok ? (result.data as ElementData) : undefined;
+  return result.ok ? { at, data: result.data as ElementData } : undefined;
 }
 
 // Shows the selected element as its source states it, and edits that source.
@@ -83,7 +85,15 @@ export function Inspector() {
 
     return target && { at: target.at, revision: revision() };
   };
-  const [data] = createResource(wanted, ({ at }) => read(at));
+  const [answer] = createResource(wanted, ({ at }) => read(at));
+
+  // `latest` keeps the last answer on screen while an edit is read back. An
+  // answer for another element is not shown: its fields would write here.
+  const shown = () => {
+    const last = answer.latest;
+
+    return last && last.at === selected()?.at ? last.data : undefined;
+  };
 
   return (
     <aside class="z-20 w-72 shrink-0 overflow-y-auto border-l border-line bg-panel" data-inspector>
@@ -92,10 +102,7 @@ export function Inspector() {
         fallback={<p class="px-3 py-4 text-muted">Elige un elemento en un marco para editarlo.</p>}
       >
         {(target) => (
-          // `latest` keeps the last answer on screen while the next one loads.
-          <Show when={data.latest}>
-            {(loaded) => <Details target={target()} data={loaded()} />}
-          </Show>
+          <Show when={shown()}>{(data) => <Details target={target()} data={data()} />}</Show>
         )}
       </Show>
     </aside>
