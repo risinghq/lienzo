@@ -311,6 +311,7 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   await inspector().getByText("src/App.tsx:19:7").waitFor();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
   expect(await source()).toBe(before);
 }, 30_000);
 
