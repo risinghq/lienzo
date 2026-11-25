@@ -114,6 +114,14 @@ their name. `--color-brand` shows as `brand` under `color`.
 
 Every element that uses the token changes in every frame.
 
+## Agents
+
+An agent that runs lienzo's CLI or MCP server on the same project reads the
+selection and the frames from the open canvas, so you can select an element and
+tell the agent to change "this". Keep one canvas open: with two, the agent
+cannot tell which selection you mean. The commands are in
+[commands.md](commands.md#the-open-canvas).
+
 ## Undo
 
 Undo steps back through the edits made from this canvas since the dev server

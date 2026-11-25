@@ -67,6 +67,33 @@ name starts with a dot.
 bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#ff0000'
 ```
 
+## The open canvas
+
+These commands read what only the canvas knows, so an agent can act on what the
+person points at. They need `lienzo dev` serving the root and one canvas open on
+it. The dev server asks the canvas and waits up to 5 seconds for its answer.
+
+| Command         | Parameters | Does                                                                                                    |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| `selection.get` | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes. |
+| `frame.list`    | none       | Lists the frames, each with its `id`, page `path`, `width` and `height` in px.                          |
+
+```sh
+bun src/cli.ts selection.get --root ../your-project
+```
+
+```json
+{
+  "ok": true,
+  "changed": [],
+  "data": { "frame": "a", "at": "src/App.tsx:11:7", "index": 0, "count": 1 }
+}
+```
+
+An element in a list draws one node per item: `count` is how many it draws in
+the frame and `index` is which one is selected. An edit at `at` changes them
+all.
+
 ```json
 { "ok": true, "changed": ["src/style.css"] }
 ```
@@ -244,6 +271,10 @@ A command refuses instead of guessing. The reasons:
 | A variant is given for a CSS module rule.                                 | `style.set`                 |
 | A stylesheet does not parse.                                              | `token.list`, `token.set`   |
 | The rule's stylesheet does not parse.                                     | the rule commands           |
+| No `lienzo dev` serves the root.                                          | the canvas commands         |
+| No canvas is open on the dev server, or more than one is.                 | the canvas commands         |
+| The canvas does not answer within 5 seconds.                              | the canvas commands         |
+| Nothing is selected.                                                      | `selection.get`             |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.

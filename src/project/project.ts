@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Question, Result } from "../protocol.ts";
 import type { ClassAttribute } from "../source/language.ts";
 
 // An edit a command made, kept so it can be undone.
@@ -14,6 +15,9 @@ export type Project = {
 
   // Called with each file a command writes.
   record?: (change: Change) => void;
+
+  // Asks the open canvas what only it knows. Absent outside a dev server.
+  ask?: (name: Question["name"]) => Promise<Result>;
 };
 
 type Manifest = {

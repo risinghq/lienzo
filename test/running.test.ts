@@ -13,7 +13,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  process.env.XDG_RUNTIME_DIR = saved;
+  // Assigning undefined would set the string "undefined".
+  if (saved === undefined) delete process.env.XDG_RUNTIME_DIR;
+  else process.env.XDG_RUNTIME_DIR = saved;
   await rm(runtime, { recursive: true, force: true });
 });
 

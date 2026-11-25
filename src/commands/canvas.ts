@@ -1,0 +1,29 @@
+import type { Project } from "../project/project.ts";
+import type { Question, Result } from "../protocol.ts";
+import type { Command } from "./command.ts";
+
+// What only the open canvas knows, asked of it through the dev server.
+function asked(project: Project, name: Question["name"]): Promise<Result> {
+  if (!project.ask) {
+    return Promise.resolve({
+      ok: false,
+      reason: "no dev server serves the project; run lienzo dev",
+    });
+  }
+
+  return project.ask(name);
+}
+
+export const selectionGet: Command = {
+  name: "selection.get",
+  does: "Reads what the person selected on the open canvas: its frame, the location of its element, which of that element's nodes it is, and how many it draws.",
+  params: {},
+  run: (project) => asked(project, "selection"),
+};
+
+export const frameList: Command = {
+  name: "frame.list",
+  does: "Lists the frames of the open canvas: each one's id, page path, width and height.",
+  params: {},
+  run: (project) => asked(project, "frames"),
+};

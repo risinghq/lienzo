@@ -180,6 +180,18 @@ test("an edit the CLI makes while dev runs joins the canvas's undo history", asy
     expect(await undo.json()).toEqual({ ok: true, changed: ["src/App.tsx"] });
     expect(await Bun.file(app).text()).toBe(before);
 
+    const selection = Bun.spawnSync([
+      "bun",
+      path.join(repo, "src/cli.ts"),
+      "selection.get",
+      "--root",
+      root,
+    ]);
+    expect(JSON.parse(selection.stdout.toString())).toEqual({
+      ok: false,
+      reason: "no canvas is open",
+    });
+
     await expect(dev(await loadProject(root), 0)).rejects.toThrow(
       `lienzo already serves ${root} at ${running.canvas}`,
     );

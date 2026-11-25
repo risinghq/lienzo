@@ -3,7 +3,8 @@ import path from "node:path";
 import { run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import type { Project } from "../project/project.ts";
-import { API, BASE, type ProjectInfo } from "../protocol.ts";
+import { API, BASE, type ProjectInfo, type Result } from "../protocol.ts";
+import { canvases } from "./canvases.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
@@ -44,7 +45,8 @@ async function sendShell(response: ServerResponse, relative: string) {
 // so the canvas shares an origin with the pages it frames and can reach them.
 export function middleware(project: Project, client: string | null) {
   const past = history(project);
-  const recording: Project = { ...project, record: past.record };
+  const open = canvases();
+  const recording: Project = { ...project, record: past.record, ask: open.ask };
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
@@ -54,10 +56,18 @@ export function middleware(project: Project, client: string | null) {
       return sendJson(response, info);
     }
 
+    if (route === "events") return open.connect(response);
+
     if (request.method !== "POST") return sendStatus(response, 405);
 
     if (route === "undo") return sendJson(response, await past.undo());
     if (route === "redo") return sendJson(response, await past.redo());
+
+    if (route === "answer") {
+      const { id, result } = await bodyOf(request);
+      open.answer(String(id), result as Result);
+      return sendStatus(response, 204);
+    }
 
     if (route === "run") {
       const { name, params } = await bodyOf(request);

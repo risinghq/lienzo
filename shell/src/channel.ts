@@ -1,0 +1,44 @@
+import {
+  API,
+  type FrameData,
+  type Question,
+  type Result,
+  type SelectionData,
+} from "../../src/protocol.ts";
+import { frames } from "./state/frames.ts";
+import { countOf, selected } from "./state/selection.ts";
+
+function selection(): Result {
+  const target = selected();
+  if (!target) return { ok: false, reason: "nothing is selected" };
+
+  const data: SelectionData = { ...target, count: countOf(target) };
+
+  return { ok: true, changed: [], data };
+}
+
+function frameList(): Result {
+  const data: FrameData[] = frames.map(({ id, path, width, height }) => ({
+    id,
+    path,
+    width,
+    height,
+  }));
+
+  return { ok: true, changed: [], data };
+}
+
+const ANSWERS: Record<Question["name"], () => Result> = { selection, frames: frameList };
+
+// Answers what the dev server asks on behalf of a command, such as an agent's
+// `selection.get`. EventSource reconnects by itself after a server restart.
+export function listen() {
+  const events = new EventSource(`${API}events`);
+
+  events.onmessage = (event: MessageEvent<string>) => {
+    const { id, name } = JSON.parse(event.data) as Question;
+    const result = ANSWERS[name]();
+
+    void fetch(`${API}answer`, { method: "POST", body: JSON.stringify({ id, result }) });
+  };
+}
