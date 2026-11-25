@@ -8,15 +8,45 @@ import { notice } from "./state/edits.ts";
 import { Tokens } from "./tokens/Tokens.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
 
+// The clipboard needs a secure page, which an http address other than
+// localhost is not. There the text shows, to be selected by hand.
+function Handoff(props: { text: string }) {
+  const [copied, setCopied] = createSignal<"yes" | "no">();
+  const copy = () =>
+    navigator.clipboard.writeText(props.text).then(
+      () => setCopied("yes"),
+      () => setCopied("no"),
+    );
+
+  return (
+    <>
+      <button
+        class="mt-2 block rounded bg-white/15 px-2 py-1 hover:bg-white/25"
+        onClick={() => void copy()}
+      >
+        {copied() === "yes" ? "Copiado" : "Copiar para un agente"}
+      </button>
+      <Show when={copied() === "no"}>
+        <pre data-handoff class="mt-2 whitespace-pre-wrap select-text">
+          {props.text}
+        </pre>
+      </Show>
+    </>
+  );
+}
+
 function Notice() {
   return (
     <Show when={notice()}>
-      {(text) => (
+      {(shown) => (
         <div
           role="status"
           class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded bg-ink px-3 py-2 text-white"
         >
-          {text()}
+          {shown().text}
+          <Show when={shown().handoff} keyed>
+            {(text) => <Handoff text={text} />}
+          </Show>
         </div>
       )}
     </Show>
