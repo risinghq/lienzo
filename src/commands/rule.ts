@@ -8,7 +8,7 @@ import { originOf, patchRule, ruleOf, selectorAt } from "../source/rules.ts";
 import { AT, need, type Command, type Params } from "./command.ts";
 import { editFile, open, read } from "./file.ts";
 
-type Addressed = { ok: true; file: string; selector: string } | Refusal;
+type Addressed = { ok: true; file: string; selector: string; condition: string } | Refusal;
 
 // The rule a command names: by an element whose class is one CSS module class,
 // or by its stylesheet and selector.
@@ -16,22 +16,26 @@ async function addressed(project: Project, params: Params): Promise<Addressed> {
   if (params.at !== undefined) {
     const { location, source } = await open(project, params.at);
 
-    return moduleClass(source, location, project.classAttribute);
+    const rule = moduleClass(source, location, project.classAttribute);
+
+    return rule.ok ? { ...rule, condition: "" } : rule;
   }
 
   if (params.file === undefined || params.selector === undefined) {
     return refuse("name the rule with at, or with file and selector");
   }
 
-  return { ok: true, file: params.file, selector: params.selector };
+  const condition = params.condition ?? "";
+
+  return { ok: true, file: params.file, selector: params.selector, condition };
 }
 
-async function dataOf(project: Project, file: string, selector: string) {
+async function dataOf(project: Project, file: string, selector: string, condition: string) {
   const { source } = await read(project, file);
-  const rule = ruleOf(file, source, selector);
+  const rule = ruleOf(file, source, selector, condition);
   if (!rule.ok) return rule;
 
-  const data: RuleData = { file, selector, declarations: rule.declarations };
+  const data: RuleData = { file, selector, condition, declarations: rule.declarations };
 
   return { ok: true as const, changed: [], data };
 }
@@ -40,6 +44,8 @@ const ADDRESS = {
   at: `${AT}, whose class is one CSS module class`,
   file: "the stylesheet, or a Svelte or Vue component with style blocks, relative to the project root, when at is not given",
   selector: "the rule's whole selector, with file",
+  condition:
+    "the at-rules around the rule, outermost first, such as @media (width < 40rem), with file; when not given, a rule outside any",
 };
 
 export const ruleGet: Command = {
@@ -52,7 +58,7 @@ export const ruleGet: Command = {
     const found = await addressed(project, params);
     if (!found.ok) return found;
 
-    return dataOf(project, found.file, found.selector);
+    return dataOf(project, found.file, found.selector, found.condition);
   },
 };
 
@@ -70,7 +76,7 @@ export const ruleSet: Command = {
     if (!found.ok) return found;
 
     return editFile(project, found.file, (source) =>
-      patchRule(found.file, source, found.selector, property, value),
+      patchRule(found.file, source, found.selector, property, value, found.condition),
     );
   },
 };
@@ -93,7 +99,8 @@ export const ruleFind: Command = {
   does: "Finds the source of a rule the browser holds, through the source map the dev server writes into the stylesheet, and reads it as rule.get does.",
   params: {
     css: "the stylesheet's text as the page holds it, with its inline source map",
-    index: "the rule's index among the stylesheet's top-level rules, as cssRules counts them",
+    index:
+      "the rule's index among the stylesheet's top-level rules, as cssRules counts them; for a rule in a group such as @media, the group's index, a dot and the rule's index among the group's rules, as 3.0",
     selector: "the rule's selector as the browser states it",
   },
   optional: {
@@ -101,10 +108,15 @@ export const ruleFind: Command = {
   },
 
   async run(project, params) {
-    const index = Number(need(params, "index"));
-    if (!Number.isInteger(index) || index < 0) return refuse(`${params.index} is not an index`);
+    const index = need(params, "index");
+    if (!/^\d+(\.\d+)*$/.test(index)) return refuse(`${index} is not an index`);
 
-    const origin = originOf(need(params, "css"), index, need(params, "selector"), params.from);
+    const origin = originOf(
+      need(params, "css"),
+      index.split(".").map(Number),
+      need(params, "selector"),
+      params.from,
+    );
     if (!origin.ok) return origin;
 
     const sheet = stylesheetOf(project, origin.file);
@@ -114,6 +126,6 @@ export const ruleFind: Command = {
     const found = selectorAt(sheet.file, source, origin.line, origin.column);
     if (!found.ok) return found;
 
-    return dataOf(project, sheet.file, found.selector);
+    return dataOf(project, sheet.file, found.selector, found.condition);
   },
 };

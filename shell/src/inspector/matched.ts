@@ -2,8 +2,8 @@ import type { RuleData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 
 // A rule the browser applies to a node: the text of its stylesheet, its index
-// among the sheet's top-level rules and its selector, which `rule.find` takes,
-// and the file the sheet was served from, when the page names it.
+// in the sheet and its selector, which `rule.find` takes, and the file the
+// sheet was served from, when the page names it.
 type Matched = { css: string; index: string; selector: string; from?: string };
 
 // Vite names the module of each `<style>` it injects, `/src/App.svelte?svelte&
@@ -28,43 +28,65 @@ async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
   }
 }
 
-// Top-level rules only: a rule under a condition or a layer holds for some
-// screens or loses to unlayered rules, and lienzo does not edit it.
-function matchingIn(sheet: CSSStyleSheet, node: Element): { index: number; selector: string }[] {
-  const view = node.ownerDocument.defaultView!;
-  let rules: CSSRuleList;
-  try {
-    rules = sheet.cssRules;
-  } catch {
-    return [];
+type Found = { index: string; selector: string };
+
+// The rules of a group that hold in the node's frame: a `@media` query the
+// frame's viewport meets, a `@supports` condition its browser meets, and every
+// `@layer` block. Whether a `@container` query holds depends on a container
+// the CSSOM does not name, so its rules are left out.
+function heldRules(rule: CSSRule, view: Window & typeof globalThis): CSSRuleList | undefined {
+  if (rule instanceof view.CSSMediaRule) {
+    return view.matchMedia(rule.conditionText).matches ? rule.cssRules : undefined;
+  }
+  if (rule instanceof view.CSSSupportsRule) {
+    return view.CSS.supports(rule.conditionText) ? rule.cssRules : undefined;
   }
 
-  return [...rules].flatMap((rule, index) => {
-    if (!(rule instanceof view.CSSStyleRule)) return [];
+  return rule instanceof view.CSSLayerBlockRule ? rule.cssRules : undefined;
+}
+
+// The style rules that match the node, at an index `rule.find` takes: their
+// position in `rules`, after the positions of the groups they sit in.
+function matchingIn(rules: CSSRuleList, node: Element, path: number[]): Found[] {
+  const view = node.ownerDocument.defaultView! as Window & typeof globalThis;
+
+  return [...rules].flatMap((rule, at) => {
+    const index = [...path, at];
+
+    if (!(rule instanceof view.CSSStyleRule)) {
+      const held = heldRules(rule, view);
+      return held ? matchingIn(held, node, index) : [];
+    }
+
     try {
-      return node.matches(rule.selectorText) ? [{ index, selector: rule.selectorText }] : [];
+      return node.matches(rule.selectorText)
+        ? [{ index: index.join("."), selector: rule.selectorText }]
+        : [];
     } catch {
       return [];
     }
   });
 }
 
+function matchingInSheet(sheet: CSSStyleSheet, node: Element): Found[] {
+  try {
+    return matchingIn(sheet.cssRules, node, []);
+  } catch {
+    return [];
+  }
+}
+
 async function matchedOf(node: Element): Promise<Matched[]> {
   const sheets = [...node.ownerDocument.styleSheets];
   const found = await Promise.all(
     sheets.map(async (sheet) => {
-      const rules = matchingIn(sheet, node);
+      const rules = matchingInSheet(sheet, node);
       const css = rules.length ? await textOf(sheet) : undefined;
       const from = fileOf(sheet);
 
       return css === undefined
         ? []
-        : rules.map(({ index, selector }) => ({
-            css,
-            index: String(index),
-            selector,
-            ...(from && { from }),
-          }));
+        : rules.map((rule) => ({ css, ...rule, ...(from && { from }) }));
     }),
   );
 
@@ -80,9 +102,8 @@ export async function rulesOf(node: Element): Promise<RuleData[]> {
   );
   const rules = results.flatMap((result) => (result.ok ? [result.data as RuleData] : []));
 
-  return rules.filter(
-    (rule, at) =>
-      rules.findIndex((other) => other.file === rule.file && other.selector === rule.selector) ===
-      at,
-  );
+  return rules.filter((rule, at) => rules.findIndex((other) => sameRule(other, rule)) === at);
 }
+
+export const sameRule = (one: RuleData, other: RuleData) =>
+  one.file === other.file && one.selector === other.selector && one.condition === other.condition;

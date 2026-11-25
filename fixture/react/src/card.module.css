@@ -2,3 +2,13 @@
   padding: 4px;
   color: #0f172a;
 }
+
+.narrow {
+  padding-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .narrow {
+    padding-top: 2px;
+  }
+}

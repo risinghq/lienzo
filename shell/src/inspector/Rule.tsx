@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import type { Result, RuleData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
@@ -52,10 +52,22 @@ function AddDeclaration(props: { set: Set }) {
 // declaration and a field to add one.
 export function Rule(props: { rule: RuleData }) {
   const set: Set = (property, value) =>
-    apply("rule.set", { file: props.rule.file, selector: props.rule.selector, property, value });
+    apply("rule.set", {
+      file: props.rule.file,
+      selector: props.rule.selector,
+      condition: props.rule.condition,
+      property,
+      value,
+    });
 
   return (
     <Field label="Regla CSS">
+      <Show when={props.rule.condition}>
+        <div class="font-mono text-accent" style={{ "font-size": "11px" }} data-condition>
+          {props.rule.condition}
+        </div>
+      </Show>
+
       <div class="font-mono" style={{ "font-size": "12px" }}>
         {props.rule.selector}
       </div>

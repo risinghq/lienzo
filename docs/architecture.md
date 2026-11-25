@@ -93,10 +93,11 @@ finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
 The inspector finds the other rules that style an element in the page
-([matched.ts](../shell/src/inspector/matched.ts)). For each top-level rule the
-element matches, it sends the served stylesheet, the rule's index and its
-selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the inline
-source map that the plugin turns on with `css.devSourcemap` back to the
+([matched.ts](../shell/src/inspector/matched.ts)). For each rule the element
+matches, at the top level or inside an `@media` or `@supports` that holds in the
+frame or an `@layer`, it sends the served stylesheet, the rule's dotted index
+and its selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the
+inline source map that the plugin turns on with `css.devSourcemap` back to the
 project's `.css` file or component, and names the rule that starts there. From
 then on the rule is addressed by file and selector.
 

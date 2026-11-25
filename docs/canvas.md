@@ -69,9 +69,12 @@ of each stylesheet names the rule in source. So a plain stylesheet's
 `main > #plain` shows, though no class names it, and a CSS module class shows as
 `.card`. A Svelte or Vue component's scoped rule shows as its block writes it,
 `h1`, with the component as its file. A rule under `@media`, `@supports` or
-`@layer` does not show, nor one from Sass or an Astro component's style. When
-the class is one CSS module class, such as `className={styles.card}`, its rule
-shows even where the page holds no source map, as in Next.
+`@layer` shows when its conditions hold in the selected frame, with the
+conditions above its selector. A rule under `@container` does not show, since
+the page cannot say whether its container matches, nor one from Sass or an Astro
+component's style. When the class is one CSS module class, such as
+`className={styles.card}`, its rule shows even where the page holds no source
+map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
   written when you leave the field. A hex colour has a swatch.
@@ -94,6 +97,12 @@ In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Estilo"
 row offers "Desde 1280 px (xl)", the default, and "Todas las pantallas". The
 first writes `xl:pt-5`, so narrower frames keep their style. The second writes
 `pt-5`. See [`style.set`](commands.md#style).
+
+With a CSS module class whose rule is repeated under an `@media` or `@supports`
+that holds in the selected frame, the row offers "Solo con" and that condition,
+the default, and "Todas las pantallas". The first writes the rule under the
+condition, and the second the rule outside any at-rule. lienzo does not add an
+`@media` block the stylesheet lacks.
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
 at the bottom of the window. "Copiar para un agente" copies the edit for an

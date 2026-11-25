@@ -222,7 +222,7 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   await field.blur();
 
   await styled("color", "rgb(255, 0, 0)");
-  expect(await stylesheet()).toBe(".card {\n  padding: 4px;\n  color: #ff0000;\n}\n");
+  expect(await stylesheet()).toBe(original.replace("color: #0f172a;", "color: #ff0000;"));
 
   // One undo returns the original value: typing wrote no partial value.
   await page.getByRole("button", { name: "Deshacer" }).click();
@@ -237,9 +237,59 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
 
   await styled("marginTop", "12px");
   expect(await stylesheet()).toBe(
-    ".card {\n  padding: 4px;\n  color: #ff0000;\n  margin-top: 12px;\n}\n",
+    original.replace("color: #0f172a;", "color: #ff0000;\n  margin-top: 12px;"),
   );
   expect(await add.inputValue()).toBe("");
+}, 30_000);
+
+// The fixture's `.narrow` has a rule in `@media (max-width: 640px)`, which
+// holds in the phone frame and not in the wide one.
+test("in the phone frame, a style field writes the CSS module rule its @media holds", async () => {
+  const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const paddingIn = (frame: number) =>
+    page.evaluate(
+      (at) =>
+        getComputedStyle(
+          document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
+        ).paddingTop,
+      frame,
+    );
+  const original = await stylesheet();
+
+  await phone().locator("#narrow").click();
+  await inspector().locator("[data-condition]", { hasText: "@media (max-width: 640px)" }).waitFor();
+  const narrow = inspector().getByRole("radio", { name: "Solo con @media (max-width: 640px)" });
+  expect(await narrow.getAttribute("aria-checked")).toBe("true");
+
+  const field = inspector().locator("input[name=style-padding-top]");
+  expect(await field.inputValue()).toBe("2px");
+  await field.fill("6px");
+  await field.blur();
+
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#narrow")!)
+        .paddingTop === "6px",
+  );
+  expect(await stylesheet()).toBe(original.replace("padding-top: 2px", "padding-top: 6px"));
+  expect(await paddingIn(1)).toBe("4px");
+
+  await inspector().getByRole("radio", { name: "Todas las pantallas" }).click();
+  await field.fill("10px");
+  await field.blur();
+
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(
+        document.querySelectorAll("iframe")[1]!.contentDocument!.querySelector("#narrow")!,
+      ).paddingTop === "10px",
+  );
+  expect(await stylesheet()).toBe(
+    original
+      .replace("padding-top: 2px", "padding-top: 6px")
+      .replace("padding-top: 4px", "padding-top: 10px"),
+  );
+  expect(await paddingIn(0)).toBe("6px");
 }, 30_000);
 
 test("a plain stylesheet's rule that no class names is found in the page and written", async () => {

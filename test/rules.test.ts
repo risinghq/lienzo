@@ -162,7 +162,7 @@ test("refuses an edit it cannot place in one declaration", () => {
     [
       "a doubled property",
       [".once", "margin", "0"],
-      ".once in card.module.css declares margin 2 times",
+      ".once of card.module.css declares margin 2 times",
     ],
     ["an empty value", [".card", "color", "  "], `"  " cannot be a value of color`],
     ["a semicolon", [".card", "color", "red; top: 0"], `"red; top: 0" cannot be a value of color`],
@@ -175,6 +175,78 @@ test("refuses an edit it cannot place in one declaration", () => {
   for (const [name, args, reason] of cases) {
     expect({ name, patch: set(...args) }).toEqual({ name, patch: { ok: false, reason } });
   }
+});
+
+const grouped = `.nav { gap: 4px }
+
+@media (max-width:640px) {
+  .nav { gap: 2px }
+
+  @supports (display: grid) {
+    .nav { display: grid }
+  }
+}
+
+@layer base {
+  .nav { margin: 0 }
+}
+
+@container card (width > 20rem) {
+  .nav { padding: 0 }
+}
+
+@scope (.panel) {
+  .nav { color: red }
+}
+
+@keyframes in {
+  from { opacity: 0 }
+}
+
+.menu {
+  .nav { color: blue }
+}
+`;
+
+const under = (condition: string, selector = ".nav") =>
+  ruleOf("nav.module.css", grouped, selector, condition);
+
+test("a rule in @media, @supports, @container or @layer is named by its at-rules, outermost first", () => {
+  const cases: [string, string, string][] = [
+    ["", "gap", "4px"],
+    ["@media (max-width: 640px)", "gap", "2px"],
+    ["@media (max-width:640px) @supports (display:grid)", "display", "grid"],
+    ["@layer base", "margin", "0"],
+    ["@container card (width > 20rem)", "padding", "0"],
+  ];
+
+  for (const [condition, property, value] of cases) {
+    expect({ condition, rule: under(condition) }).toEqual({
+      condition,
+      rule: { ok: true, declarations: [{ property, value }] },
+    });
+  }
+
+  expect(
+    patchRule("nav.module.css", grouped, ".nav", "gap", "1px", "@media (max-width: 640px)"),
+  ).toEqual({ ok: true, code: grouped.replace("gap: 2px", "gap: 1px") });
+});
+
+// The top-level `.nav` above reads as one rule: the ones under @scope and in
+// `.menu` are not counted.
+test("a rule under another at-rule, or a condition no rule sits under, is refused", () => {
+  expect(under("@scope (.panel)")).toEqual({
+    ok: false,
+    reason: "nav.module.css has no rule .nav in @scope (.panel)",
+  });
+  expect(under("@keyframes in", "from")).toEqual({
+    ok: false,
+    reason: "nav.module.css has no rule from in @keyframes in",
+  });
+  expect(under("@media (min-width: 640px)")).toEqual({
+    ok: false,
+    reason: "nav.module.css has no rule .nav in @media (min-width: 640px)",
+  });
 });
 
 const component = `<script>
@@ -247,6 +319,7 @@ let project: Project;
 beforeAll(async () => {
   await Bun.write(path.join(root, "src/Card.tsx"), page);
   await Bun.write(path.join(root, "src/card.module.css"), stylesheet);
+  await Bun.write(path.join(root, "src/nav.module.css"), nav);
   await Bun.write(path.join(root, "src/App.svelte"), component);
 
   project = await loadProject(root);
@@ -261,6 +334,7 @@ test("rule.get reads the rule an element's class names", async () => {
     data: {
       file: "src/card.module.css",
       selector: ".card",
+      condition: "",
       declarations: [{ property: "padding", value: "4px" }],
     },
   });
@@ -307,6 +381,7 @@ test("a rule the browser holds is found through its source map and written by se
     data: {
       file: "src/card.module.css",
       selector: ".card",
+      condition: "",
       declarations: [{ property: "padding", value: "8px" }],
     },
   });
@@ -314,6 +389,42 @@ test("a rule the browser holds is found through its source map and written by se
   const address = { file: "src/card.module.css", selector: ".card" };
   await run(project, "rule.set", { ...address, property: "gap", value: "2px" });
   expect(await read()).toBe(".card {\n  padding: 8px;\n  gap: 2px;\n}\n");
+});
+
+const nav = ".nav { gap: 4px }\n\n@media (max-width: 640px) {\n  .nav { gap: 2px }\n}\n";
+
+// "EAGE", on the third line, maps column 2, where the rule in `@media` starts,
+// to 4:3 of nav.module.css.
+test("a rule in a group is found by the group's index and its own, and written by its condition", async () => {
+  const map = {
+    version: 3,
+    sources: [path.join(root, "src/nav.module.css")],
+    names: [],
+    mappings: ";;EAGE",
+  };
+  const inline = Buffer.from(JSON.stringify(map)).toString("base64");
+  const css = `._nav_1 { gap: 4px }\n@media (max-width: 640px) {\n  ._nav_1 { gap: 2px }\n}\n/*# sourceMappingURL=data:application/json;base64,${inline} */`;
+  const find = (index: string) => run(project, "rule.find", { css, index, selector: "._nav_1" });
+
+  const condition = "@media (max-width: 640px)";
+  expect(await find("1.0")).toEqual({
+    ok: true,
+    changed: [],
+    data: {
+      file: "src/nav.module.css",
+      selector: ".nav",
+      condition,
+      declarations: [{ property: "gap", value: "2px" }],
+    },
+  });
+  expect(await find("1")).toEqual({ ok: false, reason: "the stylesheet has no rule ._nav_1 at 1" });
+  expect(await find("1.")).toEqual({ ok: false, reason: "1. is not an index" });
+
+  const address = { file: "src/nav.module.css", selector: ".nav", condition };
+  await run(project, "rule.set", { ...address, property: "gap", value: "0" });
+  expect(await Bun.file(path.join(root, "src/nav.module.css")).text()).toBe(
+    nav.replace("gap: 2px", "gap: 0"),
+  );
 });
 
 test("a rule whose source is not a stylesheet of the project, or not at its index, is refused", async () => {
@@ -353,6 +464,7 @@ test("a component's rule is found through a map that names it relative to the st
     data: {
       file: "src/App.svelte",
       selector: "h1",
+      condition: "",
       declarations: [{ property: "font-size", value: "24px" }],
     },
   });
@@ -362,6 +474,6 @@ test("a component's rule is found through a map that names it relative to the st
   });
   expect(await find("AAQI", from)).toEqual({
     ok: false,
-    reason: "src/App.svelte has no rule at 9:5 outside a condition",
+    reason: "src/App.svelte has no rule at 9:5 that lienzo edits",
   });
 });
