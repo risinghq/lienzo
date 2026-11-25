@@ -116,12 +116,13 @@ test("text typed in the inspector lands in source", async () => {
 
 test("a refused edit copies the exact edit and its reason for an agent", async () => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Another element first, so the inspector reads #plain afresh instead of
+  // finishing the read-back of the last test's edit over the typed text.
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   const field = inspector().locator("textarea[name=text]");
-  await page.waitForFunction(
-    () => document.querySelector<HTMLTextAreaElement>("textarea[name=text]")?.value === "Guardado",
-  );
   await field.fill("a {b}");
   await field.blur();
 
