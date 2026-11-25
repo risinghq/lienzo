@@ -5,6 +5,7 @@ import { offsetOf, type Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import { svelte } from "./svelte/svelte.ts";
 import { tagOf } from "./tag.ts";
+import { vue } from "./vue/vue.ts";
 
 // The attribute that holds an element's classes. React writes `className`;
 // Solid, Svelte and HTML write `class`.
@@ -86,7 +87,7 @@ export type Language = {
   defaultImports(file: string, source: string): Map<string, string>;
 };
 
-const languages: Language[] = [jsx, svelte];
+const languages: Language[] = [jsx, svelte, vue];
 
 export function languageOf(file: string): { ok: true; language: Language } | Refusal {
   const extension = path.extname(file);

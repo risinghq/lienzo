@@ -1,0 +1,208 @@
+import { parse as parseSfc } from "@vue/compiler-sfc";
+import { parseSync } from "oxc-parser";
+import { defaultImportsOf, isNode, memberOf, type MemberName, type Node } from "../estree.ts";
+import type { Attribute, Element } from "../language.ts";
+
+// The node and tag types the template AST numbers, from @vue/compiler-core:
+// ELEMENT=1, TEXT=2, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
+const KIND = { ELEMENT: 1, TEXT: 2, ATTRIBUTE: 6, DIRECTIVE: 7, PLAIN: 0 };
+
+type Span = { offset: number };
+
+type Loc = { start: Span; end: Span };
+
+type Prop = {
+  type: number;
+  name: string;
+  rawName?: string;
+  arg?: { content: string; isStatic: boolean };
+  exp?: { content: string; loc: Loc };
+  value?: { content: string; loc: Loc };
+  loc: Loc;
+};
+
+type TemplateNode = {
+  type: number;
+  tag?: string;
+  tagType?: number;
+  props?: Prop[];
+  children?: TemplateNode[];
+  loc: Loc;
+};
+
+type Block = { content: string; lang?: string };
+
+type Descriptor = {
+  template?: { ast: { children: TemplateNode[] }; lang?: string };
+  script?: Block | null;
+  scriptSetup?: Block | null;
+};
+
+function sfc(file: string, source: string): Descriptor {
+  const { descriptor, errors } = parseSfc(source, { filename: file });
+
+  const first = errors[0];
+  if (first) throw new Error(`${file}: ${first.message}`);
+
+  return descriptor as Descriptor;
+}
+
+// The offset after the `>` that ends the opening tag. Only spaces and a `/`
+// sit between the last prop and it.
+function openingEnd(source: string, nameEnd: number, props: Prop[]): number {
+  const last = Math.max(nameEnd, ...props.map((prop) => prop.loc.end.offset));
+
+  return source.indexOf(">", last) + 1;
+}
+
+// The offset of the closing tag, when the element has one. A void element and
+// a self-closing one have none.
+function closingStart(source: string, node: TemplateNode, name: string): number | undefined {
+  const closing = `</${name}>`;
+
+  return source.endsWith(closing, node.loc.end.offset)
+    ? node.loc.end.offset - closing.length
+    : undefined;
+}
+
+// `:class="styles.card"` and `v-bind:class`: the value is one expression. Its
+// member is read from a program that wraps it in parens, so an object literal
+// reads as an expression too.
+function memberOfBound(content: string): MemberName | undefined {
+  const { program, errors } = parseSync("class.ts", `(${content})`);
+  const statement = errors.length === 0 ? (program.body[0] as unknown as Node) : undefined;
+
+  if (!statement || statement.type !== "ExpressionStatement" || !isNode(statement.expression)) {
+    return undefined;
+  }
+
+  let expression = statement.expression;
+  while (expression.type === "ParenthesizedExpression" && isNode(expression.expression)) {
+    expression = expression.expression;
+  }
+
+  return memberOf(expression);
+}
+
+// `:x` and `v-bind:x` name the prop or attribute they set, computed. `v-bind`
+// with no argument spreads props. `:x` with no value is Vue's shorthand for
+// `:x="x"`: computed, with no span of its own.
+function bound(source: string, prop: Prop): Attribute | "spread" | undefined {
+  if (prop.name !== "bind") return undefined;
+  if (prop.arg === undefined) return "spread";
+
+  const { arg, exp } = prop;
+  if (!arg.isStatic) return { name: prop.rawName ?? "v-bind", ...offsets(prop.loc) };
+
+  const end = prop.loc.end.offset;
+  if (exp === undefined)
+    return { name: arg.content, ...offsets(prop.loc), value: { start: end, end } };
+
+  // The value span holds the quotes, as a literal's does.
+  const eq = source.indexOf("=", prop.loc.start.offset + (prop.rawName ?? "").length);
+  let start = eq + 1;
+  while (/\s/.test(source[start] ?? "")) start++;
+
+  return {
+    name: arg.content,
+    ...offsets(prop.loc),
+    value: {
+      start,
+      end,
+      member: arg.content === "class" ? memberOfBound(exp.content) : undefined,
+    },
+  };
+}
+
+function offsets(loc: Loc): { start: number; end: number } {
+  return { start: loc.start.offset, end: loc.end.offset };
+}
+
+function attribute(source: string, prop: Prop): Attribute | "spread" | undefined {
+  if (prop.type === KIND.DIRECTIVE) return bound(source, prop);
+  if (prop.type !== KIND.ATTRIBUTE) return undefined;
+
+  const whole = { name: prop.name, ...offsets(prop.loc) };
+  if (prop.value === undefined) return whole;
+
+  return {
+    ...whole,
+    value: { ...offsets(prop.value.loc), literal: prop.value.content },
+  };
+}
+
+function element(source: string, node: TemplateNode): Element {
+  const name = node.tag!;
+  const start = node.loc.start.offset;
+  const nameEnd = start + 1 + name.length;
+  const props = node.props ?? [];
+
+  const parts = props.map((prop) => attribute(source, prop));
+  const attributes = parts.flatMap((part) => (part === "spread" || !part ? [] : [part]));
+
+  const children = node.children ?? [];
+  const closing = closingStart(source, node, name);
+  const computed = props.some(
+    (prop) => prop.type === KIND.DIRECTIVE && (prop.name === "text" || prop.name === "html"),
+  );
+  const onlyText =
+    closing !== undefined && !computed && children.every((child) => child.type === KIND.TEXT);
+
+  return {
+    name,
+    start,
+    nameEnd,
+    // tagType ELEMENT is a tag the browser draws. Components, `<slot>`,
+    // `<template>`, `<component>` and the built-ins are the other tag types.
+    host: node.tagType === KIND.PLAIN,
+    attributes,
+    spread: parts.includes("spread"),
+    text: onlyText ? { start: openingEnd(source, nameEnd, props), end: closing } : undefined,
+  };
+}
+
+function walk(node: TemplateNode, visit: (node: TemplateNode) => void) {
+  visit(node);
+
+  for (const child of node.children ?? []) walk(child, visit);
+}
+
+// Every element of the template, in source order. Throws on a syntax error,
+// and on a template in another language, which has no elements to stamp.
+export function elements(file: string, source: string): Element[] {
+  const { template } = sfc(file, source);
+  if (!template) return [];
+  if (template.lang !== undefined && template.lang !== "html") {
+    throw new Error(`${file}: the template is ${template.lang}, not html`);
+  }
+
+  const found: Element[] = [];
+
+  for (const child of template.ast.children) {
+    walk(child, (node) => {
+      if (node.type === KIND.ELEMENT) found.push(element(source, node));
+    });
+  }
+
+  return found;
+}
+
+// The default imports of `<script>` and `<script setup>`, which the template
+// both sees.
+export function defaultImports(file: string, source: string): Map<string, string> {
+  const { script, scriptSetup } = sfc(file, source);
+  const found = new Map<string, string>();
+
+  for (const block of [script, scriptSetup]) {
+    if (!block?.content.trim()) continue;
+
+    const lang = block.lang ?? "js";
+    const { program, errors } = parseSync(`${file}.${lang}`, block.content);
+    const first = errors[0];
+    if (first) throw new Error(`${file}: ${first.message}`);
+
+    defaultImportsOf(program as unknown as Node, found);
+  }
+
+  return found;
+}

@@ -1,0 +1,12 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.card {
+  padding: 8px;
+}
+
+.roomy {
+  padding: 32px;
+}
