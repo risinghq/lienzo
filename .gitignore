@@ -5,3 +5,4 @@ dist/
 .output/
 .next/
 next-env.d.ts
+.astro/

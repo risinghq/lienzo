@@ -15,7 +15,7 @@ export type Canvas = {
 // The canvas in Chrome, on a copy of a fixture that `lienzo dev` serves. The
 // copy sits inside the repo, so it resolves the repo's node_modules.
 export async function openCanvas(
-  fixture: "react" | "solid" | "svelte" | "vue" | "next",
+  fixture: "react" | "solid" | "svelte" | "vue" | "next" | "astro",
 ): Promise<Canvas> {
   const root = path.join(repo, ".tmp", `canvas-${fixture}-${process.pid}`);
   await mkdir(root, { recursive: true });
