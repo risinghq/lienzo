@@ -42,14 +42,14 @@ async function sendShell(response: ServerResponse, relative: string) {
 
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
-export function middleware(project: Project) {
+export function middleware(project: Project, base: string) {
   const past = history(project);
   const recording: Project = { ...project, record: past.record };
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
       const { name, classAttribute, tailwind } = project;
-      const info: ProjectInfo = { name, classAttribute, tailwind };
+      const info: ProjectInfo = { name, classAttribute, tailwind, base };
 
       return sendJson(response, info);
     }

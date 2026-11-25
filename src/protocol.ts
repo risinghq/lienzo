@@ -25,8 +25,11 @@ export type RuleData = {
   declarations: { property: string; value: string }[];
 };
 
+// `base` is the dev server's public path, which starts and ends with `/`, as
+// in `/@vite/client` under the base.
 export type ProjectInfo = {
   name: string;
   classAttribute: "className" | "class";
   tailwind: boolean;
+  base: string;
 };

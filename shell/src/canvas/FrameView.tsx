@@ -1,5 +1,6 @@
 import { onCleanup } from "solid-js";
 import { documents, removeFrame, type Frame } from "../state/frames.ts";
+import { loaded } from "../state/project.ts";
 import { selected, setHovered, setSelected, targetOf } from "../state/selection.ts";
 import { zoomByWheel } from "../state/view.ts";
 import { onKeyDown } from "./keys.ts";
@@ -13,21 +14,25 @@ function swallow(event: Event) {
   event.stopPropagation();
 }
 
-const CLIENT = "/@vite/client";
+// A page the project's server renders may come without Vite's client, and
+// then does not reload when its source changes. The client sits under the
+// server's base.
+function addClient(page: Document, base: string) {
+  const source = `${base}@vite/client`;
+  if (page.querySelector(`script[src="${source}"]`)) return;
+
+  const client = page.createElement("script");
+  client.type = "module";
+  client.src = source;
+  page.head.append(client);
+}
 
 // Connects a loaded page to the canvas: hover, select, keys and zoom.
 function wire(frame: Frame, iframe: HTMLIFrameElement) {
   const page = iframe.contentDocument;
   if (!page) return;
 
-  // A page the project's server renders may come without Vite's client, and
-  // then does not reload when its source changes.
-  if (!page.querySelector(`script[src="${CLIENT}"]`)) {
-    const client = page.createElement("script");
-    client.type = "module";
-    client.src = CLIENT;
-    page.head.append(client);
-  }
+  void loaded.then(({ base }) => addClient(page, base));
 
   page.addEventListener("mousemove", (event) => setHovered(targetOf(frame.id, event)));
   page.addEventListener("mouseleave", () => setHovered(undefined));
