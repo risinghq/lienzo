@@ -112,6 +112,17 @@ test("reads the declarations of the one plain rule, in order", () => {
   });
 });
 
+test("names a rule by its whole selector list, spaced as the browser writes it", () => {
+  expect(ruleOf("card.module.css", sheet, ".wide,\n  .card")).toEqual({
+    ok: true,
+    declarations: [{ property: "width", value: "100%" }],
+  });
+  expect(ruleOf("card.module.css", sheet, ".wide .card")).toEqual({
+    ok: false,
+    reason: "card.module.css has no rule .wide .card",
+  });
+});
+
 const set = (selector: string, property: string, value: string) =>
   patchRule("card.module.css", sheet, selector, property, value);
 
@@ -207,4 +218,50 @@ test("rule.set writes the stylesheet, and a refusal writes nothing", async () =>
     await run(project, "rule.set", { at: "src/Card.tsx:8:5", property: "gap", value: "0" }),
   ).toEqual({ ok: false, reason: "src/card.module.css has no rule .card-title" });
   expect(await read()).toBe(".card {\n  padding: 8px;\n}\n");
+});
+
+// A stylesheet as Vite serves a CSS module with `css.devSourcemap`: the class
+// renamed, and an inline map whose one mapping puts the rule's start at 1:1.
+function served(selector: string, source: string) {
+  const map = { version: 3, sources: [path.join(root, source)], names: [], mappings: "AAAA" };
+  const inline = Buffer.from(JSON.stringify(map)).toString("base64");
+
+  return `${selector} {\n  padding: 8px;\n}\n\n/*# sourceMappingURL=data:application/json;base64,${inline} */`;
+}
+
+test("a rule the browser holds is found through its source map and written by selector", async () => {
+  const css = served("._card_eoez1_1", "src/card.module.css");
+  const found = await run(project, "rule.find", { css, index: "0", selector: "._card_eoez1_1" });
+
+  expect(found).toEqual({
+    ok: true,
+    changed: [],
+    data: {
+      file: "src/card.module.css",
+      selector: ".card",
+      declarations: [{ property: "padding", value: "8px" }],
+    },
+  });
+
+  const address = { file: "src/card.module.css", selector: ".card" };
+  await run(project, "rule.set", { ...address, property: "gap", value: "2px" });
+  expect(await read()).toBe(".card {\n  padding: 8px;\n  gap: 2px;\n}\n");
+});
+
+test("a rule whose source is not a stylesheet of the project, or not at its index, is refused", async () => {
+  const find = (css: string, index: string, selector: string) =>
+    run(project, "rule.find", { css, index, selector });
+
+  expect(await find(served(".card", "src/card.scss"), "0", ".card")).toEqual({
+    ok: false,
+    reason: "src/card.scss is not a .css file",
+  });
+  expect(await find(served(".card", "../elsewhere.css"), "0", ".card")).toEqual({
+    ok: false,
+    reason: `${path.resolve(root, "../elsewhere.css")} is not a stylesheet of the project`,
+  });
+  expect(await find(served(".card", "src/card.module.css"), "0", ".other")).toEqual({
+    ok: false,
+    reason: "the stylesheet has no rule .other at 0",
+  });
 });
