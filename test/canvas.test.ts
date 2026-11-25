@@ -149,6 +149,28 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   expect(await add.inputValue()).toBe("");
 }, 30_000);
 
+test("a plain stylesheet's rule that no class names is found in the page and written", async () => {
+  const stylesheet = () => Bun.file(path.join(root, "src/plain.css")).text();
+
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/plain.css").waitFor();
+  expect(await inspector().getByText("main > #plain", { exact: true }).count()).toBe(1);
+
+  // The rule's own section: in a Tailwind project the style fields write a class.
+  const add = inspector().locator("input[name=declaration]");
+  await add.fill("margin-top: 6px;");
+  await add.press("Enter");
+
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#plain")!)
+        .marginTop === "6px",
+  );
+  expect(await stylesheet()).toBe(
+    "main > #plain {\n  letter-spacing: 1px;\n  margin-top: 6px;\n}\n",
+  );
+}, 30_000);
+
 test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
   const paddingIn = (frame: number) =>
     page.evaluate(

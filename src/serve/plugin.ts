@@ -17,6 +17,10 @@ export default function lienzo(project?: Project): Plugin {
     apply: "serve",
     enforce: "pre",
 
+    // A stylesheet then carries an inline map to its source, which `rule.find`
+    // reads to name the rule the browser applies.
+    config: () => ({ css: { devSourcemap: true } }),
+
     configResolved(config) {
       root = config.root;
     },

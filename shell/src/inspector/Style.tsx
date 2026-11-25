@@ -101,8 +101,15 @@ export function Style(props: { target: Target; style: StyleData }) {
   };
   const variant = () => (everywhere() ? "" : (breakpoint()?.name ?? ""));
 
-  const set = (property: string, value: string) =>
-    void apply("style.set", { at: props.target.at, property, value, variant: variant() });
+  // A rule is written by stylesheet and selector: it may be one that no class
+  // attribute of the element names, as a plain stylesheet's `.card > p`.
+  const set = (property: string, value: string) => {
+    const style = props.style;
+
+    void (style.source === "rule"
+      ? apply("rule.set", { file: style.file, selector: style.selector, property, value })
+      : apply("style.set", { at: props.target.at, property, value, variant: variant() }));
+  };
 
   return (
     <div data-style>

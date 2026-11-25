@@ -8,10 +8,10 @@ you change an element on the canvas, lienzo patches the source file that made
 it, and the dev server updates the page. There is no design file, so the design
 cannot drift from the code.
 
-It edits a class list or a text that the source states as a literal, the rule
-behind a CSS module class, and a design token in a stylesheet. When the code
-computes the value in any other way, lienzo refuses and says why. The spacing,
-text and radius scales need Tailwind classes.
+It edits a class list or a text that the source states as a literal, a rule of a
+stylesheet that styles the element, and a design token in a stylesheet. When the
+code computes the value in any other way, lienzo refuses and says why. The
+spacing, text and radius scales need Tailwind classes.
 
 A person uses the canvas. An agent uses the same commands through the CLI or an
 MCP server.
@@ -68,8 +68,9 @@ because Tailwind does not let one override the other.
   Tailwind, a value becomes the class the theme names, `16px` → `p-4`, and an
   edit in a wide frame holds from that frame's breakpoint up.
 - Edit the text of an element that holds only text.
-- Edit the rule behind a CSS module class, such as `className={styles.card}` or
-  `class={styles.card}`: change a declaration's value or add a declaration.
+- Edit the rules of the project's stylesheets that style an element, such as a
+  CSS module's `.card` or a plain `main > #plain`: change a declaration's value
+  or add a declaration.
 - Change a design token, a variable in `@theme` or `:root`, and see every
   element that uses it change.
 - Undo and redo.
