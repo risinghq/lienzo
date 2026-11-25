@@ -69,9 +69,12 @@ Pass `file` when more than one stylesheet declares the token.
 ## Rules
 
 The rule commands edit one rule of a `.css` file in the project, outside
-`node_modules`. The rule is the one whose selector list is the one given,
-outside `@media`, `@supports`, `@container`, `@layer` and any other rule.
-Whitespace in the selector does not count.
+`node_modules`, or of the `<style>` blocks of a `.svelte` or `.vue` component.
+The rule is the one whose selector list is the one given, outside `@media`,
+`@supports`, `@container`, `@layer` and any other rule. Whitespace in the
+selector does not count. A component's blocks count as one stylesheet, so a
+selector written in two of them is refused. A block with a `lang` other than
+`css`, such as `scss`, is refused for the whole file.
 
 A rule is named in one of two ways:
 
@@ -80,18 +83,24 @@ A rule is named in one of two ways:
   `{styles["card"]}`, where `styles` is the default import of a `.module.css`
   file named by a relative path. The selector is `.card`.
 
-| Command     | Parameters                     | Does                                                      |
-| ----------- | ------------------------------ | --------------------------------------------------------- |
-| `rule.get`  | `at`, or `file` and `selector` | Reads the stylesheet, the selector and each declaration.  |
-| `rule.set`  | the same, `property`, `value`  | Replaces the property's value, or adds the property last. |
-| `rule.find` | `css`, `index`, `selector`     | Names the source rule of a rule the browser holds.        |
+| Command     | Parameters                         | Does                                                      |
+| ----------- | ---------------------------------- | --------------------------------------------------------- |
+| `rule.get`  | `at`, or `file` and `selector`     | Reads the stylesheet, the selector and each declaration.  |
+| `rule.set`  | the same, `property`, `value`      | Replaces the property's value, or adds the property last. |
+| `rule.find` | `css`, `index`, `selector`, `from` | Names the source rule of a rule the browser holds.        |
 
 `rule.find` takes a stylesheet as the dev server serves it, the index of a rule
 among its top-level rules, comments left out, and that rule's selector as
 served. It reads the stylesheet's inline source map, finds the rule that starts
 where the map points, and reads it as `rule.get` does. The canvas turns on
 Vite's `css.devSourcemap` for this. Its answer names the selector as the source
-states it, so a CSS module class comes back as `.card`, not `._card_eoez1_1`.
+states it, so a CSS module class comes back as `.card`, not `._card_eoez1_1`,
+and a Svelte component's `h1.svelte-1n46o8q` as `h1`.
+
+`from` is the absolute path of the file the stylesheet was served from. A map
+may name its source relative to that file, as Svelte's does, and `rule.find`
+refuses such a map without `from` rather than guess. The canvas reads `from`
+from the `data-vite-dev-id` that Vite sets on each `<style>` it injects.
 
 ```sh
 bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
@@ -207,9 +216,13 @@ A command refuses instead of guessing. The reasons:
 | `name` is not the default import of a relative `.module.css` path.        | `rule.get`, `rule.set`      |
 | The stylesheet has no rule with the selector, or more than one.           | `rule.get`, `rule.set`      |
 | Neither `at` nor `file` and `selector` are given.                         | `rule.get`, `rule.set`      |
-| `file` is outside the project, in `node_modules`, or not a `.css` file.   | the rule commands           |
+| `file` is outside the project or in `node_modules`.                       | the rule commands           |
+| `file` is neither a `.css` file nor a `.svelte` or `.vue` component.      | the rule commands           |
+| A style block of the component has a `lang` other than `css`.             | the rule commands           |
 | The served stylesheet has no rule with the selector at the index.         | `rule.find`                 |
 | The served stylesheet has no source map.                                  | `rule.find`                 |
+| The map names a relative source and `from` is not given.                  | `rule.find`                 |
+| `from` is not an absolute path.                                           | `rule.find`                 |
 | No top-level rule starts where the map points, as for a rule in `@media`. | `rule.find`                 |
 | The rule declares the property more than once.                            | `rule.set`                  |
 | The property is not a property name.                                      | `rule.set`                  |

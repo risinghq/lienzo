@@ -77,6 +77,10 @@ export type Element = {
   text?: { start: number; end: number };
 };
 
+// A component's style block: its text, the offset in the file where that text
+// starts, and the language its `lang` attribute names, when it has one.
+export type StyleBlock = { start: number; css: string; lang?: string };
+
 // A template language: the files it reads and how it reads them. The stamp
 // and the answers of `tagAt` are built from what it reads.
 export type Language = {
@@ -91,6 +95,11 @@ export type Language = {
 
   // What each default import of the file names. Throws on a syntax error.
   defaultImports(file: string, source: string): Map<string, string>;
+
+  // The style blocks the compiler serves as the component's CSS, in source
+  // order. Absent for a language whose files hold none. Throws on a syntax
+  // error.
+  styles?(file: string, source: string): StyleBlock[];
 };
 
 const languages: Language[] = [jsx, svelte, vue, astro];

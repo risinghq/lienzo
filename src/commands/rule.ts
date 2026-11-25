@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Project } from "../project/project.ts";
 import type { RuleData } from "../protocol.ts";
+import { holdsCss } from "../source/blocks.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { originOf, patchRule, ruleOf, selectorAt } from "../source/rules.ts";
@@ -37,7 +38,7 @@ async function dataOf(project: Project, file: string, selector: string) {
 
 const ADDRESS = {
   at: `${AT}, whose class is one CSS module class`,
-  file: "the stylesheet, relative to the project root, when at is not given",
+  file: "the stylesheet, or a Svelte or Vue component with style blocks, relative to the project root, when at is not given",
   selector: "the rule's whole selector, with file",
 };
 
@@ -74,17 +75,17 @@ export const ruleSet: Command = {
   },
 };
 
-// The project's stylesheet a source map names, relative to the root. Another
-// language's file, such as Sass or a Svelte component, is not edited as CSS.
+// The project's file a source map names, relative to the root: a stylesheet,
+// or a component whose style blocks hold the rule.
 function stylesheetOf(project: Project, file: string): { ok: true; file: string } | Refusal {
   const relative = path.relative(project.root, file).split(path.sep).join("/");
 
   if (relative.startsWith("..") || relative.includes("node_modules/")) {
     return refuse(`${file} is not a stylesheet of the project`);
   }
-  if (path.extname(relative) !== ".css") return refuse(`${relative} is not a .css file`);
 
-  return { ok: true, file: relative };
+  const css = holdsCss(relative);
+  return css.ok ? { ok: true, file: relative } : css;
 }
 
 export const ruleFind: Command = {
@@ -95,12 +96,15 @@ export const ruleFind: Command = {
     index: "the rule's index among the stylesheet's top-level rules, as cssRules counts them",
     selector: "the rule's selector as the browser states it",
   },
+  optional: {
+    from: "the absolute path of the file the stylesheet was served from, which a relative source in its map is relative to",
+  },
 
   async run(project, params) {
     const index = Number(need(params, "index"));
     if (!Number.isInteger(index) || index < 0) return refuse(`${params.index} is not an index`);
 
-    const origin = originOf(need(params, "css"), index, need(params, "selector"));
+    const origin = originOf(need(params, "css"), index, need(params, "selector"), params.from);
     if (!origin.ok) return origin;
 
     const sheet = stylesheetOf(project, origin.file);

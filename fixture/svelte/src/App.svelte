@@ -16,4 +16,8 @@
     flex-direction: column;
     gap: 16px;
   }
+
+  h1 {
+    font-size: 24px;
+  }
 </style>

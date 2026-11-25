@@ -52,10 +52,11 @@ applies to the element, in the order the page holds them: its selector, its
 stylesheet and one row per declaration. The page finds them, and the source map
 of each stylesheet names the rule in source. So a plain stylesheet's
 `main > #plain` shows, though no class names it, and a CSS module class shows as
-`.card`. A rule under `@media`, `@supports` or `@layer` does not show, nor one
-from Sass or a Svelte or Vue component's style. When the class is one CSS module
-class, such as `className={styles.card}`, its rule shows even where the page
-holds no source map, as in Next.
+`.card`. A Svelte or Vue component's scoped rule shows as its block writes it,
+`h1`, with the component as its file. A rule under `@media`, `@supports` or
+`@layer` does not show, nor one from Sass or an Astro component's style. When
+the class is one CSS module class, such as `className={styles.card}`, its rule
+shows even where the page holds no source map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
   written when you leave the field. A hex colour has a swatch.

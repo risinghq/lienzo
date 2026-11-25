@@ -64,8 +64,14 @@ The inspector finds the other rules that style an element in the page
 element matches, it sends the served stylesheet, the rule's index and its
 selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the inline
 source map that the plugin turns on with `css.devSourcemap` back to the
-project's `.css` file, and names the rule that starts there. From then on the
-rule is addressed by file and selector.
+project's `.css` file or component, and names the rule that starts there. From
+then on the rule is addressed by file and selector.
+
+[blocks.ts](../src/source/blocks.ts) gives the rule code a file's CSS as blocks,
+each with its offset in the file. A `.css` file is one block. A component's
+blocks come from its language's `styles`, which Svelte and Vue define with their
+own parsers. The rules of all blocks count together, and an offset in a block
+plus the block's start is an offset in the file.
 
 A style edit names a property, not a class
 ([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
@@ -104,7 +110,8 @@ Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`
 files with Vue's compiler. [astro/](../src/source/astro/) reads `.astro` files
 with Astro's Rust compiler, and the JSX reader walks the expressions inside
 them. Astro does not draw `<script>`, `<style>` or `<slot>`, so they carry no
-stamp. [add-a-language.md](add-a-language.md) has the steps to add another.
+stamp. Svelte and Vue also name their `<style>` blocks; Astro does not yet.
+[add-a-language.md](add-a-language.md) has the steps to add another.
 
 A language whose files always write `class` names it as its `classAttribute`, as
 Svelte, Vue and Astro do. JSX leaves it to the project, which picks `class` for

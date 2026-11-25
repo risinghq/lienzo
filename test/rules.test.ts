@@ -177,6 +177,68 @@ test("refuses an edit it cannot place in one declaration", () => {
   }
 });
 
+const component = `<script>
+  let open = $state(false);
+</script>
+
+<h1>a</h1>
+
+<style>
+  h1 {
+    font-size: 24px;
+  }
+</style>
+`;
+
+test("a Svelte component's rule is read and written inside its style block", () => {
+  expect(ruleOf("src/App.svelte", component, "h1")).toEqual({
+    ok: true,
+    declarations: [{ property: "font-size", value: "24px" }],
+  });
+  expect(patchRule("src/App.svelte", component, "h1", "color", "red")).toEqual({
+    ok: true,
+    code: component.replace("font-size: 24px;", "font-size: 24px;\n    color: red;"),
+  });
+});
+
+const sfc = `<template>
+  <h1 class="title">a</h1>
+</template>
+
+<style>
+h1 { margin: 0 }
+</style>
+
+<style scoped>
+h1 { color: red }
+.title { color: blue }
+</style>
+`;
+
+test("a Vue component's blocks count together, scoped or not", () => {
+  expect(patchRule("src/App.vue", sfc, ".title", "color", "green")).toEqual({
+    ok: true,
+    code: sfc.replace("color: blue", "color: green"),
+  });
+  expect(ruleOf("src/App.vue", sfc, "h1")).toEqual({
+    ok: false,
+    reason: "src/App.vue has 2 rules h1",
+  });
+});
+
+test("a component whose style a preprocessor reads, or a file with no style blocks, is refused", () => {
+  const sass = sfc.replace("<style scoped>", `<style scoped lang="scss">`);
+
+  expect(ruleOf("src/App.vue", sass, ".title")).toEqual({
+    ok: false,
+    reason: `src/App.vue has a <style lang="scss">; lienzo edits plain CSS`,
+  });
+  expect(ruleOf("src/App.tsx", "", ".title")).toEqual({
+    ok: false,
+    reason: "src/App.tsx is not a stylesheet or a component with style blocks",
+  });
+});
+
 const root = path.resolve(import.meta.dir, "..", ".tmp", `rules-${process.pid}`);
 const stylesheet = ".card {\n  padding: 4px;\n}\n";
 const read = () => Bun.file(path.join(root, "src/card.module.css")).text();
@@ -185,6 +247,7 @@ let project: Project;
 beforeAll(async () => {
   await Bun.write(path.join(root, "src/Card.tsx"), page);
   await Bun.write(path.join(root, "src/card.module.css"), stylesheet);
+  await Bun.write(path.join(root, "src/App.svelte"), component);
 
   project = await loadProject(root);
 });
@@ -220,14 +283,19 @@ test("rule.set writes the stylesheet, and a refusal writes nothing", async () =>
   expect(await read()).toBe(".card {\n  padding: 8px;\n}\n");
 });
 
-// A stylesheet as Vite serves a CSS module with `css.devSourcemap`: the class
-// renamed, and an inline map whose one mapping puts the rule's start at 1:1.
-function served(selector: string, source: string) {
-  const map = { version: 3, sources: [path.join(root, source)], names: [], mappings: "AAAA" };
+// A stylesheet with one rule and an inline map whose one mapping puts the
+// rule's start in `source`, as the map names it.
+function mapped(selector: string, source: string, mappings: string) {
+  const map = { version: 3, sources: [source], names: [], mappings };
   const inline = Buffer.from(JSON.stringify(map)).toString("base64");
 
   return `${selector} {\n  padding: 8px;\n}\n\n/*# sourceMappingURL=data:application/json;base64,${inline} */`;
 }
+
+// A stylesheet as Vite serves a CSS module with `css.devSourcemap`: the class
+// renamed, and the rule's start mapped to 1:1 of the file.
+const served = (selector: string, source: string) =>
+  mapped(selector, path.join(root, source), "AAAA");
 
 test("a rule the browser holds is found through its source map and written by selector", async () => {
   const css = served("._card_eoez1_1", "src/card.module.css");
@@ -254,7 +322,7 @@ test("a rule whose source is not a stylesheet of the project, or not at its inde
 
   expect(await find(served(".card", "src/card.scss"), "0", ".card")).toEqual({
     ok: false,
-    reason: "src/card.scss is not a .css file",
+    reason: "src/card.scss is not a stylesheet or a component with style blocks",
   });
   expect(await find(served(".card", "../elsewhere.css"), "0", ".card")).toEqual({
     ok: false,
@@ -263,5 +331,37 @@ test("a rule whose source is not a stylesheet of the project, or not at its inde
   expect(await find(served(".card", "src/card.module.css"), "0", ".other")).toEqual({
     ok: false,
     reason: "the stylesheet has no rule .other at 0",
+  });
+});
+
+// vite-plugin-svelte names the component relative to the stylesheet, which
+// Vite serves from the component's own path. "AAOE" maps the rule's start to
+// 8:3 of App.svelte, where `h1` starts; "AAQI" to 9:5, a declaration.
+test("a component's rule is found through a map that names it relative to the stylesheet", async () => {
+  const from = path.join(root, "src/App.svelte");
+  const find = (mappings: string, from?: string) =>
+    run(project, "rule.find", {
+      css: mapped("h1.svelte-x", "App.svelte", mappings),
+      index: "0",
+      selector: "h1.svelte-x",
+      ...(from && { from }),
+    });
+
+  expect(await find("AAOE", from)).toEqual({
+    ok: true,
+    changed: [],
+    data: {
+      file: "src/App.svelte",
+      selector: "h1",
+      declarations: [{ property: "font-size", value: "24px" }],
+    },
+  });
+  expect(await find("AAOE")).toEqual({
+    ok: false,
+    reason: "the source map of h1.svelte-x names App.svelte, relative to an unnamed file",
+  });
+  expect(await find("AAQI", from)).toEqual({
+    ok: false,
+    reason: "src/App.svelte has no rule at 9:5 outside a condition",
   });
 });
