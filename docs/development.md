@@ -1,0 +1,41 @@
+# Development
+
+```sh
+mise run install
+mise run check
+```
+
+`check` builds the shell, typechecks both programs, lints, checks formatting and
+runs the tests. The browser tests need Google Chrome installed.
+
+| Command                             | Does                                                         |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `bun run build`                     | Builds the shell into `dist/shell`. `dev` serves that build. |
+| `bun run typecheck`                 | Typechecks `src` and `shell`.                                |
+| `bun run lint`                      | Runs oxlint.                                                 |
+| `bun run format`                    | Formats with oxfmt.                                          |
+| `bun run test`                      | Runs the tests.                                              |
+| `bun src/cli.ts dev --root fixture` | Opens the canvas on the fixture.                             |
+
+Rebuild the shell after a change under `shell/`.
+
+## Add a command
+
+1. Write the source change as a function in `src/source/` that takes text and
+   returns a `Patch`. Test it in `test/` with strings.
+2. Export a `Command` from a file in `src/commands/`. Use `edit` from
+   [file.ts](../src/commands/file.ts) to write, so undo records it.
+3. Add it to the list in [registry.ts](../src/commands/registry.ts).
+4. Add its row to [commands.md](commands.md).
+
+## Style
+
+- Leave a blank line between the steps of a function: read, decide, write,
+  return.
+- One function does one thing. Split a component when it has a second job.
+- A comment states what the names cannot: an invariant, a browser behaviour, a
+  reason. It does not narrate the code.
+- Copy a person reads on the canvas is Spanish. Code, comments and documents are
+  English.
+
+[architecture.md](architecture.md) says which folder owns what.

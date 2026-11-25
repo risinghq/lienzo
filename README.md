@@ -1,4 +1,55 @@
 # lienzo
 
-Canvas that edits a project's real components and writes each visual edit to
-source
+lienzo is a design canvas over a project's real pages. It draws the pages your
+dev server renders, at several device widths, side by side. When you change an
+element on the canvas, lienzo patches the source file that made it, and hot
+reload shows the result. There is no design file, so the design cannot drift
+from the code.
+
+It works on a Vite project that writes React JSX and styles with Tailwind
+classes. It edits a class list or a text that the source states as a literal.
+When the code computes the value, lienzo refuses and says why.
+
+A person uses the canvas. An agent uses the same commands through the CLI or an
+MCP server.
+
+## Run it
+
+```sh
+mise run install
+bun run build
+bun src/cli.ts dev --root ../your-project
+```
+
+`dev` starts your project's own dev server and prints two addresses: the site
+and the canvas. It does not change your Vite config.
+
+## Edit from a terminal
+
+```sh
+bun src/cli.ts class.set --root ../your-project --at src/App.tsx:10:7 --class p-8
+```
+
+```json
+{ "ok": true, "changed": ["src/App.tsx"] }
+```
+
+`p-8` takes the place of `p-2` in that element's class list. `md:p-3` stays,
+because Tailwind does not let one override the other.
+
+## What it does
+
+- Frames: any page of the project at 390, 768, 1280 or 1536 px, on a canvas that
+  pans and zooms.
+- Select an element in a frame to see its tag, its source location and its
+  classes.
+- Change padding, gap, text size and radius from scales. Add or remove any class
+  by name.
+- Edit the text of an element that holds only text.
+- Undo and redo.
+- The same edits as CLI commands and as MCP tools.
+
+## More
+
+- [Manual](docs/readme.md)
+- [Architecture](docs/architecture.md)

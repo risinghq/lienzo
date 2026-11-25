@@ -1,0 +1,59 @@
+# Canvas
+
+```sh
+bun src/cli.ts dev --root ../your-project --port 5173
+```
+
+```
+site    http://localhost:5173/
+canvas  http://localhost:5173/__lienzo/
+```
+
+Open the canvas address. Without `--port`, Vite picks the port.
+
+## Frames
+
+A frame is one page of the project at one width. The canvas starts with `/` at
+390 and 1280 px. To add one, type a path in the top bar, pick a width and press
+"Añadir marco". The × above a frame removes it. The browser remembers the
+frames.
+
+A frame has a fixed height and scrolls inside.
+
+## Pointer and keys
+
+| Input                         | Does                                                      |
+| ----------------------------- | --------------------------------------------------------- |
+| Click in a frame              | Selects the element. The page does not receive the click. |
+| Wheel in a frame              | Scrolls the page.                                         |
+| Wheel on the background       | Pans the canvas.                                          |
+| Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                     |
+| Drag the background           | Pans the canvas.                                          |
+| Space and drag                | Pans, over a frame too.                                   |
+| Escape                        | Clears the selection.                                     |
+| Ctrl Z, Ctrl Shift Z          | Undo, redo.                                               |
+
+The percentage in the top bar fits every frame in the window.
+
+## Inspector
+
+The panel on the right shows the selected element as the source states it: its
+tag, its `file:line:column`, its text and its classes.
+
+- A scale row sets one class of that scale, or removes it when it is already
+  set.
+- A chip is one class. Its × removes it.
+- The field under the chips adds any class, for example `md:p-8`.
+- The text box replaces the element's text when you leave it.
+
+Each edit is a [command](commands.md). When a command refuses, the reason shows
+at the bottom of the window.
+
+When one source element draws several nodes, as in a list, the inspector says
+how many. An edit reaches all of them.
+
+## Undo
+
+Undo steps back through the edits made from this canvas since the dev server
+started. If a file changed outside lienzo since the edit, undo refuses and
+clears its history, so it never overwrites that change.
