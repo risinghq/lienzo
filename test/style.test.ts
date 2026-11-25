@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdir, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { run } from "../src/commands/registry.ts";
+import { designOf } from "../src/project/design.ts";
+import { loadProject, type Project } from "../src/project/project.ts";
+import { declarationsOf } from "../src/source/style.ts";
+import type { StyleData } from "../src/protocol.ts";
+
+const root = path.join(tmpdir(), `lienzo-style-${process.pid}`);
+const repo = path.resolve(import.meta.dir, "..");
+
+const page = `import styles from "./card.module.css";
+
+export const Page = () => (
+  <main className="flex p-2 text-white md:p-3">
+    <p className={styles.card}>Hi</p>
+  </main>
+);
+`;
+const css = `@import "tailwindcss";\n\n@theme {\n  --color-brand: #0f172a;\n}\n`;
+const card = ".card {\n  padding: 4px;\n}\n";
+
+const main = "src/Page.tsx:4:3";
+const module = "src/Page.tsx:5:5";
+const file = (name: string) => Bun.file(path.join(root, "src", name)).text();
+let project: Project;
+
+beforeAll(async () => {
+  await mkdir(path.join(root, "src"), { recursive: true });
+  // `@import "tailwindcss"` resolves from the stylesheet's folder.
+  await symlink(path.join(repo, "node_modules"), path.join(root, "node_modules"));
+  await Bun.write(path.join(root, "package.json"), `{ "dependencies": { "tailwindcss": "4" } }`);
+  await Bun.write(path.join(root, "src/style.css"), css);
+  await Bun.write(path.join(root, "src/card.module.css"), card);
+  await Bun.write(path.join(root, "src/Page.tsx"), page);
+
+  project = await loadProject(root);
+});
+
+afterAll(() => rm(root, { recursive: true, force: true }));
+
+test("style.set writes the utility the theme names, in place of the one it overrides", async () => {
+  expect(await run(project, "style.set", { at: main, property: "padding", value: "16px" })).toEqual(
+    { ok: true, changed: ["src/Page.tsx"], data: { class: "p-4" } },
+  );
+  await run(project, "style.set", { at: main, property: "padding", value: "2rem", variant: "md" });
+  await run(project, "style.set", { at: main, property: "background-color", value: "#0f172a" });
+  await run(project, "style.set", { at: main, property: "scroll-snap-type", value: "x mandatory" });
+
+  expect(await file("Page.tsx")).toContain(
+    `className="flex p-4 text-white md:p-8 bg-brand [scroll-snap-type:x_mandatory]"`,
+  );
+  // Tailwind indexes its utilities on the first canonicalization.
+}, 30_000);
+
+test("style.get names each property, the class that sets it and its variant", async () => {
+  const result = await run(project, "style.get", { at: main });
+  const data = (result.ok && result.data) as StyleData;
+
+  expect(data.source).toBe("tailwind");
+  expect(data.declarations).toContainEqual({
+    property: "padding",
+    value: "calc(0.25rem * 8)",
+    variant: "md",
+    class: "md:p-8",
+  });
+  expect(data.declarations).toContainEqual({
+    property: "background-color",
+    value: "#0f172a",
+    variant: "",
+    class: "bg-brand",
+  });
+  expect(data.source === "tailwind" && data.breakpoints[1]).toEqual({ name: "md", width: 768 });
+});
+
+test("what a utility sets on some screens only is left out", async () => {
+  const design = (await designOf(project, "src/Page.tsx"))!;
+
+  expect(declarationsOf(design, "container md:container")).toEqual([
+    { property: "width", value: "100%", variant: "", class: "container" },
+    { property: "width", value: "100%", variant: "md", class: "md:container" },
+  ]);
+});
+
+test("an empty value removes the classes that set the property under that variant", async () => {
+  await run(project, "style.set", { at: main, property: "padding", value: "", variant: "md" });
+
+  expect(await file("Page.tsx")).toContain(`className="flex p-4 text-white bg-brand`);
+});
+
+test("a variant the theme lacks is refused and the file is kept", async () => {
+  const before = await file("Page.tsx");
+  const result = await run(project, "style.set", {
+    at: main,
+    property: "padding",
+    value: "1px",
+    variant: "bogus",
+  });
+
+  expect(result).toEqual({
+    ok: false,
+    reason: "Tailwind cannot write padding: 1px under the variant bogus",
+  });
+  expect(await file("Page.tsx")).toBe(before);
+});
+
+test("an element styled by a CSS module gets its rule written, for every screen only", async () => {
+  await run(project, "style.set", { at: module, property: "color", value: "red" });
+  expect(await file("card.module.css")).toBe(".card {\n  padding: 4px;\n  color: red;\n}\n");
+
+  const narrowed = await run(project, "style.set", {
+    at: module,
+    property: "color",
+    value: "blue",
+    variant: "md",
+  });
+  expect(narrowed.ok).toBe(false);
+  expect(await file("card.module.css")).toContain("color: red;");
+});
