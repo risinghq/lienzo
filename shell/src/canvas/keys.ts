@@ -40,6 +40,12 @@ export function onKeyDown(event: KeyboardEvent) {
     void apply("element.remove", { at: target.at });
   }
 
+  if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    event.preventDefault();
+    const place = event.key === "ArrowUp" ? "earlier" : "later";
+    void apply("element.move", { at: target.at, place });
+  }
+
   // Ctrl+D would bookmark the page.
   if (command && key === "d") {
     event.preventDefault();

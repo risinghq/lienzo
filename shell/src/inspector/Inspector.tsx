@@ -43,6 +43,20 @@ function Heading(props: { target: Target; tag: string }) {
         >
           Eliminar
         </button>
+        <button
+          class="rounded border border-line px-2 py-1 hover:border-muted"
+          title="Alt+↑"
+          onClick={() => void apply("element.move", { at: props.target.at, place: "earlier" })}
+        >
+          Subir
+        </button>
+        <button
+          class="rounded border border-line px-2 py-1 hover:border-muted"
+          title="Alt+↓"
+          onClick={() => void apply("element.move", { at: props.target.at, place: "later" })}
+        >
+          Bajar
+        </button>
       </div>
     </section>
   );
