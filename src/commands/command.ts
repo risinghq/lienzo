@@ -1,0 +1,23 @@
+import type { Project } from "../project/project.ts";
+import type { Result } from "../protocol.ts";
+
+export type Params = Record<string, string>;
+
+// One thing lienzo can do. The CLI, the MCP server and the canvas all reach it
+// by name, and `does` and `params` are the help each of them shows.
+export type Command = {
+  name: string;
+  does: string;
+  params: Params;
+  run(project: Project, params: Params): Promise<Result>;
+};
+
+export const AT =
+  "location of the element's tag, file:line:column, as its data-lz attribute gives it";
+
+export function need(params: Params, name: string): string {
+  const value = params[name];
+  if (value === undefined) throw new Error(`missing parameter "${name}"`);
+
+  return value;
+}

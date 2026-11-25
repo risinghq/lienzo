@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
-import lienzo from "../src/vite.ts";
+import lienzo from "../src/serve/plugin.ts";
 
 const repo = path.resolve(import.meta.dir, "..");
 // Inside the repo, so the copy resolves the repo's node_modules.

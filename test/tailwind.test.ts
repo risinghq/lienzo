@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { withClass, withoutClass } from "../src/classes.ts";
+import { withClass, withoutClass } from "../src/source/tailwind.ts";
 
 test("a class replaces the one it overrides, in place", () => {
   expect(withClass("rounded p-2 text-white", "p-8")).toBe("rounded p-8 text-white");

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { patchClasses } from "../src/patch.ts";
-import { stamp } from "../src/stamp.ts";
+import { patchClasses } from "../src/source/patch.ts";
+import { stamp } from "../src/source/stamp.ts";
 
 const source = `const tone = "x";
 export const Card = (props) => (

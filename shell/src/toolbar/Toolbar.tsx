@@ -1,0 +1,77 @@
+import { createResource, For } from "solid-js";
+import { project } from "../api.ts";
+import { stepBack, stepForward } from "../state/edits.ts";
+import { addFrame } from "../state/frames.ts";
+import { fit, view } from "../state/view.ts";
+
+const WIDTHS = [390, 768, 1280, 1536];
+
+function AddFrame() {
+  let path!: HTMLInputElement;
+  let width!: HTMLSelectElement;
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+
+    addFrame(path.value.trim() || "/", Number(width.value));
+
+    // The new frame has no size until Solid draws it.
+    queueMicrotask(fit);
+  }
+
+  return (
+    <form class="ml-6 flex items-center gap-1" onSubmit={submit}>
+      <input
+        ref={path}
+        name="path"
+        value="/"
+        aria-label="Ruta de la página"
+        spellcheck={false}
+        class="w-40 rounded border border-line bg-white px-2 py-1 font-mono outline-none focus:border-accent"
+        style={{ "font-size": "12px" }}
+      />
+
+      <select
+        ref={width}
+        name="width"
+        aria-label="Ancho del marco"
+        class="rounded border border-line bg-white px-1 py-1"
+      >
+        <For each={WIDTHS}>{(option) => <option value={option}>{option} px</option>}</For>
+      </select>
+
+      <button class="rounded border border-line px-2 py-1 hover:border-muted">Añadir marco</button>
+    </form>
+  );
+}
+
+export function Toolbar() {
+  const [info] = createResource(project);
+
+  return (
+    <header class="z-20 flex h-11 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
+      <span class="font-semibold">lienzo</span>
+      <span class="text-muted">{info()?.name}</span>
+
+      <AddFrame />
+
+      <div class="ml-auto flex items-center gap-1">
+        <button class="rounded px-2 py-1 hover:bg-line" title="Ctrl Z" onClick={stepBack}>
+          Deshacer
+        </button>
+
+        <button class="rounded px-2 py-1 hover:bg-line" title="Ctrl Mayús Z" onClick={stepForward}>
+          Rehacer
+        </button>
+
+        <button
+          class="rounded px-2 py-1 font-mono hover:bg-line"
+          title="Ajustar a la ventana"
+          onClick={fit}
+        >
+          {Math.round(view().zoom * 100)}%
+        </button>
+      </div>
+    </header>
+  );
+}

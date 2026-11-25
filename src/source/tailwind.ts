@@ -1,12 +1,12 @@
 import { twMerge } from "tailwind-merge";
 
-function split(list: string): string[] {
+export function classesOf(list: string): string[] {
   return list.split(/\s+/).filter(Boolean);
 }
 
 // Tailwind decides which utilities override each other: `p-2` and `p-8`, but
 // not `p-2` and `md:p-8`.
-function conflicts(existing: string, added: string): boolean {
+function overrides(added: string, existing: string): boolean {
   return twMerge(`${existing} ${added}`) === added;
 }
 
@@ -15,16 +15,25 @@ function conflicts(existing: string, added: string): boolean {
 export function withClass(list: string, added: string): string {
   const out: string[] = [];
   let placed = false;
-  for (const existing of split(list)) {
-    if (existing !== added && !conflicts(existing, added)) out.push(existing);
-    else if (!placed) placed = out.push(added) > 0;
+
+  for (const existing of classesOf(list)) {
+    const replaced = existing === added || overrides(added, existing);
+
+    if (!replaced) {
+      out.push(existing);
+    } else if (!placed) {
+      out.push(added);
+      placed = true;
+    }
   }
+
   if (!placed) out.push(added);
+
   return out.join(" ");
 }
 
 export function withoutClass(list: string, removed: string): string {
-  return split(list)
+  return classesOf(list)
     .filter((existing) => existing !== removed)
     .join(" ");
 }

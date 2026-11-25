@@ -1,0 +1,77 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
+import { run } from "../commands/registry.ts";
+import { history } from "../project/history.ts";
+import type { Project } from "../project/project.ts";
+import { API, BASE, type ProjectInfo } from "../protocol.ts";
+
+const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
+
+async function bodyOf(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = "";
+  for await (const chunk of request) text += chunk;
+
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
+function sendJson(response: ServerResponse, value: unknown) {
+  response.setHeader("content-type", "application/json");
+  response.end(JSON.stringify(value));
+}
+
+function sendStatus(response: ServerResponse, status: number, text = "") {
+  response.statusCode = status;
+  response.end(text);
+}
+
+async function sendShell(response: ServerResponse, relative: string) {
+  const wanted = path.join(SHELL, relative);
+  const inside = !path.relative(SHELL, wanted).startsWith("..");
+  const found = inside && relative !== "" && (await Bun.file(wanted).exists());
+
+  // The shell is one page, so an unknown path gets it.
+  const served = Bun.file(found ? wanted : path.join(SHELL, "index.html"));
+
+  if (!(await served.exists())) {
+    return sendStatus(response, 503, "The canvas is not built. Run `mise run build` in lienzo.");
+  }
+
+  response.setHeader("content-type", served.type);
+  response.end(Buffer.from(await served.arrayBuffer()));
+}
+
+// Serves the canvas and its API under /__lienzo/ on the project's dev server,
+// so the canvas shares an origin with the pages it frames and can reach them.
+export function middleware(project: Project) {
+  const past = history(project);
+  const recording: Project = { ...project, record: past.record };
+
+  async function api(route: string, request: IncomingMessage, response: ServerResponse) {
+    if (route === "project") {
+      const info: ProjectInfo = { name: project.name, classAttribute: project.classAttribute };
+      return sendJson(response, info);
+    }
+
+    if (request.method !== "POST") return sendStatus(response, 405);
+
+    if (route === "undo") return sendJson(response, await past.undo());
+    if (route === "redo") return sendJson(response, await past.redo());
+
+    if (route === "run") {
+      const { name, params } = await bodyOf(request);
+      const result = await run(recording, String(name), (params ?? {}) as Record<string, string>);
+      return sendJson(response, result);
+    }
+
+    return sendStatus(response, 404);
+  }
+
+  return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const url = (request.url ?? "").split("?")[0]!;
+
+    if (!url.startsWith(BASE)) return next();
+    if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
+
+    return api(url.slice(API.length), request, response);
+  };
+}

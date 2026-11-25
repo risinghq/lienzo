@@ -2,8 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { dev } from "../src/dev.ts";
-import { loadProject } from "../src/project.ts";
+import { loadProject } from "../src/project/project.ts";
+import { dev } from "../src/serve/dev.ts";
 
 const repo = path.resolve(import.meta.dir, "..");
 const root = path.join(repo, ".tmp", `canvas-${process.pid}`);

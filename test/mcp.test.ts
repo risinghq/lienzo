@@ -3,7 +3,7 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { commands } from "../src/commands.ts";
+import { commands } from "../src/commands/registry.ts";
 
 const repo = path.resolve(import.meta.dir, "..");
 const root = path.join(repo, ".tmp", `mcp-${process.pid}`);
