@@ -1,6 +1,7 @@
 import MagicString from "magic-string";
 import { elements, positionOf } from "./jsx.ts";
-import { ATTRIBUTE, formatLocation } from "./location.ts";
+import { formatLocation } from "./location.ts";
+import { ATTRIBUTE } from "./protocol.ts";
 
 // Marks each DOM element with the location of its tag, so a node on the page
 // leads back to the source that made it. Components are not marked: they may

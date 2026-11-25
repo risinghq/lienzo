@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
-import path from "node:path";
-import { commands, run, type Project } from "./commands.ts";
+import { commands, run } from "./commands.ts";
+import { dev } from "./dev.ts";
 import { serve } from "./mcp.ts";
+import { loadProject } from "./project.ts";
 
 function usage(): string {
   const lines = commands.flatMap((command) => [
@@ -11,8 +12,10 @@ function usage(): string {
   return [
     "lienzo <command> [--root DIR] [--class-attribute className|class] [--param value]...",
     "",
+    "  dev  Starts the project's dev server and the canvas.",
+    "      --port  port to listen on",
+    "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     ...lines,
-    "  mcp  Serves the commands above to an agent, as MCP tools on stdio.",
   ].join("\n");
 }
 
@@ -27,20 +30,27 @@ function flags(args: string[]): Record<string, string> {
   return out;
 }
 
+const forever = () => new Promise<number>(() => {});
+
 async function main(): Promise<number> {
   const [name, ...rest] = process.argv.slice(2);
   if (!name || name === "help" || name === "--help") {
     console.log(usage());
     return 0;
   }
-  const { root = ".", "class-attribute": attribute = "className", ...params } = flags(rest);
-  if (attribute !== "className" && attribute !== "class") {
+  const { root = ".", "class-attribute": attribute, ...params } = flags(rest);
+  if (attribute !== undefined && attribute !== "className" && attribute !== "class") {
     throw new Error("--class-attribute is className or class");
   }
-  const project: Project = { root: path.resolve(root), classAttribute: attribute };
+  const project = await loadProject(root, attribute);
   if (name === "mcp") {
     await serve(project);
     return await new Promise<number>((resolve) => process.stdin.on("close", () => resolve(0)));
+  }
+  if (name === "dev") {
+    const { canvas, site } = await dev(project, params.port ? Number(params.port) : undefined);
+    console.log(`site    ${site}\ncanvas  ${canvas}`);
+    return await forever();
   }
   const result = await run(project, name, params);
   console.log(JSON.stringify(result));

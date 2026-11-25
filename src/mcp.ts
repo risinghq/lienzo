@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { commands, run, type Project } from "./commands.ts";
+import { commands, run } from "./commands.ts";
+import type { Project } from "./project.ts";
 
 // Serves every command in the registry as an MCP tool on stdio, so an agent
 // reaches exactly what the CLI and the canvas reach.

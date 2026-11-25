@@ -1,14 +1,9 @@
 import path from "node:path";
 import { withClass, withoutClass } from "./classes.ts";
 import { parseLocation, type Location } from "./location.ts";
-import { elementAt, patchClasses, patchText, type ClassAttribute, type Patch } from "./patch.ts";
-
-export type Project = { root: string; classAttribute: ClassAttribute };
-
-// `changed` lists the files a command wrote, relative to the project root.
-export type Result =
-  | { ok: true; changed: string[]; data?: unknown }
-  | { ok: false; reason: string };
+import { elementAt, patchClasses, patchText, type Patch } from "./patch.ts";
+import type { Project } from "./project.ts";
+import type { ElementData, Result } from "./protocol.ts";
 
 export type Command = {
   name: string;
@@ -42,6 +37,7 @@ async function edit(
   if (!patched.ok) return patched;
   if (patched.code === source) return { ok: true, changed: [] };
   await Bun.write(file, patched.code);
+  project.record?.({ file: location.file, before: source, after: patched.code });
   return { ok: true, changed: [location.file] };
 }
 
@@ -63,9 +59,8 @@ export const commands: Command[] = [
       if (!element) return { ok: false, reason: "no element starts there; the file changed" };
       const held = element.attributes.find((one) => one.name === project.classAttribute);
       const text = element.text && source.slice(element.text.start, element.text.end).trim();
-      const data = {
+      const data: ElementData = {
         tag: element.name,
-        // null marks a class or text the source computes, which no command can set.
         classes: held ? (held.value?.literal ?? null) : "",
         text: text ?? null,
       };

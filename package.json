@@ -10,7 +10,8 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "build": "vite build --config shell/vite.config.ts --logLevel warn",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p shell",
     "test": "bun test",
     "lint": "oxlint",
     "format": "oxfmt",
@@ -20,6 +21,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "magic-string": "^1.4.5",
     "oxc-parser": "^0.160.0",
+    "solid-js": "^1.9",
     "tailwind-merge": "^3.7.1",
     "zod": "^4.6.7"
   },
@@ -36,6 +38,7 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vite-plugin-solid": "^2.11.17"
   }
 }

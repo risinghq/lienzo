@@ -1,0 +1,8 @@
+{
+  "overrides": [
+    {
+      "files": ["shell/**"],
+      "rules": { "no-unassigned-vars": "off" }
+    }
+  ]
+}

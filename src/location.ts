@@ -4,8 +4,6 @@ import type { Position } from "./jsx.ts";
 // relative to the project root and uses forward slashes.
 export type Location = Position & { file: string };
 
-export const ATTRIBUTE = "data-lz";
-
 export function formatLocation(at: Location): string {
   return `${at.file}:${at.line}:${at.column}`;
 }

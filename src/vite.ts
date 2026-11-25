@@ -1,10 +1,12 @@
 import path from "node:path";
 import type { Plugin } from "vite";
+import type { Project } from "./project.ts";
+import { middleware } from "./server.ts";
 import { stamp } from "./stamp.ts";
 
 // Stamps source locations on JSX elements while the dev server runs. A build
-// is left alone.
-export default function lienzo(): Plugin {
+// is left alone. With a project, it also serves the canvas.
+export default function lienzo(project?: Project): Plugin {
   let root = "";
   return {
     name: "lienzo",
@@ -12,6 +14,9 @@ export default function lienzo(): Plugin {
     enforce: "pre",
     configResolved(config) {
       root = config.root;
+    },
+    configureServer(server) {
+      if (project) server.middlewares.use(middleware(project));
     },
     transform(code, id) {
       const file = id.split("?")[0]!;
