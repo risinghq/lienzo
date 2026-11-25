@@ -1,5 +1,6 @@
 import { onCleanup } from "solid-js";
 import { documents, removeFrame, type Frame } from "../state/frames.ts";
+import { watchPage } from "../state/layers.ts";
 import { loaded } from "../state/project.ts";
 import { selected, setHovered, setSelected, targetOf } from "../state/selection.ts";
 import { zoomByWheel } from "../state/view.ts";
@@ -31,6 +32,7 @@ function wire(frame: Frame, iframe: HTMLIFrameElement) {
   if (!page) return;
 
   void loaded.then(({ client }) => addClient(page, client));
+  watchPage(page);
 
   page.addEventListener("mousemove", (event) => setHovered(targetOf(frame.id, event)));
   page.addEventListener("mouseleave", () => setHovered(undefined));

@@ -193,9 +193,10 @@ src/
     next/       the hook, config and loader that add lienzo to Next
 shell/src/
   api.ts        calls to the middleware
-  state/        signals: project, frames, selection, view, edits
+  state/        signals: project, frames, selection, layers, view, edits
   canvas/       the surface, a frame, the overlay boxes, the keys
   inspector/    the panel for the selected element
+  layers/       the panel for the tree of a frame's page
   tokens/       the panel for the design tokens
   toolbar/      the top bar
   parts/        pieces more than one panel draws

@@ -60,6 +60,8 @@ because Tailwind does not let one override the other.
   pans and zooms.
 - Select an element in a frame to see its tag, its source location and its
   classes.
+- A tree of the page's elements, to select a parent or a child the pointer
+  cannot reach.
 - Change padding, gap, text size and radius from scales. Add or remove any class
   by name.
 - Edit the text of an element that holds only text.

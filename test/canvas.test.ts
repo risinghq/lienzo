@@ -68,7 +68,20 @@ test("text typed in the inspector lands in source", async () => {
   expect(await source()).toContain(`<p id="plain">Guardado</p>`);
 }, 30_000);
 
+test("a layer row selects the parent of the element picked in the frame", async () => {
+  await page.getByRole("tab", { name: "Capas" }).click();
+  await phone().locator("#save").click();
+
+  const layers = page.locator("[data-layers]");
+  await layers.locator("[aria-selected=true]", { hasText: "App.tsx:11" }).waitFor();
+
+  await layers.getByRole("treeitem").filter({ hasText: "main" }).click();
+  await inspector().getByText("src/App.tsx:9:5").waitFor();
+  expect(await page.locator("[data-selection]").textContent()).toStartWith("main ");
+}, 30_000);
+
 test("a token typed in the panel lands in the stylesheet and in the frame", async () => {
+  await page.getByRole("tab", { name: "Tokens" }).click();
   const field = page.locator(`[data-tokens] input[name="--color-brand"]`);
   expect(await field.inputValue()).toBe("#0f172a");
 

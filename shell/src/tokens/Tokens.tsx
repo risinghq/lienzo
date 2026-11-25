@@ -35,7 +35,7 @@ export function Tokens() {
   const groups = () => groupsOf(tokens.latest ?? []);
 
   return (
-    <aside class="z-20 w-64 shrink-0 overflow-y-auto border-r border-line bg-panel" data-tokens>
+    <div data-tokens>
       <Show
         when={groups().length > 0}
         fallback={
@@ -54,6 +54,6 @@ export function Tokens() {
           )}
         </For>
       </Show>
-    </aside>
+    </div>
   );
 }

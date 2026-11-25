@@ -65,9 +65,25 @@ at the bottom of the window.
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
 
+## Layers
+
+The panel on the left has two tabs, "Capas" and "Tokens". "Capas" shows the page
+of the selected element's frame, or of the first frame, as a tree. A row is one
+element that a source tag drew, with its tag and its `file:line`. Nodes that no
+tag of the project drew, such as a library component's own markup, are left out,
+and their children move up to the nearest drawn element.
+
+- A click on a row selects its element, so a parent or a child that the pointer
+  cannot reach in the frame is one click away.
+- Pointing at a row outlines its element in the frame.
+- The arrow before a row folds or unfolds its children.
+- A click in a frame selects the row and unfolds the rows above it.
+
+The tree follows the page as it reloads.
+
 ## Tokens
 
-The panel on the left lists the project's design tokens: the variables its
+The "Tokens" tab lists the project's design tokens: the variables its
 stylesheets declare in `@theme` and on `:root`, grouped by the first word of
 their name. `--color-brand` shows as `brand` under `color`.
 
