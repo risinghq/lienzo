@@ -59,6 +59,15 @@ and names the stylesheet and the selector. [rules.ts](../src/source/rules.ts)
 finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
+A style edit names a property, not a class
+([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
+rule as above. With Tailwind, [design.ts](../src/project/design.ts) loads the
+project's Tailwind from the stylesheet that imports `tailwindcss`, through
+`@tailwindcss/node`, and keeps it until a stylesheet changes.
+[style.ts](../src/source/style.ts) asks that design system for the class that
+writes the property and canonicalizes it to the theme's name. Then the class
+edit writes it as `class.set` does.
+
 ## Languages
 
 A template language is a `Language` ([language.ts](../src/source/language.ts)).

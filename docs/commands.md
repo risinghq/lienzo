@@ -102,6 +102,70 @@ bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
 order. `rule.set` adds a property the rule does not declare after the rule's
 last declaration, in that declaration's indentation.
 
+## Style
+
+The style commands work in CSS properties, whatever writes them. On an element
+with a literal class list, in a project that declares `tailwindcss`, they read
+and write Tailwind classes. On an element whose class is one CSS module class,
+they read and write its rule, as `rule.get` and `rule.set` do.
+
+| Command     | Parameters                             | Does                                                    |
+| ----------- | -------------------------------------- | ------------------------------------------------------- |
+| `style.get` | `at`                                   | Reads each property the classes or the rule set.        |
+| `style.set` | `at`, `property`, `value`, `[variant]` | Sets one property, or removes it when `value` is empty. |
+
+```sh
+bun src/cli.ts style.set --root fixture/react --at src/App.tsx:11:7 \
+  --property padding-top --value 20px --variant xl
+```
+
+```json
+{ "ok": true, "changed": ["src/App.tsx"], "data": { "class": "xl:pt-5" } }
+```
+
+Tailwind is the project's: lienzo loads the stylesheet that imports
+`tailwindcss` nearest the element, with its `@theme` and plugins. `style.set`
+writes the class that theme names for the value. `padding: 16px` is `p-4`, and
+`color: #0f172a` is `text-brand` when the theme holds that colour. A value no
+utility names stays an arbitrary property, such as `[scroll-snap-type:x]`. A
+value two theme names share stays arbitrary too. The new class replaces the
+classes it overrides under the same variant, as in `class.set`.
+
+`variant` is any Tailwind variant, such as `md` or `md:hover`, and the property
+then holds only under it. An empty `value` removes the classes that set the
+property under that variant, and leaves the others.
+
+For Tailwind, `style.get` answers with each declaration, the class that sets it
+and its variant, and the theme's breakpoints with their width in px, narrowest
+first. It leaves out Tailwind's own `--tw-*` variables and what a utility sets
+on some screens only, such as the `max-width` that `container` sets per
+breakpoint. A theme value is resolved, so `p-8` reads as `calc(0.25rem * 8)`.
+
+```json
+{
+  "source": "tailwind",
+  "declarations": [
+    {
+      "property": "padding",
+      "value": "calc(0.25rem * 3)",
+      "variant": "md",
+      "class": "md:p-3"
+    }
+  ],
+  "breakpoints": [
+    { "name": "sm", "width": 640 },
+    { "name": "md", "width": 768 }
+  ]
+}
+```
+
+For a CSS module rule, `data` is the rule's `file`, `selector` and
+`declarations`, each with `variant: ""`.
+
+The first edit after the server starts, or after a stylesheet changes, takes
+about three seconds while Tailwind indexes its utilities. The next ones take
+milliseconds.
+
 ## Results
 
 A command prints one JSON object and exits 0, or 1 when it refuses. A bad
@@ -135,6 +199,10 @@ A command refuses instead of guessing. The reasons:
 | One stylesheet declares the token more than once.                        | `token.set`                 |
 | The new value is empty or holds `;`, `{` or `}`.                         | `token.set`, `rule.set`     |
 | The new value leaves a comment, a string or a bracket open.              | `token.set`, `rule.set`     |
+| The classes are computed and the class is not one CSS module class.      | `style.get`, `style.set`    |
+| No stylesheet of a Tailwind project imports `tailwindcss`.               | `style.get`, `style.set`    |
+| Tailwind cannot write the property and value under the variant.          | `style.set`                 |
+| A variant is given for a CSS module rule.                                | `style.set`                 |
 | A stylesheet does not parse.                                             | `token.list`, `token.set`   |
 | The rule's stylesheet does not parse.                                    | `rule.get`, `rule.set`      |
 
