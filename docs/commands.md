@@ -37,14 +37,15 @@ site, each DOM element carries its location in a `data-lz` attribute.
 
 ## The commands
 
-| Command             | Parameters    | Does                                                  |
-| ------------------- | ------------- | ----------------------------------------------------- |
-| `element.get`       | `at`          | Reads the tag, the class list and the text.           |
-| `element.duplicate` | `at`          | Copies the element right after itself.                |
-| `element.remove`    | `at`          | Removes the element.                                  |
-| `class.set`         | `at`, `class` | Adds a class, replacing the classes it overrides.     |
-| `class.remove`      | `at`, `class` | Removes a class.                                      |
-| `text.set`          | `at`, `text`  | Replaces the text of an element that holds only text. |
+| Command             | Parameters          | Does                                                  |
+| ------------------- | ------------------- | ----------------------------------------------------- |
+| `element.get`       | `at`                | Reads the tag, the class list and the text.           |
+| `element.duplicate` | `at`                | Copies the element right after itself.                |
+| `element.move`      | `at`, `place`, `to` | Moves the element among its siblings.                 |
+| `element.remove`    | `at`                | Removes the element.                                  |
+| `class.set`         | `at`, `class`       | Adds a class, replacing the classes it overrides.     |
+| `class.remove`      | `at`, `class`       | Removes a class.                                      |
+| `text.set`          | `at`, `text`        | Replaces the text of an element that holds only text. |
 
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
 `px-4`, and keeps `md:p-3`. In a project that does not declare `tailwindcss`, in
@@ -58,9 +59,18 @@ lines of its own at the same indent. An element that shares a line is removed or
 copied alone. The copy is the whole element as the source writes it, attributes,
 children and comments inside it included.
 
-Both return the element to select next as `data.at`: the copy's location, or
-`null` after a removal. Their undo and redo return it too: undo gives the
-location the edit started from.
+`element.move` takes `place`. `earlier` and `later` step the element past its
+previous or next sibling. `before` and `after` put it next to the sibling at
+`to`, a location in the same file. A sibling stands in the same list of
+children: the same parent, and the same block or callback. A move into another
+list could take the element out of the scope its code reads, as out of a loop,
+so it refuses. An element alone on its lines moves with them and takes the
+indent of the lines it moves to. An element that shares a line takes the blanks
+that part it from its neighbour along.
+
+The three return the element to select next as `data.at`: the copy's location,
+the moved element's new location, or `null` after a removal. Their undo and redo
+return it too: undo gives the location the edit started from.
 
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }
@@ -257,50 +267,53 @@ argument exits 2.
 
 A command refuses instead of guessing. The reasons:
 
-| Case                                                                                                            | Command                               |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| No language reads the file's extension, such as `.mdx`.                                                         | all that take `at`                    |
-| No element starts at the location. The file changed.                                                            | all that take `at`                    |
-| The class attribute is an expression, such as `cn(...)`, or holds one.                                          | `class.set`, `class.remove`           |
-| The element has no class attribute and spreads props that may carry one.                                        | `class.set`, `class.remove`           |
-| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                         | `class.set`, `class.remove`           |
-| The element holds elements or expressions, not only text.                                                       | `text.set`                            |
-| The element is void, such as `<img>`, and has no content.                                                       | `text.set`                            |
-| The new text holds `{`, `}`, `<` or `>`.                                                                        | `text.set`                            |
-| The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it. | `element.duplicate`, `element.remove` |
-| The element has `v-if`, `v-else-if` or `v-else`, whose order the template fixes.                                | `element.duplicate`, `element.remove` |
-| The class is not exactly `{name.member}` or `{name["member"]}`.                                                 | `rule.get`, `rule.set`                |
-| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                             | `rule.get`, `rule.set`                |
-| `name` is not the default import of a relative `.module.css` path.                                              | `rule.get`, `rule.set`                |
-| The stylesheet has no rule with the selector, or more than one.                                                 | `rule.get`, `rule.set`                |
-| Neither `at` nor `file` and `selector` are given.                                                               | `rule.get`, `rule.set`                |
-| `file` is outside the project or in `node_modules`.                                                             | the rule commands                     |
-| `file` is neither a `.css` file nor a `.svelte` or `.vue` component.                                            | the rule commands                     |
-| A style block of the component has a `lang` other than `css`.                                                   | the rule commands                     |
-| The served stylesheet has no rule with the selector at the index.                                               | `rule.find`                           |
-| The served stylesheet has no source map.                                                                        | `rule.find`                           |
-| The map names a relative source and `from` is not given.                                                        | `rule.find`                           |
-| `from` is not an absolute path.                                                                                 | `rule.find`                           |
-| No top-level rule starts where the map points, as for a rule in `@media`.                                       | `rule.find`                           |
-| The rule declares the property more than once.                                                                  | `rule.set`                            |
-| The property is not a property name.                                                                            | `rule.set`                            |
-| No stylesheet declares the token.                                                                               | `token.set`                           |
-| Several stylesheets declare the token and `file` is not given.                                                  | `token.set`                           |
-| One stylesheet declares the token more than once.                                                               | `token.set`                           |
-| The new value is empty or holds `;`, `{` or `}`.                                                                | `token.set`, `rule.set`               |
-| The new value leaves a comment, a string or a bracket open.                                                     | `token.set`, `rule.set`               |
-| The classes are computed and the class is not one CSS module class.                                             | `style.get`, `style.set`              |
-| No stylesheet of a Tailwind project imports `tailwindcss`.                                                      | `style.get`, `style.set`              |
-| Tailwind cannot write the property and value under the variant.                                                 | `style.set`                           |
-| A variant is given for a CSS module rule.                                                                       | `style.set`                           |
-| A stylesheet does not parse.                                                                                    | `token.list`, `token.set`             |
-| The rule's stylesheet does not parse.                                                                           | the rule commands                     |
-| No `lienzo dev` serves the root.                                                                                | the canvas commands                   |
-| No canvas is open on the dev server, or more than one is.                                                       | the canvas commands                   |
-| The canvas does not answer within 5 seconds.                                                                    | the canvas commands                   |
-| Nothing is selected.                                                                                            | `selection.get`                       |
-| The canvas has no frame with the id.                                                                            | `frame.screenshot`                    |
-| Chrome is not installed or cannot load the page.                                                                | `frame.screenshot`                    |
+| Case                                                                                                                                     | Command                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| No language reads the file's extension, such as `.mdx`.                                                                                  | all that take `at`                                    |
+| No element starts at the location. The file changed.                                                                                     | all that take `at`                                    |
+| The class attribute is an expression, such as `cn(...)`, or holds one.                                                                   | `class.set`, `class.remove`                           |
+| The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                           |
+| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                           |
+| The element holds elements or expressions, not only text.                                                                                | `text.set`                                            |
+| The element is void, such as `<img>`, and has no content.                                                                                | `text.set`                                            |
+| The new text holds `{`, `}`, `<` or `>`.                                                                                                 | `text.set`                                            |
+| The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it.                          | `element.duplicate`, `element.move`, `element.remove` |
+| The element, or the sibling a move passes, has `v-if`, `v-else-if` or `v-else`, whose order the template fixes.                          | `element.duplicate`, `element.move`, `element.remove` |
+| The element is already the first or last of its siblings.                                                                                | `element.move`                                        |
+| `to` is in another file, or is not a sibling of the element.                                                                             | `element.move`                                        |
+| The move changes the element's indent, and it holds a `<pre>`, a `<textarea>`, a template literal, or a line indented less than its tag. | `element.move`                                        |
+| The class is not exactly `{name.member}` or `{name["member"]}`.                                                                          | `rule.get`, `rule.set`                                |
+| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                                                      | `rule.get`, `rule.set`                                |
+| `name` is not the default import of a relative `.module.css` path.                                                                       | `rule.get`, `rule.set`                                |
+| The stylesheet has no rule with the selector, or more than one.                                                                          | `rule.get`, `rule.set`                                |
+| Neither `at` nor `file` and `selector` are given.                                                                                        | `rule.get`, `rule.set`                                |
+| `file` is outside the project or in `node_modules`.                                                                                      | the rule commands                                     |
+| `file` is neither a `.css` file nor a `.svelte` or `.vue` component.                                                                     | the rule commands                                     |
+| A style block of the component has a `lang` other than `css`.                                                                            | the rule commands                                     |
+| The served stylesheet has no rule with the selector at the index.                                                                        | `rule.find`                                           |
+| The served stylesheet has no source map.                                                                                                 | `rule.find`                                           |
+| The map names a relative source and `from` is not given.                                                                                 | `rule.find`                                           |
+| `from` is not an absolute path.                                                                                                          | `rule.find`                                           |
+| No top-level rule starts where the map points, as for a rule in `@media`.                                                                | `rule.find`                                           |
+| The rule declares the property more than once.                                                                                           | `rule.set`                                            |
+| The property is not a property name.                                                                                                     | `rule.set`                                            |
+| No stylesheet declares the token.                                                                                                        | `token.set`                                           |
+| Several stylesheets declare the token and `file` is not given.                                                                           | `token.set`                                           |
+| One stylesheet declares the token more than once.                                                                                        | `token.set`                                           |
+| The new value is empty or holds `;`, `{` or `}`.                                                                                         | `token.set`, `rule.set`                               |
+| The new value leaves a comment, a string or a bracket open.                                                                              | `token.set`, `rule.set`                               |
+| The classes are computed and the class is not one CSS module class.                                                                      | `style.get`, `style.set`                              |
+| No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                              |
+| Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                           |
+| A variant is given for a CSS module rule.                                                                                                | `style.set`                                           |
+| A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                             |
+| The rule's stylesheet does not parse.                                                                                                    | the rule commands                                     |
+| No `lienzo dev` serves the root.                                                                                                         | the canvas commands                                   |
+| No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                   |
+| The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                   |
+| Nothing is selected.                                                                                                                     | `selection.get`                                       |
+| The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                    |
+| Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                    |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.

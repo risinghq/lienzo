@@ -1,6 +1,7 @@
 import type { ElementData } from "../protocol.ts";
 import { tagAt } from "../source/language.ts";
-import { duplicateElement, removeElement } from "../source/structure.ts";
+import { parseLocation } from "../source/location.ts";
+import { duplicateElement, moveElement, removeElement, type Place } from "../source/structure.ts";
 import { AT, need, type Command } from "./command.ts";
 import { edit, open } from "./file.ts";
 
@@ -11,6 +12,35 @@ export const elementRemove: Command = {
 
   run(project, params) {
     return edit(project, need(params, "at"), removeElement);
+  },
+};
+
+const SIDES = ["before", "after", "earlier", "later"] as const;
+
+// `before` and `after` take the sibling `to`; `earlier` and `later` step past
+// the neighbour.
+function placeOf(side: string, to: string | undefined): Place {
+  if (side === "before" || side === "after") {
+    if (to === undefined) throw new Error(`place "${side}" needs the sibling "to"`);
+    return { side, to: parseLocation(to) };
+  }
+  if (side === "earlier" || side === "later") return { side };
+
+  throw new Error(`place "${side}" is not one of ${SIDES.join(", ")}`);
+}
+
+export const elementMove: Command = {
+  name: "element.move",
+  does: "Moves an element among its siblings and returns its new location as `at`.",
+  params: { at: AT, place: SIDES.join(", ") },
+  optional: { to: "location of the sibling to move before or after" },
+
+  run(project, params) {
+    const place = placeOf(need(params, "place"), params.to);
+
+    return edit(project, need(params, "at"), (source, location) =>
+      moveElement(source, location, place),
+    );
   },
 };
 

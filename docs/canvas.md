@@ -22,18 +22,19 @@ A frame has a fixed height and scrolls inside.
 
 ## Pointer and keys
 
-| Input                         | Does                                                      |
-| ----------------------------- | --------------------------------------------------------- |
-| Click in a frame              | Selects the element. The page does not receive the click. |
-| Wheel in a frame              | Scrolls the page.                                         |
-| Wheel on the background       | Pans the canvas.                                          |
-| Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                     |
-| Drag the background           | Pans the canvas.                                          |
-| Space and drag                | Pans, over a frame too.                                   |
-| Escape                        | Clears the selection.                                     |
-| Ctrl Z, Ctrl Shift Z          | Undo, redo.                                               |
-| Ctrl D                        | Duplicates the selected element and selects the copy.     |
-| Delete, Backspace             | Removes the selected element.                             |
+| Input                         | Does                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------- |
+| Click in a frame              | Selects the element. The page does not receive the click.                  |
+| Wheel in a frame              | Scrolls the page.                                                          |
+| Wheel on the background       | Pans the canvas.                                                           |
+| Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
+| Drag the background           | Pans the canvas.                                                           |
+| Space and drag                | Pans, over a frame too.                                                    |
+| Escape                        | Clears the selection.                                                      |
+| Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
+| Ctrl D                        | Duplicates the selected element and selects the copy.                      |
+| Delete, Backspace             | Removes the selected element.                                              |
+| Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
 
 The percentage in the top bar fits every frame in the window.
 
@@ -49,7 +50,8 @@ tag, its `file:line:column`, its text and its classes.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
 - "Duplicar" copies the element right after itself and selects the copy.
-  "Eliminar" removes it. Undo brings it back and selects it again.
+  "Eliminar" removes it. Undo brings it back and selects it again. "Subir" and
+  "Bajar" move it past its previous or next sibling, and keep it selected.
 
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its
