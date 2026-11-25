@@ -46,7 +46,12 @@ async function sendShell(response: ServerResponse, relative: string) {
 export function middleware(project: Project, client: string | null) {
   const past = history(project);
   const open = canvases();
-  const recording: Project = { ...project, record: past.record, ask: open.ask };
+  const recording: Project = {
+    ...project,
+    record: past.record,
+    ask: open.ask,
+    session: past.session,
+  };
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {

@@ -8,9 +8,25 @@ let root: string;
 let page: Page;
 const source = () => Bun.file(path.join(root, "src/App.tsx")).text();
 
+function git(...args: string[]): string {
+  const run = Bun.spawnSync(["git", ...args], { cwd: root });
+  if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+
+  return run.stdout.toString();
+}
+
 beforeAll(async () => {
   canvas = await openCanvas("react");
   ({ root, page } = canvas);
+
+  // The copy is its own repository, so a commit from the canvas lands there
+  // and not in lienzo's.
+  git("init", "--quiet");
+  git("config", "user.name", "lienzo test");
+  git("config", "user.email", "test@example.com");
+  git("config", "commit.gpgsign", "false");
+  git("add", ".");
+  git("commit", "--quiet", "-m", "start");
 }, 60_000);
 
 afterAll(() => canvas?.close());
@@ -348,4 +364,30 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   await page.getByRole("button", { name: "Deshacer" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   expect(await source()).toBe(before);
+}, 30_000);
+
+test("the Cambios tab shows the edit's diff and commits it", async () => {
+  await phone().locator("#save").click();
+  await inspector().getByRole("button", { name: "8", exact: true }).first().click();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#save")!)
+        .paddingTop === "32px",
+  );
+
+  await page.getByRole("tab", { name: "Cambios" }).click();
+  const change = page.locator(`[data-change="src/App.tsx"]`);
+  await change.getByText("p-8", { exact: false }).waitFor();
+
+  await page.getByRole("textbox", { name: "Mensaje del commit" }).fill("app: pad save");
+  await page.getByRole("button", { name: "Crear commit" }).click();
+  await page
+    .locator("[data-changes]")
+    .getByText(/^Commit [0-9a-f]+: \d+ archivo\(s\)\.$/)
+    .waitFor();
+
+  expect(git("log", "-1", "--format=%s").trim()).toBe("app: pad save");
+  expect(git("show", "--name-only", "--format=", "HEAD")).toContain("src/App.tsx");
+  expect(git("status", "--porcelain", "--", "src/App.tsx")).toBe("");
+  await change.waitFor({ state: "detached" });
 }, 30_000);

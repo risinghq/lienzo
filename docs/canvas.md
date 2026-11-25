@@ -101,11 +101,12 @@ how many. An edit reaches all of them.
 
 ## Layers
 
-The panel on the left has two tabs, "Capas" and "Tokens". "Capas" shows the page
-of the selected element's frame, or of the first frame, as a tree. A row is one
-element that a source tag drew, with its tag and its `file:line`. Nodes that no
-tag of the project drew, such as a library component's own markup, are left out,
-and their children move up to the nearest drawn element.
+The panel on the left has three tabs, "Capas", "Tokens" and "Cambios". "Capas"
+shows the page of the selected element's frame, or of the first frame, as a
+tree. A row is one element that a source tag drew, with its tag and its
+`file:line`. Nodes that no tag of the project drew, such as a library
+component's own markup, are left out, and their children move up to the nearest
+drawn element.
 
 - A click on a row selects its element, so a parent or a child that the pointer
   cannot reach in the frame is one click away.
@@ -126,6 +127,14 @@ their name. `--color-brand` shows as `brand` under `color`.
 - A hex colour has a swatch that opens the browser's colour picker.
 
 Every element that uses the token changes in every frame.
+
+## Changes
+
+The "Cambios" tab lists each file this canvas's dev server changed since the
+last commit, with its diff. Type a message and press "Crear commit" to commit
+those files and no others. A file that also holds changes made outside lienzo
+shows why, and the button stays off until you commit that file by hand. The
+commands are in [commands.md](commands.md#changes).
 
 ## Agents
 

@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Canvas } from "./canvas/Canvas.tsx";
+import { Changes } from "./changes/Changes.tsx";
 import { Layers } from "./layers/Layers.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
@@ -53,9 +54,10 @@ function Notice() {
   );
 }
 
-const PANELS = { Capas: Layers, Tokens } as const;
+const PANELS = { Capas: Layers, Tokens, Cambios: Changes } as const;
 
-// The left panel: the page's layers or the project's tokens, one at a time.
+// The left panel: the page's layers, the project's tokens or the changes to
+// commit, one at a time.
 function Side() {
   const [shown, setShown] = createSignal<keyof typeof PANELS>("Capas");
 

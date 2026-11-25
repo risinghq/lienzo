@@ -1,6 +1,7 @@
 import type { Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
+import { changeCommit, changeList } from "./change.ts";
 import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import {
@@ -37,6 +38,8 @@ export const commands: Command[] = [
   selectionGet,
   frameList,
   frameScreenshot,
+  changeList,
+  changeCommit,
 ];
 
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
