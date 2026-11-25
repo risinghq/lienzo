@@ -66,6 +66,10 @@ export type FrameData = { id: string; path: string; url: string; width: number; 
 // named export that declares it.
 export type StoryData = { id: string; title: string; name: string; file: string; export: string };
 
+// One row of `args.get`: an arg a story states in its own `args`. `value` is
+// null when the source computes it, so `args.set` refuses it.
+export type ArgData = { name: string; value: string | number | boolean | null };
+
 // One row of `change.list`: a file lienzo wrote that differs from the last
 // commit, and its diff. `foreign` says why the file holds changes lienzo did
 // not make, which `change.commit` leaves to a person.

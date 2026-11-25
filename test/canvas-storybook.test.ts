@@ -36,3 +36,24 @@ test("a story picked in the toolbar frames alone and takes an edit", async () =>
     `className="button roomy"`,
   );
 }, 60_000);
+
+test("the Historias tab sets a story's arg in its stories file", async () => {
+  const { page, root } = canvas;
+
+  await page.getByLabel("Historia").selectOption({ label: "Button / Primary" });
+  await page.getByRole("button", { name: "Añadir marco" }).click();
+
+  await page.getByRole("tab", { name: "Historias" }).click();
+  const story = page.locator("[data-stories] section", { hasText: "Button / Primary" });
+  const label = story.locator("input[name=label]");
+  expect(await label.inputValue()).toBe("Guardar");
+
+  await label.fill("Guardar ahora");
+  await label.press("Tab");
+
+  const frame = page.frameLocator('iframe[src*="id=button--primary"]');
+  await frame.getByText("Guardar ahora").waitFor();
+  expect(await Bun.file(path.join(root, "src/Button.stories.tsx")).text()).toContain(
+    `export const Primary: Story = { args: { label: "Guardar ahora" } };`,
+  );
+}, 60_000);

@@ -1,30 +1,15 @@
-import { createResource, For, Show } from "solid-js";
-import type { StoryData } from "../../../src/protocol.ts";
-import { run } from "../api.ts";
+import { For, Show } from "solid-js";
 import { stepBack, stepForward } from "../state/edits.ts";
 import { addFrame } from "../state/frames.ts";
 import { info } from "../state/project.ts";
+import { stories, storyPath } from "../state/stories.ts";
 import { fit, view } from "../state/view.ts";
 
 const WIDTHS = [390, 768, 1280, 1536];
 
-async function readStories(): Promise<StoryData[]> {
-  const result = await run("story.list", {});
-
-  return result.ok ? (result.data as StoryData[]) : [];
-}
-
-// Storybook's preview page draws one story alone, without its manager around it.
-function storyPath(id: string) {
-  return id === "" ? "/" : `/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`;
-}
-
 function AddFrame() {
   let path!: HTMLInputElement;
   let width!: HTMLSelectElement;
-
-  // A project without Storybook refuses story.list, and the picker stays hidden.
-  const [stories] = createResource(readStories);
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -47,15 +32,18 @@ function AddFrame() {
         style={{ "font-size": "12px" }}
       />
 
-      <Show when={(stories.latest ?? []).length > 0}>
+      <Show when={stories().length > 0}>
         <select
           name="story"
           aria-label="Historia"
           class="w-44 rounded border border-line bg-white px-1 py-1"
-          onChange={(event) => (path.value = storyPath(event.currentTarget.value))}
+          onChange={(event) => {
+            const id = event.currentTarget.value;
+            path.value = id === "" ? "/" : storyPath(id);
+          }}
         >
           <option value="">Historia…</option>
-          <For each={stories.latest}>
+          <For each={stories()}>
             {(story) => (
               <option value={story.id}>
                 {story.title} / {story.name}

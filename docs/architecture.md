@@ -69,6 +69,10 @@ runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
 it, so `story.list` reads the stories the running `storybook dev` serves, not a
 guess at its config. lienzo does not render stories: a story frame is
 Storybook's own preview page, and the preload stamps it like any Vite page.
+[source/story.ts](../src/source/story.ts) edits a story's args in the stories
+file, so Storybook's own hot reload redraws the frame. It reads only the
+literals of the story's own `args` object. Storybook gives those precedence over
+`meta`'s args, so each is the value the frame renders.
 
 A command that reads the canvas, such as `selection.get`, asks it through the
 project's `ask`, which only the middleware sets.
@@ -250,11 +254,12 @@ src/
     next/       the hook, config and loader that add lienzo to Next
 shell/src/
   api.ts        calls to the middleware
-  state/        signals: project, frames, selection, layers, view, edits
+  state/        signals: project, frames, stories, selection, layers, view, edits
   canvas/       the surface, a frame, the overlay boxes, the keys
   inspector/    the panel for the selected element
   layers/       the panel for the tree of a frame's page
   tokens/       the panel for the design tokens
+  stories/      the panel for the args of the stories on the canvas
   changes/      the panel for the changes to commit
   toolbar/      the top bar
   parts/        pieces more than one panel draws
@@ -266,6 +271,7 @@ fixture/
   nuxt/         a Nuxt app on Nuxt's CLI
   next/         a Next app on Next's CLI, with a client component
   astro/        an Astro site its `astro dev` script serves
+  storybook/    a React component with stories, on `storybook dev`
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```

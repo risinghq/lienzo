@@ -208,6 +208,27 @@ alone, through the project's `.storybook/preview`, so a frame on it shows the
 component as its stories render it. lienzo reads index version 5, which
 Storybook 7 to 10 write, and refuses any other version.
 
+The args commands read and write the `args` object a story declares in its own
+export, in a CSF 3 `export const Name = {...}` or a CSF 4
+`export const Name = meta.story({...})`. They take the `file` and `export` that
+`story.list` gives, and need no dev server.
+
+| Command    | Parameters                       | Does                                                                                           |
+| ---------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `args.get` | `file`, `export`                 | Lists each arg the story's `args` object states, in source order, with its `name` and `value`. |
+| `args.set` | `file`, `export`, `arg`, `value` | Sets the arg to `value`, a JSON string, number or boolean, as a literal.                       |
+
+```sh
+bun src/cli.ts args.set --root ../your-project --file src/Button.stories.tsx --export Primary --arg label --value '"Guardar"'
+```
+
+An arg's `value` in `args.get` is `null` when the source computes it, and
+`args.set` refuses to set that arg. `args.set` replaces a literal in place and
+keeps a string's quote style. An arg the object lacks goes last, after any
+spread, so the new value is the one the story renders. Args from `meta`, from a
+spread or from Storybook's controls are not the story's own, so lienzo neither
+lists nor edits them.
+
 ## Rules
 
 The rule commands edit one rule of a `.css` file in the project, outside
@@ -391,6 +412,11 @@ A command refuses instead of guessing. The reasons:
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
 | No `lienzo dev` serves the root.                                                                                                         | the canvas commands, `change.list`, `change.commit`, `story.list`                       |
 | The dev server serves no Storybook `index.json`, or one of a version other than 5.                                                       | `story.list`                                                                            |
+| `file` is not a JavaScript or TypeScript file.                                                                                           | `args.get`, `args.set`                                                                  |
+| The file exports no such story as an object or a `meta.story({...})` call.                                                               | `args.get`, `args.set`                                                                  |
+| The story declares no `args`, or computes its `args` object.                                                                             | `args.get`, `args.set`                                                                  |
+| The source computes the arg.                                                                                                             | `args.set`                                                                              |
+| `value` is not a JSON string, number or boolean.                                                                                         | `args.set`                                                                              |
 | No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
 | The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |

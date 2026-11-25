@@ -6,6 +6,8 @@ import { Layers } from "./layers/Layers.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { notice } from "./state/edits.ts";
+import { stories } from "./state/stories.ts";
+import { Stories } from "./stories/Stories.tsx";
 import { Tokens } from "./tokens/Tokens.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
 
@@ -54,17 +56,22 @@ function Notice() {
   );
 }
 
-const PANELS = { Capas: Layers, Tokens, Cambios: Changes } as const;
+const PANELS = { Capas: Layers, Tokens, Historias: Stories, Cambios: Changes } as const;
 
-// The left panel: the page's layers, the project's tokens or the changes to
-// commit, one at a time.
+type Panel = keyof typeof PANELS;
+
+// The left panel: the page's layers, the project's tokens, the args of the
+// stories on the canvas or the changes to commit, one at a time. A project
+// without Storybook has no stories tab.
 function Side() {
-  const [shown, setShown] = createSignal<keyof typeof PANELS>("Capas");
+  const [shown, setShown] = createSignal<Panel>("Capas");
+  const tabs = () =>
+    (Object.keys(PANELS) as Panel[]).filter((name) => name !== "Historias" || stories().length > 0);
 
   return (
     <aside class="z-20 flex w-64 shrink-0 flex-col border-r border-line bg-panel">
       <div role="tablist" class="flex gap-1 border-b border-line px-2 py-1.5">
-        <For each={Object.keys(PANELS) as (keyof typeof PANELS)[]}>
+        <For each={tabs()}>
           {(name) => (
             <button
               role="tab"
