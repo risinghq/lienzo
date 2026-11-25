@@ -2,8 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import type { Command } from "../commands/command.ts";
-import { commands, run } from "../commands/registry.ts";
+import { commands } from "../commands/registry.ts";
 import type { Project } from "../project/project.ts";
+import { runCommand } from "./running.ts";
 
 function schemaOf(command: Command) {
   const fields: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
@@ -27,7 +28,7 @@ export async function serve(project: Project): Promise<void> {
     const config = { description: command.does, inputSchema: schemaOf(command) };
 
     server.registerTool(command.name, config, async (params) => {
-      const result = await run(project, command.name, params as Record<string, string>);
+      const result = await runCommand(project, command.name, params as Record<string, string>);
       const text = JSON.stringify(result);
 
       return { content: [{ type: "text", text }], isError: !result.ok };

@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-import { commands, run } from "./commands/registry.ts";
+import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
 import { dev } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
+import { runCommand } from "./serve/running.ts";
 
 function usage(): string {
   const listed = commands.flatMap((command) => [
@@ -67,7 +68,7 @@ async function main(): Promise<number> {
     return await running.exited;
   }
 
-  const result = await run(project, name, params);
+  const result = await runCommand(project, name, params);
   console.log(JSON.stringify(result));
 
   return result.ok ? 0 : 1;
