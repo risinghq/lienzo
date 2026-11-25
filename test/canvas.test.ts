@@ -31,6 +31,40 @@ test("a click in a frame selects the element and does not reach the page", async
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
 
+function cli(...args: string[]) {
+  const done = Bun.spawnSync(["bun", path.join(repo, "src/cli.ts"), ...args, "--root", root]);
+
+  return JSON.parse(done.stdout.toString()) as unknown;
+}
+
+test("an agent reads the canvas's selection and frames through the CLI", async () => {
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+  expect(cli("selection.get")).toEqual({
+    ok: true,
+    changed: [],
+    data: { frame: "a", at: "src/App.tsx:11:7", index: 0, count: 1 },
+  });
+  expect(cli("frame.list")).toEqual({
+    ok: true,
+    changed: [],
+    data: [
+      { id: "a", path: "/", width: 390, height: 844 },
+      { id: "b", path: "/", width: 1280, height: 800 },
+    ],
+  });
+
+  const second = await page.context().browser()!.newPage();
+  const listening = second.waitForResponse((reply) => reply.url().endsWith("api/events"));
+  await second.goto(page.url());
+  await listening;
+  expect(cli("selection.get")).toEqual({
+    ok: false,
+    reason: "2 canvases are open; close all but one",
+  });
+  await second.close();
+}, 30_000);
+
 test("a control writes the class to source and the frame shows it", async () => {
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();
   await page.waitForFunction(

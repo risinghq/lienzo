@@ -45,6 +45,17 @@ export type StyleData =
   | { source: "tailwind"; declarations: StyleDeclaration[]; breakpoints: Breakpoint[] }
   | { source: "rule"; file: string; selector: string; declarations: StyleDeclaration[] };
 
+// What the dev server asks the open canvas, on its event stream. The canvas
+// posts its answer, a Result, with the id.
+export type Question = { id: string; name: "selection" | "frames" };
+
+// What `selection.get` returns: the selected node, by its frame and its
+// element's location, and how many nodes that element draws in the frame.
+export type SelectionData = { frame: string; at: string; index: number; count: number };
+
+// One row of `frame.list`: a page of the site, drawn at a device size, in px.
+export type FrameData = { id: string; path: string; width: number; height: number };
+
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
 // server's base. It is null for a framework whose pages always carry theirs.

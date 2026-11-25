@@ -55,6 +55,14 @@ The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 canvas of a root. When one is named, the CLI and the MCP server post the command
 to that canvas's API instead, so the edit joins its undo history.
 
+A command that reads the canvas, such as `selection.get`, asks it through the
+project's `ask`, which only the middleware sets.
+[canvases.ts](../src/serve/canvases.ts) holds each open canvas's event stream at
+`api/events` and sends it the question. The shell's
+[channel.ts](../shell/src/channel.ts) answers from its state with a post to
+`api/answer`. Two open canvases hold two selections, so a question to more than
+one is refused, not guessed.
+
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
 asks the language for the element's `{styles.card}` and the import of `styles`,
