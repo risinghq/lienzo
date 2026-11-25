@@ -1,8 +1,8 @@
 import MagicString from "magic-string";
 import path from "node:path";
-import type { Container, Declaration, Document, Rule } from "postcss";
+import type { AtRule, ChildNode, Container, Declaration, Document, Root, Rule } from "postcss";
 import { blocksOf } from "./blocks.ts";
-import { cleanValue, conditional, parseCss, valueOf } from "./css.ts";
+import { cleanValue, parseCss, valueOf } from "./css.ts";
 import type { StyleBlock } from "./language.ts";
 import { offsetOf } from "./location.ts";
 import type { Patch } from "./patch.ts";
@@ -10,12 +10,39 @@ import { refuse, type Refusal } from "./refusal.ts";
 
 export type Property = { property: string; value: string };
 
-// A rule nested in another rule matches more than its own selector says.
-function nested(node: Container | Document | undefined): boolean {
-  if (!node || node.type === "root" || node.type === "document") return false;
+// The at-rules a rule can sit in and still be edited by its selector. A rule
+// nested in another rule matches more than its own selector says, and one in
+// `@scope` or `@keyframes` is not matched by its selector alone.
+const GROUPS = ["media", "supports", "container", "layer"];
 
-  return node.type === "rule" || nested(node.parent);
+// The at-rules around a rule, outermost first, each as `@media (width < 40rem)`
+// with its spacing collapsed, joined by a space: "" for a rule outside any.
+// Undefined when something around the rule is not a group lienzo reads
+// through.
+function conditionOf(rule: Rule): string | undefined {
+  const chain: string[] = [];
+
+  let node: Container | Document | undefined = rule.parent;
+  for (; node && node.type !== "root" && node.type !== "document"; node = node.parent) {
+    const group = node as AtRule;
+    if (group.type !== "atrule" || !GROUPS.includes(group.name.toLowerCase())) return undefined;
+
+    chain.unshift(`@${group.name} ${group.params}`.trim());
+  }
+
+  return chain.join(" ").replace(/\s+/g, " ");
 }
+
+// A condition as it compares: `(min-width:40rem)` is `(min-width: 40rem)`.
+const normalCondition = (condition: string) =>
+  condition
+    .replace(/\s+/g, " ")
+    .replace(/ ?([(),:]) ?/g, "$1")
+    .trim();
+
+// `.card`, or `.card in @media (width < 40rem)`.
+const named = (selector: string, condition: string) =>
+  condition ? `${selector} in ${condition}` : selector;
 
 // A selector list as it compares: the browser writes `.a, .b` and `a > b` for
 // a source's `.a,.b` and `a>b`. A descendant space stays, so `.a .b` is not
@@ -26,38 +53,48 @@ const normal = (selector: string) =>
     .replace(/ ?([>+~,]) ?/g, "$1")
     .trim();
 
-// A rule and the block of the file it sits in. The rule's offsets count from
-// the block's start.
-type Placed = { rule: Rule; block: StyleBlock };
+// A rule, the block of the file it sits in and its condition. The rule's
+// offsets count from the block's start.
+type Placed = { rule: Rule; block: StyleBlock; condition: string };
 
-// The rules of the file outside any condition or other rule, across its
-// blocks.
-function plainRules(file: string, source: string): { ok: true; rules: Placed[] } | Refusal {
+// The rules of the file that lienzo edits, across its blocks.
+function editableRules(file: string, source: string): { ok: true; rules: Placed[] } | Refusal {
   const css = blocksOf(file, source);
   if (!css.ok) return css;
 
   const rules: Placed[] = [];
   for (const block of css.blocks) {
     parseCss(file, block.css).walkRules((rule) => {
-      if (!nested(rule.parent) && !conditional(rule.parent)) rules.push({ rule, block });
+      const condition = conditionOf(rule);
+      if (condition !== undefined) rules.push({ rule, block, condition });
     });
   }
 
   return { ok: true, rules };
 }
 
-// The one rule whose whole selector list is `selector`, outside any condition.
-// A component's blocks count together, so a selector two blocks state is
-// refused.
-function ruleIn(file: string, source: string, selector: string): ({ ok: true } & Placed) | Refusal {
-  const all = plainRules(file, source);
+// The one rule whose whole selector list is `selector` under exactly the
+// at-rules `condition` names; "" names a rule outside any. A component's
+// blocks count together, so a selector two blocks state is refused.
+function ruleIn(
+  file: string,
+  source: string,
+  selector: string,
+  condition: string,
+): ({ ok: true } & Placed) | Refusal {
+  const all = editableRules(file, source);
   if (!all.ok) return all;
 
   const wanted = normal(selector);
-  const found = all.rules.filter(({ rule }) => normal(rule.selector) === wanted);
+  const under = normalCondition(condition);
+  const found = all.rules.filter(
+    (placed) =>
+      normal(placed.rule.selector) === wanted && normalCondition(placed.condition) === under,
+  );
 
-  if (found.length === 0) return refuse(`${file} has no rule ${selector}`);
-  if (found.length > 1) return refuse(`${file} has ${found.length} rules ${selector}`);
+  const name = named(selector, condition.trim());
+  if (found.length === 0) return refuse(`${file} has no rule ${name}`);
+  if (found.length > 1) return refuse(`${file} has ${found.length} rules ${name}`);
 
   return { ok: true, ...found[0]! };
 }
@@ -76,8 +113,9 @@ export function ruleOf(
   file: string,
   source: string,
   selector: string,
+  condition = "",
 ): { ok: true; declarations: Property[] } | Refusal {
-  const found = ruleIn(file, source, selector);
+  const found = ruleIn(file, source, selector, condition);
   if (!found.ok) return found;
 
   const declarations = declarationsOf(found.rule).map((declaration) => ({
@@ -96,15 +134,29 @@ export type Origin = { file: string; line: number; column: number };
 // writes `App.svelte`. A path from `/` or a URL is not.
 const relative = (source: string) => !path.isAbsolute(source) && !/^[a-z][\w+.-]*:/i.test(source);
 
-// The source of the rule at `index` among the top-level rules of a stylesheet
-// the browser holds. The CSSOM counts them as `cssRules` does, without
-// comments. The dev server writes the source map into the text, and `selector`,
-// as the CSSOM states it, checks that the text is the one the index counts in.
-// `from` is the absolute path of the file the stylesheet was served from, which
-// a relative source in the map is resolved against.
+// The node at `index` in a stylesheet: the first number counts the top-level
+// rules, and each next one the rules of the group before it. The CSSOM counts
+// them as `cssRules` does, without comments.
+function nodeAt(root: Root, index: number[]): ChildNode | undefined {
+  let nodes: ChildNode[] | undefined = root.nodes;
+  let node: ChildNode | undefined;
+
+  for (const at of index) {
+    node = (nodes ?? []).filter((child) => child.type !== "comment")[at];
+    nodes = node?.type === "atrule" ? node.nodes : undefined;
+  }
+
+  return node;
+}
+
+// The source of the rule at `index` in a stylesheet the browser holds, as
+// nodeAt counts it. The dev server writes the source map into the text, and
+// `selector`, as the CSSOM states it, checks that the text is the one the
+// index counts in. `from` is the absolute path of the file the stylesheet was
+// served from, which a relative source in the map is resolved against.
 export function originOf(
   css: string,
-  index: number,
+  index: number[],
   selector: string,
   from?: string,
 ): ({ ok: true } & Origin) | Refusal {
@@ -118,9 +170,9 @@ export function originOf(
     return refuse("the stylesheet does not parse");
   }
 
-  const rule = (root.nodes ?? []).filter((node) => node.type !== "comment")[index];
+  const rule = nodeAt(root, index);
   if (rule?.type !== "rule" || normal(rule.selector) !== normal(selector)) {
-    return refuse(`the stylesheet has no rule ${selector} at ${index}`);
+    return refuse(`the stylesheet has no rule ${selector} at ${index.join(".")}`);
   }
 
   const { input, start } = rule.source!;
@@ -141,15 +193,14 @@ export function originOf(
   return { ok: true, file: origin.file, line: origin.line, column: origin.column };
 }
 
-// The selector of the rule that starts at the line and column, outside any
-// condition or other rule.
+// The selector and condition of the rule that starts at the line and column.
 export function selectorAt(
   file: string,
   source: string,
   line: number,
   column: number,
-): { ok: true; selector: string } | Refusal {
-  const all = plainRules(file, source);
+): { ok: true; selector: string; condition: string } | Refusal {
+  const all = editableRules(file, source);
   if (!all.ok) return all;
 
   const offset = offsetOf(source, { line, column });
@@ -158,8 +209,8 @@ export function selectorAt(
   );
 
   return found
-    ? { ok: true, selector: found.rule.selector }
-    : refuse(`${file} has no rule at ${line}:${column} outside a condition`);
+    ? { ok: true, selector: found.rule.selector, condition: found.condition }
+    : refuse(`${file} has no rule at ${line}:${column} that lienzo edits`);
 }
 
 const PROPERTY = /^(--|-?[a-zA-Z_])[\w-]*$/;
@@ -194,8 +245,9 @@ export function patchRule(
   selector: string,
   property: string,
   value: string,
+  condition = "",
 ): Patch {
-  const found = ruleIn(file, source, selector);
+  const found = ruleIn(file, source, selector, condition);
   if (!found.ok) return found;
 
   const name = property.trim();
@@ -206,7 +258,9 @@ export function patchRule(
 
   const held = declarationsOf(found.rule).filter((declaration) => same(declaration.prop, name));
   if (held.length > 1) {
-    return refuse(`${selector} in ${file} declares ${name} ${held.length} times`);
+    return refuse(
+      `${named(selector, condition.trim())} of ${file} declares ${name} ${held.length} times`,
+    );
   }
 
   const out = new MagicString(source);

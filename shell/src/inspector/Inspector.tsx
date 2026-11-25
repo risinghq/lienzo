@@ -5,7 +5,7 @@ import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
 import { countOf, nodeOf, selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
-import { rulesOf } from "./matched.ts";
+import { rulesOf, sameRule } from "./matched.ts";
 import { Rule } from "./Rule.tsx";
 import { Structure } from "./Structure.tsx";
 import { Style } from "./Style.tsx";
@@ -116,7 +116,7 @@ function Details(props: { target: Target; read: Read }) {
       <For each={props.read.rules}>{(rule) => <Rule rule={rule} />}</For>
 
       <Show when={props.read.style}>
-        {(style) => <Style target={props.target} style={style()} />}
+        {(style) => <Style target={props.target} style={style()} rules={props.read.rules} />}
       </Show>
     </>
   );
@@ -136,20 +136,20 @@ async function rulesFor(target: Target, classes: string | null): Promise<RuleDat
     node ? rulesOf(node) : [],
     classes === null ? moduleRuleOf(target.at) : [],
   ]);
-  const known = (rule: RuleData) =>
-    found.some((other) => other.file === rule.file && other.selector === rule.selector);
+  const known = (rule: RuleData) => found.some((other) => sameRule(other, rule));
 
   return [...found, ...module.filter((rule) => !known(rule))];
 }
 
 // Refused when neither Tailwind nor a CSS module class styles the element.
-// The style section then writes the last rule the page holds for it, which
-// wins over the others when their selectors are as specific.
+// The style section then writes the last rule outside any condition that the
+// page holds for it, which wins over the others when their selectors are as
+// specific.
 async function styleOf(at: string, rules: RuleData[]): Promise<StyleData | undefined> {
   const result = await run("style.get", { at });
   if (result.ok) return result.data as StyleData;
 
-  const last = rules.at(-1);
+  const last = rules.filter((rule) => rule.condition === "").at(-1);
 
   return last && { source: "rule", file: last.file, selector: last.selector, declarations: [] };
 }

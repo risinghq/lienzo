@@ -22,10 +22,13 @@ export type ElementData = { tag: string; classes: string | null; text: string | 
 export type TokenData = { name: string; value: string; file: string };
 
 // What `rule.get` returns: the rule a CSS module class names. `file` is the
-// stylesheet, and the declarations keep their source order.
+// stylesheet; `condition` is the at-rules around the rule, outermost first, as
+// `@media (width < 40rem)`, or "" for none; the declarations keep their source
+// order.
 export type RuleData = {
   file: string;
   selector: string;
+  condition: string;
   declarations: { property: string; value: string }[];
 };
 

@@ -22,6 +22,9 @@ export function App() {
       <p id="module" className={styles.card}>
         Module
       </p>
+      <p id="narrow" className={styles.narrow}>
+        Narrow
+      </p>
     </main>
   );
 }

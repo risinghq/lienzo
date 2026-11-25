@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import type { Breakpoint, StyleData } from "../../../src/protocol.ts";
+import type { RuleData, StyleData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply, revision } from "../state/edits.ts";
@@ -54,9 +54,9 @@ function computedOf(target: () => Target) {
   });
 }
 
-// Where an edit applies: every screen, or from the frame's breakpoint up.
+// Where an edit applies: every screen, or the screens the frame stands for.
 function Reach(props: {
-  breakpoint: Breakpoint;
+  narrow: string;
   everywhere: boolean;
   setEverywhere: (everywhere: boolean) => void;
 }) {
@@ -77,7 +77,7 @@ function Reach(props: {
 
   return (
     <div role="radiogroup" aria-label="Dónde se aplica" class="flex flex-wrap gap-1">
-      {option(false, `Desde ${props.breakpoint.width} px (${props.breakpoint.name})`)}
+      {option(false, props.narrow)}
       {option(true, "Todas las pantallas")}
     </div>
   );
@@ -86,8 +86,10 @@ function Reach(props: {
 // The element's style as CSS properties. A field shows what the browser
 // computes in the selected frame; a change writes the class the theme names,
 // or the CSS module rule. In a frame a breakpoint reaches, the change holds
-// from that breakpoint up unless "Todas las pantallas" is chosen.
-export function Style(props: { target: Target; style: StyleData }) {
+// from that breakpoint up, and in a frame where a conditional rule with the
+// rule's selector holds, the change goes in the last such rule, unless "Todas
+// las pantallas" is chosen. `rules` are the rules that hold in the frame.
+export function Style(props: { target: Target; style: StyleData; rules: RuleData[] }) {
   const computed = computedOf(() => props.target);
   const [everywhere, setEverywhere] = createSignal(false);
 
@@ -101,22 +103,49 @@ export function Style(props: { target: Target; style: StyleData }) {
   };
   const variant = () => (everywhere() ? "" : (breakpoint()?.name ?? ""));
 
+  const held = () => {
+    const style = props.style;
+    if (style.source !== "rule") return undefined;
+
+    return props.rules
+      .filter(
+        (rule) =>
+          rule.file === style.file && rule.selector === style.selector && rule.condition !== "",
+      )
+      .at(-1)?.condition;
+  };
+
+  const narrow = () => {
+    const reached = breakpoint();
+    if (reached) return `Desde ${reached.width} px (${reached.name})`;
+
+    const condition = held();
+    return condition && `Solo con ${condition}`;
+  };
+
   // A rule is written by stylesheet and selector: it may be one that no class
   // attribute of the element names, as a plain stylesheet's `.card > p`.
   const set = (property: string, value: string) => {
     const style = props.style;
+    const condition = everywhere() ? "" : (held() ?? "");
 
     void (style.source === "rule"
-      ? apply("rule.set", { file: style.file, selector: style.selector, property, value })
+      ? apply("rule.set", {
+          file: style.file,
+          selector: style.selector,
+          condition,
+          property,
+          value,
+        })
       : apply("style.set", { at: props.target.at, property, value, variant: variant() }));
   };
 
   return (
     <div data-style>
-      <Show when={breakpoint()}>
-        {(reached) => (
+      <Show when={narrow()}>
+        {(label) => (
           <Field label="Estilo">
-            <Reach breakpoint={reached()} everywhere={everywhere()} setEverywhere={setEverywhere} />
+            <Reach narrow={label()} everywhere={everywhere()} setEverywhere={setEverywhere} />
           </Field>
         )}
       </Show>
