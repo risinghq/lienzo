@@ -1,5 +1,7 @@
-import { Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { Canvas } from "./canvas/Canvas.tsx";
+import { Layers } from "./layers/Layers.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { notice } from "./state/edits.ts";
@@ -21,13 +23,44 @@ function Notice() {
   );
 }
 
+const PANELS = { Capas: Layers, Tokens } as const;
+
+// The left panel: the page's layers or the project's tokens, one at a time.
+function Side() {
+  const [shown, setShown] = createSignal<keyof typeof PANELS>("Capas");
+
+  return (
+    <aside class="z-20 flex w-64 shrink-0 flex-col border-r border-line bg-panel">
+      <div role="tablist" class="flex gap-1 border-b border-line px-2 py-1.5">
+        <For each={Object.keys(PANELS) as (keyof typeof PANELS)[]}>
+          {(name) => (
+            <button
+              role="tab"
+              aria-selected={shown() === name}
+              class="rounded px-2 py-1 hover:bg-line"
+              classList={{ "font-semibold": shown() === name }}
+              onClick={() => setShown(name)}
+            >
+              {name}
+            </button>
+          )}
+        </For>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto">
+        <Dynamic component={PANELS[shown()]} />
+      </div>
+    </aside>
+  );
+}
+
 export function App() {
   return (
     <div class="flex h-full flex-col">
       <Toolbar />
 
       <div class="flex min-h-0 flex-1">
-        <Tokens />
+        <Side />
         <Canvas />
         <Inspector />
       </div>
