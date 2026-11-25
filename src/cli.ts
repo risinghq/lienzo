@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import path from "node:path";
-import { commands, type Project } from "./commands.ts";
+import { commands, run, type Project } from "./commands.ts";
+import { serve } from "./mcp.ts";
 
 function usage(): string {
   const lines = commands.flatMap((command) => [
@@ -11,6 +12,7 @@ function usage(): string {
     "lienzo <command> [--root DIR] [--class-attribute className|class] [--param value]...",
     "",
     ...lines,
+    "  mcp  Serves the commands above to an agent, as MCP tools on stdio.",
   ].join("\n");
 }
 
@@ -27,17 +29,20 @@ function flags(args: string[]): Record<string, string> {
 
 async function main(): Promise<number> {
   const [name, ...rest] = process.argv.slice(2);
-  const command = commands.find((candidate) => candidate.name === name);
-  if (!command) {
+  if (!name || name === "help" || name === "--help") {
     console.log(usage());
-    return name ? 2 : 0;
+    return 0;
   }
   const { root = ".", "class-attribute": attribute = "className", ...params } = flags(rest);
   if (attribute !== "className" && attribute !== "class") {
     throw new Error("--class-attribute is className or class");
   }
   const project: Project = { root: path.resolve(root), classAttribute: attribute };
-  const result = await command.run(project, params);
+  if (name === "mcp") {
+    await serve(project);
+    return await new Promise<number>((resolve) => process.stdin.on("close", () => resolve(0)));
+  }
+  const result = await run(project, name, params);
   console.log(JSON.stringify(result));
   return result.ok ? 0 : 1;
 }

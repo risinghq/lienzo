@@ -14,6 +14,9 @@ export type Element = {
   host: boolean;
   attributes: Attribute[];
   spread: boolean;
+  // The span between the tags when it holds nothing but text. Absent for a
+  // self-closing tag and for children that are elements or expressions.
+  text?: { start: number; end: number };
 };
 
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
@@ -63,7 +66,11 @@ export function elements(file: string, source: string): Element[] {
   if (first) throw new Error(`${file}: ${first.message}`);
   const found: Element[] = [];
   walk(program as unknown as Node, (node) => {
-    if (node.type !== "JSXOpeningElement" || !isNode(node.name)) return;
+    if (node.type !== "JSXElement" || !isNode(node.openingElement)) return;
+    const closing = node.closingElement;
+    const children = node.children as Node[];
+    node = node.openingElement;
+    if (!isNode(node.name)) return;
     const tag = node.name;
     const name = source.slice(tag.start, tag.end);
     const parts = node.attributes as Node[];
@@ -75,6 +82,10 @@ export function elements(file: string, source: string): Element[] {
       host: tag.type === "JSXIdentifier" && /^[a-z]/.test(name),
       attributes: parts.flatMap((part) => attribute(part) ?? []),
       spread: parts.some((part) => part.type === "JSXSpreadAttribute"),
+      text:
+        isNode(closing) && children.every((child) => child.type === "JSXText")
+          ? { start: node.end, end: closing.start }
+          : undefined,
     });
   });
   return found;

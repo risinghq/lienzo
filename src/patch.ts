@@ -1,5 +1,5 @@
 import MagicString from "magic-string";
-import { elements, offsetOf } from "./jsx.ts";
+import { elements, offsetOf, type Element } from "./jsx.ts";
 import type { Location } from "./location.ts";
 
 export type ClassAttribute = "className" | "class";
@@ -8,6 +8,31 @@ export type ClassAttribute = "className" | "class";
 // caller hands it to an agent, which can read the surrounding code.
 export type Patch = { ok: true; code: string } | { ok: false; reason: string };
 
+const moved = (at: Location) => `no element starts at ${at.line}:${at.column}; the file changed`;
+
+export function elementAt(source: string, at: Location): Element | undefined {
+  const offset = offsetOf(source, at);
+  return elements(at.file, source).find((candidate) => candidate.start === offset);
+}
+
+// Replaces the text between an element's tags, keeping the whitespace around it.
+export function patchText(source: string, at: Location, text: string): Patch {
+  const element = elementAt(source, at);
+  if (!element) return { ok: false, reason: moved(at) };
+  if (!element.text) {
+    return { ok: false, reason: `<${element.name}> holds elements or expressions, not only text` };
+  }
+  if (/[{}<>]/.test(text)) return { ok: false, reason: "text with { } < or > needs an expression" };
+  const { start, end } = element.text;
+  const old = source.slice(start, end);
+  const lead = /^\s*/.exec(old)?.[0] ?? "";
+  const trail = old.trim() ? (/\s*$/.exec(old)?.[0] ?? "") : "";
+  const out = new MagicString(source);
+  if (start === end) out.appendLeft(start, text);
+  else out.overwrite(start, end, lead + text.trim() + trail);
+  return { ok: true, code: out.toString() };
+}
+
 // Rewrites the class list of the element whose tag starts at `at`.
 export function patchClasses(
   source: string,
@@ -15,11 +40,8 @@ export function patchClasses(
   attribute: ClassAttribute,
   change: (list: string) => string,
 ): Patch {
-  const offset = offsetOf(source, at);
-  const element = elements(at.file, source).find((candidate) => candidate.start === offset);
-  if (!element) {
-    return { ok: false, reason: `no element starts at ${at.line}:${at.column}; the file changed` };
-  }
+  const element = elementAt(source, at);
+  if (!element) return { ok: false, reason: moved(at) };
   const out = new MagicString(source);
   const held = element.attributes.find((candidate) => candidate.name === attribute);
   if (!held) {
