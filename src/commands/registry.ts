@@ -3,7 +3,7 @@ import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
 import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
-import { elementGet } from "./element.ts";
+import { elementDuplicate, elementGet, elementRemove } from "./element.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import { styleGet, styleSet } from "./style.ts";
 import { textSet } from "./text.ts";
@@ -12,6 +12,8 @@ import { tokenList, tokenSet } from "./token.ts";
 // Every command lienzo has. A new one is added here and nowhere else.
 export const commands: Command[] = [
   elementGet,
+  elementDuplicate,
+  elementRemove,
   classSet,
   classRemove,
   textSet,

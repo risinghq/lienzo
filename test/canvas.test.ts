@@ -274,3 +274,26 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
         ?.value === "20px",
   );
 }, 30_000);
+
+test("a duplicated element is selected, and undo after removing it selects it again", async () => {
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  const before = await source();
+  const plain = /<p id="plain">.*<\/p>/.exec(before)![0];
+
+  await page.keyboard.press("Control+d");
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await phone().locator("#plain").nth(1).waitFor();
+  expect(await source()).toBe(before.replace(plain, `${plain}\n      ${plain}`));
+
+  await page.keyboard.press("Delete");
+  await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
+  expect(await source()).toBe(before);
+  expect(await inspector().getByText("src/App.tsx:19:7").count()).toBe(0);
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  expect(await source()).toBe(before);
+}, 30_000);

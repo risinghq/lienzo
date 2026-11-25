@@ -2,8 +2,15 @@ import path from "node:path";
 import type { Question, Result } from "../protocol.ts";
 import type { ClassAttribute } from "../source/language.ts";
 
-// An edit a command made, kept so it can be undone.
-export type Change = { file: string; before: string; after: string };
+// An edit a command made, kept so it can be undone. A structure edit keeps the
+// element selected before it and the one selected after it, so undo and redo
+// select them again.
+export type Change = {
+  file: string;
+  before: string;
+  after: string;
+  at?: { before: string; after: string | null };
+};
 
 export type Project = {
   root: string;

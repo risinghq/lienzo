@@ -11,7 +11,16 @@ example to follow.
 1. Make a folder `src/source/<name>/`. Write `elements(file, source)` there. It
    parses the file with the language's own parser and returns an `Element` for
    each element, in source order:
-   - `start` is the offset of its `<` and `nameEnd` the end of its name.
+   - `start` is the offset of its `<`, `nameEnd` the end of its name, and `end`
+     the offset after its closing tag, or after its opening tag when it has
+     none.
+   - `container` numbers the list of siblings the element stands in: the file's
+     top level, an element's children, or a block's. Siblings share the number.
+     Leave it out where the code holds the element as one value, such as an
+     expression or a returned element, because a sibling there breaks the code.
+     `element.duplicate` and `element.remove` refuse such an element.
+   - `chained` is true for an element whose place among its siblings the
+     language fixes, such as Vue's `v-if` chain.
    - `host` is true for an element the browser draws, and false for a component
      or a tag the framework consumes.
    - `attributes` holds each attribute with its span and the span of its value,

@@ -72,7 +72,7 @@ function attribute(source: string, node: Node): Attribute | undefined {
   return { ...whole, value: { start, end: node.end, literal, member } };
 }
 
-function element(source: string, node: Node): Element {
+function element(source: string, node: Node, container?: number): Element {
   const name = node.name as string;
   const nameEnd = node.start + 1 + name.length;
   const parts = node.attributes as Node[];
@@ -86,6 +86,8 @@ function element(source: string, node: Node): Element {
     name,
     start: node.start,
     nameEnd,
+    end: node.end,
+    container,
     host: node.type === "RegularElement" && !UNDRAWN.has(name),
     attributes: parts.flatMap((part) => attribute(source, part) ?? []),
     spread: parts.some((part) => part.type === "SpreadAttribute"),
@@ -101,9 +103,18 @@ function isElement(node: Node): boolean {
 // order. Throws on a syntax error.
 export function elements(_file: string, source: string): Element[] {
   const found: Element[] = [];
+  const containers = new Map<Node, number>();
+  let lists = 0;
 
+  // A fragment is every list of siblings: the markup's top level, an
+  // element's children and each branch of a block.
   walk(parse(source).fragment, (node) => {
-    if (isElement(node)) found.push(element(source, node));
+    if (node.type === "Fragment") {
+      const list = lists++;
+      for (const child of node.nodes as Node[]) containers.set(child, list);
+    }
+
+    if (isElement(node)) found.push(element(source, node, containers.get(node)));
   });
 
   return found;

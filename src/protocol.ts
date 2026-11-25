@@ -10,6 +10,10 @@ export type Result =
   | { ok: true; changed: string[]; data?: unknown }
   | { ok: false; reason: string };
 
+// What an edit that moves the selection returns, and its undo and redo: the
+// location of the element to select, or null to clear the selection.
+export type Placed = { at: string | null };
+
 // What `element.get` returns. null marks a class list or text the source
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };

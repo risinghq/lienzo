@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
-import { stepBack, stepForward } from "../state/edits.ts";
-import { setSelected } from "../state/selection.ts";
+import { apply, stepBack, stepForward } from "../state/edits.ts";
+import { selected, setSelected } from "../state/selection.ts";
 
 // True while space is down: a drag then moves the canvas, even over a frame.
 export const [holding, setHolding] = createSignal(false);
@@ -24,9 +24,26 @@ export function onKeyDown(event: KeyboardEvent) {
     setHolding(true);
   }
 
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+  const command = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+
+  if (command && key === "z") {
     event.preventDefault();
     void (event.shiftKey ? stepForward() : stepBack());
+  }
+
+  const target = selected();
+  if (!target) return;
+
+  if (event.key === "Delete" || event.key === "Backspace") {
+    event.preventDefault();
+    void apply("element.remove", { at: target.at });
+  }
+
+  // Ctrl+D would bookmark the page.
+  if (command && key === "d") {
+    event.preventDefault();
+    void apply("element.duplicate", { at: target.at });
   }
 }
 

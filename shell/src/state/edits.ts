@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
-import type { Result } from "../../../src/protocol.ts";
+import type { Placed, Result } from "../../../src/protocol.ts";
 import { redo, run, undo } from "../api.ts";
 import { info } from "./project.ts";
+import { selected, setSelected, type Target } from "./selection.ts";
 
 // Counts edits, so a reader of source knows to read again.
 export const [revision, setRevision] = createSignal(0);
@@ -33,8 +34,25 @@ function handoffOf(edit: Edit, reason: string): string {
   ].join("\n");
 }
 
+// The frame and node index of the last selection, which an undo that brings
+// back a removed element selects it in.
+let anchor: Omit<Target, "at"> | undefined;
+
+function isPlaced(data: unknown): data is Placed {
+  return typeof data === "object" && data !== null && "at" in data;
+}
+
+function place({ at }: Placed) {
+  const current = selected();
+  if (current) anchor = { frame: current.frame, index: current.index };
+
+  setSelected(at === null || !anchor ? undefined : { ...anchor, at });
+}
+
 async function settle(pending: Promise<Result>, edit?: Edit): Promise<Result> {
   const result = await pending;
+
+  if (result.ok && isPlaced(result.data)) place(result.data);
 
   setShown(
     result.ok

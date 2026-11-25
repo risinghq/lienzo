@@ -116,7 +116,9 @@ with the span an edit overwrites, or with the reason it has none.
 language reads. The plugin stamps through it. The patches in
 [patch.ts](../src/source/patch.ts) and [modules.ts](../src/source/modules.ts)
 and the `element.get` command read through `tagAt`, so no command knows a
-language's syntax.
+language's syntax. [structure.ts](../src/source/structure.ts) duplicates and
+removes whole elements from the same reading: each element's end and the list of
+siblings it stands in.
 
 There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
@@ -265,7 +267,9 @@ component.
   attribute value or the text, and removes a class attribute whose list an edit
   empties. [tokens.ts](../src/source/tokens.ts) overwrites the value of a
   declaration. [rules.ts](../src/source/rules.ts) overwrites a value or inserts
-  one declaration. Each leaves every other byte alone.
+  one declaration. [structure.ts](../src/source/structure.ts) removes or copies
+  one element's span, with its lines when it stands alone on them. Each leaves
+  every other byte alone.
 - A command that cannot name one span refuses with a reason.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.

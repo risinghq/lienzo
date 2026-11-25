@@ -1,7 +1,28 @@
 import type { ElementData } from "../protocol.ts";
 import { tagAt } from "../source/language.ts";
+import { duplicateElement, removeElement } from "../source/structure.ts";
 import { AT, need, type Command } from "./command.ts";
-import { open } from "./file.ts";
+import { edit, open } from "./file.ts";
+
+export const elementRemove: Command = {
+  name: "element.remove",
+  does: "Removes an element from source, with its lines when it stands alone on them.",
+  params: { at: AT },
+
+  run(project, params) {
+    return edit(project, need(params, "at"), removeElement);
+  },
+};
+
+export const elementDuplicate: Command = {
+  name: "element.duplicate",
+  does: "Copies an element right after itself and returns the copy's location as `at`.",
+  params: { at: AT },
+
+  run(project, params) {
+    return edit(project, need(params, "at"), duplicateElement);
+  },
+};
 
 export const elementGet: Command = {
   name: "element.get",

@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Result } from "../protocol.ts";
+import type { Placed, Result } from "../protocol.ts";
 import type { Change, Project } from "./project.ts";
 
 // Undo and redo for one dev server. It refuses to step over a file that
@@ -8,7 +8,12 @@ export function history(project: Project) {
   const done: Change[] = [];
   const undone: Change[] = [];
 
-  async function write(change: Change, expected: string, wanted: string): Promise<Result> {
+  async function write(
+    change: Change,
+    expected: string,
+    wanted: string,
+    at: string | null | undefined,
+  ): Promise<Result> {
     const file = Bun.file(path.join(project.root, change.file));
 
     if ((await file.text()) !== expected) {
@@ -19,7 +24,9 @@ export function history(project: Project) {
 
     await Bun.write(file, wanted);
 
-    return { ok: true, changed: [change.file] };
+    const placed: Placed | undefined = at === undefined ? undefined : { at };
+
+    return { ok: true, changed: [change.file], data: placed };
   }
 
   return {
@@ -32,7 +39,7 @@ export function history(project: Project) {
       const change = done.at(-1);
       if (!change) return { ok: false, reason: "nothing to undo" };
 
-      const result = await write(change, change.after, change.before);
+      const result = await write(change, change.after, change.before, change.at?.before);
       if (result.ok) undone.push(done.pop()!);
 
       return result;
@@ -42,7 +49,7 @@ export function history(project: Project) {
       const change = undone.at(-1);
       if (!change) return { ok: false, reason: "nothing to redo" };
 
-      const result = await write(change, change.before, change.after);
+      const result = await write(change, change.before, change.after, change.at?.after);
       if (result.ok) done.push(undone.pop()!);
 
       return result;

@@ -39,7 +39,15 @@ function attribute(node: Node): Attribute | undefined {
   };
 }
 
-function element(source: string, node: Node): Element | undefined {
+// Nodes whose children are a list of siblings, and the key of that list.
+// `AstroRoot` is the top level of an Astro template.
+const LISTS: Record<string, string> = {
+  JSXElement: "children",
+  JSXFragment: "children",
+  AstroRoot: "body",
+};
+
+function element(source: string, node: Node, container?: number): Element | undefined {
   const opening = node.openingElement;
   if (!isNode(opening) || !isNode(opening.name)) return undefined;
 
@@ -55,6 +63,8 @@ function element(source: string, node: Node): Element | undefined {
     name,
     start: opening.start,
     nameEnd: tag.end,
+    end: node.end,
+    container,
     // React and Solid both read a lowercase tag as a DOM element.
     host: tag.type === "JSXIdentifier" && /^[a-z]/.test(name),
     attributes: parts.flatMap((part) => attribute(part) ?? []),
@@ -75,11 +85,19 @@ function parse(file: string, source: string): Node {
 // Every JSX element under the node, in source order.
 export function elementsOf(source: string, root: Node): Element[] {
   const found: Element[] = [];
+  const containers = new Map<Node, number>();
+  let lists = 0;
 
   walk(root, (node) => {
+    const key = LISTS[node.type];
+    if (key) {
+      const list = lists++;
+      for (const child of node[key] as Node[]) containers.set(child, list);
+    }
+
     if (node.type !== "JSXElement") return;
 
-    const read = element(source, node);
+    const read = element(source, node, containers.get(node));
     if (read) found.push(read);
   });
 
