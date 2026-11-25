@@ -18,6 +18,8 @@ runs the tests. The browser tests need Google Chrome installed.
 | `bun src/cli.ts dev --root fixture/react`  | Opens the canvas on the React fixture.                       |
 | `bun src/cli.ts dev --root fixture/solid`  | Opens the canvas on the Solid fixture.                       |
 | `bun src/cli.ts dev --root fixture/svelte` | Opens the canvas on the Svelte fixture.                      |
+| `bun src/cli.ts dev --root fixture/vue`    | Opens the canvas on the Vue fixture.                         |
+| `bun src/cli.ts dev --root fixture/nuxt`   | Opens the canvas on the Nuxt fixture.                        |
 
 Rebuild the shell after a change under `shell/`.
 

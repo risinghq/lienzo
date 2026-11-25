@@ -116,12 +116,13 @@ A command refuses instead of guessing. The reasons:
 
 | Case                                                                     | Command                     |
 | ------------------------------------------------------------------------ | --------------------------- |
-| No language reads the file's extension, such as `.vue`.                  | all that take `at`          |
+| No language reads the file's extension, such as `.astro`.                | all that take `at`          |
 | No element starts at the location. The file changed.                     | all that take `at`          |
 | The class attribute is an expression, such as `cn(...)`, or holds one.   | `class.set`, `class.remove` |
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
 | The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                  | `class.set`, `class.remove` |
 | The element holds elements or expressions, not only text.                | `text.set`                  |
+| The element is void, such as `<img>`, and has no content.                | `text.set`                  |
 | The new text holds `{`, `}`, `<` or `>`.                                 | `text.set`                  |
 | The class is not exactly `{name.member}` or `{name["member"]}`.          | `rule.get`, `rule.set`      |
 | `member` needs an escape to be a selector, as in `{styles["a.b"]}`.      | `rule.get`, `rule.set`      |
