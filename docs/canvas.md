@@ -47,9 +47,15 @@ tag, its `file:line:column`, its text and its classes.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
 
-When the class is one CSS module class, such as `className={styles.card}`, the
-inspector shows that rule instead: its selector, its stylesheet and one row per
-declaration.
+Below them, the inspector shows each rule of the project's stylesheets that
+applies to the element, in the order the page holds them: its selector, its
+stylesheet and one row per declaration. The page finds them, and the source map
+of each stylesheet names the rule in source. So a plain stylesheet's
+`main > #plain` shows, though no class names it, and a CSS module class shows as
+`.card`. A rule under `@media`, `@supports` or `@layer` does not show, nor one
+from Sass or a Svelte or Vue component's style. When the class is one CSS module
+class, such as `className={styles.card}`, its rule shows even where the page
+holds no source map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
   written when you leave the field. A hex colour has a swatch.
@@ -59,13 +65,14 @@ declaration.
 When the code computes the class in any other way, the inspector says so and
 offers no field.
 
-Below them, the style section edits CSS properties by group: layout, size,
+Below the rules, the style section edits CSS properties by group: layout, size,
 padding, margin, text, and background and border. A field shows the value the
 browser computes for the element in the selected frame, so it shows the
 breakpoint that frame reaches. A new value is written when you leave the field,
 and an empty one removes the property. With Tailwind, the edit writes the class
 the project's theme names for the value. With a CSS module class, it writes the
-rule.
+rule. Without either, it writes the last rule the inspector shows, which wins
+when the selectors are as specific.
 
 In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Estilo"
 row offers "Desde 1280 px (xl)", the default, and "Todas las pantallas". The

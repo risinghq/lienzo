@@ -59,6 +59,14 @@ and names the stylesheet and the selector. [rules.ts](../src/source/rules.ts)
 finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
+The inspector finds the other rules that style an element in the page
+([matched.ts](../shell/src/inspector/matched.ts)). For each top-level rule the
+element matches, it sends the served stylesheet, the rule's index and its
+selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the inline
+source map that the plugin turns on with `css.devSourcemap` back to the
+project's `.css` file, and names the rule that starts there. From then on the
+rule is addressed by file and selector.
+
 A style edit names a property, not a class
 ([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
 rule as above. With Tailwind, [design.ts](../src/project/design.ts) loads the

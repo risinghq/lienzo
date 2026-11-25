@@ -66,18 +66,32 @@ bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#f
 
 Pass `file` when more than one stylesheet declares the token.
 
-## CSS modules
+## Rules
 
-The rule commands edit the rule behind a class attribute that is exactly
-`{styles.card}` or `{styles["card"]}`, where `styles` is the default import of a
-`.module.css` file named by a relative path. The rule is the one whose selector
-list is exactly `.card`, outside `@media`, `@supports`, `@container` and any
-other rule.
+The rule commands edit one rule of a `.css` file in the project, outside
+`node_modules`. The rule is the one whose selector list is the one given,
+outside `@media`, `@supports`, `@container`, `@layer` and any other rule.
+Whitespace in the selector does not count.
 
-| Command    | Parameters                | Does                                                      |
-| ---------- | ------------------------- | --------------------------------------------------------- |
-| `rule.get` | `at`                      | Reads the stylesheet, the selector and each declaration.  |
-| `rule.set` | `at`, `property`, `value` | Replaces the property's value, or adds the property last. |
+A rule is named in one of two ways:
+
+- `file` and `selector`, as `src/plain.css` and `main > #plain`.
+- `at`, an element whose class attribute is exactly `{styles.card}` or
+  `{styles["card"]}`, where `styles` is the default import of a `.module.css`
+  file named by a relative path. The selector is `.card`.
+
+| Command     | Parameters                     | Does                                                      |
+| ----------- | ------------------------------ | --------------------------------------------------------- |
+| `rule.get`  | `at`, or `file` and `selector` | Reads the stylesheet, the selector and each declaration.  |
+| `rule.set`  | the same, `property`, `value`  | Replaces the property's value, or adds the property last. |
+| `rule.find` | `css`, `index`, `selector`     | Names the source rule of a rule the browser holds.        |
+
+`rule.find` takes a stylesheet as the dev server serves it, the index of a rule
+among its top-level rules, comments left out, and that rule's selector as
+served. It reads the stylesheet's inline source map, finds the rule that starts
+where the map points, and reads it as `rule.get` does. The canvas turns on
+Vite's `css.devSourcemap` for this. Its answer names the selector as the source
+states it, so a CSS module class comes back as `.card`, not `._card_eoez1_1`.
 
 ```sh
 bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
@@ -178,33 +192,38 @@ argument exits 2.
 
 A command refuses instead of guessing. The reasons:
 
-| Case                                                                     | Command                     |
-| ------------------------------------------------------------------------ | --------------------------- |
-| No language reads the file's extension, such as `.mdx`.                  | all that take `at`          |
-| No element starts at the location. The file changed.                     | all that take `at`          |
-| The class attribute is an expression, such as `cn(...)`, or holds one.   | `class.set`, `class.remove` |
-| The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
-| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                  | `class.set`, `class.remove` |
-| The element holds elements or expressions, not only text.                | `text.set`                  |
-| The element is void, such as `<img>`, and has no content.                | `text.set`                  |
-| The new text holds `{`, `}`, `<` or `>`.                                 | `text.set`                  |
-| The class is not exactly `{name.member}` or `{name["member"]}`.          | `rule.get`, `rule.set`      |
-| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.      | `rule.get`, `rule.set`      |
-| `name` is not the default import of a relative `.module.css` path.       | `rule.get`, `rule.set`      |
-| The stylesheet has no rule `.member`, or more than one.                  | `rule.get`, `rule.set`      |
-| The rule declares the property more than once.                           | `rule.set`                  |
-| The property is not a property name.                                     | `rule.set`                  |
-| No stylesheet declares the token.                                        | `token.set`                 |
-| Several stylesheets declare the token and `file` is not given.           | `token.set`                 |
-| One stylesheet declares the token more than once.                        | `token.set`                 |
-| The new value is empty or holds `;`, `{` or `}`.                         | `token.set`, `rule.set`     |
-| The new value leaves a comment, a string or a bracket open.              | `token.set`, `rule.set`     |
-| The classes are computed and the class is not one CSS module class.      | `style.get`, `style.set`    |
-| No stylesheet of a Tailwind project imports `tailwindcss`.               | `style.get`, `style.set`    |
-| Tailwind cannot write the property and value under the variant.          | `style.set`                 |
-| A variant is given for a CSS module rule.                                | `style.set`                 |
-| A stylesheet does not parse.                                             | `token.list`, `token.set`   |
-| The rule's stylesheet does not parse.                                    | `rule.get`, `rule.set`      |
+| Case                                                                      | Command                     |
+| ------------------------------------------------------------------------- | --------------------------- |
+| No language reads the file's extension, such as `.mdx`.                   | all that take `at`          |
+| No element starts at the location. The file changed.                      | all that take `at`          |
+| The class attribute is an expression, such as `cn(...)`, or holds one.    | `class.set`, `class.remove` |
+| The element has no class attribute and spreads props that may carry one.  | `class.set`, `class.remove` |
+| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                   | `class.set`, `class.remove` |
+| The element holds elements or expressions, not only text.                 | `text.set`                  |
+| The element is void, such as `<img>`, and has no content.                 | `text.set`                  |
+| The new text holds `{`, `}`, `<` or `>`.                                  | `text.set`                  |
+| The class is not exactly `{name.member}` or `{name["member"]}`.           | `rule.get`, `rule.set`      |
+| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.       | `rule.get`, `rule.set`      |
+| `name` is not the default import of a relative `.module.css` path.        | `rule.get`, `rule.set`      |
+| The stylesheet has no rule with the selector, or more than one.           | `rule.get`, `rule.set`      |
+| Neither `at` nor `file` and `selector` are given.                         | `rule.get`, `rule.set`      |
+| `file` is outside the project, in `node_modules`, or not a `.css` file.   | the rule commands           |
+| The served stylesheet has no rule with the selector at the index.         | `rule.find`                 |
+| The served stylesheet has no source map.                                  | `rule.find`                 |
+| No top-level rule starts where the map points, as for a rule in `@media`. | `rule.find`                 |
+| The rule declares the property more than once.                            | `rule.set`                  |
+| The property is not a property name.                                      | `rule.set`                  |
+| No stylesheet declares the token.                                         | `token.set`                 |
+| Several stylesheets declare the token and `file` is not given.            | `token.set`                 |
+| One stylesheet declares the token more than once.                         | `token.set`                 |
+| The new value is empty or holds `;`, `{` or `}`.                          | `token.set`, `rule.set`     |
+| The new value leaves a comment, a string or a bracket open.               | `token.set`, `rule.set`     |
+| The classes are computed and the class is not one CSS module class.       | `style.get`, `style.set`    |
+| No stylesheet of a Tailwind project imports `tailwindcss`.                | `style.get`, `style.set`    |
+| Tailwind cannot write the property and value under the variant.           | `style.set`                 |
+| A variant is given for a CSS module rule.                                 | `style.set`                 |
+| A stylesheet does not parse.                                              | `token.list`, `token.set`   |
+| The rule's stylesheet does not parse.                                     | the rule commands           |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.
