@@ -143,10 +143,10 @@ carry it, and `text` is `null` when the element does not hold only text.
 
 ## Options
 
-| Flag                | Default                                                                      | Does                                  |
-| ------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
-| `--root`            | `.`                                                                          | The project to edit.                  |
-| `--class-attribute` | `class` when the project depends on `solid-js` or `svelte`, else `className` | The attribute that holds the classes. |
+| Flag                | Default                                                                           | Does                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `--root`            | `.`                                                                               | The project to edit.                                                                         |
+| `--class-attribute` | `class` when the project depends on `solid-js`, `vue` or `nuxt`, else `className` | The attribute that holds the classes in JSX. Svelte, Vue and Astro files always use `class`. |
 
 ## MCP
 
