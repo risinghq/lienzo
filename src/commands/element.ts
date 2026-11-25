@@ -1,4 +1,5 @@
 import type { ElementData } from "../protocol.ts";
+import { insertElement, wrapElement, type Spot } from "../source/insert.ts";
 import { tagAt } from "../source/language.ts";
 import { parseLocation } from "../source/location.ts";
 import { duplicateElement, moveElement, removeElement, type Place } from "../source/structure.ts";
@@ -40,6 +41,45 @@ export const elementMove: Command = {
 
     return edit(project, need(params, "at"), (source, location) =>
       moveElement(source, location, place),
+    );
+  },
+};
+
+const TAG = "an HTML tag the page draws, such as div or section";
+
+export const elementWrap: Command = {
+  name: "element.wrap",
+  does: "Puts an element inside a new element and returns the new one's location as `at`.",
+  params: { at: AT, tag: TAG },
+
+  run(project, params) {
+    const tag = need(params, "tag");
+
+    return edit(project, need(params, "at"), (source, location) =>
+      wrapElement(source, location, tag),
+    );
+  },
+};
+
+const SPOTS = ["before", "after", "inside"] as const;
+
+function spotOf(spot: string): Spot {
+  if ((SPOTS as readonly string[]).includes(spot)) return spot as Spot;
+
+  throw new Error(`place "${spot}" is not one of ${SPOTS.join(", ")}`);
+}
+
+export const elementInsert: Command = {
+  name: "element.insert",
+  does: "Adds an empty element next to an element or as its last child, and returns its location as `at`.",
+  params: { at: AT, tag: TAG, place: SPOTS.join(", ") },
+
+  run(project, params) {
+    const tag = need(params, "tag");
+    const spot = spotOf(need(params, "place"));
+
+    return edit(project, need(params, "at"), (source, location) =>
+      insertElement(source, location, tag, spot),
     );
   },
 };

@@ -8,7 +8,7 @@ import { refuse, type Refusal } from "./refusal.ts";
 // lines of its own.
 type Lines = { start: number; end: number; indent: string };
 
-function linesOf(source: string, element: Element): Lines | undefined {
+export function linesOf(source: string, element: Element): Lines | undefined {
   const start = source.lastIndexOf("\n", element.start - 1) + 1;
   const indent = source.slice(start, element.start);
   if (!/^[ \t]*$/.test(indent)) return undefined;
@@ -22,7 +22,7 @@ function linesOf(source: string, element: Element): Lines | undefined {
 
 // The element at the location, when it stands among siblings, so adding or
 // taking one leaves the code whole.
-function childAt(
+export function childAt(
   source: string,
   at: Location,
 ): { ok: true; element: Element; elements: Element[] } | Refusal {
@@ -134,7 +134,7 @@ const VERBATIM = new Set(["pre", "textarea"]);
 // The element's text at the indent of the lines it moves to. A line indented
 // less than the tag, a template literal, or a verbatim tag inside would change
 // what the code says, so they refuse.
-function reindent(
+export function reindent(
   text: string,
   from: string,
   to: string,

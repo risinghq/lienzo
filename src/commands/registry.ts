@@ -3,7 +3,14 @@ import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
 import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
-import { elementDuplicate, elementGet, elementMove, elementRemove } from "./element.ts";
+import {
+  elementDuplicate,
+  elementGet,
+  elementInsert,
+  elementMove,
+  elementRemove,
+  elementWrap,
+} from "./element.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import { styleGet, styleSet } from "./style.ts";
 import { textSet } from "./text.ts";
@@ -14,6 +21,8 @@ export const commands: Command[] = [
   elementGet,
   elementDuplicate,
   elementMove,
+  elementWrap,
+  elementInsert,
   elementRemove,
   classSet,
   classRemove,
