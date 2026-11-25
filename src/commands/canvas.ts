@@ -1,6 +1,7 @@
 import type { Project } from "../project/project.ts";
-import type { Question, Result } from "../protocol.ts";
-import type { Command } from "./command.ts";
+import type { FrameData, Question, Result } from "../protocol.ts";
+import { screenshot } from "../serve/screenshot.ts";
+import { need, type Command } from "./command.ts";
 
 // What only the open canvas knows, asked of it through the dev server.
 function asked(project: Project, name: Question["name"]): Promise<Result> {
@@ -23,7 +24,23 @@ export const selectionGet: Command = {
 
 export const frameList: Command = {
   name: "frame.list",
-  does: "Lists the frames of the open canvas: each one's id, page path, width and height.",
+  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height.",
   params: {},
   run: (project) => asked(project, "frames"),
+};
+
+export const frameScreenshot: Command = {
+  name: "frame.screenshot",
+  does: "Draws a frame's page in headless Chrome at the frame's size and writes a PNG; returns its path.",
+  params: { frame: "the frame's id, as frame.list or selection.get gives it" },
+  async run(project, params) {
+    const id = need(params, "frame");
+    const listed = await asked(project, "frames");
+    if (!listed.ok) return listed;
+
+    const frame = (listed.data as FrameData[]).find((candidate) => candidate.id === id);
+    if (!frame) return { ok: false, reason: `the canvas has no frame "${id}"` };
+
+    return { ok: true, changed: [], data: { file: await screenshot(frame) } };
+  },
 };

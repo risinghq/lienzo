@@ -61,7 +61,10 @@ project's `ask`, which only the middleware sets.
 `api/events` and sends it the question. The shell's
 [channel.ts](../shell/src/channel.ts) answers from its state with a post to
 `api/answer`. Two open canvases hold two selections, so a question to more than
-one is refused, not guessed.
+one is refused, not guessed. `frame.screenshot` asks for the frames and draws
+the frame's `url` in headless Chrome
+([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
+address of its own for the site.
 
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
