@@ -2,11 +2,11 @@
 
 lienzo is a design canvas over a project's real pages, for a Vite project that
 writes JSX with React or Solid, Svelte 5 components, SvelteKit included, or Vue
-single-file components, Nuxt included. It draws the pages your dev server
-renders, at several device widths, side by side. When you change an element on
-the canvas, lienzo patches the source file that made it, and the dev server
-updates the page. There is no design file, so the design cannot drift from the
-code.
+single-file components, Nuxt included, and for a Next project. It draws the
+pages your dev server renders, at several device widths, side by side. When you
+change an element on the canvas, lienzo patches the source file that made it,
+and the dev server updates the page. There is no design file, so the design
+cannot drift from the code.
 
 It edits a class list or a text that the source states as a literal, the rule
 behind a CSS module class, and a design token in a stylesheet. When the code
@@ -24,13 +24,20 @@ bun run build
 bun src/cli.ts dev --root ../your-project
 ```
 
+mise installs Bun and Node. Next runs under Node.
+
 `dev` starts your project's own dev server and prints two addresses: the site
 and the canvas. It does not change your Vite config. When the project's `dev`
 script is Vite's own command, such as `vite` or `vite dev`, or there is no `dev`
 script, lienzo starts Vite from the project's config, without the script's
 flags. A Nuxt project whose script is `nuxt dev`, or that has no script, gets
-the project's own Nuxt CLI, also without the script's flags. Any other `dev`
-script renders the pages itself, and lienzo runs it with Bun.
+the project's own Nuxt CLI, also without the script's flags. A Next project
+whose script is `next dev`, or that has no script, gets the project's own Next
+under Node, with the script's flags, so Turbopack and `--webpack` both work. Any
+other `dev` script renders the pages itself, and lienzo runs it with Bun. lienzo
+cannot reach Next through such a script, so a Next script that runs more than
+one command, such as a migration before `next dev`, fails after 60 seconds. Run
+the other commands first and give the project a plain `next dev`.
 
 ## Edit from a terminal
 
