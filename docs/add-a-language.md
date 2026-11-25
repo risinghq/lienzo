@@ -31,7 +31,7 @@ example to follow.
    `languages` in [language.ts](../src/source/language.ts).
 4. If the framework writes `class` and not `className`, make `loadProject` in
    [project.ts](../src/project/project.ts) pick `class` when the project depends
-   on the framework, as it does for `solid-js` and `svelte`.
+   on the framework, as it does for `solid-js`, `svelte` and `vue`.
 5. Add a fixture under `fixture/<framework>/` and its name to `openCanvas` in
    [test/canvas.ts](../test/canvas.ts). Test the stamp and each answer and
    refusal of `tagAt` with strings, as [svelte.test.ts](../test/svelte.test.ts)

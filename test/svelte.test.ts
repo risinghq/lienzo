@@ -134,9 +134,9 @@ test.each([
     patch: { ok: false, reason: "<b> holds elements or expressions, not only text" },
   },
   {
-    name: "a void element",
+    name: "a void element has no content",
     snippet: "<img",
-    patch: { ok: false, reason: "<img> holds elements or expressions, not only text" },
+    patch: { ok: false, reason: "<img> has no content" },
   },
 ])("text: $name", ({ snippet, patch }) => {
   expect(patchText(source, at(snippet), "New")).toEqual(patch);

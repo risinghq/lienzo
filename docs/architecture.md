@@ -14,8 +14,11 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
    `serverOf` picks the process from the project's `dev` script. With none, or
    with Vite's own command, it runs [vite.ts](../src/serve/vite.ts), which
    creates Vite's server from the project's config: Vite's command loads
-   `createServer` from a file the preload does not replace. Any other script
-   runs as it is.
+   `createServer` from a file the preload does not replace. A Nuxt project gets
+   [nuxt.ts](../src/serve/nuxt.ts), which runs the project's own Nuxt CLI; see
+   [Nuxt](#nuxt). Any other script runs as it is. `dev` prints the address of
+   the first HTTP server that answers lienzo's API, and stops a process that has
+   none within 60 seconds.
 2. The plugin transforms each file a language reads before the framework does.
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
    element the language marks as drawn by the browser, so a node on the page
@@ -73,10 +76,36 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax.
 
-There are two languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
-React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
-Svelte's own parser. [add-a-language.md](add-a-language.md) has the steps to add
-another.
+There are three languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx`
+for React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
+Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`
+files with Vue's compiler. [add-a-language.md](add-a-language.md) has the steps
+to add another.
+
+## Nuxt
+
+`nuxt dev` forks the process that creates Vite's server, out of the preload's
+reach, so `dev` runs [nuxt.ts](../src/serve/nuxt.ts) instead. It loads the CLI
+of the project's own Nuxt and calls its `runCommand("dev")` unforked, with one
+module added to the config's modules. The CLI's `--extends` would replace the
+app's own layers instead. A Nuxt app in a workspace runs from the workspace
+root, as its scripts run it.
+
+The module, [uncached.ts](../src/serve/uncached.ts), removes the `cache`, `swr`
+and `isr` route rules before Nitro starts. Nitro serves a cached route from a
+cache that an edit does not invalidate, so the frame would keep the old page.
+
+Nuxt creates two Vite servers and one of them never finishes `close()`, so the
+preload exits two seconds after `dev` asks it to close.
+
+The gaps:
+
+- Nuxt runs under Bun. Server code that fails under Bun fails in `dev`.
+- A component in a layer outside the app's root is not stamped, because its
+  location would fall outside the project.
+- A page hydrates after it shows. An edit made before then leaves the frame with
+  the old markup, because Vue keeps the server's markup on a mismatch. Reloading
+  the frame shows the edit.
 
 ## The data
 
@@ -102,6 +131,7 @@ src/
   source/       reads and rewrites source text. No files, no project.
     jsx/        the JSX language's reader
     svelte/     the Svelte language's reader
+    vue/        the Vue language's reader
   commands/     one file per command group, and the registry
   project/      the project being edited, its files and its undo history
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
@@ -118,6 +148,8 @@ fixture/
   react/        a React app on Vite's server, which the tests edit
   solid/        a Solid app its own dev script renders on the server
   svelte/       a Svelte app on Vite's server
+  vue/          a Vue app on Vite's server
+  nuxt/         a Nuxt app on Nuxt's CLI
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```
