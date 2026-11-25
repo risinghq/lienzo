@@ -1,16 +1,15 @@
 # lienzo
 
-lienzo is a design canvas over a project's real pages. It draws the pages your
-dev server renders, at several device widths, side by side. When you change an
-element on the canvas, lienzo patches the source file that made it, and hot
-reload shows the result. There is no design file, so the design cannot drift
-from the code.
+lienzo is a design canvas over a project's real pages, for a Vite project that
+writes JSX with React or Solid. It draws the pages your dev server renders, at
+several device widths, side by side. When you change an element on the canvas,
+lienzo patches the source file that made it, and the dev server updates the
+page. There is no design file, so the design cannot drift from the code.
 
-It works on a Vite project that writes React JSX. It edits a class list or a
-text that the source states as a literal, the rule behind a CSS module class,
-and a design token in a stylesheet. When the code computes the value in any
-other way, lienzo refuses and says why. The spacing, text and radius scales need
-Tailwind classes.
+It edits a class list or a text that the source states as a literal, the rule
+behind a CSS module class, and a design token in a stylesheet. When the code
+computes the value in any other way, lienzo refuses and says why. The spacing,
+text and radius scales need Tailwind classes.
 
 A person uses the canvas. An agent uses the same commands through the CLI or an
 MCP server.
@@ -24,7 +23,9 @@ bun src/cli.ts dev --root ../your-project
 ```
 
 `dev` starts your project's own dev server and prints two addresses: the site
-and the canvas. It does not change your Vite config.
+and the canvas. It does not change your Vite config. A project with an
+`index.html` gets Vite's server. A project without one renders its pages in its
+`dev` script, and lienzo runs that script with Bun.
 
 ## Edit from a terminal
 

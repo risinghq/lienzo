@@ -8,14 +8,15 @@ mise run check
 `check` builds the shell, typechecks both programs, lints, checks formatting and
 runs the tests. The browser tests need Google Chrome installed.
 
-| Command                             | Does                                                         |
-| ----------------------------------- | ------------------------------------------------------------ |
-| `bun run build`                     | Builds the shell into `dist/shell`. `dev` serves that build. |
-| `bun run typecheck`                 | Typechecks `src` and `shell`.                                |
-| `bun run lint`                      | Runs oxlint.                                                 |
-| `bun run format`                    | Formats with oxfmt.                                          |
-| `bun run test`                      | Runs the tests.                                              |
-| `bun src/cli.ts dev --root fixture` | Opens the canvas on the fixture.                             |
+| Command                                   | Does                                                         |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `bun run build`                           | Builds the shell into `dist/shell`. `dev` serves that build. |
+| `bun run typecheck`                       | Typechecks `src`, `shell` and the fixtures.                  |
+| `bun run lint`                            | Runs oxlint.                                                 |
+| `bun run format`                          | Formats with oxfmt.                                          |
+| `bun run test`                            | Runs the tests.                                              |
+| `bun src/cli.ts dev --root fixture/react` | Opens the canvas on the React fixture.                       |
+| `bun src/cli.ts dev --root fixture/solid` | Opens the canvas on the Solid fixture.                       |
 
 Rebuild the shell after a change under `shell/`.
 

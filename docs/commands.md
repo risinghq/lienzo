@@ -5,7 +5,7 @@ bun src/cli.ts <command> [--root DIR] [--class-attribute className|class] [--par
 ```
 
 ```sh
-bun src/cli.ts element.get --root fixture --at src/App.tsx:11:7
+bun src/cli.ts element.get --root fixture/react --at src/App.tsx:11:7
 ```
 
 ```json
@@ -79,7 +79,7 @@ other rule.
 | `rule.set` | `at`, `property`, `value` | Replaces the property's value, or adds the property last. |
 
 ```sh
-bun src/cli.ts rule.get --root fixture --at src/App.tsx:22:7
+bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
 ```
 
 ```json
@@ -115,9 +115,11 @@ A command refuses instead of guessing. The reasons:
 
 | Case                                                                     | Command                     |
 | ------------------------------------------------------------------------ | --------------------------- |
-| No element starts at the location. The file changed.                     | all                         |
+| No language reads the file's extension, such as `.vue`.                  | all that take `at`          |
+| No element starts at the location. The file changed.                     | all that take `at`          |
 | The class attribute is an expression, such as `cn(...)` or a variable.   | `class.set`, `class.remove` |
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
+| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                  | `class.set`, `class.remove` |
 | The element holds elements or expressions, not only text.                | `text.set`                  |
 | The new text holds `{`, `}`, `<` or `>`.                                 | `text.set`                  |
 | The class is not exactly `{name.member}` or `{name["member"]}`.          | `rule.get`, `rule.set`      |
@@ -134,8 +136,8 @@ A command refuses instead of guessing. The reasons:
 | A stylesheet does not parse.                                             | `token.list`, `token.set`   |
 | The rule's stylesheet does not parse.                                    | `rule.get`, `rule.set`      |
 
-In `element.get`, `classes` is `null` when the class is computed, and `text` is
-`null` when the element does not hold only text.
+In `element.get`, `classes` is `null` when the class is computed or a spread may
+carry it, and `text` is `null` when the element does not hold only text.
 
 ## Options
 
