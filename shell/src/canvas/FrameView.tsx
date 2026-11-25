@@ -15,11 +15,9 @@ function swallow(event: Event) {
 }
 
 // A page the project's server renders may come without Vite's client, and
-// then does not reload when its source changes. The client sits under the
-// server's base.
-function addClient(page: Document, base: string) {
-  const source = `${base}@vite/client`;
-  if (page.querySelector(`script[src="${source}"]`)) return;
+// then does not reload when its source changes.
+function addClient(page: Document, source: string | null) {
+  if (source === null || page.querySelector(`script[src="${source}"]`)) return;
 
   const client = page.createElement("script");
   client.type = "module";
@@ -32,7 +30,7 @@ function wire(frame: Frame, iframe: HTMLIFrameElement) {
   const page = iframe.contentDocument;
   if (!page) return;
 
-  void loaded.then(({ base }) => addClient(page, base));
+  void loaded.then(({ client }) => addClient(page, client));
 
   page.addEventListener("mousemove", (event) => setHovered(targetOf(frame.id, event)));
   page.addEventListener("mouseleave", () => setHovered(undefined));

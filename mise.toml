@@ -1,5 +1,6 @@
 [tools]
 bun = "latest"
+node = "26"
 
 [tasks.install]
 description = "Install the locked Bun dependency tree"

@@ -20,6 +20,7 @@ runs the tests. The browser tests need Google Chrome installed.
 | `bun src/cli.ts dev --root fixture/svelte` | Opens the canvas on the Svelte fixture.                      |
 | `bun src/cli.ts dev --root fixture/vue`    | Opens the canvas on the Vue fixture.                         |
 | `bun src/cli.ts dev --root fixture/nuxt`   | Opens the canvas on the Nuxt fixture.                        |
+| `bun src/cli.ts dev --root fixture/next`   | Opens the canvas on the Next fixture.                        |
 
 Rebuild the shell after a change under `shell/`.
 

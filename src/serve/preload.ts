@@ -3,7 +3,7 @@ import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
-import { CLOSE, PORT, PROJECT } from "./dev.ts";
+import { CLOSE, PORT, PROJECT } from "./env.ts";
 import lienzo from "./plugin.ts";
 
 // Loaded with `bun --preload` into the process that serves a project's pages:

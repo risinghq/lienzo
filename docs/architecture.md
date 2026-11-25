@@ -1,8 +1,9 @@
 # Architecture
 
 lienzo has two programs. The server side runs on Bun inside the project's dev
-server, and reads and writes source. The shell is a Solid app in the browser
-that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
+server, or beside Next's server, and reads and writes source. The shell is a
+Solid app in the browser that draws the canvas. They share one file,
+[protocol.ts](../src/protocol.ts).
 
 ## One edit, end to end
 
@@ -16,9 +17,10 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
    creates Vite's server from the project's config: Vite's command loads
    `createServer` from a file the preload does not replace. A Nuxt project gets
    [nuxt.ts](../src/serve/nuxt.ts), which runs the project's own Nuxt CLI; see
-   [Nuxt](#nuxt). Any other script runs as it is. `dev` prints the address of
-   the first HTTP server that answers lienzo's API, and stops a process that has
-   none within 60 seconds.
+   [Nuxt](#nuxt). A Next project runs no Vite, and gets Next's own CLI under
+   Node with a hook instead; see [Next](#next). Any other script runs as it is.
+   `dev` prints the address of the first HTTP server that answers lienzo's API,
+   and stops a process that has none within 60 seconds.
 2. The plugin transforms each file a language reads before the framework does.
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
    element the language marks as drawn by the browser, so a node on the page
@@ -40,8 +42,8 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
    [history.ts](../src/project/history.ts)).
 7. Vite sees the file change and hot reloads the frames. A page that only the
    server renders reloads whole: the plugin sends the reload, and the shell adds
-   Vite's client to a frame whose page lacks it, under the Vite `base` that the
-   middleware reports in the project's info. The inspector reads the element
+   Vite's client to a frame whose page lacks it, at the `client` address that
+   the middleware reports in the project's info. The inspector reads the element
    again from source.
 
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
@@ -107,6 +109,48 @@ The gaps:
   the old markup, because Vue keeps the server's markup on a mismatch. Reloading
   the frame shows the edit.
 
+## Next
+
+Next bundles with Turbopack or webpack, not Vite, and runs under Node. `dev`
+runs the project's own Next CLI with `node`, with the options of a `next dev`
+script, and with [hook.ts](../src/serve/next/hook.ts) in `NODE_OPTIONS` as an
+`--import`. `next dev` passes `NODE_OPTIONS` on to the server it forks, so the
+hook runs in that server too.
+
+The hook does two things:
+
+- It appends one line to Next's `server/config.js`, which replaces `loadConfig`
+  with [config.ts](../src/serve/next/config.ts)'s wrapper. In the dev server's
+  phase the wrapper returns a copy of the config with lienzo's loader,
+  [loader.ts](../src/serve/next/loader.ts), first for `.jsx` and `.tsx` files
+  outside `node_modules`, as a Turbopack rule and as a webpack rule. The
+  project's own rules and `webpack` function stay. The loader stamps a file as
+  the Vite plugin does.
+- It patches `http.Server`'s `emit`. A request under `/__lienzo/` goes to a
+  server inside `dev`'s own Bun process, which runs
+  [middleware.ts](../src/serve/middleware.ts), before Next sees it. When Next's
+  server listens, the hook posts its address to that server, which is how `dev`
+  learns the site.
+
+Next's pages carry Fast Refresh, so the middleware reports no `client` for the
+shell to add. A client component updates in place; a server component's page
+refreshes. `dev` closes Next with SIGTERM, which `next dev` passes to its
+server.
+
+Turbopack runs a webpack loader in a Node process of its own. The loader and
+what it imports run under Node, with Node's type stripping, so they use no Bun
+API and no TypeScript syntax that Node cannot strip.
+
+The gaps:
+
+- A `NODE_OPTIONS` with its own `--import` loses one of the two: Next keeps one
+  value for each option when it forks its server.
+- A dev script that runs more than one command runs as a script, and gets no
+  canvas.
+- Node strips no types under `node_modules`, so lienzo must run from its own
+  checkout, not as an installed package.
+- `--experimental-https` serves the pages over a server the hook does not patch.
+
 ## The data
 
 | Type       | Is                                                         | Defined in                                      |
@@ -136,6 +180,7 @@ src/
   project/      the project being edited, its files and its undo history
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
                 and the preload for the process that serves the pages
+    next/       the hook, config and loader that add lienzo to Next
 shell/src/
   api.ts        calls to the middleware
   state/        signals: project, frames, selection, view, edits
@@ -150,6 +195,7 @@ fixture/
   svelte/       a Svelte app on Vite's server
   vue/          a Vue app on Vite's server
   nuxt/         a Nuxt app on Nuxt's CLI
+  next/         a Next app on Next's CLI, with a client component
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```

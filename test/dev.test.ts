@@ -7,6 +7,7 @@ import { uncached } from "../src/serve/uncached.ts";
 import { repo } from "./canvas.ts";
 
 const nuxt = { nuxt: "4.0.0" };
+const next = { next: "16.0.0" };
 
 test.each([
   { name: "no dev script", script: undefined, server: "config" },
@@ -34,6 +35,20 @@ test.each([
     needs: nuxt,
     server: "script",
   },
+  { name: "a Next project with no dev script", script: undefined, needs: next, server: "next" },
+  {
+    name: "Next's dev command with a flag",
+    script: "next dev --webpack",
+    needs: next,
+    server: "next",
+  },
+  {
+    name: "Next's dev command after a migration",
+    script: "bun run db:migrate && next dev",
+    needs: next,
+    server: "script",
+  },
+  { name: "Next's start command", script: "next start", needs: next, server: "script" },
 ])("$name is served from $server", ({ script, needs, server }) => {
   expect(serverOf(script, needs)).toBe(server);
 });
@@ -96,6 +111,32 @@ test("a Nuxt project's pages carry data-lz", async () => {
     await running.close();
   }
 }, 120_000);
+
+// Turbopack by default, and webpack when the script asks for it.
+test.each([
+  { bundler: "Turbopack", script: "next dev" },
+  { bundler: "webpack", script: "next dev --webpack" },
+])(
+  "a Next project's pages carry data-lz under $bundler",
+  async ({ script }) => {
+    const manifest = await Bun.file(path.join(repo, "fixture", "next", "package.json")).json();
+    const running = await serveFixture("next", undefined, {
+      "package.json": JSON.stringify({ ...manifest, scripts: { dev: script } }),
+    });
+
+    try {
+      const page = await (await fetch(running.site)).text();
+      expect(page).toContain('data-lz="app/page.tsx:');
+      expect(page).toContain('data-lz="app/Card.tsx:');
+
+      const info = await (await fetch(new URL("api/project", running.canvas))).json();
+      expect(info).toMatchObject({ classAttribute: "className", client: null });
+    } finally {
+      await running.close();
+    }
+  },
+  120_000,
+);
 
 test("a dev script that serves no server lienzo can reach fails in the bound", async () => {
   const running = serveFixture("plain", 3_000, {
