@@ -64,6 +64,12 @@ lienzo did not make, so `change.commit` refuses it. The commit runs
 `git commit --only` on the listed files from the root, which leaves the index's
 other staged files out and works in a folder of a larger repository.
 
+The middleware also sets the project's `site`, the origin of each request it
+runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
+it, so `story.list` reads the stories the running `storybook dev` serves, not a
+guess at its config. lienzo does not render stories: a story frame is
+Storybook's own preview page, and the preload stamps it like any Vite page.
+
 A command that reads the canvas, such as `selection.get`, asks it through the
 project's `ask`, which only the middleware sets.
 [canvases.ts](../src/serve/canvases.ts) holds each open canvas's event stream at

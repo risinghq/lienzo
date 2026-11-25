@@ -40,6 +40,10 @@ export type Project = {
 
   // Absent outside a dev server.
   session?: Session;
+
+  // The origin that served the request, ending in "/". Absent outside a dev
+  // server.
+  site?: string;
 };
 
 type Manifest = {

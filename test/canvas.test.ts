@@ -81,6 +81,15 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
   await second.close();
 }, 30_000);
 
+// Vite answers /index.json with the app's page, which is no Storybook index.
+test("a project without Storybook refuses story.list and shows no story picker", async () => {
+  expect(cli("story.list")).toEqual({
+    ok: false,
+    reason: "the dev server serves no Storybook index.json; is the dev script storybook dev?",
+  });
+  expect(await page.getByLabel("Historia").count()).toBe(0);
+}, 30_000);
+
 test("an agent draws a frame to a PNG at the frame's size", async () => {
   const shot = cli("frame.screenshot", "--frame", "a") as { ok: true; data: { file: string } };
   const png = new DataView(await Bun.file(shot.data.file).arrayBuffer());
@@ -311,6 +320,7 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   await inspector().getByText("src/App.tsx:19:7").waitFor();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
   expect(await source()).toBe(before);
 }, 30_000);
 

@@ -177,6 +177,37 @@ while any listed file has a `foreign` reason, so a commit never carries work
 lienzo did not make. Commit those files by hand. The list lasts as long as the
 dev server.
 
+## Stories
+
+`story.list` reads the stories of a project whose `dev` script runs
+`storybook dev`. It needs `lienzo dev` serving the root, and reads the
+`index.json` that Storybook serves on the same dev server.
+
+| Command      | Parameters | Does                                                                                        |
+| ------------ | ---------- | ------------------------------------------------------------------------------------------- |
+| `story.list` | none       | Lists each story: its `id`, `title`, `name`, the stories `file` and the `export` naming it. |
+
+```json
+{
+  "ok": true,
+  "changed": [],
+  "data": [
+    {
+      "id": "button--primary",
+      "title": "Button",
+      "name": "Primary",
+      "file": "src/Button.stories.tsx",
+      "export": "Primary"
+    }
+  ]
+}
+```
+
+A story's page is `/iframe.html?id=ID&viewMode=story`. That page draws the story
+alone, through the project's `.storybook/preview`, so a frame on it shows the
+component as its stories render it. lienzo reads index version 5, which
+Storybook 7 to 10 write, and refuses any other version.
+
 ## Rules
 
 The rule commands edit one rule of a `.css` file in the project, outside
@@ -358,7 +389,8 @@ A command refuses instead of guessing. The reasons:
 | A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
-| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, `change.list`, `change.commit`                                     |
+| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, `change.list`, `change.commit`, `story.list`                       |
+| The dev server serves no Storybook `index.json`, or one of a version other than 5.                                                       | `story.list`                                                                            |
 | No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
 | The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |

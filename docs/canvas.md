@@ -20,6 +20,11 @@ frames.
 
 A frame has a fixed height and scrolls inside.
 
+In a project whose dev server runs Storybook, the top bar also has a "Historia"
+list of its stories. Picking one fills the path with the story's own page, which
+draws it alone through the project's `.storybook/preview`. The default frames on
+`/` show Storybook's manager, which lienzo does not stamp.
+
 ## Pointer and keys
 
 | Input                         | Does                                                                       |
