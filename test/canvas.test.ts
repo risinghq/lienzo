@@ -114,6 +114,27 @@ test("text typed in the inspector lands in source", async () => {
   expect(await source()).toContain(`<p id="plain">Guardado</p>`);
 }, 30_000);
 
+test("a refused edit copies the exact edit and its reason for an agent", async () => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Another element first, so the inspector reads #plain afresh instead of
+  // finishing the read-back of the last test's edit over the typed text.
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  const field = inspector().locator("textarea[name=text]");
+  await field.fill("a {b}");
+  await field.blur();
+
+  await page.getByRole("status").getByRole("button", { name: "Copiar para un agente" }).click();
+  await page.getByRole("button", { name: "Copiado" }).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+
+  expect(copied).toStartWith(`lienzo refused this edit to ${path.basename(root)}.`);
+  expect(copied).toContain("\nCommand: text.set\nat: src/App.tsx:18:7\ntext: a {b}\nReason: ");
+  expect(await source()).toContain(`<p id="plain">Guardado</p>`);
+}, 30_000);
+
 test("a layer row selects the parent of the element picked in the frame", async () => {
   await page.getByRole("tab", { name: "Capas" }).click();
   await phone().locator("#save").click();

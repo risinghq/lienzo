@@ -81,7 +81,10 @@ first writes `xl:pt-5`, so narrower frames keep their style. The second writes
 `pt-5`. See [`style.set`](commands.md#style).
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
-at the bottom of the window.
+at the bottom of the window. "Copiar para un agente" copies the edit for an
+agent to make in source by hand: the project, the command, each parameter as the
+canvas sent it, and the reason. Where the browser refuses the clipboard, as on
+an http address other than localhost, the same text shows for you to select.
 
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
