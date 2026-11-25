@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { ClassAttribute } from "../source/patch.ts";
+import type { ClassAttribute } from "../source/language.ts";
 
 // An edit a command made, kept so it can be undone.
 export type Change = { file: string; before: string; after: string };

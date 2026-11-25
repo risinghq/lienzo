@@ -1,7 +1,8 @@
 import MagicString from "magic-string";
 import type { Container, Declaration, Document, Rule } from "postcss";
 import { cleanValue, conditional, parseCss, valueOf } from "./css.ts";
-import { refuse, type Patch, type Refusal } from "./patch.ts";
+import type { Patch } from "./patch.ts";
+import { refuse, type Refusal } from "./refusal.ts";
 
 export type Property = { property: string; value: string };
 

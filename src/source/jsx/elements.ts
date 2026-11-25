@@ -157,24 +157,3 @@ export function defaultImports(file: string, source: string): Map<string, string
 
   return found;
 }
-
-export type Position = { line: number; column: number };
-
-// Lines and columns count from 1, columns in UTF-16 units, as editors do.
-export function positionOf(source: string, offset: number): Position {
-  const before = source.slice(0, offset);
-  const line = before.split("\n").length;
-
-  return { line, column: offset - before.lastIndexOf("\n") };
-}
-
-export function offsetOf(source: string, at: Position): number {
-  const lines = source.split("\n");
-
-  let offset = 0;
-  for (let index = 0; index < at.line - 1; index++) {
-    offset += (lines[index]?.length ?? 0) + 1;
-  }
-
-  return offset + at.column - 1;
-}

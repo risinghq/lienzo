@@ -1,5 +1,5 @@
 import type { ElementData } from "../protocol.ts";
-import { elementAt } from "../source/patch.ts";
+import { tagAt } from "../source/language.ts";
 import { AT, need, type Command } from "./command.ts";
 import { open } from "./file.ts";
 
@@ -11,16 +11,15 @@ export const elementGet: Command = {
   async run(project, params) {
     const { location, source } = await open(project, need(params, "at"));
 
-    const element = elementAt(source, location);
-    if (!element) return { ok: false, reason: "no element starts there; the file changed" };
+    const tag = tagAt(source, location);
+    if (!tag.ok) return tag;
 
-    const held = element.attributes.find((one) => one.name === project.classAttribute);
-    const text = element.text && source.slice(element.text.start, element.text.end).trim();
+    const classes = tag.classes(project.classAttribute);
 
     const data: ElementData = {
-      tag: element.name,
-      classes: held ? (held.value?.literal ?? null) : "",
-      text: text ?? null,
+      tag: tag.name,
+      classes: classes.ok ? classes.value : null,
+      text: tag.text.ok ? tag.text.value.trim() : null,
     };
 
     return { ok: true, changed: [], data };

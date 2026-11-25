@@ -1,42 +1,21 @@
 import MagicString from "magic-string";
-import { elements, offsetOf, type Element } from "./jsx.ts";
+import { tagAt, type ClassAttribute } from "./language.ts";
 import type { Location } from "./location.ts";
+import { refuse, type Refusal } from "./refusal.ts";
 
-export type ClassAttribute = "className" | "class";
-
-// A refusal carries the reason the source has no single span to change. The
-// caller hands it to an agent, which can read the surrounding code.
-export type Refusal = { ok: false; reason: string };
 export type Patch = { ok: true; code: string } | Refusal;
-
-export function refuse(reason: string): Refusal {
-  return { ok: false, reason };
-}
-
-export function moved(at: Location): Refusal {
-  return refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
-}
-
-export function elementAt(source: string, at: Location): Element | undefined {
-  const offset = offsetOf(source, at);
-
-  return elements(at.file, source).find((candidate) => candidate.start === offset);
-}
 
 // Replaces the text between an element's tags, keeping the whitespace around it.
 export function patchText(source: string, at: Location, text: string): Patch {
-  const element = elementAt(source, at);
-  if (!element) return moved(at);
+  const tag = tagAt(source, at);
+  if (!tag.ok) return tag;
+  if (!tag.text.ok) return tag.text;
 
-  if (!element.text) {
-    return refuse(`<${element.name}> holds elements or expressions, not only text`);
-  }
   if (/[{}<>]/.test(text)) {
     return refuse("text with { } < or > needs an expression");
   }
 
-  const { start, end } = element.text;
-  const old = source.slice(start, end);
+  const { start, end, value: old } = tag.text;
   const lead = /^\s*/.exec(old)?.[0] ?? "";
   const trail = old.trim() ? (/\s*$/.exec(old)?.[0] ?? "") : "";
 
@@ -54,32 +33,22 @@ export function patchClasses(
   attribute: ClassAttribute,
   change: (list: string) => string,
 ): Patch {
-  const element = elementAt(source, at);
-  if (!element) return moved(at);
+  const tag = tagAt(source, at);
+  if (!tag.ok) return tag;
 
-  const out = new MagicString(source);
-  const held = element.attributes.find((candidate) => candidate.name === attribute);
+  const classes = tag.classes(attribute);
+  if (!classes.ok) return classes;
 
-  if (!held) {
-    // A spread may carry the class, and which one wins depends on its order.
-    if (element.spread) {
-      return refuse(`<${element.name}> spreads props that may set ${attribute}`);
-    }
-
-    const list = change("");
-    if (list) out.appendLeft(element.nameEnd, ` ${attribute}="${list}"`);
-
-    return { ok: true, code: out.toString() };
-  }
-
-  if (held.value?.literal === undefined) {
-    return refuse(`${attribute} of <${element.name}> is computed, not a literal`);
-  }
-
-  const list = change(held.value.literal);
+  const list = change(classes.value);
   if (/["{}\\`]/.test(list)) return refuse(`"${list}" cannot be a class list`);
 
-  out.overwrite(held.value.start, held.value.end, `"${list}"`);
+  const out = new MagicString(source);
+
+  if ("insert" in classes) {
+    if (list) out.appendLeft(classes.insert, ` ${attribute}="${list}"`);
+  } else {
+    out.overwrite(classes.start, classes.end, `"${list}"`);
+  }
 
   return { ok: true, code: out.toString() };
 }
