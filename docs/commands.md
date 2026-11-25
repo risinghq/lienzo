@@ -38,13 +38,17 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `text.set`     | `at`, `text`  | Replaces the text of an element that holds only text. |
 
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
-`px-4`, and keeps `md:p-3`.
+`px-4`, and keeps `md:p-3`. In a project that does not declare `tailwindcss`, in
+its `package.json` or one above it, `class.set` adds the class at the end and
+replaces nothing.
 
 ## Tokens
 
 A token is a custom property that a stylesheet declares in `@theme` or on
-`:root`. The token commands read every `.css` file of the project, outside
-`node_modules`, build folders and folders whose name starts with a dot.
+`:root`. A declaration inside `@media`, `@supports` or `@container` is an
+override for some screens, not a token. The token commands read every `.css`
+file of the project, outside `node_modules`, build folders and folders whose
+name starts with a dot.
 
 | Command      | Parameters                | Does                                            |
 | ------------ | ------------------------- | ----------------------------------------------- |

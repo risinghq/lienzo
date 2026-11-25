@@ -32,6 +32,13 @@ export function withClass(list: string, added: string): string {
   return out.join(" ");
 }
 
+// For a project without Tailwind, where no class name says what it overrides.
+export function withPlainClass(list: string, added: string): string {
+  const held = classesOf(list);
+
+  return held.includes(added) ? held.join(" ") : [...held, added].join(" ");
+}
+
 export function withoutClass(list: string, removed: string): string {
   return classesOf(list)
     .filter((existing) => existing !== removed)

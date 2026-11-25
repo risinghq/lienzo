@@ -1,18 +1,36 @@
 import MagicString from "magic-string";
-import postcss, { type Declaration } from "postcss";
+import postcss, {
+  type AtRule,
+  type Container,
+  type Declaration,
+  type Document,
+  type Rule,
+} from "postcss";
 import type { Patch } from "./patch.ts";
 
 // A design token: a custom property a stylesheet declares for the whole
 // project. `start` and `end` are the offsets of its value.
 export type Token = { name: string; value: string; start: number; end: number };
 
+const CONDITIONS = ["media", "supports", "container"];
+
+// A `:root` rule inside `@media` overrides a token for some screens. The
+// token is the declaration that holds everywhere.
+function conditional(node: Container | Document | undefined): boolean {
+  if (!node || node.type === "root" || node.type === "document") return false;
+  if (node.type === "atrule" && CONDITIONS.includes((node as AtRule).name)) return true;
+
+  return conditional(node.parent);
+}
+
 // Tailwind reads tokens from `@theme`; plain CSS declares them on `:root`.
 // A variable set under any other selector belongs to that selector.
 function projectWide(declaration: Declaration): boolean {
   const parent = declaration.parent;
+  if (conditional(parent)) return false;
 
-  if (parent?.type === "atrule") return "name" in parent && parent.name === "theme";
-  if (parent?.type === "rule") return "selectors" in parent && parent.selectors.includes(":root");
+  if (parent?.type === "atrule") return (parent as AtRule).name === "theme";
+  if (parent?.type === "rule") return (parent as Rule).selectors.includes(":root");
 
   return false;
 }

@@ -1,7 +1,7 @@
-import { createResource, For } from "solid-js";
-import { project } from "../api.ts";
+import { For } from "solid-js";
 import { stepBack, stepForward } from "../state/edits.ts";
 import { addFrame } from "../state/frames.ts";
+import { info } from "../state/project.ts";
 import { fit, view } from "../state/view.ts";
 
 const WIDTHS = [390, 768, 1280, 1536];
@@ -46,8 +46,6 @@ function AddFrame() {
 }
 
 export function Toolbar() {
-  const [info] = createResource(project);
-
   return (
     <header class="z-20 flex h-11 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
       <span class="font-semibold">lienzo</span>

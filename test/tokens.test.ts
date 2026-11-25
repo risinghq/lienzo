@@ -33,6 +33,23 @@ test("reads the tokens of @theme and :root, and no other variable", () => {
   ]);
 });
 
+test("an override inside a condition is not a second token", () => {
+  const responsive = `@layer base {
+  :root { --gap: 1rem; }
+}
+
+@media (max-width: 640px) {
+  :root { --gap: 0.5rem; }
+}
+`;
+
+  expect(tokens("a.css", responsive).map(({ value }) => value)).toEqual(["1rem"]);
+  expect(patchToken("a.css", responsive, "--gap", "2rem")).toEqual({
+    ok: true,
+    code: responsive.replace("1rem", "2rem"),
+  });
+});
+
 test("rewrites only the value", () => {
   const patch = patchToken("style.css", sheet, "--color-brand", " #ff0000 ");
 

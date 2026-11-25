@@ -42,7 +42,7 @@ The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 | `Token`    | One custom property of a stylesheet: name, value, offsets. | [tokens.ts](../src/source/tokens.ts)            |
 | `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)        |
 | `Result`   | What a command returns to any caller.                      | [protocol.ts](../src/protocol.ts)               |
-| `Project`  | Root, name and the class attribute its framework uses.     | [project.ts](../src/project/project.ts)         |
+| `Project`  | Root, name, class attribute and whether it uses Tailwind.  | [project.ts](../src/project/project.ts)         |
 | `Target`   | A node on the canvas: frame, location and index.           | [selection.ts](../shell/src/state/selection.ts) |
 
 ## Folders
@@ -57,7 +57,7 @@ src/
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP
 shell/src/
   api.ts        calls to the middleware
-  state/        signals: frames, selection, view, edits
+  state/        signals: project, frames, selection, view, edits
   canvas/       the surface, a frame, the overlay boxes, the keys
   inspector/    the panel for the selected element
   tokens/       the panel for the design tokens

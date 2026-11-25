@@ -1,6 +1,6 @@
 import type { Project } from "../project/project.ts";
 import { patchClasses } from "../source/patch.ts";
-import { withClass, withoutClass } from "../source/tailwind.ts";
+import { withClass, withoutClass, withPlainClass } from "../source/tailwind.ts";
 import { AT, need, type Command } from "./command.ts";
 import { edit } from "./file.ts";
 
@@ -12,13 +12,14 @@ function editClasses(project: Project, at: string, change: (list: string) => str
 
 export const classSet: Command = {
   name: "class.set",
-  does: "Adds a Tailwind class to an element, replacing the classes it overrides.",
+  does: "Adds a class to an element. A Tailwind class replaces the classes it overrides.",
   params: { at: AT, class: "the class, for example p-8 or md:gap-4" },
 
   run(project, params) {
     const added = need(params, "class");
+    const add = project.tailwind ? withClass : withPlainClass;
 
-    return editClasses(project, need(params, "at"), (list) => withClass(list, added));
+    return editClasses(project, need(params, "at"), (list) => add(list, added));
   },
 };
 

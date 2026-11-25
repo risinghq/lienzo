@@ -17,4 +17,8 @@ export type ElementData = { tag: string; classes: string | null; text: string | 
 // One row of `token.list`. `file` is the stylesheet that declares the token.
 export type TokenData = { name: string; value: string; file: string };
 
-export type ProjectInfo = { name: string; classAttribute: "className" | "class" };
+export type ProjectInfo = {
+  name: string;
+  classAttribute: "className" | "class";
+  tailwind: boolean;
+};

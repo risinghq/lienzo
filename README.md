@@ -6,9 +6,10 @@ element on the canvas, lienzo patches the source file that made it, and hot
 reload shows the result. There is no design file, so the design cannot drift
 from the code.
 
-It works on a Vite project that writes React JSX and styles with Tailwind
-classes. It edits a class list or a text that the source states as a literal.
-When the code computes the value, lienzo refuses and says why.
+It works on a Vite project that writes React JSX. It edits a class list or a
+text that the source states as a literal, and a design token in a stylesheet.
+When the code computes the value, lienzo refuses and says why. The spacing, text
+and radius scales need Tailwind classes.
 
 A person uses the canvas. An agent uses the same commands through the CLI or an
 MCP server.

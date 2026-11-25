@@ -41,7 +41,8 @@ The panel on the right shows the selected element as the source states it: its
 tag, its `file:line:column`, its text and its classes.
 
 - A scale row sets one class of that scale, or removes it when it is already
-  set.
+  set. The scales are Tailwind's, and show only in a project that declares
+  `tailwindcss`.
 - A chip is one class. Its × removes it.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.

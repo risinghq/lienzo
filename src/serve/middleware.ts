@@ -48,7 +48,9 @@ export function middleware(project: Project) {
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
-      const info: ProjectInfo = { name: project.name, classAttribute: project.classAttribute };
+      const { name, classAttribute, tailwind } = project;
+      const info: ProjectInfo = { name, classAttribute, tailwind };
+
       return sendJson(response, info);
     }
 

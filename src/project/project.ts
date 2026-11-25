@@ -9,6 +9,9 @@ export type Project = {
   name: string;
   classAttribute: ClassAttribute;
 
+  // Whether class names are Tailwind utilities, which override each other.
+  tailwind: boolean;
+
   // Called with each file a command writes.
   record?: (change: Change) => void;
 };
@@ -25,15 +28,29 @@ async function manifestOf(root: string): Promise<Manifest> {
   return (await file.exists()) ? ((await file.json()) as Manifest) : {};
 }
 
+function needsOf(manifest: Manifest): Record<string, string> {
+  return { ...manifest.dependencies, ...manifest.devDependencies };
+}
+
+// A workspace declares shared tools in a manifest above the project.
+async function declaredAbove(root: string, dependency: string): Promise<boolean> {
+  if (dependency in needsOf(await manifestOf(root))) return true;
+
+  const parent = path.dirname(root);
+
+  return parent === root ? false : declaredAbove(parent, dependency);
+}
+
 export async function loadProject(root: string, attribute?: ClassAttribute): Promise<Project> {
   const absolute = path.resolve(root);
   const manifest = await manifestOf(absolute);
-  const needs = { ...manifest.dependencies, ...manifest.devDependencies };
+  const needs = needsOf(manifest);
 
   return {
     root: absolute,
     name: typeof manifest.name === "string" ? manifest.name : path.basename(absolute),
     // Solid writes `class`; React writes `className`.
     classAttribute: attribute ?? ("solid-js" in needs ? "class" : "className"),
+    tailwind: await declaredAbove(absolute, "tailwindcss"),
   };
 }

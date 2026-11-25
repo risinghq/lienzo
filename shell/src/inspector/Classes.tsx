@@ -1,6 +1,7 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { apply } from "../state/edits.ts";
+import { info } from "../state/project.ts";
 import { scales, type Scale } from "./scales.ts";
 
 type Edit = (name: string) => void;
@@ -59,7 +60,7 @@ function Chips(props: { classes: string[]; remove: Edit }) {
   );
 }
 
-function AddClass(props: { set: Edit }) {
+function AddClass(props: { set: Edit; example: string }) {
   let input!: HTMLInputElement;
 
   function submit(event: SubmitEvent) {
@@ -77,7 +78,7 @@ function AddClass(props: { set: Edit }) {
       <input
         ref={input}
         name="class"
-        placeholder="Añadir clase, por ejemplo md:p-8"
+        placeholder={`Añadir clase, por ejemplo ${props.example}`}
         autocomplete="off"
         spellcheck={false}
         class="w-full rounded border border-line bg-white px-2 py-1.5 font-mono outline-none focus:border-accent"
@@ -97,17 +98,20 @@ export function Classes(props: { at: string; list: string }) {
 
   return (
     <>
-      <For each={scales}>
-        {(scale) => (
-          <Field label={scale.label}>
-            <Steps scale={scale} classes={classes()} set={set} remove={remove} />
-          </Field>
-        )}
-      </For>
+      {/* The scales are Tailwind's. Another project's classes follow no scale. */}
+      <Show when={info()?.tailwind}>
+        <For each={scales}>
+          {(scale) => (
+            <Field label={scale.label}>
+              <Steps scale={scale} classes={classes()} set={set} remove={remove} />
+            </Field>
+          )}
+        </For>
+      </Show>
 
       <Field label="Clases">
         <Chips classes={classes()} remove={remove} />
-        <AddClass set={set} />
+        <AddClass set={set} example={info()?.tailwind ? "md:p-8" : "card"} />
       </Field>
     </>
   );
