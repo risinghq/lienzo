@@ -1,4 +1,5 @@
 import path from "node:path";
+import { astro } from "./astro/astro.ts";
 import type { MemberName } from "./estree.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
@@ -19,8 +20,9 @@ export type Stated = { ok: true; value: string; start: number; end: number };
 // an empty list removes.
 export type Listed = Stated & { attribute: { start: number; end: number } };
 
-// An element with no class attribute, and the offset where one goes.
-export type Absent = { ok: true; value: ""; insert: number };
+// An element with no class attribute, the offset where one goes, and the
+// attribute's name.
+export type Absent = { ok: true; value: ""; insert: number; name: ClassAttribute };
 
 // A class attribute that names one member of one object, `styles.card`.
 // `from` is what the file imports that object from, when it is a default
@@ -80,6 +82,10 @@ export type Element = {
 export type Language = {
   extensions: string[];
 
+  // The attribute every file of the language writes classes in. JSX leaves
+  // it to the project: React writes `className`, Solid `class`.
+  classAttribute?: ClassAttribute;
+
   // Every element of the file, in source order. Throws on a syntax error.
   elements(file: string, source: string): Element[];
 
@@ -87,7 +93,7 @@ export type Language = {
   defaultImports(file: string, source: string): Map<string, string>;
 };
 
-const languages: Language[] = [jsx, svelte, vue];
+const languages: Language[] = [jsx, svelte, vue, astro];
 
 export function languageOf(file: string): { ok: true; language: Language } | Refusal {
   const extension = path.extname(file);
@@ -113,5 +119,10 @@ export function tagAt(source: string, at: Location): Tag | Refusal {
 
   if (!element) return refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
 
-  return tagOf(source, element, () => language.defaultImports(at.file, source));
+  return tagOf(
+    source,
+    element,
+    () => language.defaultImports(at.file, source),
+    language.classAttribute,
+  );
 }

@@ -49,12 +49,11 @@ export async function loadProject(root: string, attribute?: ClassAttribute): Pro
   return {
     root: absolute,
     name: typeof manifest.name === "string" ? manifest.name : path.basename(absolute),
-    // Solid, Svelte and Vue write `class`; React writes `className`.
+    // The attribute of JSX, since the other languages fix their own: Solid and
+    // Vue write `class`, React writes `className`.
     classAttribute:
       attribute ??
-      ("solid-js" in needs || "svelte" in needs || "vue" in needs || "nuxt" in needs
-        ? "class"
-        : "className"),
+      ("solid-js" in needs || "vue" in needs || "nuxt" in needs ? "class" : "className"),
     tailwind: await declaredAbove(absolute, "tailwindcss"),
   };
 }
