@@ -12,6 +12,18 @@ export type Change = {
   at?: { before: string; after: string | null };
 };
 
+// A file a dev server's commands wrote: its text before lienzo's first write
+// since the last commit, and the text lienzo wrote last.
+export type Written = { file: string; base: string; wrote: string };
+
+// What one dev server wrote, which only it knows.
+export type Session = {
+  written(): Written[];
+
+  // The files a commit took, whose text is now the base.
+  committed(files: string[]): void;
+};
+
 export type Project = {
   root: string;
   name: string;
@@ -25,6 +37,9 @@ export type Project = {
 
   // Asks the open canvas what only it knows. Absent outside a dev server.
   ask?: (name: Question["name"]) => Promise<Result>;
+
+  // Absent outside a dev server.
+  session?: Session;
 };
 
 type Manifest = {

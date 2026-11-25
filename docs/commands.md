@@ -146,6 +146,37 @@ scrolled it.
 
 Pass `file` when more than one stylesheet declares the token.
 
+## Changes
+
+These commands review and commit what the running `lienzo dev` wrote. They need
+`lienzo dev` serving the root, in a git repository with at least one commit. The
+root can be a folder of a larger repository, as in a monorepo.
+
+| Command         | Parameters | Does                                                                                                          |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `change.list`   | none       | Lists each file the dev server's edits changed since the last commit: its `file`, its `diff` and `foreign`.   |
+| `change.commit` | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
+
+```sh
+bun src/cli.ts change.commit --root ../your-project --message 'site: pad the save button'
+```
+
+```json
+{
+  "ok": true,
+  "changed": [],
+  "data": { "commit": "3f2a9c1", "files": ["src/App.tsx"] }
+}
+```
+
+A file lienzo wrote and then undid back to the last commit is not listed.
+`foreign` is `null` when the file holds only lienzo's edits, and otherwise says
+why it does not: the file held uncommitted changes before lienzo's first edit,
+or it changed outside lienzo since lienzo last wrote it. `change.commit` refuses
+while any listed file has a `foreign` reason, so a commit never carries work
+lienzo did not make. Commit those files by hand. The list lasts as long as the
+dev server.
+
 ## Rules
 
 The rule commands edit one rule of a `.css` file in the project, outside
@@ -327,12 +358,16 @@ A command refuses instead of guessing. The reasons:
 | A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
-| No `lienzo dev` serves the root.                                                                                                         | the canvas commands                                                                     |
+| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, `change.list`, `change.commit`                                     |
 | No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
 | The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
+| The root is not in a git repository, or the repository has no commit.                                                                    | `change.list`, `change.commit`                                                          |
+| The message is empty.                                                                                                                    | `change.commit`                                                                         |
+| lienzo changed nothing since the last commit.                                                                                            | `change.commit`                                                                         |
+| A listed file holds changes lienzo did not make.                                                                                         | `change.commit`                                                                         |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.

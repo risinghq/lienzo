@@ -1,0 +1,97 @@
+import { createResource, createSignal, For, Show } from "solid-js";
+import type { ChangeData, CommitData } from "../../../src/protocol.ts";
+import { run } from "../api.ts";
+import { apply, revision } from "../state/edits.ts";
+
+async function read(): Promise<ChangeData[]> {
+  const result = await run("change.list", {});
+
+  return result.ok ? (result.data as ChangeData[]) : [];
+}
+
+function tone(line: string): string {
+  if (line.startsWith("+++") || line.startsWith("---")) return "text-muted";
+  if (line.startsWith("+")) return "bg-green-50 text-green-900";
+  if (line.startsWith("-")) return "bg-red-50 text-red-900";
+  if (line.startsWith("@@")) return "text-accent";
+
+  return "";
+}
+
+// The diff without git's header lines, which name the file again.
+function bodyOf(diff: string): string[] {
+  const lines = diff.trimEnd().split("\n");
+  const start = lines.findIndex((line) => line.startsWith("@@"));
+
+  return start < 0 ? [] : lines.slice(start);
+}
+
+function File(props: { change: ChangeData }) {
+  return (
+    <section class="border-b border-line px-3 py-2" data-change={props.change.file}>
+      <div class="font-mono break-all" style={{ "font-size": "11px" }}>
+        {props.change.file}
+      </div>
+      <Show when={props.change.foreign}>{(why) => <p class="mt-1 text-red-700">{why()}</p>}</Show>
+      <pre class="mt-1 overflow-x-auto font-mono" style={{ "font-size": "11px" }}>
+        <For each={bodyOf(props.change.diff)}>
+          {(line) => <div class={tone(line)}>{line || " "}</div>}
+        </For>
+      </pre>
+    </section>
+  );
+}
+
+// The files lienzo changed since the last commit, and a commit of only them.
+export function Changes() {
+  // Read again after each edit, like the inspector, so undo shows here too.
+  const [changes] = createResource(revision, read);
+  const [message, setMessage] = createSignal("");
+  const [made, setMade] = createSignal<CommitData>();
+  const list = () => changes.latest ?? [];
+
+  async function commit(event: SubmitEvent) {
+    event.preventDefault();
+    const result = await apply("change.commit", { message: message() });
+    if (!result.ok) return;
+
+    setMade(result.data as CommitData);
+    setMessage("");
+  }
+
+  return (
+    <div data-changes>
+      <Show when={made()}>
+        {(commit) => (
+          <p class="border-b border-line px-3 py-2 text-muted">
+            Commit {commit().commit}: {commit().files.length} archivo(s).
+          </p>
+        )}
+      </Show>
+
+      <Show
+        when={list().length > 0}
+        fallback={<p class="px-3 py-4 text-muted">No hay cambios desde el último commit.</p>}
+      >
+        <form class="border-b border-line px-3 py-2" onSubmit={(event) => void commit(event)}>
+          <input
+            name="message"
+            aria-label="Mensaje del commit"
+            placeholder="Mensaje del commit"
+            class="w-full rounded border border-line bg-white px-2 py-1.5 outline-none focus:border-accent"
+            value={message()}
+            onInput={(event) => setMessage(event.currentTarget.value)}
+          />
+          <button
+            class="mt-2 rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
+            disabled={message().trim() === "" || list().some((change) => change.foreign !== null)}
+          >
+            Crear commit
+          </button>
+        </form>
+
+        <For each={list()}>{(change) => <File change={change} />}</For>
+      </Show>
+    </div>
+  );
+}

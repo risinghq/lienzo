@@ -55,6 +55,15 @@ The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 canvas of a root. When one is named, the CLI and the MCP server post the command
 to that canvas's API instead, so the edit joins its undo history.
 
+The history also keeps, for each file the dev server wrote, the text before its
+first write and after its last. That is the project's `session`, which only the
+middleware sets. [change.ts](../src/commands/change.ts) compares both with the
+file now and with `HEAD` ([git.ts](../src/project/git.ts)). A file whose first
+text is not `HEAD`'s, or whose text now is not lienzo's last write, holds work
+lienzo did not make, so `change.commit` refuses it. The commit runs
+`git commit --only` on the listed files from the root, which leaves the index's
+other staged files out and works in a folder of a larger repository.
+
 A command that reads the canvas, such as `selection.get`, asks it through the
 project's `ask`, which only the middleware sets.
 [canvases.ts](../src/serve/canvases.ts) holds each open canvas's event stream at
@@ -229,7 +238,7 @@ src/
     vue/        the Vue language's reader
     astro/      the Astro language's reader
   commands/     one file per command group, and the registry
-  project/      the project being edited, its files and its undo history
+  project/      the project being edited, its files, its undo history and git
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
                 and the preload for the process that serves the pages
     next/       the hook, config and loader that add lienzo to Next
@@ -240,6 +249,7 @@ shell/src/
   inspector/    the panel for the selected element
   layers/       the panel for the tree of a frame's page
   tokens/       the panel for the design tokens
+  changes/      the panel for the changes to commit
   toolbar/      the top bar
   parts/        pieces more than one panel draws
 fixture/

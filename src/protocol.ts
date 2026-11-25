@@ -61,6 +61,14 @@ export type SelectionData = { frame: string; at: string; index: number; count: n
 // `url` is the page on the origin the canvas serves it from.
 export type FrameData = { id: string; path: string; url: string; width: number; height: number };
 
+// One row of `change.list`: a file lienzo wrote that differs from the last
+// commit, and its diff. `foreign` says why the file holds changes lienzo did
+// not make, which `change.commit` leaves to a person.
+export type ChangeData = { file: string; diff: string; foreign: string | null };
+
+// What `change.commit` returns: the new commit and the files it took.
+export type CommitData = { commit: string; files: string[] };
+
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
 // server's base. It is null for a framework whose pages always carry theirs.
