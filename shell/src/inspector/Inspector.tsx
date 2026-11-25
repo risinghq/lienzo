@@ -1,10 +1,11 @@
-import { createResource, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
-import { countOf, selected, type Target } from "../state/selection.ts";
+import { countOf, nodeOf, selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
+import { rulesOf } from "./matched.ts";
 import { Rule } from "./Rule.tsx";
 import { Style } from "./Style.tsx";
 
@@ -53,20 +54,9 @@ function Computed() {
   );
 }
 
-// What the source states about one element. `rule` is the CSS module rule a
-// computed class names, when it names one; `style` is absent when neither
-// Tailwind nor a CSS module styles the element.
-type Read = { at: string; data: ElementData; rule?: RuleData; style?: StyleData };
-
-// A computed class: the CSS module rule it names, or the message that the code
-// computes it.
-function Module(props: { at: string; read: Read }) {
-  return (
-    <Show when={props.read.rule} fallback={<Computed />}>
-      {(rule) => <Rule at={props.at} rule={rule()} />}
-    </Show>
-  );
-}
+// What the source states about one element. `rules` are the project's rules
+// that style it; `style` is absent when nothing lienzo edits styles it.
+type Read = { at: string; data: ElementData; rules: RuleData[]; style?: StyleData };
 
 function Details(props: { target: Target; read: Read }) {
   const data = () => props.read.data;
@@ -81,10 +71,16 @@ function Details(props: { target: Target; read: Read }) {
 
       <Show
         when={data().classes !== null}
-        fallback={<Module at={props.target.at} read={props.read} />}
+        fallback={
+          <Show when={props.read.rules.length === 0}>
+            <Computed />
+          </Show>
+        }
       >
         <Classes at={props.target.at} list={data().classes ?? ""} />
       </Show>
+
+      <For each={props.read.rules}>{(rule) => <Rule rule={rule} />}</For>
 
       <Show when={props.read.style}>
         {(style) => <Style target={props.target} style={style()} />}
@@ -93,22 +89,40 @@ function Details(props: { target: Target; read: Read }) {
   );
 }
 
-// A class that is not one CSS module class is no error: `rule.get` refuses it
-// and the panel says the code computes it.
-async function ruleOf(at: string): Promise<RuleData | undefined> {
+// The static resolver names a CSS module rule where the page has no source
+// maps, as under Next. A class that is not one CSS module class is no error.
+async function moduleRuleOf(at: string): Promise<RuleData[]> {
   const result = await run("rule.get", { at });
 
-  return result.ok ? (result.data as RuleData) : undefined;
+  return result.ok ? [result.data as RuleData] : [];
 }
 
-// Refused like `rule.get`: an element nothing styles has no style section.
-async function styleOf(at: string): Promise<StyleData | undefined> {
+async function rulesFor(target: Target, classes: string | null): Promise<RuleData[]> {
+  const node = nodeOf(target);
+  const [found, module] = await Promise.all([
+    node ? rulesOf(node) : [],
+    classes === null ? moduleRuleOf(target.at) : [],
+  ]);
+  const known = (rule: RuleData) =>
+    found.some((other) => other.file === rule.file && other.selector === rule.selector);
+
+  return [...found, ...module.filter((rule) => !known(rule))];
+}
+
+// Refused when neither Tailwind nor a CSS module class styles the element.
+// The style section then writes the last rule the page holds for it, which
+// wins over the others when their selectors are as specific.
+async function styleOf(at: string, rules: RuleData[]): Promise<StyleData | undefined> {
   const result = await run("style.get", { at });
+  if (result.ok) return result.data as StyleData;
 
-  return result.ok ? (result.data as StyleData) : undefined;
+  const last = rules.at(-1);
+
+  return last && { source: "rule", file: last.file, selector: last.selector, declarations: [] };
 }
 
-async function read(at: string): Promise<Read | undefined> {
+async function read(target: Target): Promise<Read | undefined> {
+  const { at } = target;
   const result = await run("element.get", { at });
   if (!result.ok) {
     setNotice(result.reason);
@@ -116,13 +130,9 @@ async function read(at: string): Promise<Read | undefined> {
   }
 
   const data = result.data as ElementData;
+  const rules = await rulesFor(target, data.classes);
 
-  const [rule, style] = await Promise.all([
-    data.classes === null ? ruleOf(at) : undefined,
-    styleOf(at),
-  ]);
-
-  return { at, data, rule, style };
+  return { at, data, rules, style: await styleOf(at, rules) };
 }
 
 // Shows the selected element as its source states it, and edits that source.
@@ -132,9 +142,9 @@ export function Inspector() {
   const wanted = () => {
     const target = selected();
 
-    return target && { at: target.at, revision: revision() };
+    return target && { target, revision: revision() };
   };
-  const [answer] = createResource(wanted, ({ at }) => read(at));
+  const [answer] = createResource(wanted, ({ target }) => read(target));
 
   // `latest` keeps the last answer on screen while an edit is read back. An
   // answer for another element is not shown: its fields would write here.

@@ -48,10 +48,11 @@ function AddDeclaration(props: { set: Set }) {
   );
 }
 
-// The CSS module rule the element's class names: its selector, its
-// stylesheet, a row per declaration and a field to add one.
-export function Rule(props: { at: string; rule: RuleData }) {
-  const set: Set = (property, value) => apply("rule.set", { at: props.at, property, value });
+// A rule that styles the element: its selector, its stylesheet, a row per
+// declaration and a field to add one.
+export function Rule(props: { rule: RuleData }) {
+  const set: Set = (property, value) =>
+    apply("rule.set", { file: props.rule.file, selector: props.rule.selector, property, value });
 
   return (
     <Field label="Regla CSS">
