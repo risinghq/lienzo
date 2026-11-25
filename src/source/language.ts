@@ -1,16 +1,22 @@
 import path from "node:path";
-import type { SourceMap } from "magic-string";
+import type { MemberName } from "./estree.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { svelte } from "./svelte/svelte.ts";
+import { tagOf } from "./tag.ts";
 
 // The attribute that holds an element's classes. React writes `className`;
-// Solid and HTML write `class`.
+// Solid, Svelte and HTML write `class`.
 export type ClassAttribute = "className" | "class";
 
 // A value the source states outright, and the offsets of the span a new value
 // overwrites. For a class list the span holds the quotes or braces too.
 export type Stated = { ok: true; value: string; start: number; end: number };
+
+// A class list the source states, and the span of its whole attribute, which
+// an empty list removes.
+export type Listed = Stated & { attribute: { start: number; end: number } };
 
 // An element with no class attribute, and the offset where one goes.
 export type Absent = { ok: true; value: ""; insert: number };
@@ -30,27 +36,57 @@ export type Tag = {
   // The text between the tags, whitespace included.
   text: Stated | Refusal;
 
-  classes(attribute: ClassAttribute): Stated | Absent | Refusal;
+  classes(attribute: ClassAttribute): Listed | Absent | Refusal;
   member(attribute: ClassAttribute): Member | Refusal;
 };
 
-export type Stamped = { code: string; map: SourceMap };
+export type Attribute = {
+  name: string;
 
-// A template language: the files it reads, how it marks a file's elements with
-// their locations, and what it reads at an offset.
+  // Offsets of the whole attribute, from its name to the end of its value.
+  start: number;
+  end: number;
+
+  // Offsets of the value, quotes or braces included. Absent for `<a disabled>`.
+  // `literal` is the value when the source states all of it; `member` is set
+  // when the value is one expression like `{styles.card}`.
+  value?: { start: number; end: number; literal?: string; member?: MemberName };
+};
+
+// One element as a language reads it.
+export type Element = {
+  name: string;
+
+  // Offset of `<`, and of the end of the tag name.
+  start: number;
+  nameEnd: number;
+
+  // An element the browser draws, as opposed to a component or a tag the
+  // framework consumes.
+  host: boolean;
+
+  attributes: Attribute[];
+  spread: boolean;
+
+  // The span between the tags when it holds nothing but text. Absent for a
+  // tag with no closing tag and for children that are elements, expressions
+  // or blocks.
+  text?: { start: number; end: number };
+};
+
+// A template language: the files it reads and how it reads them. The stamp
+// and the answers of `tagAt` are built from what it reads.
 export type Language = {
   extensions: string[];
 
-  // The file with `data-lz` added to each DOM element, or nothing when it has
-  // none. Throws on a syntax error.
-  stamp(file: string, source: string): Stamped | undefined;
+  // Every element of the file, in source order. Throws on a syntax error.
+  elements(file: string, source: string): Element[];
 
-  // The element whose opening tag starts at the offset. Throws on a syntax
-  // error.
-  tagAt(file: string, source: string, offset: number): Tag | undefined;
+  // What each default import of the file names. Throws on a syntax error.
+  defaultImports(file: string, source: string): Map<string, string>;
 };
 
-const languages: Language[] = [jsx];
+const languages: Language[] = [jsx, svelte];
 
 export function languageOf(file: string): { ok: true; language: Language } | Refusal {
   const extension = path.extname(file);
@@ -64,11 +100,17 @@ export function languageOf(file: string): { ok: true; language: Language } | Ref
   return { ok: true, language };
 }
 
+// The element whose opening tag starts at the location. Throws on a syntax
+// error.
 export function tagAt(source: string, at: Location): Tag | Refusal {
   const found = languageOf(at.file);
   if (!found.ok) return found;
 
-  const tag = found.language.tagAt(at.file, source, offsetOf(source, at));
+  const { language } = found;
+  const offset = offsetOf(source, at);
+  const element = language.elements(at.file, source).find((each) => each.start === offset);
 
-  return tag ?? refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
+  if (!element) return refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
+
+  return tagOf(source, element, () => language.defaultImports(at.file, source));
 }

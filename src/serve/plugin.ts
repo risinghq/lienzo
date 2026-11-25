@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { languageOf } from "../source/language.ts";
+import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
 
 // Stamps source locations on the elements of every file a language reads,
@@ -22,24 +23,32 @@ export default function lienzo(project?: Project): Plugin {
 
     configureServer(dev) {
       server = dev;
-      if (project) dev.middlewares.use(middleware(project));
+      if (project) dev.middlewares.use(middleware(project, dev.config.base));
     },
 
-    // Before the framework's own `pre` transform, which compiles the template
-    // away: Solid's plugin is `pre` too.
+    // Before the framework's own transforms, which compile the template away:
+    // Solid's plugin and Svelte's preprocessor are `pre` too.
     transform: {
       order: "pre",
       handler(code, id) {
-        const file = id.split("?")[0]!;
-        if (file.includes("/node_modules/")) return undefined;
+        // A query asks for a part of the file, as Svelte asks for a
+        // component's style, or for another form of it, as `?raw` does.
+        if (id.includes("?") || id.includes("/node_modules/")) return undefined;
 
-        const found = languageOf(file);
+        const found = languageOf(id);
         if (!found.ok) return undefined;
 
-        const relative = path.relative(root, file).split(path.sep).join("/");
+        const relative = path.relative(root, id).split(path.sep).join("/");
         if (relative.startsWith("..")) return undefined;
 
-        return found.language.stamp(relative, code);
+        // A file lienzo cannot read goes to the framework as it is, and the
+        // framework reports the error at its own line.
+        try {
+          return stamp(found.language, relative, code);
+        } catch (error) {
+          this.warn(`left unmarked: ${error instanceof Error ? error.message : String(error)}`);
+          return undefined;
+        }
       },
     },
 

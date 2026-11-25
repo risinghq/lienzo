@@ -44,10 +44,16 @@ export function patchClasses(
 
   const out = new MagicString(source);
 
+  // An empty list has no attribute, so adding a class and removing it again
+  // gives back the source.
   if ("insert" in classes) {
     if (list) out.appendLeft(classes.insert, ` ${attribute}="${list}"`);
-  } else {
+  } else if (list) {
     out.overwrite(classes.start, classes.end, `"${list}"`);
+  } else {
+    const { start, end } = classes.attribute;
+    const space = /\s*$/.exec(source.slice(0, start))?.[0].length ?? 0;
+    out.remove(start - space, end);
   }
 
   return { ok: true, code: out.toString() };

@@ -1,50 +1,6 @@
 import { parseSync } from "oxc-parser";
-
-// `{styles.card}` or `{styles["card"]}`: one member of one object.
-export type Member = { object: string; property: string };
-
-export type Attribute = {
-  name: string;
-
-  // Offsets of the value, quotes or braces included. Absent for `<a disabled>`.
-  value?: { start: number; end: number; literal?: string; member?: Member };
-};
-
-export type Element = {
-  name: string;
-
-  // Offset of `<`, and of the end of the tag name.
-  start: number;
-  nameEnd: number;
-
-  // A DOM element, as opposed to a component.
-  host: boolean;
-
-  attributes: Attribute[];
-  spread: boolean;
-
-  // The span between the tags when it holds nothing but text. Absent for a
-  // self-closing tag and for children that are elements or expressions.
-  text?: { start: number; end: number };
-};
-
-type Node = { type: string; start: number; end: number; [key: string]: unknown };
-
-function isNode(value: unknown): value is Node {
-  return typeof value === "object" && value !== null && "type" in value;
-}
-
-function walk(node: Node, visit: (node: Node) => void) {
-  visit(node);
-
-  for (const value of Object.values(node)) {
-    if (Array.isArray(value)) {
-      for (const item of value) if (isNode(item)) walk(item, visit);
-    } else if (isNode(value)) {
-      walk(value, visit);
-    }
-  }
-}
+import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
+import type { Attribute, Element } from "../language.ts";
 
 // A string the source states outright: "a b", {"a b"} or {`a b`}.
 function literal(value: Node): string | undefined {
@@ -63,34 +19,24 @@ function literal(value: Node): string | undefined {
   return interpolated ? undefined : (quasis[0]?.value.cooked ?? undefined);
 }
 
-function member(value: Node): Member | undefined {
+function member(value: Node) {
   if (value.type !== "JSXExpressionContainer" || !isNode(value.expression)) return undefined;
 
-  const inner = value.expression;
-  if (inner.type !== "MemberExpression") return undefined;
-  if (!isNode(inner.object) || inner.object.type !== "Identifier") return undefined;
-
-  const object = inner.object.name as string;
-  const key = inner.property;
-  if (!isNode(key)) return undefined;
-
-  if (!inner.computed && key.type === "Identifier") return { object, property: key.name as string };
-  if (inner.computed && key.type === "Literal" && typeof key.value === "string") {
-    return { object, property: key.value };
-  }
-
-  return undefined;
+  return memberOf(value.expression);
 }
 
 function attribute(node: Node): Attribute | undefined {
   if (node.type !== "JSXAttribute" || !isNode(node.name)) return undefined;
   if (node.name.type !== "JSXIdentifier") return undefined;
 
-  const name = node.name.name as string;
-  if (!isNode(node.value)) return { name };
+  const whole = { name: node.name.name as string, start: node.start, end: node.end };
+  if (!isNode(node.value)) return whole;
 
   const { start, end } = node.value;
-  return { name, value: { start, end, literal: literal(node.value), member: member(node.value) } };
+  return {
+    ...whole,
+    value: { start, end, literal: literal(node.value), member: member(node.value) },
+  };
 }
 
 function element(source: string, node: Node): Element | undefined {
@@ -140,20 +86,6 @@ export function elements(file: string, source: string): Element[] {
   return found;
 }
 
-// What each default import names: `import styles from "./a.module.css"` maps
-// `styles` to `./a.module.css`. Throws on a syntax error.
 export function defaultImports(file: string, source: string): Map<string, string> {
-  const found = new Map<string, string>();
-  const program = parse(file, source);
-
-  for (const statement of program.body as Node[]) {
-    if (statement.type !== "ImportDeclaration" || !isNode(statement.source)) continue;
-
-    for (const specifier of statement.specifiers as Node[]) {
-      if (specifier.type !== "ImportDefaultSpecifier" || !isNode(specifier.local)) continue;
-      found.set(specifier.local.name as string, statement.source.value as string);
-    }
-  }
-
-  return found;
+  return defaultImportsOf(parse(file, source));
 }

@@ -49,8 +49,8 @@ export async function loadProject(root: string, attribute?: ClassAttribute): Pro
   return {
     root: absolute,
     name: typeof manifest.name === "string" ? manifest.name : path.basename(absolute),
-    // Solid writes `class`; React writes `className`.
-    classAttribute: attribute ?? ("solid-js" in needs ? "class" : "className"),
+    // Solid and Svelte write `class`; React writes `className`.
+    classAttribute: attribute ?? ("solid-js" in needs || "svelte" in needs ? "class" : "className"),
     tailwind: await declaredAbove(absolute, "tailwindcss"),
   };
 }
