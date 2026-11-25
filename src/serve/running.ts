@@ -1,0 +1,76 @@
+import { createHash } from "node:crypto";
+import { mkdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import type { Params } from "../commands/command.ts";
+import { run } from "../commands/registry.ts";
+import type { Project } from "../project/project.ts";
+import { API, type Result } from "../protocol.ts";
+
+// The canvas `dev` serves for a project root, written where the CLI and the
+// MCP server of the same user look for it. A command they run then goes
+// through that server, so it joins the canvas's undo history.
+type Announced = { canvas: string; pid: number };
+
+function fileOf(root: string): string {
+  const runtime = process.env.XDG_RUNTIME_DIR ?? os.tmpdir();
+  const key = createHash("sha256").update(root).digest("hex").slice(0, 16);
+
+  return path.join(runtime, "lienzo", `${key}.json`);
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The canvas a live `dev` process serves for the root. A file left by a
+// process that died is removed.
+export async function canvasOf(root: string): Promise<string | undefined> {
+  const file = Bun.file(fileOf(root));
+  if (!(await file.exists())) return undefined;
+
+  const announced = (await file.json()) as Announced;
+  if (alive(announced.pid)) return announced.canvas;
+
+  await rm(fileOf(root), { force: true });
+  return undefined;
+}
+
+// One root has one canvas, so a second `dev` would split the undo history.
+export async function ensureVacant(root: string): Promise<void> {
+  const serving = await canvasOf(root);
+  if (serving !== undefined) throw new Error(`lienzo already serves ${root} at ${serving}`);
+}
+
+// Names the canvas for the root until the returned function is called.
+export async function announce(root: string, canvas: string): Promise<() => Promise<void>> {
+  await ensureVacant(root);
+
+  const file = fileOf(root);
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await Bun.write(file, JSON.stringify({ canvas, pid: process.pid } satisfies Announced));
+
+  return async () => {
+    if ((await canvasOf(root)) === canvas) await rm(file, { force: true });
+  };
+}
+
+// Runs a command on the canvas that serves the project, or in this process
+// when none does.
+export async function runCommand(project: Project, name: string, params: Params): Promise<Result> {
+  const canvas = await canvasOf(project.root);
+  if (canvas === undefined) return run(project, name, params);
+
+  const response = await fetch(new URL(`${API}run`, canvas), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, params }),
+  });
+
+  return (await response.json()) as Result;
+}

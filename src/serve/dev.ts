@@ -4,6 +4,7 @@ import type { Project } from "../project/project.ts";
 import { BASE } from "../protocol.ts";
 import { CANVAS, CLOSE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";
+import { announce, ensureVacant } from "./running.ts";
 
 // A dev server with lienzo added. `exited` settles when the server stops by
 // itself, with its exit code.
@@ -249,14 +250,37 @@ async function serve(
   };
 
   const site = await listening.promise;
+  const canvasUrl = new URL(BASE, site).href;
 
-  return { site, canvas: new URL(BASE, site).href, exited: child.exited, close };
+  let withdraw: () => Promise<void>;
+  try {
+    withdraw = await announce(project.root, canvasUrl);
+  } catch (error) {
+    await close();
+    throw error;
+  }
+  const exited = child.exited.then(async (code) => {
+    await withdraw();
+    return code;
+  });
+
+  return {
+    site,
+    canvas: canvasUrl,
+    exited,
+    close: async () => {
+      await close();
+      await exited;
+    },
+  };
 }
 
 // Starts the project's dev server with lienzo added, without a change to its
 // config.
 export async function dev(project: Project, port?: number, wait = WAIT): Promise<Running> {
   const root = project.root;
+  await ensureVacant(root);
+
   const script = await devScriptOf(root);
 
   return serve(project, serverOf(script, await needsOf(root)), script, port, wait);

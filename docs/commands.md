@@ -22,6 +22,13 @@ bun src/cli.ts element.get --root fixture/react --at src/App.tsx:11:7
 
 `bun src/cli.ts help` lists every command with its parameters.
 
+While `lienzo dev` serves the root, a command from the CLI or the MCP server
+runs on that dev server, so the canvas can undo it. `dev` names its canvas in
+`$XDG_RUNTIME_DIR/lienzo/`, or the system's temporary directory, for as long as
+it runs. With no `dev` running, the command runs in its own process. `dev`
+refuses to start for a root another `dev` already serves, since the two would
+keep separate undo histories.
+
 ## Locations
 
 `--at` is `file:line:column` of the `<` that opens the element, with the file

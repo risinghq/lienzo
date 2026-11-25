@@ -51,6 +51,9 @@ Solid app in the browser that draws the canvas. They share one file,
 
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 ([mcp.ts](../src/serve/mcp.ts)) enter at step 6 with the same registry.
+[running.ts](../src/serve/running.ts) owns the file in which `dev` names the
+canvas of a root. When one is named, the CLI and the MCP server post the command
+to that canvas's API instead, so the edit joins its undo history.
 
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)

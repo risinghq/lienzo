@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { loadProject } from "../src/project/project.ts";
@@ -82,11 +83,11 @@ async function serveFixture(
   fixture: string,
   wait?: number,
   files: Record<string, string> = {},
-): Promise<Running> {
+): Promise<Running & { root: string }> {
   const root = path.join(repo, ".tmp", `dev-${fixture}-${process.pid}-${copies.length}`);
   await mkdir(root, { recursive: true });
   const source = path.join(repo, "fixture", fixture);
-  if (await Bun.file(path.join(source, "package.json")).exists()) {
+  if (existsSync(source)) {
     await cp(source, root, { recursive: true });
   }
   for (const [name, content] of Object.entries(files)) {
@@ -94,7 +95,7 @@ async function serveFixture(
   }
   copies.push(() => rm(root, { recursive: true, force: true }));
 
-  return dev(await loadProject(root), 0, wait);
+  return { ...(await dev(await loadProject(root), 0, wait)), root };
 }
 
 afterAll(async () => {
@@ -151,6 +152,41 @@ test.each([
   },
   120_000,
 );
+
+// The CLI finds the canvas `dev` announced for the root, so the canvas can
+// undo an agent's edit.
+test("an edit the CLI makes while dev runs joins the canvas's undo history", async () => {
+  const running = await serveFixture("react");
+  const root = running.root;
+  const app = path.join(root, "src/App.tsx");
+  const before = await Bun.file(app).text();
+
+  try {
+    const edit = Bun.spawnSync([
+      "bun",
+      path.join(repo, "src/cli.ts"),
+      "text.set",
+      "--root",
+      root,
+      "--at",
+      "src/App.tsx:18:7",
+      "--text",
+      "Listo",
+    ]);
+    expect(edit.exitCode).toBe(0);
+    expect(await Bun.file(app).text()).toContain(">Listo</p>");
+
+    const undo = await fetch(new URL("api/undo", running.canvas), { method: "POST" });
+    expect(await undo.json()).toEqual({ ok: true, changed: ["src/App.tsx"] });
+    expect(await Bun.file(app).text()).toBe(before);
+
+    await expect(dev(await loadProject(root), 0)).rejects.toThrow(
+      `lienzo already serves ${root} at ${running.canvas}`,
+    );
+  } finally {
+    await running.close();
+  }
+}, 60_000);
 
 test("a dev script that serves no server lienzo can reach fails in the bound", async () => {
   const running = serveFixture("plain", 3_000, {
