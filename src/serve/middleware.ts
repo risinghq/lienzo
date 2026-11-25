@@ -33,7 +33,7 @@ async function sendShell(response: ServerResponse, relative: string) {
   const served = Bun.file(found ? wanted : path.join(SHELL, "index.html"));
 
   if (!(await served.exists())) {
-    return sendStatus(response, 503, "The canvas is not built. Run `mise run build` in lienzo.");
+    return sendStatus(response, 503, "The canvas is not built. Run `bun run build` in lienzo.");
   }
 
   response.setHeader("content-type", served.type);

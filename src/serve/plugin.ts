@@ -38,7 +38,12 @@ export default function lienzo(project?: Project): Plugin {
         const found = languageOf(id);
         if (!found.ok) return undefined;
 
-        const relative = path.relative(root, id).split(path.sep).join("/");
+        // Locations are relative to the project root, which a framework's
+        // Vite root may sit under: Nuxt's is the `app/` directory.
+        const relative = path
+          .relative(project?.root ?? root, id)
+          .split(path.sep)
+          .join("/");
         if (relative.startsWith("..")) return undefined;
 
         // A file lienzo cannot read goes to the framework as it is, and the

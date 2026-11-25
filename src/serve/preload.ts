@@ -1,23 +1,70 @@
 import { plugin } from "bun";
+import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
+import { API, type ProjectInfo } from "../protocol.ts";
 import { CLOSE, PORT, PROJECT } from "./dev.ts";
 import lienzo from "./plugin.ts";
 
 // Loaded with `bun --preload` into the process that serves a project's pages:
 // the project's own dev script, or lienzo's `vite.ts`. Every Vite server it
-// creates gets lienzo's plugin, and tells `dev` its address once it listens.
+// creates gets lienzo's plugin, and the HTTP server that serves the plugin's
+// API tells `dev` its address.
 // When `dev` closes, the process closes those servers and exits cleanly.
 
 type Vite = typeof import("vite");
 
 const servers = new Set<ViteDevServer>();
 
+// How long the servers get to close before the process exits anyway. One of
+// the two Vite servers Nuxt creates never resolves `close()`.
+const CLOSING = 2_000;
+
 process.on("message", (message) => {
   if (message !== CLOSE) return;
 
-  void Promise.all([...servers].map((server) => server.close())).then(() => process.exit(0));
+  const closed = Promise.all([...servers].map((server) => server.close()));
+  void Promise.race([closed, Bun.sleep(CLOSING)]).then(() => process.exit(0));
 });
+
+// The address `dev` prints comes from the HTTP server that answers lienzo's
+// API, not from Vite: a Vite server in middleware mode, as Nuxt's is, has no
+// `httpServer`, and the server that listens may be the framework's own.
+const listen = http.Server.prototype.listen;
+
+http.Server.prototype.listen = function (this: http.Server, ...args: Parameters<typeof listen>) {
+  this.once("listening", () => void report(this));
+  return listen.apply(this, args);
+} as typeof listen;
+
+async function answers(api: URL): Promise<boolean> {
+  try {
+    const response = await fetch(api);
+    if (!response.ok) return false;
+
+    const info = (await response.json()) as Partial<ProjectInfo>;
+    return typeof info.classAttribute === "string";
+  } catch {
+    return false;
+  }
+}
+
+// A framework may listen before it mounts Vite's middleware: Nuxt shows a
+// loading page while it builds. So the server is asked until it answers or
+// closes, and `dev` stops a process that never answers in its bound.
+async function report(server: http.Server) {
+  const address = server.address();
+  if (typeof address !== "object" || !address) return;
+
+  const site = `http://localhost:${address.port}/`;
+  const api = new URL(`${API}project`, site);
+
+  while (server.listening) {
+    if (await answers(api)) return void process.send?.({ site });
+
+    await Bun.sleep(250);
+  }
+}
 
 // The entry of any copy of Vite, so the project's own copy is the one wrapped.
 const ENTRY = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]index\.js$/;
@@ -36,13 +83,6 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
   });
 
   servers.add(server);
-
-  server.httpServer?.once("listening", () => {
-    const address = server.httpServer!.address();
-    const at = typeof address === "object" && address ? address.port : port;
-
-    process.send?.({ site: `http://localhost:${at}/` });
-  });
 
   return server;
 }
