@@ -1,0 +1,123 @@
+import { designOf } from "../project/design.ts";
+import type { Project } from "../project/project.ts";
+import type { Result, StyleData } from "../protocol.ts";
+import { tagAt } from "../source/language.ts";
+import { moduleClass } from "../source/modules.ts";
+import { refuse, type Refusal } from "../source/refusal.ts";
+import { patchRule, ruleOf } from "../source/rules.ts";
+import {
+  breakpointsOf,
+  classFor,
+  declarationsOf,
+  withoutProperty,
+  type DesignSystem,
+} from "../source/style.ts";
+import { withClass } from "../source/tailwind.ts";
+import { editClasses } from "./class.ts";
+import { AT, need, type Command } from "./command.ts";
+import { editFile, open, read } from "./file.ts";
+
+// What sets an element's style: the Tailwind utilities of a class list the
+// source states, or the CSS module rule its class attribute names.
+type Styled =
+  | { ok: true; source: "tailwind"; design: DesignSystem; list: string }
+  | { ok: true; source: "rule"; file: string; selector: string }
+  | Refusal;
+
+async function styledBy(project: Project, at: string): Promise<Styled> {
+  const { location, source } = await open(project, at);
+
+  const tag = tagAt(source, location);
+  if (!tag.ok) return tag;
+
+  const classes = tag.classes(project.classAttribute);
+  const design =
+    project.tailwind && classes.ok ? await designOf(project, location.file) : undefined;
+  if (design && classes.ok) return { ok: true, source: "tailwind", design, list: classes.value };
+
+  const rule = moduleClass(source, location, project.classAttribute);
+  if (rule.ok) return { ...rule, source: "rule" };
+
+  const why = !classes.ok
+    ? classes.reason
+    : project.tailwind
+      ? "no stylesheet of the project imports tailwindcss"
+      : "the project does not declare tailwindcss";
+
+  return refuse(`${why}, and ${rule.reason}`);
+}
+
+const VARIANT = "a Tailwind variant such as md or md:hover; the style then holds only under it";
+
+export const styleGet: Command = {
+  name: "style.get",
+  does: "Reads the CSS properties an element's Tailwind classes or CSS module rule set, with the variant each holds under.",
+  params: { at: AT },
+
+  async run(project, params) {
+    const styled = await styledBy(project, need(params, "at"));
+    if (!styled.ok) return styled;
+
+    if (styled.source === "tailwind") {
+      const data: StyleData = {
+        source: "tailwind",
+        declarations: declarationsOf(styled.design, styled.list),
+        breakpoints: breakpointsOf(styled.design),
+      };
+
+      return { ok: true, changed: [], data };
+    }
+
+    const { source } = await read(project, styled.file);
+    const rule = ruleOf(styled.file, source, styled.selector);
+    if (!rule.ok) return rule;
+
+    const data: StyleData = {
+      source: "rule",
+      file: styled.file,
+      selector: styled.selector,
+      declarations: rule.declarations.map((declaration) => ({ ...declaration, variant: "" })),
+    };
+
+    return { ok: true, changed: [], data };
+  },
+};
+
+export const styleSet: Command = {
+  name: "style.set",
+  does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS module rule. An empty value removes the Tailwind classes that set the property.",
+  params: { at: AT, property: "the property, for example padding-top", value: "the new value" },
+  optional: { variant: VARIANT },
+
+  async run(project, params): Promise<Result> {
+    const at = need(params, "at");
+    const property = need(params, "property").trim();
+    const value = need(params, "value");
+    const variant = params.variant?.trim() ?? "";
+
+    const styled = await styledBy(project, at);
+    if (!styled.ok) return styled;
+
+    if (styled.source === "rule") {
+      if (variant) {
+        return refuse(`a variant needs Tailwind: ${styled.selector} holds for every screen`);
+      }
+
+      return editFile(project, styled.file, (source) =>
+        patchRule(styled.file, source, styled.selector, property, value),
+      );
+    }
+
+    const { design } = styled;
+    if (!value.trim()) {
+      return editClasses(project, at, (list) => withoutProperty(design, list, property, variant));
+    }
+
+    const added = classFor(design, property, value, variant);
+    if (!added.ok) return added;
+
+    const result = await editClasses(project, at, (list) => withClass(list, added.name));
+
+    return result.ok ? { ...result, data: { class: added.name } } : result;
+  },
+};

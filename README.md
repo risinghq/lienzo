@@ -64,6 +64,9 @@ because Tailwind does not let one override the other.
   cannot reach.
 - Change padding, gap, text size and radius from scales. Add or remove any class
   by name.
+- Edit CSS properties by group: layout, size, spacing, text and background. With
+  Tailwind, a value becomes the class the theme names, `16px` → `p-4`, and an
+  edit in a wide frame holds from that frame's breakpoint up.
 - Edit the text of an element that holds only text.
 - Edit the rule behind a CSS module class, such as `className={styles.card}` or
   `class={styles.card}`: change a declaration's value or add a declaration.

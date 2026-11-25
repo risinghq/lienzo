@@ -148,3 +148,40 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   );
   expect(await add.inputValue()).toBe("");
 }, 30_000);
+
+test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
+  const paddingIn = (frame: number) =>
+    page.evaluate(
+      (at) =>
+        getComputedStyle(
+          document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
+        ).paddingTop,
+      frame,
+    );
+
+  await page.frameLocator("iframe").nth(1).locator("#save").click();
+  await inspector().getByRole("radio", { name: "Desde 1280 px (xl)" }).waitFor();
+
+  const field = inspector().locator("input[name=style-padding-top]");
+  expect(await field.inputValue()).toBe("12px");
+  // Not 24px: the fixture's `--spacing-gutter` also names 1.5rem, and an
+  // ambiguous value stays arbitrary.
+  await field.fill("20px");
+  await field.blur();
+
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(
+        document.querySelectorAll("iframe")[1]!.contentDocument!.querySelector("#save")!,
+      ).paddingTop === "20px",
+  );
+  expect(await source()).toContain(
+    `className="rounded bg-slate-900 p-2 text-white md:p-3 xl:pt-5"`,
+  );
+  expect(await paddingIn(0)).toBe("8px");
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
+        ?.value === "20px",
+  );
+}, 30_000);

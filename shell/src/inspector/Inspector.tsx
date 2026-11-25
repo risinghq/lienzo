@@ -1,11 +1,12 @@
 import { createResource, Show } from "solid-js";
-import type { ElementData, RuleData } from "../../../src/protocol.ts";
+import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
 import { countOf, selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { Rule } from "./Rule.tsx";
+import { Style } from "./Style.tsx";
 
 function Heading(props: { target: Target; tag: string }) {
   const repeats = () => countOf(props.target);
@@ -53,8 +54,9 @@ function Computed() {
 }
 
 // What the source states about one element. `rule` is the CSS module rule a
-// computed class names, when it names one.
-type Read = { at: string; data: ElementData; rule?: RuleData };
+// computed class names, when it names one; `style` is absent when neither
+// Tailwind nor a CSS module styles the element.
+type Read = { at: string; data: ElementData; rule?: RuleData; style?: StyleData };
 
 // A computed class: the CSS module rule it names, or the message that the code
 // computes it.
@@ -83,6 +85,10 @@ function Details(props: { target: Target; read: Read }) {
       >
         <Classes at={props.target.at} list={data().classes ?? ""} />
       </Show>
+
+      <Show when={props.read.style}>
+        {(style) => <Style target={props.target} style={style()} />}
+      </Show>
     </>
   );
 }
@@ -95,6 +101,13 @@ async function ruleOf(at: string): Promise<RuleData | undefined> {
   return result.ok ? (result.data as RuleData) : undefined;
 }
 
+// Refused like `rule.get`: an element nothing styles has no style section.
+async function styleOf(at: string): Promise<StyleData | undefined> {
+  const result = await run("style.get", { at });
+
+  return result.ok ? (result.data as StyleData) : undefined;
+}
+
 async function read(at: string): Promise<Read | undefined> {
   const result = await run("element.get", { at });
   if (!result.ok) {
@@ -104,7 +117,12 @@ async function read(at: string): Promise<Read | undefined> {
 
   const data = result.data as ElementData;
 
-  return { at, data, rule: data.classes === null ? await ruleOf(at) : undefined };
+  const [rule, style] = await Promise.all([
+    data.classes === null ? ruleOf(at) : undefined,
+    styleOf(at),
+  ]);
+
+  return { at, data, rule, style };
 }
 
 // Shows the selected element as its source states it, and edits that source.

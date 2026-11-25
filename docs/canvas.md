@@ -59,6 +59,19 @@ declaration.
 When the code computes the class in any other way, the inspector says so and
 offers no field.
 
+Below them, the style section edits CSS properties by group: layout, size,
+padding, margin, text, and background and border. A field shows the value the
+browser computes for the element in the selected frame, so it shows the
+breakpoint that frame reaches. A new value is written when you leave the field,
+and an empty one removes the property. With Tailwind, the edit writes the class
+the project's theme names for the value. With a CSS module class, it writes the
+rule.
+
+In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Estilo"
+row offers "Desde 1280 px (xl)", the default, and "Todas las pantallas". The
+first writes `xl:pt-5`, so narrower frames keep their style. The second writes
+`pt-5`. See [`style.set`](commands.md#style).
+
 Each edit is a [command](commands.md). When a command refuses, the reason shows
 at the bottom of the window.
 
