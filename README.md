@@ -1,10 +1,11 @@
 # lienzo
 
 lienzo is a design canvas over a project's real pages, for a Vite project that
-writes JSX with React or Solid. It draws the pages your dev server renders, at
-several device widths, side by side. When you change an element on the canvas,
-lienzo patches the source file that made it, and the dev server updates the
-page. There is no design file, so the design cannot drift from the code.
+writes JSX with React or Solid, or Svelte 5 components, SvelteKit included. It
+draws the pages your dev server renders, at several device widths, side by side.
+When you change an element on the canvas, lienzo patches the source file that
+made it, and the dev server updates the page. There is no design file, so the
+design cannot drift from the code.
 
 It edits a class list or a text that the source states as a literal, the rule
 behind a CSS module class, and a design token in a stylesheet. When the code
@@ -23,9 +24,11 @@ bun src/cli.ts dev --root ../your-project
 ```
 
 `dev` starts your project's own dev server and prints two addresses: the site
-and the canvas. It does not change your Vite config. A project with an
-`index.html` gets Vite's server. A project without one renders its pages in its
-`dev` script, and lienzo runs that script with Bun.
+and the canvas. It does not change your Vite config. When the project's `dev`
+script is Vite's own command, such as `vite` or `vite dev`, or there is no `dev`
+script, lienzo starts Vite from the project's config, without the script's
+flags. Any other `dev` script renders the pages itself, and lienzo runs it with
+Bun.
 
 ## Edit from a terminal
 
@@ -49,8 +52,8 @@ because Tailwind does not let one override the other.
 - Change padding, gap, text size and radius from scales. Add or remove any class
   by name.
 - Edit the text of an element that holds only text.
-- Edit the rule behind a CSS module class, such as `className={styles.card}`:
-  change a declaration's value or add a declaration.
+- Edit the rule behind a CSS module class, such as `className={styles.card}` or
+  `class={styles.card}`: change a declaration's value or add a declaration.
 - Change a design token, a variable in `@theme` or `:root`, and see every
   element that uses it change.
 - Undo and redo.

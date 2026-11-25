@@ -40,7 +40,8 @@ site, each DOM element carries its location in a `data-lz` attribute.
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
 `px-4`, and keeps `md:p-3`. In a project that does not declare `tailwindcss`, in
 its `package.json` or one above it, `class.set` adds the class at the end and
-replaces nothing.
+replaces nothing. When `class.remove` takes the last class, it removes the
+attribute too.
 
 ## Tokens
 
@@ -117,7 +118,7 @@ A command refuses instead of guessing. The reasons:
 | ------------------------------------------------------------------------ | --------------------------- |
 | No language reads the file's extension, such as `.vue`.                  | all that take `at`          |
 | No element starts at the location. The file changed.                     | all that take `at`          |
-| The class attribute is an expression, such as `cn(...)` or a variable.   | `class.set`, `class.remove` |
+| The class attribute is an expression, such as `cn(...)`, or holds one.   | `class.set`, `class.remove` |
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
 | The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                  | `class.set`, `class.remove` |
 | The element holds elements or expressions, not only text.                | `text.set`                  |
@@ -141,10 +142,10 @@ carry it, and `text` is `null` when the element does not hold only text.
 
 ## Options
 
-| Flag                | Default                                                          | Does                                  |
-| ------------------- | ---------------------------------------------------------------- | ------------------------------------- |
-| `--root`            | `.`                                                              | The project to edit.                  |
-| `--class-attribute` | `class` when the project depends on `solid-js`, else `className` | The attribute that holds the classes. |
+| Flag                | Default                                                                      | Does                                  |
+| ------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
+| `--root`            | `.`                                                                          | The project to edit.                  |
+| `--class-attribute` | `class` when the project depends on `solid-js` or `svelte`, else `className` | The attribute that holds the classes. |
 
 ## MCP
 

@@ -7,15 +7,19 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
 ## One edit, end to end
 
 1. `lienzo dev` loads the project and starts its Vite with one plugin added
-   ([dev.ts](../src/serve/dev.ts), [plugin.ts](../src/serve/plugin.ts)). A
-   project with an `index.html` gets a Vite server that `dev` creates. A project
-   without one runs its own `dev` script under Bun, with
+   ([dev.ts](../src/serve/dev.ts), [plugin.ts](../src/serve/plugin.ts)). It runs
+   a Bun process in the project's root, with
    [preload.ts](../src/serve/preload.ts) preloaded. The preload replaces Vite's
-   `createServer`, so each server the script creates gets the plugin.
-2. The plugin transforms each file a language reads before the framework does,
-   and the language stamps it. The JSX stamp
-   ([stamp.ts](../src/source/jsx/stamp.ts)) adds `data-lz="file:line:column"` to
-   every DOM element, so a node on the page names the tag that made it.
+   `createServer`, so each server the process creates gets the plugin.
+   `serverOf` picks the process from the project's `dev` script. With none, or
+   with Vite's own command, it runs [vite.ts](../src/serve/vite.ts), which
+   creates Vite's server from the project's config: Vite's command loads
+   `createServer` from a file the preload does not replace. Any other script
+   runs as it is.
+2. The plugin transforms each file a language reads before the framework does.
+   [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
+   element the language marks as drawn by the browser, so a node on the page
+   names the tag that made it.
 3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
    `/__lienzo/`. It serves the built shell and an API. The shell and the pages
    share an origin, so the shell can reach into its iframes.
@@ -33,7 +37,8 @@ that draws the canvas. They share one file, [protocol.ts](../src/protocol.ts).
    [history.ts](../src/project/history.ts)).
 7. Vite sees the file change and hot reloads the frames. A page that only the
    server renders reloads whole: the plugin sends the reload, and the shell adds
-   Vite's client to a frame whose page lacks it. The inspector reads the element
+   Vite's client to a frame whose page lacks it, under the Vite `base` that the
+   middleware reports in the project's info. The inspector reads the element
    again from source.
 
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
@@ -49,11 +54,18 @@ finds that rule and patches it. It reads the CSS through
 ## Languages
 
 A template language is a `Language` ([language.ts](../src/source/language.ts)).
-It names the file extensions it reads, stamps a file, and answers `tagAt`: the
-element whose opening tag starts at an offset. That element is a `Tag`, with its
-name, its text, its class attribute and the CSS module member that attribute
-names. Each value comes with the span an edit overwrites, or with the reason it
-has none.
+It names the file extensions it reads and reads a file into its elements: for
+each, the offsets of its `<` and of the end of its name, whether the browser
+draws it, its attributes with the spans of their values, whether it spreads
+props, and the span of its text when it holds only text. It also lists the
+file's default imports.
+
+Everything else is built from that reading, once for every language.
+[stamp.ts](../src/source/stamp.ts) stamps the elements the browser draws.
+`tagAt` finds the element whose `<` sits at a location, and
+[tag.ts](../src/source/tag.ts) turns it into a `Tag`: its name, its text, its
+class attribute and the CSS module member that attribute names. Each value comes
+with the span an edit overwrites, or with the reason it has none.
 
 `languageOf` picks the language by the file's extension and refuses a file no
 language reads. The plugin stamps through it. The patches in
@@ -61,17 +73,19 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax.
 
-JSX is the one language ([jsx/](../src/source/jsx/)). It serves React and Solid.
-[add-a-language.md](add-a-language.md) has the steps to add another.
+There are two languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
+React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
+Svelte's own parser. [add-a-language.md](add-a-language.md) has the steps to add
+another.
 
 ## The data
 
 | Type       | Is                                                         | Defined in                                      |
 | ---------- | ---------------------------------------------------------- | ----------------------------------------------- |
 | `Location` | `file:line:column` of an element's `<`.                    | [location.ts](../src/source/location.ts)        |
-| `Language` | The extensions a language reads, its stamp and `tagAt`.    | [language.ts](../src/source/language.ts)        |
+| `Language` | The extensions a language reads, and how it reads a file.  | [language.ts](../src/source/language.ts)        |
+| `Element`  | One element: offsets of its name, attributes and text.     | [language.ts](../src/source/language.ts)        |
 | `Tag`      | An element's name, text, classes and module member.        | [language.ts](../src/source/language.ts)        |
-| `Element`  | One JSX element: offsets of its name, attributes and text. | [elements.ts](../src/source/jsx/elements.ts)    |
 | `Patch`    | New file text, or a refusal with its reason.               | [patch.ts](../src/source/patch.ts)              |
 | `Token`    | One custom property of a stylesheet: name, value, offsets. | [tokens.ts](../src/source/tokens.ts)            |
 | `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)        |
@@ -86,11 +100,12 @@ src/
   cli.ts        the lienzo command
   protocol.ts   what the server and the shell both know
   source/       reads and rewrites source text. No files, no project.
-    jsx/        the JSX language: its reader and its stamp
+    jsx/        the JSX language's reader
+    svelte/     the Svelte language's reader
   commands/     one file per command group, and the registry
   project/      the project being edited, its files and its undo history
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
-                and the preload for a project's own dev script
+                and the preload for the process that serves the pages
 shell/src/
   api.ts        calls to the middleware
   state/        signals: project, frames, selection, view, edits
@@ -102,6 +117,7 @@ shell/src/
 fixture/
   react/        a React app on Vite's server, which the tests edit
   solid/        a Solid app its own dev script renders on the server
+  svelte/       a Svelte app on Vite's server
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```
@@ -118,9 +134,10 @@ component.
 - Source is the only state. The shell holds no copy of a class list; it reads
   the file again after each edit.
 - An edit changes one span. [patch.ts](../src/source/patch.ts) overwrites the
-  attribute value or the text. [tokens.ts](../src/source/tokens.ts) overwrites
-  the value of a declaration. [rules.ts](../src/source/rules.ts) overwrites a
-  value or inserts one declaration. Each leaves every other byte alone.
+  attribute value or the text, and removes a class attribute whose list an edit
+  empties. [tokens.ts](../src/source/tokens.ts) overwrites the value of a
+  declaration. [rules.ts](../src/source/rules.ts) overwrites a value or inserts
+  one declaration. Each leaves every other byte alone.
 - A command that cannot name one span refuses with a reason.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.
