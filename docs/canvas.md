@@ -118,8 +118,9 @@ Every element that uses the token changes in every frame.
 
 An agent that runs lienzo's CLI or MCP server on the same project reads the
 selection and the frames from the open canvas, so you can select an element and
-tell the agent to change "this". Keep one canvas open: with two, the agent
-cannot tell which selection you mean. The commands are in
+tell the agent to change "this". The agent can also draw a frame to an image to
+see what you see. Keep one canvas open: with two, the agent cannot tell which
+selection you mean. The commands are in
 [commands.md](commands.md#the-open-canvas).
 
 ## Undo

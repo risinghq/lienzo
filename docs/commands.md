@@ -73,10 +73,11 @@ These commands read what only the canvas knows, so an agent can act on what the
 person points at. They need `lienzo dev` serving the root and one canvas open on
 it. The dev server asks the canvas and waits up to 5 seconds for its answer.
 
-| Command         | Parameters | Does                                                                                                    |
-| --------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
-| `selection.get` | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes. |
-| `frame.list`    | none       | Lists the frames, each with its `id`, page `path`, `width` and `height` in px.                          |
+| Command            | Parameters | Does                                                                                                    |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------- |
+| `selection.get`    | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes. |
+| `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px.              |
+| `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and writes a PNG. `data.file` is its path.                   |
 
 ```sh
 bun src/cli.ts selection.get --root ../your-project
@@ -93,6 +94,11 @@ bun src/cli.ts selection.get --root ../your-project
 An element in a list draws one node per item: `count` is how many it draws in
 the frame and `index` is which one is selected. An edit at `at` changes them
 all.
+
+`frame.screenshot` loads the page in a headless Google Chrome, which must be
+installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
+directory. It draws the page as it loads, at the top, not as the canvas has
+scrolled it.
 
 ```json
 { "ok": true, "changed": ["src/style.css"] }
@@ -275,6 +281,8 @@ A command refuses instead of guessing. The reasons:
 | No canvas is open on the dev server, or more than one is.                 | the canvas commands         |
 | The canvas does not answer within 5 seconds.                              | the canvas commands         |
 | Nothing is selected.                                                      | `selection.get`             |
+| The canvas has no frame with the id.                                      | `frame.screenshot`          |
+| Chrome is not installed or cannot load the page.                          | `frame.screenshot`          |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.

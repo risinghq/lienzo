@@ -21,6 +21,7 @@ function frameList(): Result {
   const data: FrameData[] = frames.map(({ id, path, width, height }) => ({
     id,
     path,
+    url: new URL(path, location.origin).href,
     width,
     height,
   }));

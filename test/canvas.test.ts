@@ -49,8 +49,8 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
     ok: true,
     changed: [],
     data: [
-      { id: "a", path: "/", width: 390, height: 844 },
-      { id: "b", path: "/", width: 1280, height: 800 },
+      { id: "a", path: "/", url: new URL("/", page.url()).href, width: 390, height: 844 },
+      { id: "b", path: "/", url: new URL("/", page.url()).href, width: 1280, height: 800 },
     ],
   });
 
@@ -63,6 +63,18 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
     reason: "2 canvases are open; close all but one",
   });
   await second.close();
+}, 30_000);
+
+test("an agent draws a frame to a PNG at the frame's size", async () => {
+  const shot = cli("frame.screenshot", "--frame", "a") as { ok: true; data: { file: string } };
+  const png = new DataView(await Bun.file(shot.data.file).arrayBuffer());
+
+  // A PNG's header holds its width and height at bytes 16 and 20.
+  expect([png.getUint32(16), png.getUint32(20)]).toEqual([390, 844]);
+  expect(cli("frame.screenshot", "--frame", "z")).toEqual({
+    ok: false,
+    reason: 'the canvas has no frame "z"',
+  });
 }, 30_000);
 
 test("a control writes the class to source and the frame shows it", async () => {

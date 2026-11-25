@@ -54,7 +54,8 @@ export type Question = { id: string; name: "selection" | "frames" };
 export type SelectionData = { frame: string; at: string; index: number; count: number };
 
 // One row of `frame.list`: a page of the site, drawn at a device size, in px.
-export type FrameData = { id: string; path: string; width: number; height: number };
+// `url` is the page on the origin the canvas serves it from.
+export type FrameData = { id: string; path: string; url: string; width: number; height: number };
 
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
