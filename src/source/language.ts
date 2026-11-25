@@ -60,9 +60,21 @@ export type Attribute = {
 export type Element = {
   name: string;
 
-  // Offset of `<`, and of the end of the tag name.
+  // Offset of `<`, of the end of the tag name, and after the element's last
+  // character: its closing tag, or the opening tag when it has none.
   start: number;
   nameEnd: number;
+  end: number;
+
+  // The list of nodes the element stands in, shared by its siblings: an
+  // element's or a fragment's children, a block's, or the template's top
+  // level. Absent where the code holds the element as one value, as in
+  // `{ok && <b />}` or `return <main />`, where a sibling breaks the code.
+  container?: number;
+
+  // A Vue element with `v-if`, `v-else-if` or `v-else`, whose place in the
+  // chain the template fixes.
+  chained?: boolean;
 
   // An element the browser draws, as opposed to a component or a tag the
   // framework consumes.
@@ -116,17 +128,31 @@ export function languageOf(file: string): { ok: true; language: Language } | Ref
   return { ok: true, language };
 }
 
-// The element whose opening tag starts at the location. Throws on a syntax
-// error.
-export function tagAt(source: string, at: Location): Tag | Refusal {
+type Found = { ok: true; language: Language; element: Element; elements: Element[] };
+
+// The element whose opening tag starts at the location, among every element
+// of its file. Throws on a syntax error.
+export function elementAt(source: string, at: Location): Found | Refusal {
   const found = languageOf(at.file);
   if (!found.ok) return found;
 
   const { language } = found;
   const offset = offsetOf(source, at);
-  const element = language.elements(at.file, source).find((each) => each.start === offset);
+  const elements = language.elements(at.file, source);
+  const element = elements.find((each) => each.start === offset);
 
   if (!element) return refuse(`no element starts at ${at.line}:${at.column}; the file changed`);
+
+  return { ok: true, language, element, elements };
+}
+
+// The element whose opening tag starts at the location. Throws on a syntax
+// error.
+export function tagAt(source: string, at: Location): Tag | Refusal {
+  const found = elementAt(source, at);
+  if (!found.ok) return found;
+
+  const { language, element } = found;
 
   return tagOf(
     source,

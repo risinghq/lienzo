@@ -132,7 +132,10 @@ function attribute(source: string, prop: Prop): Attribute | "spread" | undefined
   };
 }
 
-function element(source: string, node: TemplateNode): Element {
+// Directives that chain an element to its neighbours.
+const CHAIN = new Set(["if", "else-if", "else"]);
+
+function element(source: string, node: TemplateNode, container: number): Element {
   const name = node.tag!;
   const start = node.loc.start.offset;
   const nameEnd = start + 1 + name.length;
@@ -153,6 +156,9 @@ function element(source: string, node: TemplateNode): Element {
     name,
     start,
     nameEnd,
+    end: node.loc.end.offset,
+    container,
+    chained: props.some((prop) => prop.type === KIND.DIRECTIVE && CHAIN.has(prop.name)),
     // tagType ELEMENT is a tag the browser draws. Components, `<slot>`,
     // `<template>`, `<component>` and the built-ins are the other tag types.
     host: node.tagType === KIND.PLAIN,
@@ -162,10 +168,18 @@ function element(source: string, node: TemplateNode): Element {
   };
 }
 
-function walk(node: TemplateNode, visit: (node: TemplateNode) => void) {
-  visit(node);
+// Every node's children are one list of siblings; `list` numbers the one that
+// holds the node.
+function walk(
+  node: TemplateNode,
+  list: number,
+  next: () => number,
+  visit: (node: TemplateNode, list: number) => void,
+) {
+  visit(node, list);
 
-  for (const child of node.children ?? []) walk(child, visit);
+  const children = next();
+  for (const child of node.children ?? []) walk(child, children, next, visit);
 }
 
 // Every element of the template, in source order. Throws on a syntax error,
@@ -178,10 +192,13 @@ export function elements(file: string, source: string): Element[] {
   }
 
   const found: Element[] = [];
+  let lists = 1;
+  const next = () => lists++;
 
+  // List 0 is the template's top level.
   for (const child of template.ast.children) {
-    walk(child, (node) => {
-      if (node.type === KIND.ELEMENT) found.push(element(source, node));
+    walk(child, 0, next, (node, list) => {
+      if (node.type === KIND.ELEMENT) found.push(element(source, node, list));
     });
   }
 

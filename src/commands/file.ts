@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { Project } from "../project/project.ts";
-import type { Result } from "../protocol.ts";
-import { parseLocation, type Location } from "../source/location.ts";
+import type { Change, Project } from "../project/project.ts";
+import type { Placed, Result } from "../protocol.ts";
+import { formatLocation, parseLocation, positionOf, type Location } from "../source/location.ts";
 import type { Patch } from "../source/patch.ts";
 
 // Reads a file of the project. A path outside the project is an error.
@@ -22,11 +22,14 @@ export async function open(project: Project, at: string) {
   return { location, ...(await read(project, location.file)) };
 }
 
-// Applies a patch to a file of the project and records it for undo.
+// Applies a patch to a file of the project and records it for undo. `at` is
+// the element selected before the edit, which undo selects again when the
+// patch moves the selection.
 export async function editFile(
   project: Project,
   relative: string,
   patch: (source: string) => Patch,
+  at?: string,
 ): Promise<Result> {
   const { file, source } = await read(project, relative);
 
@@ -34,10 +37,24 @@ export async function editFile(
   if (!patched.ok) return patched;
   if (patched.code === source) return { ok: true, changed: [] };
 
-  await Bun.write(file, patched.code);
-  project.record?.({ file: relative, before: source, after: patched.code });
+  const change: Change = { file: relative, before: source, after: patched.code };
+  const { select } = patched;
+  let placed: Placed | undefined;
 
-  return { ok: true, changed: [relative] };
+  if (select !== undefined && at !== undefined) {
+    const after =
+      select === null
+        ? null
+        : formatLocation({ file: relative, ...positionOf(patched.code, select) });
+
+    change.at = { before: at, after };
+    placed = { at: after };
+  }
+
+  await Bun.write(file, patched.code);
+  project.record?.(change);
+
+  return { ok: true, changed: [relative], data: placed };
 }
 
 // Applies a patch to the file a location names.
@@ -48,5 +65,5 @@ export function edit(
 ): Promise<Result> {
   const location = parseLocation(at);
 
-  return editFile(project, location.file, (source) => patch(source, location));
+  return editFile(project, location.file, (source) => patch(source, location), at);
 }

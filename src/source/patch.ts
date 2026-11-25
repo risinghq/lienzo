@@ -3,7 +3,9 @@ import { tagAt, type ClassAttribute } from "./language.ts";
 import type { Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
-export type Patch = { ok: true; code: string } | Refusal;
+// `select` is the offset in `code` of the element a structure edit leaves
+// selected, or null when it leaves none. Other edits keep the selection.
+export type Patch = { ok: true; code: string; select?: number | null } | Refusal;
 
 // Replaces the text between an element's tags, keeping the whitespace around it.
 export function patchText(source: string, at: Location, text: string): Patch {

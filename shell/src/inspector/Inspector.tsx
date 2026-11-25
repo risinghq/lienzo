@@ -27,6 +27,23 @@ function Heading(props: { target: Target; tag: string }) {
           Esta etiqueta se dibuja {repeats()} veces aquí. Un cambio las alcanza a todas.
         </p>
       </Show>
+
+      <div class="mt-2 flex gap-2">
+        <button
+          class="rounded border border-line px-2 py-1 hover:border-muted"
+          title="Ctrl+D"
+          onClick={() => void apply("element.duplicate", { at: props.target.at })}
+        >
+          Duplicar
+        </button>
+        <button
+          class="rounded border border-line px-2 py-1 hover:border-muted"
+          title="Supr"
+          onClick={() => void apply("element.remove", { at: props.target.at })}
+        >
+          Eliminar
+        </button>
+      </div>
     </section>
   );
 }

@@ -32,6 +32,8 @@ A frame has a fixed height and scrolls inside.
 | Space and drag                | Pans, over a frame too.                                   |
 | Escape                        | Clears the selection.                                     |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                               |
+| Ctrl D                        | Duplicates the selected element and selects the copy.     |
+| Delete, Backspace             | Removes the selected element.                             |
 
 The percentage in the top bar fits every frame in the window.
 
@@ -46,6 +48,8 @@ tag, its `file:line:column`, its text and its classes.
 - A chip is one class. Its × removes it.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
+- "Duplicar" copies the element right after itself and selects the copy.
+  "Eliminar" removes it. Undo brings it back and selects it again.
 
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its
@@ -130,4 +134,5 @@ selection you mean. The commands are in
 
 Undo steps back through the edits made from this canvas since the dev server
 started. If a file changed outside lienzo since the edit, undo refuses and
-clears its history, so it never overwrites that change.
+clears its history, so it never overwrites that change. Undo and redo of a
+duplicate or a removal select the element that edit started from or left.
