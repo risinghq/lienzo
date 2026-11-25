@@ -133,6 +133,19 @@ their name. `--color-brand` shows as `brand` under `color`.
 
 Every element that uses the token changes in every frame.
 
+## Stories
+
+In a project with stories, the "Historias" tab lists the args of each story a
+frame draws: the literal values the story states in its own `args` object.
+
+- A string or number arg has a field. A new value is written when you leave the
+  field.
+- A boolean arg has a checkbox.
+- An arg the source computes shows as "calculado" and takes no edit.
+
+The edit rewrites the stories file, and Storybook redraws the story. The
+commands are in [commands.md](commands.md#stories).
+
 ## Changes
 
 The "Cambios" tab lists each file this canvas's dev server changed since the

@@ -82,12 +82,13 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
 }, 30_000);
 
 // Vite answers /index.json with the app's page, which is no Storybook index.
-test("a project without Storybook refuses story.list and shows no story picker", async () => {
+test("a project without Storybook refuses story.list and shows no story picker or tab", async () => {
   expect(cli("story.list")).toEqual({
     ok: false,
     reason: "the dev server serves no Storybook index.json; is the dev script storybook dev?",
   });
   expect(await page.getByLabel("Historia").count()).toBe(0);
+  expect(await page.getByRole("tab", { name: "Historias" }).count()).toBe(0);
 }, 30_000);
 
 test("an agent draws a frame to a PNG at the frame's size", async () => {

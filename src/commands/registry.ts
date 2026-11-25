@@ -13,7 +13,7 @@ import {
   elementWrap,
 } from "./element.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
-import { storyList } from "./story.ts";
+import { argsGet, argsSet, storyList } from "./story.ts";
 import { styleGet, styleSet } from "./style.ts";
 import { textSet } from "./text.ts";
 import { tokenList, tokenSet } from "./token.ts";
@@ -42,6 +42,8 @@ export const commands: Command[] = [
   changeList,
   changeCommit,
   storyList,
+  argsGet,
+  argsSet,
 ];
 
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
