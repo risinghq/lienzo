@@ -1,6 +1,9 @@
+import http from "node:http";
 import path from "node:path";
 import type { Project } from "../project/project.ts";
 import { BASE } from "../protocol.ts";
+import { CANVAS, CLOSE, PORT, PROJECT } from "./env.ts";
+import { middleware } from "./middleware.ts";
 
 // A dev server with lienzo added. `exited` settles when the server stops by
 // itself, with its exit code.
@@ -11,44 +14,38 @@ export type Running = {
   close(): Promise<void>;
 };
 
-// What `dev` passes to a project's dev script, in its environment.
-export const PROJECT = "LIENZO_PROJECT";
-export const PORT = "LIENZO_PORT";
-
-// The message that asks the dev script to stop.
-export const CLOSE = "lienzo:close";
-
 // Where the pages come from: a Vite server `dev` creates from the project's
-// config, the project's own `dev` script, or Nuxt's CLI for a project that
-// depends on Nuxt, which often has no `dev` script of its own.
-export type Server = "config" | "script" | "nuxt";
+// config, the project's own `dev` script, Nuxt's CLI for a project that
+// depends on Nuxt, which often has no `dev` script of its own, or Next's CLI
+// for a project that depends on Next.
+export type Server = "config" | "script" | "nuxt" | "next";
 
 // A character that makes a script run more than one command.
 const SHELL = /[;&|<>()`$]/;
 
 // How `dev` serves a project, by its `dev` script and its dependencies. With
-// no script, a Nuxt project gets Nuxt's own CLI and any other project gets a
-// Vite server from its config. Vite's own CLI creates its server where the
-// preload cannot reach it, so `dev` creates that server instead, without the
-// script's options. `nuxt dev` forks a child the preload cannot report from,
-// so `dev` runs Nuxt's CLI itself, unforked, also without the script's
-// options. A script on another root, or with more than one command, runs as
-// it is.
+// no script, a Nuxt or Next project gets its framework's CLI and any other
+// project gets a Vite server from its config. Vite's own CLI creates its
+// server where the preload cannot reach it, so `dev` creates that server
+// instead, without the script's options. `nuxt dev` forks a child the preload
+// cannot report from, so `dev` runs Nuxt's CLI itself, unforked, also without
+// the script's options. Next runs no Vite, so `next dev` runs under Node with
+// its options and lienzo's hook. A script on another root, or with more than
+// one command, runs as it is.
 export function serverOf(script: string | undefined, needs: Record<string, string> = {}): Server {
-  if (script === undefined) return "nuxt" in needs ? "nuxt" : "config";
+  if (script === undefined) {
+    if ("nuxt" in needs) return "nuxt";
+    return "next" in needs ? "next" : "config";
+  }
 
   const [command, ...rest] = script.trim().split(/\s+/);
   const first = rest[0] === "dev" || rest[0] === "serve" ? rest[1] : rest[0];
   const options = (first === undefined || first.startsWith("-")) && !SHELL.test(script);
   if (command === "vite" && options) return "config";
-  if (
-    "nuxt" in needs &&
-    (command === "nuxt" || command === "nuxi") &&
-    rest[0] === "dev" &&
-    options
-  ) {
-    return "nuxt";
-  }
+
+  const dev = rest[0] === "dev" && options;
+  if ("nuxt" in needs && (command === "nuxt" || command === "nuxi") && dev) return "nuxt";
+  if ("next" in needs && command === "next" && dev) return "next";
 
   return "script";
 }
@@ -79,6 +76,7 @@ async function needsOf(root: string): Promise<Record<string, string>> {
 const PRELOAD = path.join(import.meta.dir, "preload.ts");
 const VITE = path.join(import.meta.dir, "vite.ts");
 const NUXT = path.join(import.meta.dir, "nuxt.ts");
+const HOOK = path.join(import.meta.dir, "next", "hook.ts");
 
 // The entry of the Nuxt CLI the project's Nuxt depends on.
 function nuxtCliOf(root: string): string {
@@ -106,8 +104,16 @@ type Command = { command: string[]; cwd: string };
 // channel the preload reports on. The CLI runs unforked so the preload runs in
 // the process that creates the Vite server. A Nuxt app in a monorepo runs from
 // the workspace root with the app as Nuxt's root, as the monorepo's scripts
-// run it, because its server code may resolve paths from the cwd.
-async function commandOf(server: Server, root: string, port?: number): Promise<Command> {
+// run it, because its server code may resolve paths from the cwd. Next's CLI
+// runs under Node, the runtime Next is built for, with the script's options.
+async function commandOf(
+  server: Server,
+  root: string,
+  script = "",
+  port?: number,
+): Promise<Command> {
+  const ported = port === undefined ? [] : ["--port", String(port)];
+
   switch (server) {
     case "config":
       return { command: ["bun", "--no-orphans", VITE], cwd: root };
@@ -115,13 +121,76 @@ async function commandOf(server: Server, root: string, port?: number): Promise<C
       const cwd = await workspaceOf(root);
       const command = ["bun", "--bun", "--no-orphans", NUXT, nuxtCliOf(root)];
       if (cwd !== root) command.push(path.relative(cwd, root));
-      command.push("--no-fork", ...(port === undefined ? [] : ["--port", String(port)]));
+      command.push("--no-fork", ...ported);
 
       return { command, cwd };
+    }
+    case "next": {
+      const options = script.trim().split(/\s+/).slice(2);
+      const cli = Bun.resolveSync("next/dist/bin/next", root);
+
+      return { command: ["node", cli, "dev", ...options, ...ported], cwd: root };
     }
     case "script":
       return { command: ["bun", "--bun", "run", "--no-orphans", "dev"], cwd: root };
   }
+}
+
+function joined(...options: (string | undefined)[]): string {
+  return options.filter(Boolean).join(" ");
+}
+
+// What the server's process gets in its environment: the project, the port,
+// and what loads lienzo into it. Next's gets the address of lienzo's own
+// server, which answers the canvas for it.
+function envOf(project: Project, port?: number, canvas?: string): Record<string, string> {
+  const common = {
+    [PROJECT]: JSON.stringify(project),
+    ...(port === undefined ? {} : { [PORT]: String(port) }),
+  };
+  if (canvas === undefined) {
+    return { ...common, BUN_OPTIONS: joined(process.env.BUN_OPTIONS, `--preload=${PRELOAD}`) };
+  }
+
+  return {
+    ...common,
+    [CANVAS]: canvas,
+    NODE_OPTIONS: joined(process.env.NODE_OPTIONS, `--import=${HOOK}`),
+  };
+}
+
+// The route on lienzo's own server that Next's server reports its address to.
+const LISTENING = "/listening";
+
+async function textOf(request: http.IncomingMessage): Promise<string> {
+  let text = "";
+  for await (const chunk of request) text += chunk;
+
+  return text;
+}
+
+// lienzo's own server, for a framework whose server runs under Node and so
+// cannot run lienzo's middleware: it answers the canvas and its API, which
+// that server forwards here, and hears the address that server listens on.
+// Next's pages carry their own client, which reloads them.
+async function canvasServer(project: Project, listening: (site: string) => void) {
+  const answer = middleware(project, null);
+  const server = http.createServer(async (request, response) => {
+    if (request.method === "POST" && request.url === LISTENING) {
+      listening((JSON.parse(await textOf(request)) as { site: string }).site);
+      return response.end();
+    }
+
+    return answer(request, response, () => {
+      response.statusCode = 404;
+      response.end();
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+
+  return { server, address: `http://127.0.0.1:${port}/` };
 }
 
 // How long `dev` waits for the server to report its address.
@@ -129,31 +198,30 @@ const WAIT = 60_000;
 
 // The server runs in the project's root, as `vite dev` does, because a
 // framework's plugin resolves its peers from there; a Nuxt app in a monorepo
-// is the exception `commandOf` names. It runs under Bun with the preload that
-// adds lienzo to every Vite server it creates.
+// is the exception `commandOf` names. A Vite server runs under Bun with the
+// preload that adds lienzo to every Vite server it creates, and reports on the
+// IPC channel. Next's server runs under Node with lienzo's hook, and reports
+// to lienzo's own server.
 async function serve(
   project: Project,
   server: Server,
+  script?: string,
   port?: number,
   wait = WAIT,
 ): Promise<Running> {
   const listening = Promise.withResolvers<string>();
-  const options = [process.env.BUN_OPTIONS, `--preload=${PRELOAD}`].filter(Boolean).join(" ");
+  const canvas = server === "next" ? await canvasServer(project, listening.resolve) : undefined;
 
-  const { command, cwd } = await commandOf(server, project.root, port);
+  const { command, cwd } = await commandOf(server, project.root, script, port);
   const child = Bun.spawn(command, {
     cwd,
-    env: {
-      ...process.env,
-      BUN_OPTIONS: options,
-      [PROJECT]: JSON.stringify(project),
-      ...(port === undefined ? {} : { [PORT]: String(port) }),
-    },
+    env: { ...process.env, ...envOf(project, port, canvas?.address) },
     stdio: ["inherit", "inherit", "inherit"],
-    ipc: (message: { site: string }) => listening.resolve(message.site),
+    ...(canvas ? {} : { ipc: (message: { site: string }) => listening.resolve(message.site) }),
   });
 
   void child.exited.then((code) => {
+    canvas?.server.close();
     listening.reject(new Error(`the dev server exited with code ${code} before serving ${BASE}`));
   });
 
@@ -166,10 +234,14 @@ async function serve(
   const settle = () => clearTimeout(late);
   listening.promise.then(settle, settle);
 
-  // A signal would end the server with an error code, which `bun run` prints.
-  // A stopped server has no channel left to send on.
+  // A signal would end a script with an error code, which `bun run` prints.
+  // A stopped server has no channel left to send on. `next dev` stops the
+  // server it forks when it gets SIGTERM.
   const close = async () => {
-    if (child.exitCode === null && child.signalCode === null) child.send(CLOSE);
+    if (child.exitCode === null && child.signalCode === null) {
+      if (canvas) child.kill("SIGTERM");
+      else child.send(CLOSE);
+    }
     await child.exited;
   };
 
@@ -182,6 +254,7 @@ async function serve(
 // config.
 export async function dev(project: Project, port?: number, wait = WAIT): Promise<Running> {
   const root = project.root;
+  const script = await devScriptOf(root);
 
-  return serve(project, serverOf(await devScriptOf(root), await needsOf(root)), port, wait);
+  return serve(project, serverOf(script, await needsOf(root)), script, port, wait);
 }

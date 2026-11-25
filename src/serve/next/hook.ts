@@ -1,0 +1,71 @@
+import http from "node:http";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import { BASE } from "../../protocol.ts";
+import { CANVAS } from "../env.ts";
+
+// Loaded with `node --import` into each process of `next dev`, which passes
+// NODE_OPTIONS on to the server it forks. Next's server gets lienzo's loader
+// in the config it loads, forwards the canvas and its API to lienzo's own
+// server, and tells that server the address it listens on.
+
+const CONFIG = fileURLToPath(new URL("./config.ts", import.meta.url));
+
+// The module of Next that loads a project's config. It exports `loadConfig`
+// through a getter, so a new value of the binding is what Next's server gets.
+const LOADS_CONFIG = /[\\/]next[\\/]dist[\\/]server[\\/]config\.js$/;
+
+registerHooks({
+  load(url, context, nextLoad) {
+    const loaded = nextLoad(url, context);
+    if (!url.startsWith("file:") || !LOADS_CONFIG.test(fileURLToPath(url))) return loaded;
+
+    const wrap = `\n;loadConfig = require(${JSON.stringify(CONFIG)}).withLienzo(loadConfig);\n`;
+
+    return { ...loaded, source: `${String(loaded.source)}${wrap}` };
+  },
+});
+
+const canvas = process.env[CANVAS]!;
+
+function forward(request: http.IncomingMessage, response: http.ServerResponse) {
+  const out = http.request(
+    new URL(request.url!, canvas),
+    { method: request.method, headers: request.headers },
+    (reply) => {
+      response.writeHead(reply.statusCode ?? 502, reply.headers);
+      reply.pipe(response);
+    },
+  );
+  out.on("error", (error) => {
+    response.statusCode = 502;
+    response.end(String(error));
+  });
+  request.pipe(out);
+}
+
+function report(server: http.Server) {
+  const address = server.address();
+  if (typeof address !== "object" || !address) return;
+
+  const site = `http://localhost:${address.port}/`;
+  void fetch(new URL("listening", canvas), { method: "POST", body: JSON.stringify({ site }) });
+}
+
+// Next's server answers every request it gets, so the canvas is taken before
+// Next sees it.
+const emit = http.Server.prototype.emit;
+
+http.Server.prototype.emit = function (this: http.Server, event: string, ...args: unknown[]) {
+  if (event === "listening") report(this);
+
+  if (event === "request") {
+    const [request, response] = args as [http.IncomingMessage, http.ServerResponse];
+    if (request.url?.startsWith(BASE)) {
+      forward(request, response);
+      return true;
+    }
+  }
+
+  return emit.call(this, event, ...args);
+} as typeof emit;

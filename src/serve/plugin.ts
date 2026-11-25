@@ -23,7 +23,7 @@ export default function lienzo(project?: Project): Plugin {
 
     configureServer(dev) {
       server = dev;
-      if (project) dev.middlewares.use(middleware(project, dev.config.base));
+      if (project) dev.middlewares.use(middleware(project, `${dev.config.base}@vite/client`));
     },
 
     // Before the framework's own transforms, which compile the template away:

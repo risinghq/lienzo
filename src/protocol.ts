@@ -25,11 +25,12 @@ export type RuleData = {
   declarations: { property: string; value: string }[];
 };
 
-// `base` is the dev server's public path, which starts and ends with `/`, as
-// in `/@vite/client` under the base.
+// `client` is the script that reloads a page when its source changes, which
+// the canvas adds to a page that lacks it, as Vite's client under the dev
+// server's base. It is null for a framework whose pages always carry theirs.
 export type ProjectInfo = {
   name: string;
   classAttribute: "className" | "class";
   tailwind: boolean;
-  base: string;
+  client: string | null;
 };
