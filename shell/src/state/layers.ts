@@ -7,8 +7,10 @@ import { selected, type Target } from "./selection.ts";
 // the source does not stamp, such as a component's own wrapper, are skipped.
 export type Layer = { target: Target; tag: string; children: Layer[] };
 
-// Bumped when any frame's page loads or changes, so the tree is built again.
+// Bumped when any frame's page loads or changes its nodes, so the tree is
+// built again and a node is looked up again.
 const [changes, setChanges] = createSignal(0, { equals: false });
+export const pageChanges = changes;
 
 // A hot reload rewrites many nodes at once; one rebuild per animation frame
 // is enough.
