@@ -4,7 +4,7 @@ import { withClass, withoutClass, withPlainClass } from "../source/tailwind.ts";
 import { AT, need, type Command } from "./command.ts";
 import { edit } from "./file.ts";
 
-function editClasses(project: Project, at: string, change: (list: string) => string) {
+export function editClasses(project: Project, at: string, change: (list: string) => string) {
   return edit(project, at, (source, location) =>
     patchClasses(source, location, project.classAttribute, change),
   );

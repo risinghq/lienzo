@@ -25,6 +25,26 @@ export type RuleData = {
   declarations: { property: string; value: string }[];
 };
 
+// One property an element's style sets. `variant` is the Tailwind variant it
+// holds under, such as `md` or `md:hover`, or "" for every screen; `class` is
+// the utility that sets it.
+export type StyleDeclaration = {
+  property: string;
+  value: string;
+  variant: string;
+  class?: string;
+};
+
+// A theme breakpoint: the variant's name and the frame width, in px, where it
+// starts to hold.
+export type Breakpoint = { name: string; width: number };
+
+// What `style.get` returns. Tailwind utilities set the style of an element
+// with a class list the source states; a CSS module rule sets it otherwise.
+export type StyleData =
+  | { source: "tailwind"; declarations: StyleDeclaration[]; breakpoints: Breakpoint[] }
+  | { source: "rule"; file: string; selector: string; declarations: StyleDeclaration[] };
+
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
 // server's base. It is null for a framework whose pages always carry theirs.

@@ -20,6 +20,7 @@
   "dependencies": {
     "@astrojs/compiler-rs": "^0.5.3",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tailwindcss/node": "^4.3.5",
     "@vue/compiler-sfc": "^3.5.46",
     "magic-string": "^1.4.5",
     "oxc-parser": "^0.160.0",
