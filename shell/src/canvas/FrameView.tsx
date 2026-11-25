@@ -13,10 +13,21 @@ function swallow(event: Event) {
   event.stopPropagation();
 }
 
+const CLIENT = "/@vite/client";
+
 // Connects a loaded page to the canvas: hover, select, keys and zoom.
 function wire(frame: Frame, iframe: HTMLIFrameElement) {
   const page = iframe.contentDocument;
   if (!page) return;
+
+  // A page the project's server renders may come without Vite's client, and
+  // then does not reload when its source changes.
+  if (!page.querySelector(`script[src="${CLIENT}"]`)) {
+    const client = page.createElement("script");
+    client.type = "module";
+    client.src = CLIENT;
+    page.head.append(client);
+  }
 
   page.addEventListener("mousemove", (event) => setHovered(targetOf(frame.id, event)));
   page.addEventListener("mouseleave", () => setHovered(undefined));

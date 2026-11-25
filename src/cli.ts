@@ -61,11 +61,10 @@ async function main(): Promise<number> {
   }
 
   if (name === "dev") {
-    const { canvas, site } = await dev(project, params.port ? Number(params.port) : undefined);
-    console.log(`site    ${site}\ncanvas  ${canvas}`);
+    const running = await dev(project, params.port ? Number(params.port) : undefined);
+    console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
 
-    // The server runs until the process is stopped.
-    return await new Promise<number>(() => {});
+    return await running.exited;
   }
 
   const result = await run(project, name, params);
