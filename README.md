@@ -46,6 +46,8 @@ because Tailwind does not let one override the other.
 - Change padding, gap, text size and radius from scales. Add or remove any class
   by name.
 - Edit the text of an element that holds only text.
+- Change a design token, a variable in `@theme` or `:root`, and see every
+  element that uses it change.
 - Undo and redo.
 - The same edits as CLI commands and as MCP tools.
 

@@ -23,8 +23,8 @@ Rebuild the shell after a change under `shell/`.
 
 1. Write the source change as a function in `src/source/` that takes text and
    returns a `Patch`. Test it in `test/` with strings.
-2. Export a `Command` from a file in `src/commands/`. Use `edit` from
-   [file.ts](../src/commands/file.ts) to write, so undo records it.
+2. Export a `Command` from a file in `src/commands/`. Use `edit` or `editFile`
+   from [file.ts](../src/commands/file.ts) to write, so undo records it.
 3. Add it to the list in [registry.ts](../src/commands/registry.ts).
 4. Add its row to [commands.md](commands.md).
 

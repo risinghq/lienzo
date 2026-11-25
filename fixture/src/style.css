@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+@theme {
+  --color-brand: #0f172a;
+  --spacing-gutter: 1.5rem;
+}

@@ -1,10 +1,10 @@
 import { createResource, Show } from "solid-js";
 import type { ElementData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
+import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
 import { countOf, selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
-import { Field } from "./Field.tsx";
 
 function Heading(props: { target: Target; tag: string }) {
   const repeats = () => countOf(props.target);

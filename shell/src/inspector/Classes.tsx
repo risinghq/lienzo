@@ -1,6 +1,6 @@
 import { For } from "solid-js";
+import { Field } from "../parts/Field.tsx";
 import { apply } from "../state/edits.ts";
-import { Field } from "./Field.tsx";
 import { scales, type Scale } from "./scales.ts";
 
 type Edit = (name: string) => void;

@@ -39,6 +39,7 @@ The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 | `Location` | `file:line:column` of an element's `<`.                    | [location.ts](../src/source/location.ts)        |
 | `Element`  | One JSX element: offsets of its name, attributes and text. | [jsx.ts](../src/source/jsx.ts)                  |
 | `Patch`    | New file text, or a refusal with its reason.               | [patch.ts](../src/source/patch.ts)              |
+| `Token`    | One custom property of a stylesheet: name, value, offsets. | [tokens.ts](../src/source/tokens.ts)            |
 | `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)        |
 | `Result`   | What a command returns to any caller.                      | [protocol.ts](../src/protocol.ts)               |
 | `Project`  | Root, name and the class attribute its framework uses.     | [project.ts](../src/project/project.ts)         |
@@ -52,14 +53,16 @@ src/
   protocol.ts   what the server and the shell both know
   source/       reads and rewrites source text. No files, no project.
   commands/     one file per command group, and the registry
-  project/      the project being edited, and its undo history
+  project/      the project being edited, its files and its undo history
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP
 shell/src/
   api.ts        calls to the middleware
   state/        signals: frames, selection, view, edits
   canvas/       the surface, a frame, the overlay boxes, the keys
   inspector/    the panel for the selected element
+  tokens/       the panel for the design tokens
   toolbar/      the top bar
+  parts/        pieces more than one panel draws
 fixture/        a small React app the tests edit
 test/           one file per subject
 ```
@@ -76,7 +79,8 @@ component.
 - Source is the only state. The shell holds no copy of a class list; it reads
   the file again after each edit.
 - An edit changes one span. [patch.ts](../src/source/patch.ts) overwrites the
-  attribute value or the text and leaves every other byte alone.
+  attribute value or the text, [tokens.ts](../src/source/tokens.ts) overwrites
+  the value of a declaration, and both leave every other byte alone.
 - A command that cannot name one span refuses with a reason.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.

@@ -14,4 +14,7 @@ export type Result =
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };
 
+// One row of `token.list`. `file` is the stylesheet that declares the token.
+export type TokenData = { name: string; value: string; file: string };
+
 export type ProjectInfo = { name: string; classAttribute: "className" | "class" };

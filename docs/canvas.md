@@ -52,6 +52,18 @@ at the bottom of the window.
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
 
+## Tokens
+
+The panel on the left lists the project's design tokens: the variables its
+stylesheets declare in `@theme` and on `:root`, grouped by the first word of
+their name. `--color-brand` shows as `brand` under `color`.
+
+- The field holds the value as the stylesheet states it. A new value is written
+  when you leave the field.
+- A hex colour has a swatch that opens the browser's colour picker.
+
+Every element that uses the token changes in every frame.
+
 ## Undo
 
 Undo steps back through the edits made from this canvas since the dev server

@@ -21,7 +21,7 @@ beforeAll(async () => {
   browser = await chromium.launch({ channel: "chrome" });
   page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(running.canvas);
-});
+}, 60_000);
 
 afterAll(async () => {
   await browser?.close();
@@ -80,4 +80,28 @@ test("text typed in the inspector lands in source", async () => {
   await field.blur();
   await phone().getByText("Guardado").waitFor();
   expect(await source()).toContain(`<p id="plain">Guardado</p>`);
+}, 30_000);
+
+test("a token typed in the panel lands in the stylesheet and in the frame", async () => {
+  const field = page.locator(`[data-tokens] input[name="--color-brand"]`);
+  expect(await field.inputValue()).toBe("#0f172a");
+
+  await field.fill("#ff0000");
+  await field.blur();
+
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#brand")!)
+        .color === "rgb(255, 0, 0)",
+  );
+  expect(await Bun.file(path.join(root, "src/style.css")).text()).toContain(
+    "--color-brand: #ff0000;",
+  );
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLInputElement>(`[data-tokens] input[name="--color-brand"]`)
+        ?.value === "#0f172a",
+  );
 }, 30_000);

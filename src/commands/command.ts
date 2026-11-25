@@ -9,6 +9,10 @@ export type Command = {
   name: string;
   does: string;
   params: Params;
+
+  // Parameters a caller may leave out.
+  optional?: Params;
+
   run(project: Project, params: Params): Promise<Result>;
 };
 

@@ -40,6 +40,27 @@ site, each DOM element carries its location in a `data-lz` attribute.
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
 `px-4`, and keeps `md:p-3`.
 
+## Tokens
+
+A token is a custom property that a stylesheet declares in `@theme` or on
+`:root`. The token commands read every `.css` file of the project, outside
+`node_modules`, build folders and folders whose name starts with a dot.
+
+| Command      | Parameters                | Does                                            |
+| ------------ | ------------------------- | ----------------------------------------------- |
+| `token.list` | none                      | Lists each token with its value and its file.   |
+| `token.set`  | `name`, `value`, `[file]` | Replaces the value where the token is declared. |
+
+```sh
+bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#ff0000'
+```
+
+```json
+{ "ok": true, "changed": ["src/style.css"] }
+```
+
+Pass `file` when more than one stylesheet declares the token.
+
 ## Results
 
 A command prints one JSON object and exits 0, or 1 when it refuses. A bad
@@ -59,6 +80,11 @@ A command refuses instead of guessing. The reasons:
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
 | The element holds elements or expressions, not only text.                | `text.set`                  |
 | The new text holds `{`, `}`, `<` or `>`.                                 | `text.set`                  |
+| No stylesheet declares the token.                                        | `token.set`                 |
+| Several stylesheets declare the token and `file` is not given.           | `token.set`                 |
+| One stylesheet declares the token more than once.                        | `token.set`                 |
+| The new value is empty or holds `;`, `{` or `}`.                         | `token.set`                 |
+| A stylesheet does not parse.                                             | `token.list`, `token.set`   |
 
 In `element.get`, `classes` is `null` when the class is computed, and `text` is
 `null` when the element does not hold only text.

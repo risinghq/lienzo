@@ -15,6 +15,9 @@ export function App() {
         Saved {count}
       </button>
       <p id="plain">No classes yet</p>
+      <p id="brand" className="text-brand">
+        Brand
+      </p>
     </main>
   );
 }

@@ -4,9 +4,17 @@ import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import { elementGet } from "./element.ts";
 import { textSet } from "./text.ts";
+import { tokenList, tokenSet } from "./token.ts";
 
 // Every command lienzo has. A new one is added here and nowhere else.
-export const commands: Command[] = [elementGet, classSet, classRemove, textSet];
+export const commands: Command[] = [
+  elementGet,
+  classSet,
+  classRemove,
+  textSet,
+  tokenList,
+  tokenSet,
+];
 
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
 export async function run(project: Project, name: string, params: Params): Promise<Result> {

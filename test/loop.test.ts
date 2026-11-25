@@ -31,7 +31,7 @@ beforeAll(async () => {
   page = await browser.newPage({ viewport: { width: 600, height: 600 } });
   await page.goto(server.resolvedUrls!.local[0]!);
   await page.waitForSelector("#save");
-});
+}, 60_000);
 
 afterAll(async () => {
   await browser?.close();

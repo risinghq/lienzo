@@ -6,11 +6,16 @@ import { commands, run } from "../commands/registry.ts";
 import type { Project } from "../project/project.ts";
 
 function schemaOf(command: Command) {
-  const fields = Object.entries(command.params).map(
-    ([name, does]) => [name, z.string().describe(does)] as const,
-  );
+  const fields: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
 
-  return Object.fromEntries(fields);
+  for (const [name, does] of Object.entries(command.params)) {
+    fields[name] = z.string().describe(does);
+  }
+  for (const [name, does] of Object.entries(command.optional ?? {})) {
+    fields[name] = z.string().optional().describe(does);
+  }
+
+  return fields;
 }
 
 // Serves every command in the registry as an MCP tool on stdio, so an agent

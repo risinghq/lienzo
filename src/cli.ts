@@ -8,6 +8,7 @@ function usage(): string {
   const listed = commands.flatMap((command) => [
     `  ${command.name}  ${command.does}`,
     ...Object.entries(command.params).map(([name, does]) => `      --${name}  ${does}`),
+    ...Object.entries(command.optional ?? {}).map(([name, does]) => `      [--${name}]  ${does}`),
   ]);
 
   return [
