@@ -47,7 +47,7 @@ export function patchClasses(
   // An empty list has no attribute, so adding a class and removing it again
   // gives back the source.
   if ("insert" in classes) {
-    if (list) out.appendLeft(classes.insert, ` ${attribute}="${list}"`);
+    if (list) out.appendLeft(classes.insert, ` ${classes.name}="${list}"`);
   } else if (list) {
     out.overwrite(classes.start, classes.end, `"${list}"`);
   } else {

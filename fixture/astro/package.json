@@ -1,0 +1,11 @@
+{
+  "name": "fixture-astro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev"
+  },
+  "dependencies": {
+    "astro": "^7.4.13"
+  }
+}

@@ -112,6 +112,20 @@ test("a Nuxt project's pages carry data-lz", async () => {
   }
 }, 120_000);
 
+// `astro dev` runs as the project's script, and Astro creates its Vite
+// server through the preload.
+test("an Astro project's pages carry data-lz", async () => {
+  const running = await serveFixture("astro");
+
+  try {
+    const page = await (await fetch(running.site)).text();
+    expect(page).toContain('data-lz="src/pages/index.astro:13:7"');
+    expect(page).toContain('data-lz="src/components/Card.astro:5:1"');
+  } finally {
+    await running.close();
+  }
+}, 120_000);
+
 // Turbopack by default, and webpack when the script asks for it.
 test.each([
   { bundler: "Turbopack", script: "next dev" },

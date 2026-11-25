@@ -72,11 +72,11 @@ function parse(file: string, source: string): Node {
   return program as unknown as Node;
 }
 
-// Every JSX element in the file, in source order. Throws on a syntax error.
-export function elements(file: string, source: string): Element[] {
+// Every JSX element under the node, in source order.
+export function elementsOf(source: string, root: Node): Element[] {
   const found: Element[] = [];
 
-  walk(parse(file, source), (node) => {
+  walk(root, (node) => {
     if (node.type !== "JSXElement") return;
 
     const read = element(source, node);
@@ -84,6 +84,11 @@ export function elements(file: string, source: string): Element[] {
   });
 
   return found;
+}
+
+// Every JSX element in the file, in source order. Throws on a syntax error.
+export function elements(file: string, source: string): Element[] {
+  return elementsOf(source, parse(file, source));
 }
 
 export function defaultImports(file: string, source: string): Map<string, string> {

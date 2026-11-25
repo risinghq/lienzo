@@ -28,7 +28,7 @@ function classes(element: Element, attribute: ClassAttribute): Listed | Absent |
     // A spread may carry the class, and which one wins depends on its order.
     if (element.spread) return refuse(`<${element.name}> spreads props that may set ${attribute}`);
 
-    return { ok: true, value: "", insert: element.nameEnd };
+    return { ok: true, value: "", insert: element.nameEnd, name: attribute };
   }
 
   const value = stated.value;
@@ -66,7 +66,13 @@ function member(
 
 // What the source states about an element, and the reason for each value it
 // does not state. Every language answers through these rules.
-export function tagOf(source: string, element: Element, imports: () => Map<string, string>): Tag {
+// A language that fixes its class attribute overrides the project's.
+export function tagOf(
+  source: string,
+  element: Element,
+  imports: () => Map<string, string>,
+  fixed?: ClassAttribute,
+): Tag {
   const text = element.text;
 
   return {
@@ -77,7 +83,7 @@ export function tagOf(source: string, element: Element, imports: () => Map<strin
       : text
         ? { ok: true, value: source.slice(text.start, text.end), ...text }
         : refuse(`<${element.name}> holds elements or expressions, not only text`),
-    classes: (attribute) => classes(element, attribute),
-    member: (attribute) => member(element, attribute, imports),
+    classes: (attribute) => classes(element, fixed ?? attribute),
+    member: (attribute) => member(element, fixed ?? attribute, imports),
   };
 }

@@ -142,9 +142,12 @@ function joined(...options: (string | undefined)[]): string {
 
 // What the server's process gets in its environment: the project, the port,
 // and what loads lienzo into it. Next's gets the address of lienzo's own
-// server, which answers the canvas for it.
+// server, which answers the canvas for it. The server runs in development
+// whatever NODE_ENV lienzo inherits: Astro turns hot updates off under "test"
+// or "production", and the frames would never reload.
 function envOf(project: Project, port?: number, canvas?: string): Record<string, string> {
   const common = {
+    NODE_ENV: "development",
     [PROJECT]: JSON.stringify(project),
     ...(port === undefined ? {} : { [PORT]: String(port) }),
   };

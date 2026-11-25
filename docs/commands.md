@@ -116,7 +116,7 @@ A command refuses instead of guessing. The reasons:
 
 | Case                                                                     | Command                     |
 | ------------------------------------------------------------------------ | --------------------------- |
-| No language reads the file's extension, such as `.astro`.                | all that take `at`          |
+| No language reads the file's extension, such as `.mdx`.                  | all that take `at`          |
 | No element starts at the location. The file changed.                     | all that take `at`          |
 | The class attribute is an expression, such as `cn(...)`, or holds one.   | `class.set`, `class.remove` |
 | The element has no class attribute and spreads props that may carry one. | `class.set`, `class.remove` |
@@ -143,10 +143,10 @@ carry it, and `text` is `null` when the element does not hold only text.
 
 ## Options
 
-| Flag                | Default                                                                      | Does                                  |
-| ------------------- | ---------------------------------------------------------------------------- | ------------------------------------- |
-| `--root`            | `.`                                                                          | The project to edit.                  |
-| `--class-attribute` | `class` when the project depends on `solid-js` or `svelte`, else `className` | The attribute that holds the classes. |
+| Flag                | Default                                                                           | Does                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `--root`            | `.`                                                                               | The project to edit.                                                                         |
+| `--class-attribute` | `class` when the project depends on `solid-js`, `vue` or `nuxt`, else `className` | The attribute that holds the classes in JSX. Svelte, Vue and Astro files always use `class`. |
 
 ## MCP
 

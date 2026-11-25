@@ -14,7 +14,7 @@ beforeAll(async () => {
     `export const Card = (props) => <p {...props}>a</p>;\n`,
   );
   await Bun.write(path.join(root, "Card.vue"), `<template><p>a</p></template>\n`);
-  await Bun.write(path.join(root, "Card.astro"), `<p>a</p>\n`);
+  await Bun.write(path.join(root, "Card.html"), `<p>a</p>\n`);
   project = await loadProject(root);
 });
 
@@ -33,8 +33,8 @@ test.each([
   },
   {
     name: "a file no language reads is refused by its extension",
-    at: "Card.astro:1:1",
-    result: { ok: false, reason: "no language reads .astro files" },
+    at: "Card.html:1:1",
+    result: { ok: false, reason: "no language reads .html files" },
   },
 ])("element.get: $name", async ({ at, result }) => {
   expect(await run(project, "element.get", { at })).toEqual(result);

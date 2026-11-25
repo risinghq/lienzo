@@ -18,9 +18,12 @@ Solid app in the browser that draws the canvas. They share one file,
    `createServer` from a file the preload does not replace. A Nuxt project gets
    [nuxt.ts](../src/serve/nuxt.ts), which runs the project's own Nuxt CLI; see
    [Nuxt](#nuxt). A Next project runs no Vite, and gets Next's own CLI under
-   Node with a hook instead; see [Next](#next). Any other script runs as it is.
-   `dev` prints the address of the first HTTP server that answers lienzo's API,
-   and stops a process that has none within 60 seconds.
+   Node with a hook instead; see [Next](#next). Any other script runs as it is:
+   `astro dev` creates Vite's server in that process, so the preload reaches it.
+   The process runs with `NODE_ENV=development` whatever `dev` inherits, because
+   Astro turns hot updates off under `test` or `production`. `dev` prints the
+   address of the first HTTP server that answers lienzo's API, and stops a
+   process that has none within 60 seconds.
 2. The plugin transforms each file a language reads before the framework does.
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
    element the language marks as drawn by the browser, so a node on the page
@@ -78,11 +81,17 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax.
 
-There are three languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx`
-for React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
+There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
+React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
 Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`
-files with Vue's compiler. [add-a-language.md](add-a-language.md) has the steps
-to add another.
+files with Vue's compiler. [astro/](../src/source/astro/) reads `.astro` files
+with Astro's Rust compiler, and the JSX reader walks the expressions inside
+them. Astro does not draw `<script>`, `<style>` or `<slot>`, so they carry no
+stamp. [add-a-language.md](add-a-language.md) has the steps to add another.
+
+A language whose files always write `class` names it as its `classAttribute`, as
+Svelte, Vue and Astro do. JSX leaves it to the project, which picks `class` for
+Solid and Vue and `className` otherwise.
 
 ## Nuxt
 
@@ -176,6 +185,7 @@ src/
     jsx/        the JSX language's reader
     svelte/     the Svelte language's reader
     vue/        the Vue language's reader
+    astro/      the Astro language's reader
   commands/     one file per command group, and the registry
   project/      the project being edited, its files and its undo history
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
@@ -196,6 +206,7 @@ fixture/
   vue/          a Vue app on Vite's server
   nuxt/         a Nuxt app on Nuxt's CLI
   next/         a Next app on Next's CLI, with a client component
+  astro/        an Astro site its `astro dev` script serves
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```
