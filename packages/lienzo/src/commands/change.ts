@@ -1,7 +1,18 @@
 import path from "node:path";
-import { commitFiles, diffOf, hasHead, headText } from "../project/git.ts";
+import {
+  commitFiles,
+  currentBranch,
+  diffOf,
+  hasBranch,
+  hasHead,
+  hasRemote,
+  headText,
+  pushBranch,
+  startBranch,
+} from "../project/git.ts";
+import { createPull, defaultBranch, openPull, type Pull } from "../project/github.ts";
 import type { Project, Session, Written } from "../project/project.ts";
-import type { ChangeData, CommitData, Result } from "../protocol.ts";
+import type { ChangeData, CommitData, ProposeData, Result } from "../protocol.ts";
 import { need, type Command } from "./command.ts";
 
 type Listed = { ok: true; changes: ChangeData[] } | { ok: false; reason: string };
@@ -52,28 +63,142 @@ export const changeList: Command = {
   },
 };
 
+const NOTHING = "lienzo changed nothing since the last commit";
+
+// The changes a commit may take, or why it may not: a file that holds work
+// lienzo did not make is committed by hand.
+async function committable(project: Project): Promise<Listed> {
+  const found = await listed(project);
+  if (!found.ok) return found;
+
+  const foreign = found.changes.find((change) => change.foreign !== null);
+  if (foreign) return { ok: false, reason: `${foreign.foreign}; commit it by hand` };
+
+  return found;
+}
+
+async function commit(project: Project, changes: ChangeData[], message: string) {
+  const files = changes.map((change) => change.file);
+  const made = await commitFiles(project.root, files, message);
+  if (made.ok) project.session!.committed(files);
+
+  return { made, files };
+}
+
+function messageOf(params: Record<string, string>): string {
+  const message = need(params, "message").trim();
+  if (!message) throw new Error("the commit message is empty");
+
+  return message;
+}
+
 export const changeCommit: Command = {
   name: "change.commit",
   does: "Commits the files change.list lists, and nothing else. Refuses when one of them holds changes lienzo did not make.",
   params: { message: "the commit message" },
   async run(project, params): Promise<Result> {
-    const message = need(params, "message").trim();
-    if (!message) return { ok: false, reason: "the commit message is empty" };
-
-    const found = await listed(project);
+    const message = messageOf(params);
+    const found = await committable(project);
     if (!found.ok) return found;
-    if (found.changes.length === 0)
-      return { ok: false, reason: "lienzo changed nothing since the last commit" };
+    if (found.changes.length === 0) return { ok: false, reason: NOTHING };
 
-    const foreign = found.changes.find((change) => change.foreign !== null);
-    if (foreign) return { ok: false, reason: `${foreign.foreign}; commit it by hand` };
-
-    const files = found.changes.map((change) => change.file);
-    const made = await commitFiles(project.root, files, message);
+    const { made, files } = await commit(project, found.changes, message);
     if (!made.ok) return made;
-
-    project.session!.committed(files);
     const data: CommitData = { commit: made.commit, files };
+
+    return { ok: true, changed: [], data };
+  },
+};
+
+const REMOTE = "origin";
+
+// A branch name from the message's first line, free in the repository.
+async function freeBranch(root: string, title: string): Promise<string> {
+  const slug = title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+  const base = `lienzo/${slug || "cambios"}`;
+
+  let name = base;
+  for (let n = 2; await hasBranch(root, name); n++) name = `${base}-${n}`;
+
+  return name;
+}
+
+function bodyOf(message: string, files: string[]): string {
+  const rest = message.split("\n").slice(1).join("\n").trim();
+  const list = files.map((file) => `- \`${file}\``).join("\n");
+  const proposed = `Proposed from the lienzo canvas.${list ? `\n\n${list}` : ""}`;
+
+  return rest ? `${rest}\n\n${proposed}` : proposed;
+}
+
+// The branch's open pull request, or a new one when it has none. A push to a
+// branch with one open already updates it.
+async function pullFrom(
+  root: string,
+  pull: Pull,
+): Promise<{ ok: true; url: string; opened: boolean } | { ok: false; reason: string }> {
+  const open = await openPull(root, pull.head);
+  if (!open.ok) return open;
+  if (open.value) return { ok: true, url: open.value, opened: false };
+
+  const made = await createPull(root, pull);
+
+  return made.ok ? { ok: true, url: made.value, opened: true } : made;
+}
+
+export const changePropose: Command = {
+  name: "change.propose",
+  does: "Commits the files change.list lists, pushes the branch and opens a pull request with gh. On the default branch it first starts a branch named from the message. With nothing new to commit, it pushes the current branch and opens or finds its pull request.",
+  params: { message: "the commit message; its first line is the pull request's title" },
+  async run(project, params): Promise<Result> {
+    const message = messageOf(params);
+    const found = await committable(project);
+    if (!found.ok) return found;
+
+    const root = project.root;
+    if (!(await hasRemote(root, REMOTE)))
+      return { ok: false, reason: `the repository has no ${REMOTE} remote to push to` };
+    const base = await defaultBranch(root);
+    if (!base.ok) return { ok: false, reason: `gh could not read the repository: ${base.reason}` };
+
+    const current = await currentBranch(root);
+    const onBase = current === undefined || current === base.value;
+    if (onBase && found.changes.length === 0) return { ok: false, reason: NOTHING };
+
+    const title = message.split("\n")[0]!.trim();
+    const branch = current !== undefined && !onBase ? current : await freeBranch(root, title);
+    if (onBase) {
+      const started = await startBranch(root, branch);
+      if (!started.ok) return started;
+    }
+
+    let made: string | null = null;
+    let files: string[] = [];
+    if (found.changes.length > 0) {
+      const done = await commit(project, found.changes, message);
+      if (!done.made.ok) return done.made;
+      made = done.made.commit;
+      files = done.files;
+    }
+
+    const pushed = await pushBranch(root, REMOTE, branch);
+    if (!pushed.ok) return { ok: false, reason: `${branch} was not pushed: ${pushed.reason}` };
+
+    const pull = await pullFrom(root, {
+      base: base.value,
+      head: branch,
+      title,
+      body: bodyOf(message, files),
+    });
+    if (!pull.ok) return pull;
+    const data: ProposeData = { branch, commit: made, files, pull: pull.url, opened: pull.opened };
 
     return { ok: true, changed: [], data };
   },
