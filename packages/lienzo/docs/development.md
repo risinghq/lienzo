@@ -5,15 +5,18 @@ mise run install
 mise run check
 ```
 
-`check` builds the shell, typechecks both programs, lints, checks formatting and
-runs the tests. The browser tests need Google Chrome installed.
+Run both at the repository root. `check` builds the shell, typechecks both
+programs, lints, checks formatting and runs the tests of every package. The
+browser tests need Google Chrome installed.
+
+The root runs oxlint and oxfmt over the whole repository: `bun run lint`,
+`bun run format` and `bun run format:check`. The commands below run in
+`packages/lienzo`.
 
 | Command                                    | Does                                                         |
 | ------------------------------------------ | ------------------------------------------------------------ |
 | `bun run build`                            | Builds the shell into `dist/shell`. `dev` serves that build. |
 | `bun run typecheck`                        | Typechecks `src`, `shell` and the React and Solid fixtures.  |
-| `bun run lint`                             | Runs oxlint.                                                 |
-| `bun run format`                           | Formats with oxfmt.                                          |
 | `bun run test`                             | Runs the tests.                                              |
 | `bun src/cli.ts dev --root fixture/react`  | Opens the canvas on the React fixture.                       |
 | `bun src/cli.ts dev --root fixture/solid`  | Opens the canvas on the Solid fixture.                       |

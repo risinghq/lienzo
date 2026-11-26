@@ -1,7 +1,7 @@
 {
   "overrides": [
     {
-      "files": ["shell/**"],
+      "files": ["packages/lienzo/shell/**"],
       "rules": { "no-unassigned-vars": "off" }
     }
   ]

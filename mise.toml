@@ -7,5 +7,11 @@ description = "Install the locked Bun dependency tree"
 run = "bun install --frozen-lockfile"
 
 [tasks.check]
-description = "Typecheck, lint, check formatting and run the tests"
-run = ["bun run build", "bun run typecheck", "bun run lint", "bun run format:check", "bun run test"]
+description = "Build, typecheck, lint, check formatting and run the tests"
+run = [
+  "bun run --workspaces --if-present build",
+  "bun run --workspaces --if-present typecheck",
+  "bun run lint",
+  "bun run format:check",
+  "bun run --workspaces --if-present test",
+]
