@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
+import { sandbox } from "./sandbox/sandbox.ts";
 import { dev } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
 import { runCommand } from "./serve/running.ts";
@@ -17,6 +18,8 @@ function usage(): string {
     "",
     "  dev  Starts the project's dev server and the canvas.",
     "      --port  port to listen on",
+    "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
+    "      --port  port to open",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     ...listed,
   ].join("\n");
@@ -64,6 +67,15 @@ async function main(): Promise<number> {
   if (name === "dev") {
     const running = await dev(project, params.port ? Number(params.port) : undefined);
     console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
+
+    return await running.exited;
+  }
+
+  if (name === "sandbox") {
+    if (!params.port) throw new Error("sandbox needs --port");
+    const { running, forwarded } = await sandbox(project, Number(params.port));
+    const canvas = new URL(new URL(running.canvas).pathname, `http://localhost:${forwarded.port}`);
+    console.log(`canvas  ${canvas.href}`);
 
     return await running.exited;
   }

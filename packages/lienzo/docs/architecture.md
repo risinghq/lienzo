@@ -249,7 +249,8 @@ src/
     vue/        the Vue language's reader
     astro/      the Astro language's reader
   commands/     one file per command group, and the registry
-  project/      the project being edited, its files, its undo history and git
+  project/      the project being edited, its config, files, undo history and git
+  sandbox/      the install, the forward and the `sandbox` verb, for a container
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
                 and the preload for the process that serves the pages
     next/       the hook, config and loader that add lienzo to Next
@@ -277,9 +278,9 @@ test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```
 
-Imports point one way: `serve` → `commands` → `source`, with `project` beside
-them. `source` imports nothing from the other folders except the attribute name.
-The shell imports only `protocol.ts` from `src`.
+Imports point one way: `sandbox` → `serve` → `commands` → `source`, with
+`project` beside them. `source` imports nothing from the other folders except
+the attribute name. The shell imports only `protocol.ts` from `src`.
 
 In the shell, a component reads signals from `state/` and never from another
 component.

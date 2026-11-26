@@ -278,18 +278,20 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await field.fill("10px");
   await field.blur();
 
-  await page.waitForFunction(
-    () =>
+  // Both frames swap the module's stylesheet on the update, so each is read
+  // once it has settled.
+  await page.waitForFunction(() => {
+    const padding = (at: number) =>
       getComputedStyle(
-        document.querySelectorAll("iframe")[1]!.contentDocument!.querySelector("#narrow")!,
-      ).paddingTop === "10px",
-  );
+        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
+      ).paddingTop;
+    return padding(0) === "6px" && padding(1) === "10px";
+  });
   expect(await stylesheet()).toBe(
     original
       .replace("padding-top: 2px", "padding-top: 6px")
       .replace("padding-top: 4px", "padding-top: 10px"),
   );
-  expect(await paddingIn(0)).toBe("6px");
 }, 30_000);
 
 test("a plain stylesheet's rule that no class names is found in the page and written", async () => {

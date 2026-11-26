@@ -212,6 +212,29 @@ test("a dev script that serves no server lienzo can reach fails in the bound", a
   await expect(running).rejects.toThrow("no server serving /__lienzo/ listened within 3s");
 }, 30_000);
 
+test("dev runs the script lienzo.json names", async () => {
+  const running = serveFixture("plain", 30_000, {
+    "package.json": JSON.stringify({
+      name: "fixture-plain",
+      scripts: { dev: "vite", serve: "bun -e 'process.exit(4)'" },
+    }),
+    "lienzo.json": JSON.stringify({ dev: "serve" }),
+  });
+
+  await expect(running).rejects.toThrow("the dev server exited with code 4");
+}, 30_000);
+
+test("dev refuses a script lienzo.json names that package.json lacks", async () => {
+  const running = serveFixture("plain", 30_000, {
+    "package.json": JSON.stringify({ name: "fixture-plain", scripts: { dev: "vite" } }),
+    "lienzo.json": JSON.stringify({ dev: "start" }),
+  });
+
+  await expect(running).rejects.toThrow(
+    'lienzo.json names the script "start", which package.json lacks',
+  );
+}, 30_000);
+
 test("a dev script that ends fails before the bound", async () => {
   const running = serveFixture("plain", 30_000, {
     "package.json": JSON.stringify({
