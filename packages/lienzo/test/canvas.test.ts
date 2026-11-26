@@ -39,6 +39,17 @@ const padding = () =>
     .locator("#save")
     .evaluate((node) => getComputedStyle(node).paddingTop);
 
+// Waits for an edit to reach the source. When it does not, the failure shows
+// the canvas's notice beside the source, which tells a refused edit from one
+// that never ran.
+async function sourceBecomes(expected: string) {
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
+    if ((await source()) === expected) return;
+  }
+  const notice = await page.getByRole("status").allTextContents();
+  expect({ source: await source(), notice }).toEqual({ source: expected, notice: [] });
+}
+
 test("a click in a frame selects the element and does not reach the page", async () => {
   await phone().locator("#save").click();
   await expect(inspector().getByText("<button>").waitFor()).resolves.toBeUndefined();
@@ -246,13 +257,18 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
 // holds in the phone frame and not in the wide one.
 test("in the phone frame, a style field writes the CSS module rule its @media holds", async () => {
   const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
-  const paddingIn = (frame: number) =>
-    page.evaluate(
-      (at) =>
-        getComputedStyle(
-          document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
-        ).paddingTop,
-      frame,
+  // Every frame swaps the module's stylesheet on an update, and reads 0px in
+  // between, so a frame is read only once each shows its padding.
+  const framesShow = (phone: string, wide: string) =>
+    page.waitForFunction(
+      ([phone, wide]) => {
+        const padding = (at: number) =>
+          getComputedStyle(
+            document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
+          ).paddingTop;
+        return padding(0) === phone && padding(1) === wide;
+      },
+      [phone, wide],
     );
   const original = await stylesheet();
 
@@ -266,27 +282,14 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await field.fill("6px");
   await field.blur();
 
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#narrow")!)
-        .paddingTop === "6px",
-  );
+  await framesShow("6px", "4px");
   expect(await stylesheet()).toBe(original.replace("padding-top: 2px", "padding-top: 6px"));
-  expect(await paddingIn(1)).toBe("4px");
 
   await inspector().getByRole("radio", { name: "Todas las pantallas" }).click();
   await field.fill("10px");
   await field.blur();
 
-  // Both frames swap the module's stylesheet on the update, so each is read
-  // once it has settled.
-  await page.waitForFunction(() => {
-    const padding = (at: number) =>
-      getComputedStyle(
-        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
-      ).paddingTop;
-    return padding(0) === "6px" && padding(1) === "10px";
-  });
+  await framesShow("6px", "10px");
   expect(await stylesheet()).toBe(
     original
       .replace("padding-top: 2px", "padding-top: 6px")
@@ -317,15 +320,6 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
 }, 30_000);
 
 test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
-  const paddingIn = (frame: number) =>
-    page.evaluate(
-      (at) =>
-        getComputedStyle(
-          document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
-        ).paddingTop,
-      frame,
-    );
-
   await page.frameLocator("iframe").nth(1).locator("#save").click();
   await inspector().getByRole("radio", { name: "Desde 1280 px (xl)" }).waitFor();
 
@@ -336,16 +330,17 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
   await field.fill("20px");
   await field.blur();
 
-  await page.waitForFunction(
-    () =>
+  // The phone frame keeps 8px. Each frame is read once it has taken the update.
+  await page.waitForFunction(() => {
+    const padding = (at: number) =>
       getComputedStyle(
-        document.querySelectorAll("iframe")[1]!.contentDocument!.querySelector("#save")!,
-      ).paddingTop === "20px",
-  );
+        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
+      ).paddingTop;
+    return padding(0) === "8px" && padding(1) === "20px";
+  });
   expect(await source()).toContain(
     `className="rounded bg-slate-900 p-2 text-white md:p-3 xl:pt-5"`,
   );
-  expect(await paddingIn(0)).toBe("8px");
   await page.waitForFunction(
     () =>
       document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
@@ -365,8 +360,8 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   expect(await source()).toBe(before.replace(plain, `${plain}\n      ${plain}`));
 
   await page.keyboard.press("Delete");
+  await sourceBecomes(before);
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
-  expect(await source()).toBe(before);
   expect(await inspector().getByText("src/App.tsx:19:7").count()).toBe(0);
 
   await page.getByRole("button", { name: "Deshacer" }).click();
