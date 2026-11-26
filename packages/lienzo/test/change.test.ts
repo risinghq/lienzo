@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { afterAll, expect, test } from "bun:test";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { changeCommit, changeList } from "../src/commands/change.ts";
+import { changeCommit, changeList, changePropose } from "../src/commands/change.ts";
 import { editFile } from "../src/commands/file.ts";
 import { history } from "../src/project/history.ts";
 import type { Project } from "../src/project/project.ts";
@@ -24,7 +24,7 @@ async function repository() {
   await writeFile(path.join(root, "B.tsx"), `<p className="b">B</p>\n`);
   await writeFile(path.join(top, "notes.md"), "notes\n");
 
-  git(top, "init", "--quiet");
+  git(top, "init", "--quiet", "--initial-branch", "main");
   git(top, "config", "user.name", "lienzo test");
   git(top, "config", "user.email", "test@example.com");
   git(top, "config", "commit.gpgsign", "false");
@@ -100,4 +100,131 @@ test("the changes need a dev server's session", async () => {
     ok: false,
     reason: "no dev server serves the project; run lienzo dev",
   });
+});
+
+// A gh on PATH that answers for a repository whose default branch is main. It
+// keeps its calls, the arguments of `pr create` and the open pull request in
+// the repository's git directory, so each test's repository has its own.
+const FAKE_GH = `#!/bin/sh
+state="$(git rev-parse --git-common-dir)/fake-gh"
+mkdir -p "$state"
+printf '%s\\n' "$*" >> "$state/calls"
+case "$1 $2" in
+  "repo view") echo main ;;
+  "pr list") cat "$state/pull" 2>/dev/null; true ;;
+  "pr create")
+    for arg in "$@"; do printf '%s\\n' "$arg"; done > "$state/create"
+    echo https://github.com/o/r/pull/1 | tee "$state/pull" ;;
+esac
+`;
+
+const bin = await mkdtemp(path.join(tmpdir(), "lienzo-gh-"));
+await writeFile(path.join(bin, "gh"), FAKE_GH);
+await chmod(path.join(bin, "gh"), 0o755);
+const PATH = process.env.PATH;
+process.env.PATH = `${bin}:${PATH}`;
+afterAll(() => {
+  process.env.PATH = PATH;
+});
+
+async function withOrigin() {
+  const repo = await repository();
+  const origin = await mkdtemp(path.join(tmpdir(), "lienzo-origin-"));
+  git(origin, "init", "--quiet", "--bare");
+  git(repo.top, "remote", "add", "origin", origin);
+  git(repo.top, "push", "--quiet", "origin", "main");
+  const gh = (name: string) =>
+    readFile(path.join(repo.top, ".git", "fake-gh", name), "utf8").catch(() => "");
+
+  return { ...repo, origin, gh };
+}
+
+test("a proposal from the default branch starts a branch, pushes it and opens a pull request", async () => {
+  const { top, origin, gh, session, swap } = await withOrigin();
+  git(top, "branch", "lienzo/diseno-mas-aire-en-a");
+  await swap("A.tsx", `"a"`, `"a p-4"`);
+
+  const message = "Diseño: más aire en A\n\nEl botón respira.";
+  const proposed = await changePropose.run(session, { message });
+  expect(proposed).toMatchObject({
+    ok: true,
+    data: {
+      branch: "lienzo/diseno-mas-aire-en-a-2",
+      files: ["A.tsx"],
+      pull: "https://github.com/o/r/pull/1",
+      opened: true,
+    },
+  });
+  expect(git(top, "branch", "--show-current").trim()).toBe("lienzo/diseno-mas-aire-en-a-2");
+  expect(git(origin, "rev-parse", "lienzo/diseno-mas-aire-en-a-2")).toBe(
+    git(top, "rev-parse", "HEAD"),
+  );
+  expect(git(top, "log", "-1", "--format=%B").trim()).toBe(message);
+  expect((await gh("create")).split("\n")).toEqual([
+    "pr",
+    "create",
+    "--base",
+    "main",
+    "--head",
+    "lienzo/diseno-mas-aire-en-a-2",
+    "--title",
+    "Diseño: más aire en A",
+    "--body",
+    "El botón respira.",
+    "",
+    "Proposed from the lienzo canvas.",
+    "",
+    "- `A.tsx`",
+    "",
+  ]);
+
+  // A second proposal adds a commit to the same branch and pull request.
+  await swap("B.tsx", `"b"`, `"b p-4"`);
+  const again = await changePropose.run(session, { message: "Diseño: más aire en B" });
+  expect(again).toMatchObject({
+    ok: true,
+    data: { branch: "lienzo/diseno-mas-aire-en-a-2", files: ["B.tsx"], opened: false },
+  });
+  expect(git(origin, "log", "--format=%s", "lienzo/diseno-mas-aire-en-a-2").trim()).toBe(
+    "Diseño: más aire en B\nDiseño: más aire en A\nstart",
+  );
+  expect((await gh("calls")).match(/^pr create/gm)).toHaveLength(1);
+});
+
+test("with nothing new on a branch, a proposal pushes it and opens its pull request", async () => {
+  const { top, origin, gh, session } = await withOrigin();
+  git(top, "switch", "--quiet", "-c", "site/pad");
+  git(top, "commit", "--quiet", "--allow-empty", "-m", "site: pad by hand");
+
+  expect(await changePropose.run(session, { message: "site: pad" })).toMatchObject({
+    ok: true,
+    data: { branch: "site/pad", commit: null, files: [], opened: true },
+  });
+  expect(git(origin, "rev-parse", "site/pad")).toBe(git(top, "rev-parse", "HEAD"));
+  expect(await gh("create")).toContain("Proposed from the lienzo canvas.\n");
+});
+
+test("a proposal refuses before it commits or pushes anything", async () => {
+  const bare = await repository();
+  await bare.swap("A.tsx", `"a"`, `"a p-4"`);
+  expect(await changePropose.run(bare.session, { message: "site: pad" })).toEqual({
+    ok: false,
+    reason: "the repository has no origin remote to push to",
+  });
+
+  const { root, top, gh, session, swap } = await withOrigin();
+  expect(await changePropose.run(session, { message: "site: pad" })).toEqual({
+    ok: false,
+    reason: "lienzo changed nothing since the last commit",
+  });
+
+  await swap("A.tsx", `"a"`, `"a p-4"`);
+  await writeFile(path.join(root, "A.tsx"), `<p className="a p-4">Hand</p>\n`);
+  expect(await changePropose.run(session, { message: "site: pad" })).toEqual({
+    ok: false,
+    reason: "A.tsx changed outside lienzo since lienzo wrote it; commit it by hand",
+  });
+  expect(git(top, "branch", "--show-current").trim()).toBe("main");
+  expect(git(top, "log", "--format=%s").trim()).toBe("start");
+  expect(await gh("create")).toBe("");
 });

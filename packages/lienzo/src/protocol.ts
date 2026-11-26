@@ -81,6 +81,17 @@ export type ChangeData = { file: string; diff: string; foreign: string | null };
 // What `change.commit` returns: the new commit and the files it took.
 export type CommitData = { commit: string; files: string[] };
 
+// What `change.propose` returns: the branch it pushed, the commit it made, or
+// null when lienzo had nothing new, and the pull request, which `opened` says
+// it opened rather than found open.
+export type ProposeData = {
+  branch: string;
+  commit: string | null;
+  files: string[];
+  pull: string;
+  opened: boolean;
+};
+
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
 // server's base. It is null for a framework whose pages always carry theirs.

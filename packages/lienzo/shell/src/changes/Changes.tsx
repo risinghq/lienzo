@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Show } from "solid-js";
-import type { ChangeData, CommitData } from "../../../src/protocol.ts";
+import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { apply, revision } from "../state/edits.ts";
 
@@ -42,20 +42,33 @@ function File(props: { change: ChangeData }) {
   );
 }
 
-// The files lienzo changed since the last commit, and a commit of only them.
+// The files lienzo changed since the last commit, and a commit of only them,
+// kept here or proposed as a pull request.
 export function Changes() {
   // Read again after each edit, like the inspector, so undo shows here too.
   const [changes] = createResource(revision, read);
   const [message, setMessage] = createSignal("");
   const [made, setMade] = createSignal<CommitData>();
+  const [proposed, setProposed] = createSignal<ProposeData>();
   const list = () => changes.latest ?? [];
+  const blocked = () => message().trim() === "" || list().some((change) => change.foreign !== null);
 
   async function commit(event: SubmitEvent) {
     event.preventDefault();
     const result = await apply("change.commit", { message: message() });
     if (!result.ok) return;
 
+    setProposed(undefined);
     setMade(result.data as CommitData);
+    setMessage("");
+  }
+
+  async function propose() {
+    const result = await apply("change.propose", { message: message() });
+    if (!result.ok) return;
+
+    setMade(undefined);
+    setProposed(result.data as ProposeData);
     setMessage("");
   }
 
@@ -65,6 +78,17 @@ export function Changes() {
         {(commit) => (
           <p class="border-b border-line px-3 py-2 text-muted">
             Commit {commit().commit}: {commit().files.length} archivo(s).
+          </p>
+        )}
+      </Show>
+      <Show when={proposed()}>
+        {(pull) => (
+          <p class="border-b border-line px-3 py-2 text-muted">
+            {pull().opened ? "Pull request abierto" : "Pull request actualizado"} desde{" "}
+            <span class="font-mono">{pull().branch}</span>:{" "}
+            <a class="text-accent underline" href={pull().pull} target="_blank" rel="noreferrer">
+              {pull().pull}
+            </a>
           </p>
         )}
       </Show>
@@ -82,12 +106,22 @@ export function Changes() {
             value={message()}
             onInput={(event) => setMessage(event.currentTarget.value)}
           />
-          <button
-            class="mt-2 rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
-            disabled={message().trim() === "" || list().some((change) => change.foreign !== null)}
-          >
-            Crear commit
-          </button>
+          <div class="mt-2 flex gap-2">
+            <button
+              class="rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
+              disabled={blocked()}
+            >
+              Crear commit
+            </button>
+            <button
+              type="button"
+              class="rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
+              disabled={blocked()}
+              onClick={() => void propose()}
+            >
+              Proponer cambios
+            </button>
+          </div>
         </form>
 
         <For each={list()}>{(change) => <File change={change} />}</For>

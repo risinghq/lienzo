@@ -148,14 +148,16 @@ Pass `file` when more than one stylesheet declares the token.
 
 ## Changes
 
-These commands review and commit what the running `lienzo dev` wrote. They need
-`lienzo dev` serving the root, in a git repository with at least one commit. The
-root can be a folder of a larger repository, as in a monorepo.
+The change commands review, commit and propose what the running `lienzo dev`
+wrote. They need `lienzo dev` serving the root, in a git repository with at
+least one commit. The root can be a folder of a larger repository, as in a
+monorepo.
 
-| Command         | Parameters | Does                                                                                                          |
-| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `change.list`   | none       | Lists each file the dev server's edits changed since the last commit: its `file`, its `diff` and `foreign`.   |
-| `change.commit` | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
+| Command          | Parameters | Does                                                                                                          |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `change.list`    | none       | Lists each file the dev server's edits changed since the last commit: its `file`, its `diff` and `foreign`.   |
+| `change.commit`  | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
+| `change.propose` | `message`  | Commits like `change.commit`, pushes the branch to `origin` and opens its pull request with gh.               |
 
 ```sh
 bun src/cli.ts change.commit --root ../your-project --message 'site: pad the save button'
@@ -176,6 +178,38 @@ or it changed outside lienzo since lienzo last wrote it. `change.commit` refuses
 while any listed file has a `foreign` reason, so a commit never carries work
 lienzo did not make. Commit those files by hand. The list lasts as long as the
 dev server.
+
+`change.propose` opens a pull request as the person logged in to gh. On the
+repository's default branch, or with no branch checked out, it first starts a
+branch named from the message's first line, such as
+`lienzo/pad-the-save-button`, with `-2` added when that name is taken. On
+another branch it commits there. With nothing new to commit on such a branch, it
+pushes the branch as it is. The message's first line is the pull request's
+title. The body is the rest of the message, a line that says the canvas proposed
+it, and the files committed. A branch whose pull request is already open gets
+the new commit, and `opened` is `false`. lienzo asks GitHub for the default
+branch before it commits, so a missing or logged-out gh stops it with nothing
+done.
+
+```sh
+bun src/cli.ts change.propose --root ../your-project --message 'site: pad the save button'
+```
+
+```json
+{
+  "ok": true,
+  "changed": [],
+  "data": {
+    "branch": "lienzo/site-pad-the-save-button",
+    "commit": "3f2a9c1",
+    "files": ["src/App.tsx"],
+    "pull": "https://github.com/owner/site/pull/12",
+    "opened": true
+  }
+}
+```
+
+`commit` is `null` when lienzo had nothing new to commit.
 
 ## Stories
 
@@ -423,7 +457,7 @@ A command refuses instead of guessing. The reasons:
 | A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
-| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, `change.list`, `change.commit`, `story.list`                       |
+| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, the change commands, `story.list`                                  |
 | The dev server serves no Storybook `index.json`, or one of a version other than 5.                                                       | `story.list`                                                                            |
 | `file` is not a JavaScript or TypeScript file.                                                                                           | `args.get`, `args.set`                                                                  |
 | The file exports no such story as an object or a `meta.story({...})` call.                                                               | `args.get`, `args.set`                                                                  |
@@ -435,10 +469,13 @@ A command refuses instead of guessing. The reasons:
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
-| The root is not in a git repository, or the repository has no commit.                                                                    | `change.list`, `change.commit`                                                          |
-| The message is empty.                                                                                                                    | `change.commit`                                                                         |
-| lienzo changed nothing since the last commit.                                                                                            | `change.commit`                                                                         |
-| A listed file holds changes lienzo did not make.                                                                                         | `change.commit`                                                                         |
+| The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                     |
+| The message is empty.                                                                                                                    | `change.commit`, `change.propose`                                                       |
+| lienzo changed nothing since the last commit.                                                                                            | `change.commit`, and `change.propose` on the default branch                             |
+| A listed file holds changes lienzo did not make.                                                                                         | `change.commit`, `change.propose`                                                       |
+| The repository has no `origin` remote.                                                                                                   | `change.propose`                                                                        |
+| gh is not installed, is logged out, or cannot read the repository.                                                                       | `change.propose`                                                                        |
+| git cannot push the branch.                                                                                                              | `change.propose`                                                                        |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.
