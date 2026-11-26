@@ -1,5 +1,6 @@
 import http from "node:http";
 import path from "node:path";
+import { CONFIG, loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { BASE } from "../protocol.ts";
 import { CANVAS, CLOSE, PORT, PROJECT } from "./env.ts";
@@ -58,9 +59,9 @@ async function manifestOf(root: string): Promise<Record<string, unknown>> {
   return (await manifest.json()) as Record<string, unknown>;
 }
 
-async function devScriptOf(root: string): Promise<string | undefined> {
+async function scriptOf(root: string, name: string): Promise<string | undefined> {
   const { scripts } = (await manifestOf(root)) as { scripts?: Record<string, unknown> };
-  const script = scripts?.dev;
+  const script = scripts?.[name];
 
   return typeof script === "string" ? script : undefined;
 }
@@ -98,6 +99,10 @@ async function workspaceOf(root: string, from = root): Promise<string> {
 
 type Command = { command: string[]; cwd: string };
 
+// The script `dev` serves, by name and by its text, which is absent when the
+// manifest has no script of that name.
+type Script = { name: string; text?: string };
+
 // What runs, and where: Vite's server from the project's config, or the
 // project's `dev` script, in the project's root; or the project's Nuxt CLI
 // through lienzo's entry, which adds the module that keeps the frame from
@@ -110,7 +115,7 @@ type Command = { command: string[]; cwd: string };
 async function commandOf(
   server: Server,
   root: string,
-  script = "",
+  script: Script,
   port?: number,
 ): Promise<Command> {
   const ported = port === undefined ? [] : ["--port", String(port)];
@@ -127,13 +132,13 @@ async function commandOf(
       return { command, cwd };
     }
     case "next": {
-      const options = script.trim().split(/\s+/).slice(2);
+      const options = (script.text ?? "").trim().split(/\s+/).slice(2);
       const cli = Bun.resolveSync("next/dist/bin/next", root);
 
       return { command: ["node", cli, "dev", ...options, ...ported], cwd: root };
     }
     case "script":
-      return { command: ["bun", "--bun", "run", "--no-orphans", "dev"], cwd: root };
+      return { command: ["bun", "--bun", "run", "--no-orphans", script.name], cwd: root };
   }
 }
 
@@ -209,7 +214,7 @@ const WAIT = 60_000;
 async function serve(
   project: Project,
   server: Server,
-  script?: string,
+  script: Script,
   port?: number,
   wait = WAIT,
 ): Promise<Running> {
@@ -276,12 +281,16 @@ async function serve(
 }
 
 // Starts the project's dev server with lienzo added, without a change to its
-// config.
+// config. The script is the one lienzo.json names, `dev` by default. Only the
+// default may be missing, since a project without it still has a server.
 export async function dev(project: Project, port?: number, wait = WAIT): Promise<Running> {
   const root = project.root;
+  const { dev: name } = await loadConfig(root);
+  const script: Script = { name, text: await scriptOf(root, name) };
+  if (script.text === undefined && name !== "dev") {
+    throw new Error(`${CONFIG} names the script "${name}", which package.json lacks`);
+  }
   await ensureVacant(root);
 
-  const script = await devScriptOf(root);
-
-  return serve(project, serverOf(script, await needsOf(root)), script, port, wait);
+  return serve(project, serverOf(script.text, await needsOf(root)), script, port, wait);
 }

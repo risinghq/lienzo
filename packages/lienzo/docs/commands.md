@@ -20,7 +20,9 @@ bun src/cli.ts element.get --root fixture/react --at src/App.tsx:11:7
 }
 ```
 
-`bun src/cli.ts help` lists every command with its parameters.
+`bun src/cli.ts help` lists every command with its parameters. The verbs that
+start servers are not commands: the [README](../README.md#run-it) covers `dev`,
+[Sandbox](sandbox.md) covers `sandbox`, and [MCP](#mcp) covers `mcp`.
 
 While `lienzo dev` serves the root, a command from the CLI or the MCP server
 runs on that dev server, so the canvas can undo it. `dev` names its canvas in

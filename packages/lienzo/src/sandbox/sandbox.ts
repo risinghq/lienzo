@@ -1,0 +1,42 @@
+import { loadConfig } from "../project/config.ts";
+import type { Project } from "../project/project.ts";
+import { dev, type Running } from "../serve/dev.ts";
+import { forward, type Forwarded } from "./forward.ts";
+import { installOf } from "./install.ts";
+
+export type Sandboxed = { running: Running; forwarded: Forwarded };
+
+// The env names the project needs that the sandbox was not given.
+export function missingEnv(names: string[], env = process.env): string[] {
+  return names.filter((name) => env[name] === undefined);
+}
+
+async function install(root: string, configured?: string): Promise<void> {
+  const { command, cwd } = await installOf(root, configured);
+  const child = Bun.spawn(["sh", "-c", command], {
+    cwd,
+    env: process.env,
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  const code = await child.exited;
+  if (code !== 0) throw new Error(`${command} exited with code ${code}`);
+}
+
+// What a hosted session runs in its container, in a clone of the project's
+// repository: it installs the project, starts `dev`, and opens the dev server
+// on the port. It refuses before it installs anything when an env name the
+// project's config lists is not set.
+export async function sandbox(project: Project, port: number): Promise<Sandboxed> {
+  const config = await loadConfig(project.root);
+  const missing = missingEnv(config.env);
+  if (missing.length > 0) throw new Error(`the sandbox lacks env ${missing.join(", ")}`);
+
+  await install(project.root, config.install);
+  const running = await dev(project);
+  try {
+    return { running, forwarded: await forward(port, new URL(running.site)) };
+  } catch (error) {
+    await running.close();
+    throw error;
+  }
+}

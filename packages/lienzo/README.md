@@ -29,9 +29,10 @@ mise installs Bun and Node. Next runs under Node. `install` runs at the
 repository root; the other commands run in `packages/lienzo`.
 
 `dev` starts your project's own dev server and prints two addresses: the site
-and the canvas. It does not change your Vite config. When the project's `dev`
-script is Vite's own command, such as `vite` or `vite dev`, or there is no `dev`
-script, lienzo starts Vite from the project's config, without the script's
+and the canvas. It does not change your Vite config. It serves the script named
+`dev`, or the one [lienzo.json](docs/configuration.md) names. When the project's
+`dev` script is Vite's own command, such as `vite` or `vite dev`, or there is no
+`dev` script, lienzo starts Vite from the project's config, without the script's
 flags. A Nuxt project whose script is `nuxt dev`, or that has no script, gets
 the project's own Nuxt CLI, also without the script's flags. A Next project
 whose script is `next dev`, or that has no script, gets the project's own Next
