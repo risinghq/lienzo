@@ -17,7 +17,7 @@ RUN bun run --cwd packages/lienzo build
 # binary, which keeps both on one glibc.
 FROM node:26-trixie-slim
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates git \
+  && apt-get install -y --no-install-recommends ca-certificates gh git \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN ln -s bun /usr/local/bin/bunx

@@ -39,8 +39,8 @@ An `install` in `lienzo.json` replaces the lockfile's command and runs with
 
 ## The image
 
-The [Dockerfile](../Dockerfile) builds an image with Bun, Node, git and `lienzo`
-on the `PATH`. Build it from the repository's root:
+The [Dockerfile](../Dockerfile) builds an image with Bun, Node, git, `gh` and
+`lienzo` on the `PATH`. Build it from the repository's root:
 
 ```sh
 docker build -f packages/lienzo/Dockerfile -t lienzo .
