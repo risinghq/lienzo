@@ -1,58 +1,16 @@
 {
-  "name": "lienzo",
-  "version": "0.0.0",
+  "name": "lienzo-workspace",
   "private": true,
-  "bin": {
-    "lienzo": "src/cli.ts"
-  },
-  "type": "module",
-  "exports": {
-    "./vite": "./src/serve/plugin.ts"
-  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "vite build --config shell/vite.config.ts --logLevel warn",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p shell && tsc --noEmit -p fixture/solid",
-    "test": "bun test",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
-  "dependencies": {
-    "@astrojs/compiler-rs": "^0.5.3",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "@tailwindcss/node": "^4.3.5",
-    "@vue/compiler-sfc": "^3.5.46",
-    "html-tag-names": "^2.1.0",
-    "magic-string": "^1.4.5",
-    "oxc-parser": "^0.160.0",
-    "playwright-core": "^1.65.1",
-    "postcss": "^8.5.33",
-    "solid-js": "^1.9",
-    "svelte": "^5.59.1",
-    "tailwind-merge": "^3.7.1",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
-    "@storybook/react-vite": "^10.6.9",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/bun": "^1.4.5",
-    "@types/react": "^19.3.2",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "astro": "^7.4.13",
-    "next": "^16.4.6",
-    "nuxt": "^4.7.0",
     "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "storybook": "^10.6.9",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vite-plugin-solid": "^2.11.17",
-    "vue": "^3.5.46"
+    "oxlint": "^1.95.0"
   }
 }
