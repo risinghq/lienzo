@@ -2,6 +2,7 @@
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
 import { sandbox } from "./sandbox/sandbox.ts";
+import { build } from "./serve/build.ts";
 import { dev } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
 import { runCommand } from "./serve/running.ts";
@@ -18,6 +19,7 @@ function usage(): string {
     "",
     "  dev  Starts the project's dev server and the canvas.",
     "      --port  port to listen on",
+    "  build  Builds the project as it ships, with each element stamped with its source.",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
@@ -70,6 +72,8 @@ async function main(): Promise<number> {
 
     return await running.exited;
   }
+
+  if (name === "build") return await build(project);
 
   if (name === "sandbox") {
     if (!params.port) throw new Error("sandbox needs --port");
