@@ -2,6 +2,7 @@
 import os from "node:os";
 import { diskStore, manifestPath } from "./capture/manifest.ts";
 import { localRunner } from "./job/job.ts";
+import { jobServer } from "./job/server.ts";
 import { review } from "./capture/review.ts";
 import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
@@ -32,6 +33,9 @@ function usage(): string {
     "      --repo  repository to clone",
     "      --sha  commit to capture",
     "      [--steps]  JSON array of {name, params} commands applied before capture",
+    "      [--work]  folder to clone in",
+    "  job-server  Serves jobs over HTTP: POST /run, then GET /manifests/SHA and /blobs/HASH.",
+    "      [--port]  port to listen on, 8080 by default",
     "      [--work]  folder to clone in",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
@@ -84,6 +88,17 @@ async function main(): Promise<number> {
 
     console.log(done.manifest.commit);
     return 0;
+  }
+
+  if (name === "job-server") {
+    const server = jobServer(
+      localRunner({ work: params.work ?? os.tmpdir() }),
+      diskStore(root),
+      Number(params.port ?? 8080),
+    );
+    console.log(`jobs  ${server.url.href}`);
+
+    return await new Promise<number>(() => {});
   }
 
   const project = await loadProject(root, attribute);
