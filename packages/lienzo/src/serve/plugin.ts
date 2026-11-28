@@ -7,15 +7,15 @@ import { middleware } from "./middleware.ts";
 import { resend } from "./resend.ts";
 
 // Stamps source locations on the elements of every file a language reads,
-// while the dev server runs. A build is left alone. With a project, it also
-// serves the canvas.
-export default function lienzo(project?: Project): Plugin {
+// while the dev server runs. A build is left alone unless `build` is set. With
+// a project, it also serves the canvas.
+export default function lienzo(project?: Project, { build = false } = {}): Plugin {
   let root = "";
   let server: ViteDevServer | undefined;
 
   return {
     name: "lienzo",
-    apply: "serve",
+    apply: (_, env) => build || env.command === "serve",
     enforce: "pre",
 
     // A stylesheet then carries an inline map to its source, which `rule.find`
