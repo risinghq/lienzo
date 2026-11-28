@@ -2,6 +2,7 @@
   "name": "lienzo-edge",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "ui.rising.sh", "custom_domain": true }],
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "lienzo-captures" }],
   "containers": [
     {
