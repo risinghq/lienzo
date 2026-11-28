@@ -30,7 +30,7 @@ test("a project without lienzo.json gets the defaults", async () => {
     build: "build",
     env: {},
     output: "dist",
-    frames: [{ id: "home", path: "/", width: 1280, height: 800 }],
+    frames: [{ id: "home", path: "/", steps: [], width: 1280, height: 800 }],
   });
 });
 
