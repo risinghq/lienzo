@@ -1,4 +1,4 @@
-import { createEffect, createRoot, untrack } from "solid-js";
+import { createEffect, createRoot, on, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 import {
   CHANNEL,
@@ -185,6 +185,18 @@ export function connect() {
   window.addEventListener("message", hear);
 
   createRoot(() => {
+    // A new selection drops the old box at once: the bridge reports the new
+    // one on its next measure, and the old one would outline the wrong node.
+    createEffect(
+      on(
+        selected,
+        () => {
+          for (const frame of Object.keys(boxes)) setBoxes(frame, "selected", null);
+        },
+        { defer: true },
+      ),
+    );
+
     createEffect(() => {
       hovered();
       selected();
