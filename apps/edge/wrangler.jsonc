@@ -8,6 +8,13 @@
   ],
   "vars": { "UI_HOST": "ui.rising.sh" },
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "lienzo-captures" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lienzo",
+      "database_id": "43fed117-8ed1-4678-9af4-8da368387a21",
+    },
+  ],
   "containers": [
     {
       "class_name": "JobRunner",

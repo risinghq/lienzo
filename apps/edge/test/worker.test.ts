@@ -2,11 +2,12 @@ import { afterAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import worker, { handle, type Env } from "../src/worker.ts";
 
-const platform = await getPlatformProxy<Pick<Env, "CAPTURES">>({ persist: false });
+const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });
 afterAll(() => platform.dispose());
 
 const env: Env = {
   CAPTURES: platform.env.CAPTURES,
+  DB: platform.env.DB,
   JOBS: undefined as unknown as DurableObjectNamespace,
   SESSIONS: undefined as unknown as DurableObjectNamespace,
   TOKEN: "secret",
