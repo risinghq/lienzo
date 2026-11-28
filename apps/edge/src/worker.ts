@@ -1,9 +1,10 @@
 import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
-import { CONTROL } from "./control.ts";
 import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
-import { cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
+import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
 import { finishLogin, startLogin } from "./login.ts";
+import { openProject, projectPage, sessionPage } from "./pages.ts";
+import { askSession, startSession } from "./sessions.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
@@ -53,52 +54,14 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 const SESSION = /^[0-9a-f]{32}$/;
 const SESSION_HOST = /^s-([0-9a-f]{32})\./;
 
-// Calls the control server of a session's container.
-function askSession(env: Env, id: string, path: string, body?: unknown): Promise<Response> {
-  const container = env.SESSIONS.get(env.SESSIONS.idFromName(id));
-
-  return container.fetch(
-    new Request(`http://session${CONTROL}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
-  );
-}
-
-// A session's id is its capability: 128 random bits in its hostname, which
-// only the person it was given to can open.
-async function startSession(env: Env, host: string, repo: string, sha: string): Promise<Response> {
-  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
-
-  const id = [...crypto.getRandomValues(new Uint8Array(16))]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  const token = await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
-  const started = await askSession(env, id, "/start", {
-    repo: `https://github.com/${repo}`,
-    sha,
-    token,
-  });
-  const result = (await started.json().catch(() => undefined)) as
-    | { ok: true; canvas: string }
-    | { ok: false; reason: string }
-    | undefined;
-  if (!result?.ok) {
-    return Response.json(
-      result ?? { ok: false, reason: `the session answered ${started.status}` },
-      {
-        status: 422,
-      },
-    );
-  }
-
-  const domain = host.split(".").slice(1).join(".");
-
-  return Response.json({ ok: true, id, url: `https://s-${id}.${domain}${result.canvas}` });
-}
-
-// Opens a pull request of `files` against `base`, credited to the signed-in login.
-async function propose(env: Env, author: string | undefined, value: unknown): Promise<Response> {
+// Opens a pull request of `files` against `base`, credited to the signed-in
+// login. A `guest` is a login, not the Worker's token: it must read the repo.
+async function propose(
+  env: Env,
+  author: string | undefined,
+  guest: boolean,
+  value: unknown,
+): Promise<Response> {
   const body = value as ({ repo?: string } & Partial<Proposal>) | undefined;
   const repo = REPO.test(body?.repo ?? "") ? body!.repo! : undefined;
   const ref = /^[\w./-]+$/;
@@ -115,6 +78,9 @@ async function propose(env: Env, author: string | undefined, value: unknown): Pr
     return refuse(400, "repo, base, branch, title and files are required");
   }
   if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
+  if (guest && !(author && (await canRead(env, author, repo)))) {
+    return refuse(403, `${author ?? "nobody"} cannot read ${repo}`);
+  }
 
   const url = await openPullRequest({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, {
     base: body.base!,
@@ -184,7 +150,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // Worker's own TOKEN has none.
   const author = await identify(request, env);
 
-  if (!authorized(request, env.TOKEN)) {
+  // The pages of a signed-in person; each sends a visitor to sign in.
+  if (kind === "project" && id !== undefined && request.method === "GET" && other === undefined) {
+    return projectPage(env, author, request, id);
+  }
+  if (kind === "project" && id !== undefined && other === "open" && request.method === "POST") {
+    return openProject(env, author, request, id);
+  }
+  if (kind === "session" && id !== undefined && request.method === "GET") {
+    return sessionPage(author, request, id);
+  }
+
+  const guest = !authorized(request, env.TOKEN);
+  if (guest) {
     // A person signs in rather than carrying the Worker's token: they read a
     // review, propose an edit, which the pull request credits to their login,
     // and own projects.
@@ -263,7 +241,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (kind === "proposals" && request.method === "POST" && id === undefined) {
-    return propose(env, author, await request.json().catch(() => undefined));
+    return propose(env, author, guest, await request.json().catch(() => undefined));
   }
 
   if (kind === "sessions" && request.method === "POST" && id === undefined) {
@@ -274,7 +252,15 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return refuse(400, "repo is OWNER/NAME, sha is a full commit");
     }
 
-    return startSession(env, new URL(request.url).hostname, body!.repo!, body!.sha!);
+    if (guest && !(author && (await canRead(env, author, body!.repo!)))) {
+      return refuse(403, `${author ?? "nobody"} cannot read ${body!.repo}`);
+    }
+
+    const started = await startSession(env, new URL(request.url).hostname, body!.repo!, body!.sha!);
+
+    return started.ok
+      ? Response.json({ ok: true, id: started.id, url: started.url })
+      : Response.json({ ok: false, reason: started.reason }, { status: started.status });
   }
 
   if (kind === "sessions" && other === "proposal" && request.method === "POST") {
@@ -287,7 +273,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (!changes.ok) return refuse(changes.status, "the session is not running");
     const given = (await request.json().catch(() => undefined)) as Partial<Proposal> | undefined;
 
-    return propose(env, author, {
+    return propose(env, author, guest, {
       ...given,
       repo: repo.replace("https://github.com/", ""),
       files: changed,

@@ -1,0 +1,155 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { getPlatformProxy } from "wrangler";
+import { handle, type Env } from "../src/worker.ts";
+import { migrate } from "./d1.ts";
+import { pem } from "./pem.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });
+afterAll(() => platform.dispose());
+beforeAll(() => migrate(platform.env.DB));
+
+// What the session container was told to start.
+const started: Record<string, unknown>[] = [];
+const sessions = {
+  idFromName: (name: string) => name,
+  get: () => ({
+    async fetch(request: Request) {
+      started.push((await request.json()) as Record<string, unknown>);
+
+      return Response.json({ ok: true, canvas: "/__lienzo/" });
+    },
+  }),
+} as unknown as DurableObjectNamespace;
+
+const env = {
+  CAPTURES: platform.env.CAPTURES,
+  DB: platform.env.DB,
+  SESSIONS: sessions,
+  TOKEN: "secret",
+  GITHUB_CLIENT_ID: "cid",
+  GITHUB_CLIENT_SECRET: "csecret",
+  SESSION_SECRET: "session-secret",
+  GITHUB_APP_ID: "42",
+  GITHUB_APP_KEY: (await pem()).pem,
+} as unknown as Env;
+
+const MAIN = "a".repeat(40);
+const DEV = "b".repeat(40);
+
+// acme/site: default branch main, a branch dev. ana and bob can read it, eve cannot.
+function github() {
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/applications/cid/token")) {
+      const { access_token } = JSON.parse(String(init?.body));
+      const login = access_token.replace("gho_", "");
+
+      return Response.json({ user: { login, id: login.length } });
+    }
+    if (url.endsWith("/acme/site/installation")) return Response.json({ id: 7 });
+    if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_read" });
+    if (url.endsWith("/repos/acme/site")) return Response.json({ default_branch: "main" });
+    const commit = /\/acme\/site\/commits\/(.+)$/.exec(url)?.[1];
+    if (commit) {
+      const sha = { main: MAIN, dev: DEV }[commit];
+
+      return sha ? Response.json({ sha }) : new Response("{}", { status: 404 });
+    }
+    const who = /collaborators\/([^/]+)\/permission/.exec(url)?.[1];
+
+    return Response.json({ permission: who === "eve" ? "none" : "read" });
+  }) as unknown as typeof fetch;
+}
+
+const call = (path: string, token?: string, init: RequestInit = {}) =>
+  handle(
+    new Request(`https://ui.test${path}`, {
+      ...init,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    }),
+    env,
+  );
+
+async function signIn(login: string): Promise<string> {
+  const response = await call("/cli/token", undefined, {
+    method: "POST",
+    body: JSON.stringify({ accessToken: `gho_${login}` }),
+  });
+
+  return ((await response.json()) as { token: string }).token;
+}
+
+const open = (id: string, ref: string, token: string) =>
+  call(`/project/${id}/open`, token, { method: "POST", body: new URLSearchParams({ ref }) });
+
+test("a project opens at its branch as a session in its folder with its stored config, and only its owner sees it", async () => {
+  github();
+  const [ana, bob] = [await signIn("ana"), await signIn("bob")];
+  const config = { frames: [{ id: "home", path: "/" }] };
+  const created = await call("/projects", ana, {
+    method: "POST",
+    body: JSON.stringify({ repo: "acme/site", root: "web", config }),
+  });
+  const { id } = (await created.json()) as { id: string };
+
+  const visitor = await call(`/project/${id}`);
+  expect(visitor.status).toBe(302);
+  expect(visitor.headers.get("location")).toBe(
+    `https://ui.test/_cloud/login?next=${encodeURIComponent(`/project/${id}`)}`,
+  );
+  expect((await call(`/project/${id}`, bob)).status).toBe(404);
+  const page = await call(`/project/${id}`, ana);
+  expect(await page.text()).toContain("acme/site/web");
+
+  const defaulted = await open(id, "", ana);
+  expect(defaulted.status).toBe(303);
+  const to = new URL(defaulted.headers.get("location")!);
+  expect(to.pathname).toMatch(/^\/session\/[0-9a-f]{32}$/);
+  expect(to.searchParams.get("canvas")).toBe("/__lienzo/");
+  expect(to.searchParams.get("base")).toBe("main");
+  expect(started.at(-1)).toMatchObject({
+    repo: "https://github.com/acme/site",
+    sha: MAIN,
+    root: "web",
+    config,
+  });
+
+  const branch = await open(id, "dev", ana);
+  expect(started.at(-1)).toMatchObject({ sha: DEV });
+  expect(new URL(branch.headers.get("location")!).searchParams.get("base")).toBe("dev");
+
+  expect((await open(id, "nope", ana)).status).toBe(422);
+  expect((await open(id, "../x y", ana)).status).toBe(422);
+  expect((await open(id, "", bob)).status).toBe(404);
+
+  const shell = await call(`${to.pathname}${to.search}`, ana);
+  const text = await shell.text();
+  expect(text).toContain(`src="https://s-${to.pathname.split("/")[2]}.test/__lienzo/"`);
+  expect(text).toContain('data-base="main"');
+  expect((await call(`${to.pathname}?canvas=//evil`, ana)).status).toBe(400);
+  expect((await call(to.pathname)).status).toBe(302);
+});
+
+test("a login that cannot read the repo opens no session and no proposal on it", async () => {
+  github();
+  const eve = await signIn("eve");
+  const post = (path: string, body: unknown) =>
+    call(path, eve, { method: "POST", body: JSON.stringify(body) });
+
+  expect((await post("/sessions", { repo: "acme/site", sha: MAIN })).status).toBe(403);
+  expect(
+    (
+      await post("/proposals", {
+        repo: "acme/site",
+        base: "main",
+        branch: "x",
+        title: "t",
+        files: [{ path: "a.txt", content: "b" }],
+      })
+    ).status,
+  ).toBe(403);
+});

@@ -65,3 +65,42 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
     await server.stop(true);
   }
 });
+
+test("a session opens the project's folder, seeds its stored config, and reports the config only once an edit changes it", async () => {
+  const origin = path.join(scratch, "folder-origin");
+  await mkdir(path.join(origin, "web"), { recursive: true });
+  await Bun.write(path.join(origin, "web/a.txt"), "one");
+  await git(origin, "init", "-q", "-b", "main");
+  await git(origin, "add", "-A");
+  await git(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
+  const sha = await git(origin, "rev-parse", "HEAD");
+  const opened: string[] = [];
+  const server = sessionServer(
+    async (dir) => {
+      opened.push(dir);
+      return { canvas: "/__lienzo/", close: async () => {} };
+    },
+    path.join(scratch, "work-folder"),
+    0,
+  );
+  const call = (route: string, body?: unknown) =>
+    fetch(new URL(route, server.url), body ? { method: "POST", body: JSON.stringify(body) } : {});
+  const config = { frames: [{ id: "home", path: "/" }] };
+  const changed = async (): Promise<string[]> =>
+    ((await (await call("/changed")).json()) as { changed: { path: string }[] }).changed.map(
+      (file) => file.path,
+    );
+
+  try {
+    await call("/start", { repo: origin, sha, root: "web", config });
+
+    expect(opened[0]!.endsWith("/web")).toBe(true);
+    expect(JSON.parse(await Bun.file(path.join(opened[0]!, "lienzo.json")).text())).toEqual(config);
+    expect(await changed()).toEqual([]);
+
+    await Bun.write(path.join(opened[0]!, "lienzo.json"), '{"frames":[]}');
+    expect(await changed()).toEqual(["web/lienzo.json"]);
+  } finally {
+    await server.stop(true);
+  }
+});

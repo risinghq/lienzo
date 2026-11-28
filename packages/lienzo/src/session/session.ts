@@ -1,5 +1,7 @@
 import { rm } from "node:fs/promises";
+import path from "node:path";
 import { changesOf, cloneAt, type Change } from "../job/job.ts";
+import { CONFIG } from "../project/config.ts";
 
 // What a session opens in its clone: the dev server, reachable on the session's
 // public port, and the path of the canvas on it.
@@ -11,13 +13,20 @@ export type Open = (dir: string) => Promise<Opened>;
 // credentials. The caller starts it once; the dev server then answers on its
 // own port.
 //
-//   POST /start    body: {repo, sha, token?}  -> {ok: true, canvas} or {ok: false, reason}
+//   POST /start    body: {repo, sha, token?, root?, config?}
+//                                             -> {ok: true, canvas} or {ok: false, reason}
 //   GET  /changed                             -> {repo, sha, changed}, the files the edits wrote
 //
 // A session is one clone and one dev server. A second start is refused.
+//
+// `root` is the folder of the clone the project lives in. `config` is the
+// project's stored lienzo.json: it is written into that folder when the commit
+// has none, and is not a change until an edit alters it.
 export function sessionServer(open: Open, work: string, port: number) {
   // `repo` is kept without the token.
-  let started: { dir: string; repo: string; sha: string; opened: Opened } | undefined;
+  let started:
+    | { dir: string; repo: string; sha: string; opened: Opened; seeded?: Change }
+    | undefined;
   let starting = false;
 
   return Bun.serve({
@@ -31,10 +40,12 @@ export function sessionServer(open: Open, work: string, port: number) {
           return Response.json({ ok: false, reason: "started" }, { status: 409 });
         starting = true;
 
-        const { token, repo, sha } = (await request.json()) as {
+        const { token, repo, sha, root = "", config } = (await request.json()) as {
           repo: string;
           sha: string;
           token?: string;
+          root?: string;
+          config?: unknown;
         };
         // Git echoes the clone URL, so a reason must not carry the token out.
         const hide = (reason: string) => (token ? reason.replaceAll(token, "***") : reason);
@@ -42,7 +53,15 @@ export function sessionServer(open: Open, work: string, port: number) {
         let dir: string | undefined;
         try {
           dir = await cloneAt(work, url, sha);
-          started = { dir, repo, sha, opened: await open(dir) };
+          const project = path.join(dir, root);
+          const file = path.join(project, CONFIG);
+          let seeded: Change | undefined;
+          if (config !== undefined && !(await Bun.file(file).exists())) {
+            const content = `${JSON.stringify(config, null, 2)}\n`;
+            await Bun.write(file, content);
+            seeded = { path: path.relative(dir, file), content };
+          }
+          started = { dir, repo, sha, opened: await open(project), seeded };
 
           return Response.json({ ok: true, canvas: started.opened.canvas });
         } catch (error) {
@@ -57,7 +76,10 @@ export function sessionServer(open: Open, work: string, port: number) {
 
       if (request.method === "GET" && pathname === "/changed") {
         if (!started) return Response.json({ ok: false, reason: "not started" }, { status: 409 });
-        const changed: Change[] = await changesOf(started.dir);
+        const { seeded } = started;
+        const changed = (await changesOf(started.dir)).filter(
+          (file) => !(seeded && file.path === seeded.path && file.content === seeded.content),
+        );
 
         return Response.json({ ok: true, repo: started.repo, sha: started.sha, changed });
       }
