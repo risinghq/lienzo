@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { manifestPath } from "./capture/manifest.ts";
 import { review } from "./capture/review.ts";
 import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
@@ -87,7 +88,8 @@ async function main(): Promise<number> {
       return 1;
     }
 
-    console.log(`${Object.keys(snapped.manifest.frames).length} frames  ${snapped.file}`);
+    const file = manifestPath(project.root, snapped.manifest.commit);
+    console.log(`${Object.keys(snapped.manifest.frames).length} frames  ${file}`);
     return 0;
   }
 

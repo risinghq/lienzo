@@ -25,8 +25,31 @@ export function hashOf(bytes: Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
 }
 
-// PNGs by the hash of their bytes, in a folder. The one place `snap` writes
-// them, so another store replaces this one.
+// Where captures live: PNGs by the hash of their bytes, and one manifest per
+// commit. `snap` and `review` reach captures only through it, so a hosted
+// store (R2 and D1) replaces the folder without either changing.
+export interface Store {
+  putBlob(bytes: Uint8Array): Promise<string>;
+  getBlob(hash: string): Promise<Uint8Array | undefined>;
+  putManifest(manifest: Manifest): Promise<void>;
+  getManifest(commit: string): Promise<Manifest | undefined>;
+}
+
+// The store in a project's `.lienzo` folder.
+export function diskStore(root: string): Store {
+  return {
+    putBlob: (bytes) => putBlob(root, bytes),
+    async getBlob(hash) {
+      const file = Bun.file(blobPath(root, hash));
+      return (await file.exists()) ? await file.bytes() : undefined;
+    },
+    async putManifest(manifest) {
+      await writeManifest(root, manifest);
+    },
+    getManifest: (commit) => readManifest(root, commit),
+  };
+}
+
 export async function putBlob(root: string, bytes: Uint8Array): Promise<string> {
   const hash = hashOf(bytes);
   const file = path.join(root, FOLDER, "blobs", `${hash}.png`);

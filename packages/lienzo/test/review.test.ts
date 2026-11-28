@@ -4,7 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { checkOf, compare } from "../src/capture/compare.ts";
-import { putBlob, writeManifest, type Manifest } from "../src/capture/manifest.ts";
+import {
+  hashOf,
+  putBlob,
+  writeManifest,
+  type Manifest,
+  type Store,
+} from "../src/capture/manifest.ts";
 import { git } from "../src/capture/refs.ts";
 import { review } from "../src/capture/review.ts";
 
@@ -136,4 +142,47 @@ test("review without a capture at the merge-base says which commit to snap", asy
   const reviewed = await review(root, "main");
 
   expect(reviewed).toEqual({ ok: false, reason: expect.stringContaining("lienzo snap") });
+});
+
+function memoryStore(): Store {
+  const blobs = new Map<string, Uint8Array>();
+  const manifests = new Map<string, Manifest>();
+
+  return {
+    async putBlob(bytes) {
+      const hash = hashOf(bytes);
+      blobs.set(hash, bytes);
+      return hash;
+    },
+    getBlob: async (hash) => blobs.get(hash),
+    putManifest: async (m) => void manifests.set(m.commit, m),
+    getManifest: async (commit) => manifests.get(commit),
+  };
+}
+
+test("review reads captures from the store it is given, not the project's folder", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "review-"));
+  roots.push(root);
+  const commit = ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty"];
+  await git(root, "init", "-q", "-b", "main");
+  await git(root, ...commit, "-m", "base");
+  const base = await git(root, "rev-parse", "HEAD");
+  await git(root, "checkout", "-q", "-b", "topic");
+  await git(root, ...commit, "-m", "head");
+  const head = await git(root, "rev-parse", "HEAD");
+
+  const store = memoryStore();
+  const before = await store.putBlob(png(4, 4, 10));
+  const after = await store.putBlob(png(4, 4, 200));
+  await store.putManifest(manifest(base, { "home@4x4": before }));
+  await store.putManifest(manifest(head, { "home@4x4": after }));
+
+  const reviewed = await review(root, "main", store);
+
+  expect(reviewed.ok).toBe(true);
+  if (!reviewed.ok) return;
+  expect(reviewed.comparison.changed).toEqual(["home@4x4"]);
+  expect(await Bun.file(path.join(root, ".lienzo", "captures", `${head}.json`)).exists()).toBe(
+    false,
+  );
 });
