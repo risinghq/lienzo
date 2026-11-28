@@ -2,12 +2,14 @@ import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
 import { CONTROL } from "./control.ts";
 import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
-import { finishLogin, signedIn, startLogin, type LoginEnv } from "./login.ts";
+import { cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
+import { finishLogin, startLogin } from "./login.ts";
+import { createProject, listProjects, showProject } from "./projects.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
 
-export type Env = LoginEnv & {
+export type Env = AccountEnv & {
   CAPTURES: R2Bucket;
 
   // One JobRunner container per distinct job.
@@ -174,15 +176,21 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (kind === "_cloud" && id === "callback") return finishLogin(request, env);
 
-  // The GitHub login of a browser session; a bearer token has none.
-  const author = await signedIn(request, env);
+  // `lienzo login` reaches these before it has a token.
+  if (kind === "cli" && id === undefined && request.method === "GET") return cliConfig(env);
+  if (kind === "cli" && id === "token" && request.method === "POST") return exchange(request, env);
+
+  // The GitHub login a browser's cookie or a CLI token stands for; the
+  // Worker's own TOKEN has none.
+  const author = await identify(request, env);
 
   if (!authorized(request, env.TOKEN)) {
-    // A browser signs in rather than carrying a token: it reads a review and
-    // proposes an edit, which the pull request credits to its login.
+    // A person signs in rather than carrying the Worker's token: they read a
+    // review, propose an edit, which the pull request credits to their login,
+    // and own projects.
     const review = kind === "review" && request.method === "GET";
     const proposal = (kind === "proposals" || kind === "sessions") && request.method === "POST";
-    if (proposal && author) {
+    if ((proposal || kind === "projects") && author) {
       // proceeds
     } else if (!review) {
       return refuse(401, "unauthorized");
@@ -193,6 +201,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
       return Response.redirect(login.toString(), 302);
     }
+  }
+
+  if (kind === "projects") {
+    if (!author) return refuse(403, "projects belong to a signed-in login");
+    if (request.method === "POST" && id === undefined) return createProject(env, author, request);
+    if (request.method === "GET" && id === undefined) return listProjects(env, author);
+    if (request.method === "GET" && id !== undefined) return showProject(env, author, id);
   }
 
   if (kind === "jobs" && request.method === "POST" && id === undefined) {

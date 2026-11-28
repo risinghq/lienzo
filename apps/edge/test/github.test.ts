@@ -1,32 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { appJwt, checkRun, openPullRequest, readToken } from "../src/github.ts";
+import { pem } from "./pem.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
-
-async function pem(): Promise<{ pem: string; publicKey: CryptoKey }> {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: "RSASSA-PKCS1-v1_5",
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: "SHA-256",
-    },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const der = new Uint8Array(
-    (await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer,
-  );
-  const body = btoa(String.fromCharCode(...der));
-
-  return {
-    pem: `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----`,
-    publicKey: pair.publicKey,
-  };
-}
 
 const unbase64url = (text: string) =>
   Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));

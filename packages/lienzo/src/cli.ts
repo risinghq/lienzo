@@ -1,5 +1,9 @@
 #!/usr/bin/env bun
 import os from "node:os";
+import { checkoutOf } from "./cloud/checkout.ts";
+import { DEFAULT_EDGE, loadCredentials, saveCredentials } from "./cloud/credentials.ts";
+import { choose, describe, link } from "./cloud/link.ts";
+import { login } from "./cloud/login.ts";
 import { diskStore, manifestPath } from "./capture/manifest.ts";
 import { localRunner } from "./job/job.ts";
 import { jobServer } from "./job/server.ts";
@@ -43,6 +47,10 @@ function usage(): string {
     "  session  Serves the control of a hosted authoring session: POST /start clones, installs and opens the dev server on 8080; GET /changed lists the edited files.",
     "      [--port]  control port, 8081 by default",
     "      [--work]  folder to clone in",
+    "  login  Signs in with GitHub and keeps a token for ui.rising.sh.",
+    "      [--edge]  the service to sign in to",
+    "  link  Registers this repository and folder as a project on ui.rising.sh and prints its page.",
+    "      [--yes]  1 to skip the confirmation",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     ...listed,
   ].join("\n");
@@ -118,6 +126,36 @@ async function main(): Promise<number> {
     console.log(`session  ${server.url.href}`);
 
     return await new Promise<number>(() => {});
+  }
+
+  if (name === "login") {
+    const credentials = await login(
+      params.edge ?? DEFAULT_EDGE,
+      {
+        fetch,
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        tell: (message) => console.log(message),
+      },
+      `lienzo cli on ${os.hostname()}`,
+    );
+    await saveCredentials(credentials);
+    console.log(`signed in as ${credentials.login}`);
+
+    return 0;
+  }
+
+  if (name === "link") {
+    const credentials = await loadCredentials();
+    if (!credentials) throw new Error("run `lienzo login` first");
+
+    const checkout = await checkoutOf(root);
+    if (!checkout.repo) throw new Error("the `origin` remote is not a GitHub repository");
+    const choice = await choose(checkout);
+    console.log(describe(checkout.repo, choice));
+    if (params.yes !== "1" && prompt("Link this project? [y/N]")?.toLowerCase() !== "y") return 1;
+
+    console.log(await link(credentials, checkout, choice, fetch));
+    return 0;
   }
 
   const project = await loadProject(root, attribute);
