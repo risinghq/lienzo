@@ -11,10 +11,22 @@ const needed = z.strictObject({
   docs: z.url({ protocol: /^https?$/ }).optional(),
 });
 
+// One interaction, addressed by the stamp of the element it acts on
+// (`file:line:column`, as `data-lz` holds it), so a flow survives restyling.
+const step = z.discriminatedUnion("do", [
+  z.strictObject({ do: z.enum(["click", "hover"]), at: z.string().min(1) }),
+  z.strictObject({ do: z.literal("fill"), at: z.string().min(1), value: z.string() }),
+  z.strictObject({ do: z.literal("press"), at: z.string().min(1), key: z.string().min(1) }),
+]);
+
+export type Step = z.infer<typeof step>;
+
 // A page a person looks at, drawn at one size. `id` names it across commits.
+// `steps` act on the page after it loads; the frame is the state they leave.
 const frame = z.strictObject({
   id: z.string().trim().min(1),
   path: z.string().startsWith("/"),
+  steps: z.array(step).default([]),
   width: z.number().int().positive().default(1280),
   height: z.number().int().positive().default(800),
 });
@@ -23,7 +35,7 @@ const schema = z.strictObject({
   dev: z.string().trim().min(1).default("dev"),
   build: z.string().trim().min(1).default("build"),
   output: z.string().trim().min(1).default("dist"),
-  frames: z.array(frame).default([{ id: "home", path: "/", width: 1280, height: 800 }]),
+  frames: z.array(frame).default([{ id: "home", path: "/", steps: [], width: 1280, height: 800 }]),
   install: z.string().trim().min(1).optional(),
   env: z.record(z.string().regex(NAME, "is not an env name"), needed).default({}),
 });

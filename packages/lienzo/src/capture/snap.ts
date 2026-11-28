@@ -3,7 +3,7 @@ import { chromium } from "playwright-core";
 import { loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { build } from "../serve/build.ts";
-import { capture, rendererOf, type Frame } from "./capture.ts";
+import { capture, rendererOf, type Frame, type Shot } from "./capture.ts";
 import { commitOf } from "./refs.ts";
 import { diskStore, hashOf, keyOf, type Manifest, type Store } from "./manifest.ts";
 import { serveBuild } from "./serve.ts";
@@ -25,8 +25,14 @@ export async function snap(
   const served = serveBuild(path.resolve(project.root, output));
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const first = await capture(browser, served.origin, frames satisfies Frame[]);
-    const second = await capture(browser, served.origin, frames);
+    let first: Shot[];
+    let second: Shot[];
+    try {
+      first = await capture(browser, served.origin, frames satisfies Frame[]);
+      second = await capture(browser, served.origin, frames);
+    } catch (error) {
+      return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+    }
 
     const unstable = frames.filter(
       (_, index) => hashOf(first[index]!.png) !== hashOf(second[index]!.png),
