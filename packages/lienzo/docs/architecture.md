@@ -61,7 +61,9 @@ The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 ([mcp.ts](../src/serve/mcp.ts)) enter at step 6 with the same registry.
 [running.ts](../src/serve/running.ts) owns the file in which `dev` names the
 canvas of a root. When one is named, the CLI and the MCP server post the command
-to that canvas's API instead, so the edit joins its undo history.
+to that canvas's API instead, so the edit joins its undo history. `--canvas URL`
+names a canvas on another machine, such as a hosted session, and skips the local
+project.
 
 The history also keeps, for each file the dev server wrote, the text before its
 first write and after its last. That is the project's `session`, which only the

@@ -584,3 +584,15 @@ bun src/cli.ts mcp --root ../your-project
 This serves each command above as an MCP tool on stdio, with the same names and
 parameters. A tool call returns the same JSON as text, and marks a refusal as an
 error.
+
+To drive a canvas that is not this project's, such as a hosted session, pass its
+address:
+
+```sh
+bun src/cli.ts mcp --canvas https://s-<32 hex>.rising.sh/__lienzo/
+bun src/cli.ts class.set --canvas https://s-<32 hex>.rising.sh/__lienzo/ --at src/App.tsx:18:7 --class mt-4
+```
+
+Each call runs on that canvas, so it joins the canvas's undo history. With
+`--canvas`, `--root` is not read and no local project is needed. Whoever holds a
+session's address holds the session, so treat it as a secret.
