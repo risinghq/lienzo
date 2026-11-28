@@ -253,18 +253,20 @@ const SWALLOWED = ["mousedown", "pointerdown", "submit", "dblclick"];
 const isMiddle = (event: Event) => (event as MouseEvent).button === 1;
 
 // The middle button pans the canvas wherever it is pressed, as in every editor.
-// Screen coordinates ignore the scale the canvas draws the frame at.
+// Screen coordinates ignore the scale the canvas draws the frame at. It reads
+// pointer events: `swallow` cancels `pointerdown`, which suppresses the mouse
+// events that follow it.
 function panWithMiddle() {
   let last: { x: number; y: number } | undefined;
 
   document.addEventListener(
-    "mousedown",
+    "pointerdown",
     (event) => {
       if (event.button === 1) last = { x: event.screenX, y: event.screenY };
     },
     true,
   );
-  document.addEventListener("mousemove", (event) => {
+  document.addEventListener("pointermove", (event) => {
     if (!last) return;
     if (!(event.buttons & 4)) {
       last = undefined;
@@ -274,7 +276,7 @@ function panWithMiddle() {
     tell("pan", { dx: event.screenX - last.x, dy: event.screenY - last.y });
     last = { x: event.screenX, y: event.screenY };
   });
-  document.addEventListener("mouseup", () => (last = undefined));
+  document.addEventListener("pointerup", () => (last = undefined));
 }
 
 function swallow(event: Event) {
