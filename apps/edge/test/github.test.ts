@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { appJwt, checkRun, readToken } from "../src/github.ts";
+import { appJwt, checkRun, openPullRequest, readToken } from "../src/github.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -70,6 +70,50 @@ test("a token is minted for one repository with read access, and none when the A
   });
   expect(calls[1]!.url).toBe("https://api.github.com/app/installations/7/access_tokens");
   expect(await readToken({ id: "42", key }, "acme/gone")).toBeUndefined();
+});
+
+test("a proposal branches off the base, commits each file, and opens a pull request", async () => {
+  const { pem: key } = await pem();
+  const calls: { method: string; url: string; body?: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    calls.push({ method, url, body: init?.body as string | undefined });
+    if (url.endsWith("/installation")) return Response.json({ id: 7 });
+    if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_write" });
+    if (url.includes("/git/ref/heads/main")) {
+      return Response.json({ object: { sha: "b".repeat(40) } });
+    }
+    if (method === "GET") return new Response("{}", { status: 404 });
+    if (url.endsWith("/pulls")) {
+      return Response.json({ html_url: "https://github.com/acme/site/pull/9" });
+    }
+    return new Response("{}", { status: 201 });
+  }) as unknown as typeof fetch;
+
+  const url = await openPullRequest({ id: "42", key }, "acme/site", {
+    base: "main",
+    branch: "lienzo/edit-1",
+    title: "Tighten the hero",
+    body: "from the tab",
+    files: [{ path: "src/hero.css", content: "a{b:c}é" }],
+  });
+
+  expect(url).toBe("https://github.com/acme/site/pull/9");
+  expect(JSON.parse(calls[1]!.body!).permissions).toEqual({
+    contents: "write",
+    pull_requests: "write",
+  });
+  const put = calls.find((c) => c.method === "PUT")!;
+  expect(put.url).toBe("https://api.github.com/repos/acme/site/contents/src/hero.css");
+  expect(JSON.parse(put.body!).branch).toBe("lienzo/edit-1");
+  const bytes = Uint8Array.from(atob(JSON.parse(put.body!).content), (c) => c.charCodeAt(0));
+  expect(new TextDecoder().decode(bytes)).toBe("a{b:c}é");
+  expect(JSON.parse(calls.at(-1)!.body!)).toEqual({
+    title: "Tighten the hero",
+    body: "from the tab",
+    head: "lienzo/edit-1",
+    base: "main",
+  });
 });
 
 test("a check run asks for checks:write only and links the review", async () => {

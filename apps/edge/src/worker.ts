@@ -1,6 +1,6 @@
 import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
-import { checkRun, readToken } from "./github.ts";
+import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
 import { finishLogin, signedIn, startLogin, type LoginEnv } from "./login.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
@@ -41,6 +41,7 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 
 // POST /jobs            body: {repo, sha, steps} -> {ok, commit}, once captured
 // POST /checks          body: {repo, base, sha} -> a check run on sha linking its review
+// POST /proposals       body: {repo, base, branch, title, body, files} -> {ok, url} of the pull request
 // PUT /blobs            body: PNG bytes       -> its hash
 // GET /blobs/<hash>                           -> the PNG, with no token
 // GET /review/<base>/<head>                   -> the page of what head changed
@@ -130,6 +131,37 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     );
 
     return placed ? Response.json({ ok: true }) : refuse(404, "the App is not installed there");
+  }
+
+  if (kind === "proposals" && request.method === "POST" && id === undefined) {
+    const body = (await request.json().catch(() => undefined)) as
+      | ({ repo?: string } & Partial<Proposal>)
+      | undefined;
+    const repo = /^[\w.-]+\/[\w.-]+$/.test(body?.repo ?? "") ? body!.repo! : undefined;
+    const ref = /^[\w./-]+$/;
+    const files = body?.files;
+    if (
+      !repo ||
+      !ref.test(body?.base ?? "") ||
+      !ref.test(body?.branch ?? "") ||
+      !body?.title ||
+      !Array.isArray(files) ||
+      files.length === 0 ||
+      files.some((f) => typeof f.content !== "string" || !ref.test(f.path) || f.path.includes(".."))
+    ) {
+      return refuse(400, "repo, base, branch, title and files are required");
+    }
+    if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
+
+    const url = await openPullRequest({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, {
+      base: body.base!,
+      branch: body.branch!,
+      title: body.title,
+      body: body.body ?? "",
+      files,
+    });
+
+    return url ? Response.json({ ok: true, url }) : refuse(404, "the App is not installed there");
   }
 
   if (kind === "blobs" && request.method === "PUT" && id === undefined) {
