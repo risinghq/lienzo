@@ -59,6 +59,25 @@ manifest of frame to PNG hash and source files to `.lienzo/captures/`. The
 manifest is named for `HEAD`, or `working` when tracked files have changes. Add
 `.lienzo/` to the project's `.gitignore`.
 
+## Review
+
+```sh
+bun src/cli.ts review --root DIR [--base REF]
+```
+
+```text
+1 frame changed
+- changed home@1280x800
+```
+
+Compares the capture of `HEAD` with the capture of its merge-base with `--base`
+(`origin/HEAD` by default), and writes `.lienzo/review/index.html`: each changed
+frame before and after, with a mask of the pixels that differ. Run `snap` at both
+commits first. The command exits 1 when either capture is missing, or when the
+two were drawn by different Chrome versions, since their PNGs are not
+comparable. Changed frames do not fail the command. A frame whose size changed
+has no mask.
+
 ## Locations
 
 `--at` is `file:line:column` of the `<` that opens the element, with the file

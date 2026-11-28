@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { review } from "./capture/review.ts";
 import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
@@ -22,6 +23,8 @@ function usage(): string {
     "      --port  port to listen on",
     "  build  Builds the project as it ships, with each element stamped with its source.",
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
+    "  review  Compares this commit's capture with its merge-base's and writes a page of the differences.",
+    "      --base  ref to compare against, origin/HEAD by default",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
@@ -85,6 +88,17 @@ async function main(): Promise<number> {
     }
 
     console.log(`${Object.keys(snapped.manifest.frames).length} frames  ${snapped.file}`);
+    return 0;
+  }
+
+  if (name === "review") {
+    const reviewed = await review(project.root, params.base ?? "origin/HEAD");
+    if (!reviewed.ok) {
+      console.error(reviewed.reason);
+      return 1;
+    }
+
+    console.log(`${reviewed.check.title}\n${reviewed.check.summary}`);
     return 0;
   }
 
