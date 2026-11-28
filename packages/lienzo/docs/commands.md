@@ -72,9 +72,9 @@ bun src/cli.ts review --root DIR [--base REF]
 
 Compares the capture of `HEAD` with the capture of its merge-base with `--base`
 (`origin/HEAD` by default), and writes `.lienzo/review/index.html`: each changed
-frame before and after, with a mask of the pixels that differ. Run `snap` at both
-commits first. The command exits 1 when either capture is missing, or when the
-two were drawn by different Chrome versions, since their PNGs are not
+frame before and after, with a mask of the pixels that differ. Run `snap` at
+both commits first. The command exits 1 when either capture is missing, or when
+the two were drawn by different Chrome versions, since their PNGs are not
 comparable. Changed frames do not fail the command. A frame whose size changed
 has no mask.
 
@@ -86,31 +86,32 @@ site, each DOM element carries its location in a `data-lz` attribute.
 
 ## The commands
 
-| Command             | Parameters           | Does                                                  |
-| ------------------- | -------------------- | ----------------------------------------------------- |
-| `element.get`       | `at`                 | Reads the tag, the class list and the text.           |
-| `element.duplicate` | `at`                 | Copies the element right after itself.                |
-| `element.move`      | `at`, `place`, `to`  | Moves the element among its siblings.                 |
-| `element.wrap`      | `at`, `tag`          | Wraps the element in a new tag.                       |
-| `element.insert`    | `at`, `tag`, `place` | Adds an empty element before, after or inside it.     |
-| `element.remove`    | `at`                 | Removes the element.                                  |
-| `class.set`         | `at`, `class`        | Adds a class, replacing the classes it overrides.     |
-| `class.remove`      | `at`, `class`        | Removes a class.                                      |
-| `text.set`          | `at`, `text`         | Replaces the text of an element that holds only text. |
+| Command             | Parameters            | Does                                                         |
+| ------------------- | --------------------- | ------------------------------------------------------------ |
+| `element.get`       | `at`                  | Reads the tag, the class list and the text.                  |
+| `element.duplicate` | `at`                  | Copies the element right after itself.                       |
+| `element.move`      | `at`, `place`, `to`   | Moves the element among its siblings.                        |
+| `element.wrap`      | `at`, `tag`           | Wraps the element in a new tag.                              |
+| `element.insert`    | `at`, `tag`, `place`  | Adds an empty element before, after or inside it.            |
+| `element.remove`    | `at`                  | Removes the element.                                         |
+| `class.set`         | `at`, `class`         | Adds a class, replacing the classes it overrides.            |
+| `class.remove`      | `at`, `class`         | Removes a class.                                             |
+| `text.set`          | `at`, `text`          | Replaces the text of an element that holds only text.        |
 | `prop.set`          | `at`, `name`, `value` | Sets an attribute to a plain string; refuses a computed one. |
 
 ## Several edits at once
 
-`transaction` and `touches` take `--calls`, a JSON array of `{ "name", "params" }`.
+`transaction` and `touches` take `--calls`, a JSON array of
+`{ "name", "params" }`.
 
 ```sh
 bun src/cli.ts transaction --root DIR --calls '[{"name":"text.set","params":{"at":"A.tsx:3:5","text":"1"}}]'
 ```
 
-`transaction` runs the calls in order, each seeing what the one before wrote.
-If one is refused, it names the call and writes nothing. Otherwise it writes
-every file, and undo steps back over the calls one at a time. It is refused if a
-file changed on disk while the calls ran. A transaction does not hold another.
+`transaction` runs the calls in order, each seeing what the one before wrote. If
+one is refused, it names the call and writes nothing. Otherwise it writes every
+file, and undo steps back over the calls one at a time. It is refused if a file
+changed on disk while the calls ran. A transaction does not hold another.
 
 `touches` runs the same calls and writes nothing. It returns each file the calls
 would change, with the SHA-256 of its text before and after.

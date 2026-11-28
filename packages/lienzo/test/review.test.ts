@@ -19,7 +19,11 @@ function png(width: number, height: number, red: number): Uint8Array {
   return PNG.sync.write(image);
 }
 
-const manifest = (commit: string, frames: Record<string, string>, renderer = "chrome-1"): Manifest => ({
+const manifest = (
+  commit: string,
+  frames: Record<string, string>,
+  renderer = "chrome-1",
+): Manifest => ({
   commit,
   renderer,
   frames: Object.fromEntries(Object.entries(frames).map(([k, v]) => [k, { png: v, files: [] }])),
@@ -53,10 +57,32 @@ test("review compares a branch with its merge-base and writes a page with a mask
   roots.push(root);
   await mkdir(root, { recursive: true });
   await git(root, "init", "-q", "-b", "main");
-  await git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
+  await git(
+    root,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "base",
+  );
   const baseCommit = await git(root, "rev-parse", "HEAD");
   await git(root, "checkout", "-q", "-b", "topic");
-  await git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "head");
+  await git(
+    root,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "head",
+  );
   const headCommit = await git(root, "rev-parse", "HEAD");
 
   const before = await putBlob(root, png(4, 4, 10));
@@ -78,10 +104,32 @@ test("review without a capture at the merge-base says which commit to snap", asy
   const root = await mkdtemp(path.join(os.tmpdir(), "review-"));
   roots.push(root);
   await git(root, "init", "-q", "-b", "main");
-  await git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
+  await git(
+    root,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "base",
+  );
   await git(root, "branch", "topic");
   await git(root, "checkout", "-q", "topic");
-  await git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "head");
+  await git(
+    root,
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "head",
+  );
   const head = await git(root, "rev-parse", "HEAD");
   await writeManifest(root, manifest(head, {}));
 

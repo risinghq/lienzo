@@ -33,7 +33,8 @@ export type Check = { conclusion: "success" | "neutral"; title: string; summary:
 export function checkOf(comparison: Comparison, page?: string): Check {
   const { changed, added, removed } = comparison;
   const count = changed.length + added.length + removed.length;
-  const title = count === 0 ? "No frames changed" : `${count} frame${count === 1 ? "" : "s"} changed`;
+  const title =
+    count === 0 ? "No frames changed" : `${count} frame${count === 1 ? "" : "s"} changed`;
   const lines = [
     ...changed.map((key) => `- changed ${key}`),
     ...added.map((key) => `- added ${key}`),
