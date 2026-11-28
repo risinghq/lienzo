@@ -1,5 +1,6 @@
 import type { Manifest } from "lienzo/capture/store";
 import { r2Store } from "./r2store.ts";
+import { reviewPage } from "./review.ts";
 
 export type Env = {
   CAPTURES: R2Bucket;
@@ -27,19 +28,16 @@ function authorized(request: Request, token: string): boolean {
 const refuse = (status: number, message: string) => new Response(message, { status });
 
 // PUT /blobs            body: PNG bytes       -> its hash
-// GET /blobs/<hash>                           -> the PNG
+// GET /blobs/<hash>                           -> the PNG, with no token
+// GET /review/<base>/<head>                   -> the page of what head changed
 // PUT /manifests/<sha>  body: Manifest JSON
 // GET /manifests/<sha>                        -> the Manifest JSON
 export async function handle(request: Request, env: Env): Promise<Response> {
-  if (!authorized(request, env.TOKEN)) return refuse(401, "unauthorized");
-
   const store = r2Store(env.CAPTURES);
-  const [, kind, id] = new URL(request.url).pathname.split("/");
+  const [, kind, id, other] = new URL(request.url).pathname.split("/");
 
-  if (kind === "blobs" && request.method === "PUT" && id === undefined) {
-    return new Response(await store.putBlob(new Uint8Array(await request.arrayBuffer())));
-  }
-
+  // A page's <img> cannot carry a bearer token, so a blob is read by its hash
+  // alone: the SHA-256 of the PNG cannot be guessed without holding the PNG.
   if (kind === "blobs" && request.method === "GET" && id !== undefined) {
     if (!HASH.test(id)) return refuse(400, "not a hash");
     const bytes = await store.getBlob(id);
@@ -52,6 +50,28 @@ export async function handle(request: Request, env: Env): Promise<Response> {
           },
         })
       : refuse(404, "no such blob");
+  }
+
+  if (!authorized(request, env.TOKEN)) return refuse(401, "unauthorized");
+
+  if (kind === "blobs" && request.method === "PUT" && id === undefined) {
+    return new Response(await store.putBlob(new Uint8Array(await request.arrayBuffer())));
+  }
+
+  if (
+    kind === "review" &&
+    request.method === "GET" &&
+    COMMIT.test(id ?? "") &&
+    COMMIT.test(other ?? "")
+  ) {
+    const [base, head] = await Promise.all([store.getManifest(id!), store.getManifest(other!)]);
+    if (!base || !head) return refuse(404, "no such manifest");
+
+    const page = reviewPage(base, head);
+
+    return typeof page === "string"
+      ? new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } })
+      : refuse(409, page.refused);
   }
 
   if (kind === "manifests" && id !== undefined && COMMIT.test(id)) {
