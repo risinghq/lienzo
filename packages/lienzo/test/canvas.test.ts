@@ -253,6 +253,31 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   expect(await add.inputValue()).toBe("");
 }, 30_000);
 
+test("a declaration being typed survives a read that changes its rule", async () => {
+  const file = path.join(root, "src/card.module.css");
+  const original = await Bun.file(file).text();
+  const colorShows = (value: string) =>
+    page.waitForFunction(
+      (value) =>
+        document.querySelector<HTMLInputElement>("[data-inspector] input[name=color]")?.value ===
+        value,
+      value,
+    );
+
+  await phone().locator("#module").click();
+  await colorShows("#ff0000");
+  const add = inspector().locator("input[name=declaration]");
+  await add.fill("gap: 4px");
+
+  await Bun.write(file, original.replace("color: #ff0000;", "color: #00ff00;"));
+  await colorShows("#00ff00");
+  expect(await add.inputValue()).toBe("gap: 4px");
+
+  await add.fill("");
+  await Bun.write(file, original);
+  await colorShows("#ff0000");
+}, 30_000);
+
 // The fixture's `.narrow` has a rule in `@media (max-width: 640px)`, which
 // holds in the phone frame and not in the wide one.
 test("in the phone frame, a style field writes the CSS module rule its @media holds", async () => {
@@ -295,6 +320,28 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
       .replace("padding-top: 2px", "padding-top: 6px")
       .replace("padding-top: 4px", "padding-top: 10px"),
   );
+}, 30_000);
+
+// A hot update swaps a module's stylesheet. An element selected while its
+// sheet is out shows that sheet's rules once the sheet is back.
+test("the inspector shows a rule whose stylesheet arrives after the selection", async () => {
+  const sheet = 'style[data-vite-dev-id$="card.module.css"]';
+  await phone()
+    .locator(sheet)
+    .evaluate((style) => {
+      (window as unknown as { held: Element }).held = style;
+      style.remove();
+    });
+
+  await phone().locator("#narrow").click();
+  await inspector().locator("input[name=style-padding-top]").waitFor();
+  expect(await inspector().locator("[data-condition]").count()).toBe(0);
+
+  await phone()
+    .locator("head")
+    .evaluate((head) => head.append((window as unknown as { held: Element }).held));
+  await inspector().locator("[data-condition]", { hasText: "@media (max-width: 640px)" }).waitFor();
+  await inspector().getByRole("radio", { name: "Todas las pantallas" }).waitFor();
 }, 30_000);
 
 test("a plain stylesheet's rule that no class names is found in the page and written", async () => {

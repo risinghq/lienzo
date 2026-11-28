@@ -59,6 +59,8 @@ export function Rule(props: { rule: RuleData }) {
       property,
       value,
     });
+  const valueOf = (property: string) =>
+    props.rule.declarations.find((declaration) => declaration.property === property)?.value ?? "";
 
   return (
     <Field label="Regla CSS">
@@ -76,13 +78,15 @@ export function Rule(props: { rule: RuleData }) {
         {props.rule.file}
       </div>
 
-      <For each={props.rule.declarations}>
-        {(declaration) => (
+      {/* Keyed by property, so a read after an edit keeps the field being
+          typed in. */}
+      <For each={props.rule.declarations.map((declaration) => declaration.property)}>
+        {(property) => (
           <ValueRow
-            name={declaration.property}
-            label={declaration.property}
-            value={declaration.value}
-            set={(value) => void set(declaration.property, value)}
+            name={property}
+            label={property}
+            value={valueOf(property)}
+            set={(value) => void set(property, value)}
           />
         )}
       </For>
