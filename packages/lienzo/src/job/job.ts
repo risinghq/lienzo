@@ -1,0 +1,86 @@
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import path from "node:path";
+import type { Params } from "../commands/command.ts";
+import { run } from "../commands/registry.ts";
+import { snap, type Snapped } from "../capture/snap.ts";
+import type { Store } from "../capture/manifest.ts";
+import { loadConfig } from "../project/config.ts";
+import { loadProject } from "../project/project.ts";
+import { installOf } from "../sandbox/install.ts";
+
+// A command applied to the source before it is captured.
+export type Step = { name: string; params: Params };
+
+// What a runner does: the repository at a commit, with the steps applied,
+// built and captured. The same job gives the same capture, so a runner on a
+// laptop, in Docker or in a Cloudflare container is interchangeable.
+export type Job = { repo: string; sha: string; steps?: Step[] };
+
+export type Done = Snapped;
+
+export interface Runner {
+  run(job: Job, store: Store): Promise<Done>;
+}
+
+type Options = {
+  // Where clones are made. Each job gets a fresh folder and removes it.
+  work: string;
+
+  // Installs the project's dependencies in a clone. Defaults to the project's
+  // lockfile install.
+  install?: (root: string) => Promise<void>;
+};
+
+async function exec(cwd: string, command: string[], env: Record<string, string> = {}) {
+  const child = Bun.spawn(command, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const [error, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+  if (code !== 0) throw new Error(`${command.join(" ")} exited ${code}: ${error.trim()}`);
+}
+
+async function installFrom(root: string): Promise<void> {
+  const { command, cwd } = await installOf(root, (await loadConfig(root)).install);
+  await exec(cwd, ["sh", "-c", command]);
+}
+
+// Fixed, so that the same steps on the same commit make the same commit.
+const AUTHOR = {
+  GIT_AUTHOR_NAME: "lienzo",
+  GIT_AUTHOR_EMAIL: "lienzo@localhost",
+  GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z",
+  GIT_COMMITTER_NAME: "lienzo",
+  GIT_COMMITTER_EMAIL: "lienzo@localhost",
+  GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z",
+};
+
+// Runs jobs on this machine, in a clone under `work`.
+export function localRunner({ work, install = installFrom }: Options): Runner {
+  return {
+    async run(job, store) {
+      await mkdir(work, { recursive: true });
+      const dir = await mkdtemp(path.join(work, "job-"));
+      try {
+        await exec(work, ["git", "clone", "-q", "--no-checkout", job.repo, dir]);
+        await exec(dir, ["git", "checkout", "-q", "--detach", job.sha]);
+
+        const project = await loadProject(dir);
+        for (const step of job.steps ?? []) {
+          const result = await run(project, step.name, step.params);
+          if (!result.ok) return { ok: false, reason: `step ${step.name}: ${result.reason}` };
+        }
+        if ((job.steps ?? []).length > 0) {
+          await exec(dir, ["git", "commit", "-q", "-a", "--allow-empty", "-m", "steps"], AUTHOR);
+        }
+
+        await install(dir);
+        return await snap(project, store);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}
