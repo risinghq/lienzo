@@ -68,18 +68,20 @@ test("a browser without a session is sent to sign in, signs in through GitHub, a
 
   // Signed in, the review is read, here as a missing capture rather than a login.
   expect((await get(page, { cookie })).status).toBe(404);
-  expect((await get(page, { cookie: "lienzo=forged" })).status).toBe(302);
+  expect((await get(page, { cookie: "__Host-lienzo=forged" })).status).toBe(302);
 
   // The session names its GitHub login, and may propose an edit (here refused
   // only because this Worker has no App); a forged one may not.
-  expect(await open("session-secret", cookie.slice("lienzo=".length))).toBe("octo");
+  expect(await open("session-secret", cookie.slice("__Host-lienzo=".length))).toBe("octo");
   const propose = (cookie: string) =>
     handle(
       new Request("https://ui.test/proposals", { method: "POST", headers: { cookie }, body: "{}" }),
       env,
     );
   expect((await propose(cookie)).status).toBe(400);
-  expect((await propose("lienzo=forged")).status).toBe(401);
+  expect((await propose("__Host-lienzo=forged")).status).toBe(401);
+  // A cookie a sibling host planted under the old name is no login.
+  expect((await propose(`lienzo=${cookie.slice("__Host-lienzo=".length)}`)).status).toBe(401);
 });
 
 test("an account that cannot see the App, or a stale state, is refused", async () => {
