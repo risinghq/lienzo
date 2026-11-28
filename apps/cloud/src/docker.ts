@@ -47,8 +47,6 @@ async function running(id: string): Promise<boolean> {
   return (await docker(["inspect", "-f", "{{.State.Running}}", id])).out === "true";
 }
 
-// Waits until the canvas answers, or fails with the container's last lines
-// once it has stopped.
 async function ready(id: string, target: URL): Promise<void> {
   for (const deadline = Date.now() + READY_MS; Date.now() < deadline; await Bun.sleep(1000)) {
     const answer = await fetch(new URL("/__lienzo/api/project", target)).catch(() => undefined);

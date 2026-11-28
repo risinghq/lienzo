@@ -10,10 +10,8 @@ export type GitHub = {
   authorizeUrl(state: string, challenge: string): string;
   exchange(code: string, verifier: string): Promise<Token>;
   user(token: string): Promise<User>;
-  // The repositories the app is installed on that the user can push to.
   repos(token: string): Promise<Repo[]>;
   hasBranch(token: string, repo: string, branch: string): Promise<boolean>;
-  // A file's text at the branch, or undefined when the branch lacks it.
   file(token: string, repo: string, branch: string, path: string): Promise<string | undefined>;
 };
 
@@ -43,7 +41,6 @@ async function json<T>(token: string, url: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
-// Every page of a list, following the `Link` header's next page.
 async function pages<T>(token: string, url: string, field: string): Promise<T[]> {
   const all: T[] = [];
   for (let next: string | undefined = url; next;) {

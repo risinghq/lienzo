@@ -4,7 +4,6 @@ import type { Server, ServerWebSocket } from "bun";
 // never reach it.
 export const COOKIES = ["lienzo_user", "lienzo_open"];
 
-// What a proxied socket carries from its upgrade to its open.
 type Message = string | Uint8Array<ArrayBuffer>;
 
 export type Tunnel = { url: string; protocols: string[]; upstream?: WebSocket; queue: Message[] };
@@ -62,8 +61,7 @@ export async function proxy(
   return new Response(answer.body, { status: answer.status, headers: answer.headers });
 }
 
-// Joins the browser's socket to one on the sandbox, holding the browser's
-// messages until the sandbox's socket opens.
+// Holds the browser's messages until the sandbox's socket opens.
 export const tunnel = {
   open(socket: ServerWebSocket<Tunnel>) {
     const upstream = new WebSocket(socket.data.url, socket.data.protocols);

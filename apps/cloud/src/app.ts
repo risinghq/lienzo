@@ -46,9 +46,6 @@ function token(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 }
 
-// The cloud's request handler. `origin` is its public URL; a POST from any
-// other origin is refused. `vault` holds the env values each project's
-// lienzo.json asks for.
 export function cloud(origin: string, github: GitHub, sessions: Sessions, vault: Vault): Cloud {
   const signed = new Map<string, Signed>();
   const logins = new Map<string, { verifier: string; expires: number }>();
@@ -104,7 +101,6 @@ export function cloud(origin: string, github: GitHub, sessions: Sessions, vault:
     return problem ? new Response(shown.body, { status: 400, headers: shown.headers }) : shown;
   }
 
-  // Why the form cannot start a session, or the session's spec.
   async function specOf(me: Signed, form: FormData) {
     const repo = String(form.get("repo") ?? "");
     const folder = String(form.get("folder") ?? "")
@@ -121,8 +117,6 @@ export function cloud(origin: string, github: GitHub, sessions: Sessions, vault:
     return { spec: { repo, branch, folder, user: me.user, token: me.token.value, env: {} } };
   }
 
-  // The env the project's lienzo.json asks for at the branch, past the names
-  // the driver sets itself, or why the file cannot say.
   async function envOf(spec: Spec) {
     const file = spec.folder ? `${spec.folder}/${CONFIG}` : CONFIG;
     try {
@@ -136,10 +130,7 @@ export function cloud(origin: string, github: GitHub, sessions: Sessions, vault:
     }
   }
 
-  // Stores the values the env page sent, then starts the session once every
-  // value the project asks for is stored. The page comes back while one is
-  // missing, or when the user asked to change them. It marks its own form
-  // with `asked`.
+  // The env page marks its own form with `asked`.
   async function start(me: Signed, request: Request): Promise<Response> {
     const form = await request.formData();
     const found = await specOf(me, form);

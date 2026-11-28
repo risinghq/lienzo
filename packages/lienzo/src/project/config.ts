@@ -6,7 +6,6 @@ export const CONFIG = "lienzo.json";
 // An env name as a shell exports it.
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-// What whoever supplies a value reads: what the value is, and where to get it.
 const needed = z.strictObject({
   description: z.string().trim().min(1),
   docs: z.url({ protocol: /^https?$/ }).optional(),
@@ -18,9 +17,6 @@ const schema = z.strictObject({
   env: z.record(z.string().regex(NAME, "is not an env name"), needed).default({}),
 });
 
-// What lienzo.json says about running the project: the package script that
-// serves it, the command that installs its dependencies, overriding the one
-// its lockfile picks, and the env values it needs.
 export type Config = z.infer<typeof schema>;
 
 function problemOf(error: z.ZodError): string {
