@@ -40,7 +40,7 @@ function authorized(request: Request, token: string): boolean {
 const refuse = (status: number, message: string) => new Response(message, { status });
 
 // POST /jobs            body: {repo, sha, steps} -> {ok, commit}, once captured
-// POST /checks          body: {repo, base, sha} -> a check run on sha linking its review
+// POST /checks          body: {repo, base, sha, on?} -> a check run on `on` (default sha) linking its review
 // POST /proposals       body: {repo, base, branch, title, body, files} -> {ok, url} of the pull request
 // PUT /blobs            body: PNG bytes       -> its hash
 // GET /blobs/<hash>                           -> the PNG, with no token
@@ -112,12 +112,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
   if (kind === "checks" && request.method === "POST" && id === undefined) {
     const body = (await request.json().catch(() => undefined)) as
-      | { repo?: string; base?: string; sha?: string }
+      | { repo?: string; base?: string; sha?: string; on?: string }
       | undefined;
     const repo = /^[\w.-]+\/[\w.-]+$/.test(body?.repo ?? "") ? body!.repo! : undefined;
     if (!repo || !COMMIT.test(body?.base ?? "") || !COMMIT.test(body?.sha ?? "")) {
       return refuse(400, "repo is OWNER/NAME, base and sha are commits");
     }
+    if (body?.on !== undefined && !COMMIT.test(body.on)) return refuse(400, "on is a commit");
     if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
 
     const [base, head] = await Promise.all([
@@ -128,15 +129,18 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const comparison = compare(base, head);
     if ("refused" in comparison) return refuse(409, comparison.refused);
 
+    // A verified commit lives only in its container, so GitHub knows the check's
+    // commit as `on`, the head of the pull request that carries the edit.
     const placed = await checkRun(
       { id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY },
       repo,
-      body!.sha!,
+      body!.on ?? body!.sha!,
       {
         ...checkOf(comparison),
         url: `${new URL(request.url).origin}/review/${body!.base}/${body!.sha}`,
       },
-    );
+    ).catch((error: Error) => error);
+    if (placed instanceof Error) return refuse(502, placed.message);
 
     return placed ? Response.json({ ok: true }) : refuse(404, "the App is not installed there");
   }
