@@ -10,8 +10,21 @@ export const [view, setView] = createSignal<View>({ x: 40, y: 40, zoom: 0.5 });
 // The canvas sets these when it mounts. `fit` measures them.
 export const stage: { surface?: HTMLElement; layer?: HTMLElement } = {};
 
+// A mouse sends many moves per frame; one update per animation frame is enough.
+let owed = { dx: 0, dy: 0 };
+let flushing = false;
+
 export function pan(dx: number, dy: number) {
-  setView((now) => ({ ...now, x: now.x + dx, y: now.y + dy }));
+  owed = { dx: owed.dx + dx, dy: owed.dy + dy };
+  if (flushing) return;
+
+  flushing = true;
+  requestAnimationFrame(() => {
+    const { dx, dy } = owed;
+    owed = { dx: 0, dy: 0 };
+    flushing = false;
+    setView((now) => ({ ...now, x: now.x + dx, y: now.y + dy }));
+  });
 }
 
 // Zooms so the point under the cursor stays under it.

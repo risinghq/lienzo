@@ -15,7 +15,7 @@ import { documents } from "./frames.ts";
 import { layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
 import { hovered, selected, setHovered, setSelected, type Target } from "./selection.ts";
-import { zoomByWheel } from "./view.ts";
+import { pan, zoomByWheel } from "./view.ts";
 import { onKeyDown, onKeyUp } from "../canvas/keys.ts";
 
 // The canvas never reads a framed page: the bridge script in the page answers
@@ -157,6 +157,11 @@ function heard(frame: string, notice: Notice) {
     const key = data as Events["key"];
     if (key.type === "keydown") onKeyDown(key);
     else onKeyUp(key);
+  }
+
+  if (event === "pan") {
+    const { dx, dy } = data as Events["pan"];
+    pan(dx, dy);
   }
 
   if (event === "wheel") {

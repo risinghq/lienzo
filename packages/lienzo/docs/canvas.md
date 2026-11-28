@@ -37,7 +37,8 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Wheel in a frame              | Scrolls the page.                                                          |
 | Wheel on the background       | Pans the canvas.                                                           |
 | Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
-| Drag the background           | Pans the canvas.                                                           |
+| Drag the background           | Pans the canvas. The gap between frames is background.                     |
+| Drag with the middle button   | Pans from anywhere, over a frame too.                                      |
 | Space and drag                | Pans, over a frame too.                                                    |
 | Escape                        | Clears the selection.                                                      |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
