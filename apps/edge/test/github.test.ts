@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { appJwt, readToken } from "../src/github.ts";
+import { appJwt, checkRun, readToken } from "../src/github.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -70,4 +70,32 @@ test("a token is minted for one repository with read access, and none when the A
   });
   expect(calls[1]!.url).toBe("https://api.github.com/app/installations/7/access_tokens");
   expect(await readToken({ id: "42", key }, "acme/gone")).toBeUndefined();
+});
+
+test("a check run asks for checks:write only and links the review", async () => {
+  const { pem: key } = await pem();
+  const calls: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: String(init?.body) });
+    if (url.endsWith("/installation")) return Response.json({ id: 7 });
+    if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_checks" });
+    return new Response("{}", { status: 201 });
+  }) as unknown as typeof fetch;
+  const check = {
+    title: "1 frame changed",
+    summary: "home",
+    url: "https://ui.rising.sh/review/a/b",
+  };
+
+  expect(await checkRun({ id: "42", key }, "acme/site", "a".repeat(40), check)).toBe(true);
+
+  expect(JSON.parse(calls[1]!.body).permissions).toEqual({ checks: "write" });
+  expect(calls[2]!.url).toBe("https://api.github.com/repos/acme/site/check-runs");
+  expect(JSON.parse(calls[2]!.body)).toMatchObject({
+    name: "lienzo",
+    head_sha: "a".repeat(40),
+    status: "completed",
+    details_url: check.url,
+    output: { title: check.title, summary: check.summary },
+  });
 });
