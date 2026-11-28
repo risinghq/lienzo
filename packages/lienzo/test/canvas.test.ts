@@ -298,8 +298,12 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
   const field = page.locator(`[data-tokens] input[name="--color-brand"]`);
   expect(await field.inputValue()).toBe("#0f172a");
 
+  await field.fill("#00ff00");
+  await field.press("Escape");
+  expect(await field.inputValue()).toBe("#0f172a");
+
   await field.fill("#ff0000");
-  await field.blur();
+  await field.press("Enter");
 
   await page.waitForFunction(
     () =>
