@@ -85,3 +85,30 @@ test("a frame with steps captures the state they leave, and a stamp that matches
   expect(failed).toMatchObject({ ok: false });
   expect(JSON.stringify(failed)).toContain("matches 0 elements");
 }, 120_000);
+
+// Three buttons share the stamp at line 4, column 10.
+const list = `import { createRoot } from "react-dom/client";
+import { useState } from "react";
+const Item = () => { const [n, set] = useState(0);
+  return <button onClick={() => set(n + 1)}>{n}</button>; };
+createRoot(document.getElementById("root")!).render(<><Item /><Item /><Item /></>);`;
+
+test("nth picks one of the elements a stamp names, and a stamp that names several needs it", async () => {
+  const at = "src/main.tsx:4:10";
+  const run = async (steps: object[]) => {
+    const root = await copyOfReact({ "lienzo.json": flow(steps), "src/main.tsx": list });
+    return snap(await loadProject(root));
+  };
+
+  expect(JSON.stringify(await run([{ do: "click", at }]))).toContain("matches 3 elements");
+  expect(JSON.stringify(await run([{ do: "click", at, nth: 3 }]))).toContain(
+    "has no element 3 of 3",
+  );
+
+  const second = await run([{ do: "click", at, nth: 1 }]);
+  const third = await run([{ do: "click", at, nth: 2 }]);
+  if (!second.ok || !third.ok) throw new Error("a click on one of three buttons must capture");
+  expect(second.manifest.frames["home@300x200"]!.png).not.toBe(
+    third.manifest.frames["home@300x200"]!.png,
+  );
+}, 180_000);

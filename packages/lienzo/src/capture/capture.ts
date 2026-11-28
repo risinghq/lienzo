@@ -40,9 +40,15 @@ const STAMPED = `[...new Set([...document.querySelectorAll("[data-lz]")]
 // element, or several, fails the frame: a flow that cannot find its target
 // would otherwise capture the wrong state.
 async function act(page: Page, frame: string, step: Step): Promise<void> {
-  const target = page.locator(`[data-lz="${step.at}"]`);
-  const found = await target.count();
-  if (found !== 1) throw new Error(`frame "${frame}": ${step.at} matches ${found} elements`);
+  const all = page.locator(`[data-lz="${step.at}"]`);
+  const found = await all.count();
+  if (step.nth === undefined && found !== 1) {
+    throw new Error(`frame "${frame}": ${step.at} matches ${found} elements`);
+  }
+  if (step.nth !== undefined && step.nth >= found) {
+    throw new Error(`frame "${frame}": ${step.at} has no element ${step.nth} of ${found}`);
+  }
+  const target = step.nth === undefined ? all : all.nth(step.nth);
 
   if (step.do === "click") await target.click();
   else if (step.do === "hover") await target.hover();
