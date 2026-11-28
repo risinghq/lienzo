@@ -1,5 +1,4 @@
-import { chromium } from "playwright-core";
-import { capture, type Frame } from "./capture.ts";
+import { capture, launch, type Frame } from "./capture.ts";
 import { hashOf } from "./manifest.ts";
 
 // Plays a frame on a page that is served, twice, in fresh pages. A flow is
@@ -9,7 +8,7 @@ export async function replay(
   origin: string,
   frame: Frame,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
 
   try {
     const first = await capture(browser, origin, [frame]);

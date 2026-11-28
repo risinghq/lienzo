@@ -1,5 +1,5 @@
 import os from "node:os";
-import type { Browser, Page } from "playwright-core";
+import { chromium, type Browser, type Page } from "playwright-core";
 import type { Step } from "../project/step.ts";
 
 export type Frame = {
@@ -55,6 +55,16 @@ async function act(page: Page, frame: string, step: Step): Promise<void> {
   else if (step.do === "fill") await target.fill(step.value);
   else if (step.do === "press") await target.press(step.key);
   await page.evaluate(SETTLED);
+}
+
+// The browser every capture runs in. It rasterizes in software: Chrome's GPU
+// raster moves an antialiased edge by one level between two loads of the same
+// page, which fails a determinism check for no change a person made.
+export function launch(): Promise<Browser> {
+  return chromium.launch({
+    channel: "chrome",
+    args: ["--use-gl=angle", "--use-angle=swiftshader"],
+  });
 }
 
 export async function rendererOf(browser: Browser): Promise<string> {

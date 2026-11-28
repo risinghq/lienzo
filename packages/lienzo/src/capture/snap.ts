@@ -1,9 +1,8 @@
 import path from "node:path";
-import { chromium } from "playwright-core";
 import { loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { build } from "../serve/build.ts";
-import { capture, rendererOf, type Frame, type Shot } from "./capture.ts";
+import { capture, launch, rendererOf, type Frame, type Shot } from "./capture.ts";
 import { commitOf } from "./refs.ts";
 import { diskStore, hashOf, keyOf, type Manifest, type Store } from "./manifest.ts";
 import { serveBuild } from "./serve.ts";
@@ -23,7 +22,7 @@ export async function snap(
   if (code !== 0) return { ok: false, reason: `the build exited ${code}` };
 
   const served = serveBuild(path.resolve(project.root, output));
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launch();
   try {
     let first: Shot[];
     let second: Shot[];
