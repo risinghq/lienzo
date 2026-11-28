@@ -72,11 +72,19 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (kind === "_cloud" && id === "callback") return finishLogin(request, env);
 
+  // The GitHub login of a browser session; a bearer token has none.
+  const author = await signedIn(request, env);
+
   if (!authorized(request, env.TOKEN)) {
-    // A review is read in a browser, which signs in rather than carrying a token.
+    // A browser signs in rather than carrying a token: it reads a review and
+    // proposes an edit, which the pull request credits to its login.
     const review = kind === "review" && request.method === "GET";
-    if (!review) return refuse(401, "unauthorized");
-    if (!(await signedIn(request, env))) {
+    const proposal = kind === "proposals" && request.method === "POST";
+    if (proposal && author) {
+      // proceeds
+    } else if (!review) {
+      return refuse(401, "unauthorized");
+    } else if (!author) {
       const here = new URL(request.url);
       const login = new URL("/_cloud/login", here);
       login.searchParams.set("next", here.pathname);
@@ -157,7 +165,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       base: body.base!,
       branch: body.branch!,
       title: body.title,
-      body: body.body ?? "",
+      body: author
+        ? `${body.body ?? ""}\n\nProposed by @${author} in Lienzo.`.trim()
+        : (body.body ?? ""),
       files,
     });
 
