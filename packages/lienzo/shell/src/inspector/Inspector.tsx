@@ -3,7 +3,7 @@ import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts"
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
-import { pageChanges } from "../state/layers.ts";
+import { layersOf, pageChanges, pathTo } from "../state/layers.ts";
 import { ask } from "../state/pages.ts";
 import { selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
@@ -188,6 +188,37 @@ function current<T extends { at: string }>(answer: { latest: T | undefined }): T
   return last && last.at === selected()?.at ? last : undefined;
 }
 
+const SEEN = ["display", "width", "height", "color", "background-color", "font-size"];
+
+// An element the source does not stamp: the page's values for it, to read.
+function PageOnly(props: { target: Target }) {
+  const [values] = createResource(
+    () => ({ target: props.target, page: pageChanges() }),
+    ({ target }) =>
+      ask(target.frame, "computed", { ref: target, properties: SEEN }).catch(() => null),
+  );
+  const tag = () => pathTo(layersOf(props.target.frame), props.target).at(-1)?.tag ?? "elemento";
+
+  return (
+    <section class="px-3 py-3" data-page-only>
+      <div class="font-mono" style={{ "font-size": "13px" }}>
+        &lt;{tag()}&gt;
+      </div>
+      <p class="mt-1 text-muted">La fuente no marca este elemento, así que solo se puede leer.</p>
+      <dl class="mt-2 font-mono" style={{ "font-size": "11px" }}>
+        <For each={Object.entries(values.latest ?? {})}>
+          {([name, value]) => (
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted">{name}</dt>
+              <dd class="truncate">{value}</dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </section>
+  );
+}
+
 // Shows the selected element as its source states it, and edits that source.
 export function Inspector() {
   // The source is read again after each edit and each write to a file it
@@ -226,8 +257,10 @@ export function Inspector() {
         fallback={<p class="px-3 py-4 text-muted">Elige un elemento en un marco para editarlo.</p>}
       >
         {(target) => (
-          <Show when={shown()}>
-            {(shown) => <Details target={target()} read={shown().read} page={shown().rules} />}
+          <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
+            <Show when={shown()}>
+              {(shown) => <Details target={target()} read={shown().read} page={shown().rules} />}
+            </Show>
           </Show>
         )}
       </Show>

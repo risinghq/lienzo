@@ -5,6 +5,7 @@ import { hovered, selected, setHovered, setSelected } from "../state/selection.t
 
 // `src/parts/Card.tsx:12:5` reads as `Card.tsx:12`.
 function placeOf(at: string): string {
+  if (at === "") return "";
   const parts = at.split(":");
   const file = parts.slice(0, -2).join(":");
 
@@ -54,7 +55,7 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
           {open() ? "▾" : "▸"}
         </button>
 
-        <span>{props.layer.tag}</span>
+        <span classList={{ "opacity-60": props.layer.target.at === "" }}>{props.layer.tag}</span>
         <span class="truncate" classList={{ "text-muted": !isSelected() }}>
           {placeOf(props.layer.target.at)}
         </span>
