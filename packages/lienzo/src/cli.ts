@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-import { manifestPath } from "./capture/manifest.ts";
+import os from "node:os";
+import { diskStore, manifestPath } from "./capture/manifest.ts";
+import { localRunner } from "./job/job.ts";
 import { review } from "./capture/review.ts";
 import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
@@ -26,6 +28,11 @@ function usage(): string {
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
     "  review  Compares this commit's capture with its merge-base's and writes a page of the differences.",
     "      --base  ref to compare against, origin/HEAD by default",
+    "  job  Clones a repository at a commit, applies steps, installs and snaps into the store under --root.",
+    "      --repo  repository to clone",
+    "      --sha  commit to capture",
+    "      [--steps]  JSON array of {name, params} commands applied before capture",
+    "      [--work]  folder to clone in",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
@@ -62,6 +69,21 @@ async function main(): Promise<number> {
   const { root = ".", "class-attribute": attribute, ...params } = flagsOf(rest);
   if (attribute !== undefined && attribute !== "className" && attribute !== "class") {
     throw new Error("--class-attribute is className or class");
+  }
+
+  if (name === "job") {
+    if (!params.repo || !params.sha) throw new Error("job needs --repo and --sha");
+    const done = await localRunner({ work: params.work ?? os.tmpdir() }).run(
+      { repo: params.repo, sha: params.sha, steps: JSON.parse(params.steps ?? "[]") },
+      diskStore(root),
+    );
+    if (!done.ok) {
+      console.error(done.reason);
+      return 1;
+    }
+
+    console.log(done.manifest.commit);
+    return 0;
   }
 
   const project = await loadProject(root, attribute);
