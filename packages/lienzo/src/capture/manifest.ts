@@ -1,38 +1,13 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { Manifest, Store } from "./store.ts";
 
-// What `snap` records about one commit: for each frame, the hash of its PNG
-// and the source files whose stamps the page shows.
-export type Manifest = {
-  // The commit captured, or "working" when the tree held uncommitted changes.
-  // A working capture is never a baseline.
-  commit: string;
-
-  // The browser and system that drew it. PNGs of two renderers are not compared.
-  renderer: string;
-
-  // Frames by `<id>@<width>x<height>`.
-  frames: Record<string, { png: string; files: string[] }>;
-};
+export { keyOf, type Manifest, type Store } from "./store.ts";
 
 export const FOLDER = ".lienzo";
 
-export function keyOf(frame: { id: string; width: number; height: number }): string {
-  return `${frame.id}@${frame.width}x${frame.height}`;
-}
-
 export function hashOf(bytes: Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
-}
-
-// Where captures live: PNGs by the hash of their bytes, and one manifest per
-// commit. `snap` and `review` reach captures only through it, so a hosted
-// store (R2 and D1) replaces the folder without either changing.
-export interface Store {
-  putBlob(bytes: Uint8Array): Promise<string>;
-  getBlob(hash: string): Promise<Uint8Array | undefined>;
-  putManifest(manifest: Manifest): Promise<void>;
-  getManifest(commit: string): Promise<Manifest | undefined>;
 }
 
 // The store in a project's `.lienzo` folder.

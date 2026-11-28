@@ -1,0 +1,19 @@
+{
+  "name": "lienzo-edge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "lienzo": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -8,7 +8,8 @@
   "type": "module",
   "exports": {
     "./vite": "./src/serve/plugin.ts",
-    "./config": "./src/project/config.ts"
+    "./config": "./src/project/config.ts",
+    "./capture/store": "./src/capture/store.ts"
   },
   "scripts": {
     "build": "vite build --config shell/vite.config.ts --logLevel warn",
