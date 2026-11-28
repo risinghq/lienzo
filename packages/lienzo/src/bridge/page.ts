@@ -1,0 +1,322 @@
+import { ATTRIBUTE } from "../protocol.ts";
+import {
+  CHANNEL,
+  isCall,
+  type Box,
+  type Call,
+  type Events,
+  type Matched,
+  type Methods,
+  type PageLayer,
+  type Ref,
+} from "./protocol.ts";
+
+// Runs inside a framed page. It answers the canvas that frames it and tells
+// the canvas what the person does in the page. It hears only its parent window,
+// and only when the message comes from the canvas origin the server names.
+
+declare global {
+  // Set by the script that carries this bundle: the origin of the canvas.
+  var __lienzoCanvas: string | undefined;
+}
+
+const canvas = globalThis.__lienzoCanvas ?? location.origin;
+
+function tell<K extends keyof Events>(event: K, data: Events[K]) {
+  parent.postMessage({ channel: CHANNEL, event, data }, canvas);
+}
+
+const slot = (at: string) => `[${ATTRIBUTE}="${CSS.escape(at)}"]`;
+
+function nodesOf(at: string): Element[] {
+  return [...document.querySelectorAll(slot(at))];
+}
+
+function nodeOf(ref: Ref): Element | undefined {
+  return nodesOf(ref.at)[ref.index];
+}
+
+function refOf(node: Element): Ref | null {
+  const stamped = node.closest(`[${ATTRIBUTE}]`);
+  const at = stamped?.getAttribute(ATTRIBUTE);
+  if (!stamped || !at) return null;
+
+  return { at, index: nodesOf(at).indexOf(stamped) };
+}
+
+function layers(): PageLayer[] {
+  const roots: PageLayer[] = [];
+  const built = new Map<Element, PageLayer>();
+  const counts = new Map<string, number>();
+
+  for (const node of document.body.querySelectorAll(`[${ATTRIBUTE}]`)) {
+    const at = node.getAttribute(ATTRIBUTE) ?? "";
+    const index = counts.get(at) ?? 0;
+    counts.set(at, index + 1);
+
+    const layer: PageLayer = { ref: { at, index }, tag: node.localName, children: [] };
+    built.set(node, layer);
+
+    // Document order puts every ancestor in `built` before its descendants.
+    const parent = node.parentElement?.closest(`[${ATTRIBUTE}]`);
+    const siblings = (parent && built.get(parent)?.children) || roots;
+    siblings.push(layer);
+  }
+
+  return roots;
+}
+
+function computed(ref: Ref, properties: string[]): Record<string, string> | null {
+  const node = nodeOf(ref);
+  if (!node) return null;
+
+  const style = getComputedStyle(node);
+
+  return Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)]));
+}
+
+// Vite names the module of each `<style>` it injects, `/src/App.svelte?svelte&
+// type=style&lang.css`; the path before the query is the file.
+function fileOf(sheet: CSSStyleSheet): string | undefined {
+  const id = (sheet.ownerNode as Element | null)?.getAttribute?.("data-vite-dev-id");
+
+  return id?.startsWith("/") ? id.split("?")[0] : undefined;
+}
+
+// A `<style>` holds its text. A linked sheet is fetched, from the cache the
+// page loaded it into.
+async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
+  const owner = sheet.ownerNode;
+  if (owner?.nodeName === "STYLE") return owner.textContent ?? undefined;
+  if (!sheet.href) return undefined;
+
+  try {
+    return await (await fetch(sheet.href)).text();
+  } catch {
+    return undefined;
+  }
+}
+
+type Found = { index: string; selector: string };
+
+// The rules of a group that hold in this page: a `@media` query the viewport
+// meets, a `@supports` condition the browser meets, and every `@layer` block.
+// Whether a `@container` query holds depends on a container the CSSOM does not
+// name, so its rules are left out.
+function heldRules(rule: CSSRule): CSSRuleList | undefined {
+  if (rule instanceof CSSMediaRule) {
+    return matchMedia(rule.conditionText).matches ? rule.cssRules : undefined;
+  }
+  if (rule instanceof CSSSupportsRule) {
+    return CSS.supports(rule.conditionText) ? rule.cssRules : undefined;
+  }
+
+  return rule instanceof CSSLayerBlockRule ? rule.cssRules : undefined;
+}
+
+// The style rules that match the node, at an index `rule.find` takes: their
+// position in `rules`, after the positions of the groups they sit in.
+function matchingIn(rules: CSSRuleList, node: Element, path: number[]): Found[] {
+  return [...rules].flatMap((rule, at) => {
+    const index = [...path, at];
+
+    if (!(rule instanceof CSSStyleRule)) {
+      const held = heldRules(rule);
+      return held ? matchingIn(held, node, index) : [];
+    }
+
+    try {
+      return node.matches(rule.selectorText)
+        ? [{ index: index.join("."), selector: rule.selectorText }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function matchingInSheet(sheet: CSSStyleSheet, node: Element): Found[] {
+  try {
+    return matchingIn(sheet.cssRules, node, []);
+  } catch {
+    return [];
+  }
+}
+
+async function matched(ref: Ref): Promise<Matched[] | null> {
+  const node = nodeOf(ref);
+  if (!node) return null;
+
+  const found = await Promise.all(
+    [...document.styleSheets].map(async (sheet) => {
+      const rules = matchingInSheet(sheet, node);
+      const css = rules.length ? await textOf(sheet) : undefined;
+      const from = fileOf(sheet);
+
+      return css === undefined
+        ? []
+        : rules.map((rule) => ({ css, ...rule, ...(from && { from }) }));
+    }),
+  );
+
+  return found.flat();
+}
+
+function boxOf(ref: Ref | null): Box | null {
+  const node = ref && nodeOf(ref);
+  if (!node) return null;
+
+  const { x, y, width, height } = node.getBoundingClientRect();
+
+  return { x, y, width, height, tag: node.localName };
+}
+
+const same = (a: Box | null, b: Box | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.tag === b.tag);
+
+// The boxes of the tracked nodes, told whenever one changes. Pages scroll,
+// reflow and hot reload on their own, so they are measured every animation
+// frame while a node is tracked, instead of on a list of events that could
+// miss one.
+let tracked: { hover: Ref | null; selected: Ref | null } = { hover: null, selected: null };
+let last: { hover: Box | null; selected: Box | null } | null = null;
+let measuring = false;
+
+function measure() {
+  const now = { hover: boxOf(tracked.hover), selected: boxOf(tracked.selected) };
+
+  if (!last || !same(now.hover, last.hover) || !same(now.selected, last.selected)) {
+    last = now;
+    tell("boxes", now);
+  }
+
+  measuring = Boolean(tracked.hover || tracked.selected);
+  if (measuring) requestAnimationFrame(measure);
+}
+
+function track({ hover, selected }: Methods["track"]["params"]): null {
+  tracked = { hover, selected };
+  // The canvas drops what it knew when it names other nodes, so the first
+  // measure of them is always told.
+  last = null;
+  if (!measuring) {
+    measuring = true;
+    requestAnimationFrame(measure);
+  }
+
+  return null;
+}
+
+const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
+  count: ({ at }) => nodesOf(at).length,
+  layers: () => layers(),
+  computed: ({ ref, properties }) => computed(ref, properties),
+  matched: ({ ref }) => matched(ref),
+  track,
+};
+
+async function answer(event: MessageEvent) {
+  if (event.source !== parent || event.origin !== canvas || !isCall(event.data)) return;
+
+  const { id, method, params } = event.data as Call;
+  const handler = METHODS[method] as ((params: unknown) => unknown) | undefined;
+
+  try {
+    if (!handler) throw new Error(`no method "${method}"`);
+    const result = await handler(params);
+    parent.postMessage({ channel: CHANNEL, id, result }, canvas);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    parent.postMessage({ channel: CHANNEL, id, error: message }, canvas);
+  }
+}
+
+// In the canvas a click selects, so the page's own handlers must not see it.
+const SWALLOWED = ["mousedown", "pointerdown", "submit", "dblclick"];
+
+function swallow(event: Event) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+// A key in a framed page belongs to the canvas, so the canvas hears it and the
+// page does not act on the keys the canvas uses: space scrolls, ctrl+d
+// bookmarks.
+function key(event: KeyboardEvent) {
+  const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
+  tell("key", { type: event.type as "keydown" | "keyup", key, shiftKey, ctrlKey, metaKey, altKey });
+
+  const command = ctrlKey || metaKey;
+  const lower = key.toLowerCase();
+  if (key === " " || (command && (lower === "z" || lower === "d"))) event.preventDefault();
+}
+
+function wire() {
+  addEventListener("message", (event) => void answer(event));
+
+  const watch = new MutationObserver(() => notify());
+  // The nodes and their classes, and the stylesheets a hot update swaps.
+  watch.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [ATTRIBUTE, "class", "style"],
+  });
+  watch.observe(document.head ?? document.documentElement, { characterData: true, subtree: true });
+
+  document.addEventListener("mousemove", (event) =>
+    tell("hover", event.target instanceof Element ? refOf(event.target) : null),
+  );
+  document.addEventListener("mouseleave", () => tell("hover", null));
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      swallow(event);
+      tell("select", event.target instanceof Element ? refOf(event.target) : null);
+    },
+    true,
+  );
+  for (const type of SWALLOWED) document.addEventListener(type, swallow, true);
+
+  document.addEventListener("keydown", key);
+  document.addEventListener("keyup", key);
+
+  // A plain wheel scrolls the page. A pinch, or ctrl and wheel, zooms the canvas.
+  document.addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      tell("wheel", { x: event.clientX, y: event.clientY, deltaY: event.deltaY });
+    },
+    { passive: false },
+  );
+}
+
+// A hot reload rewrites many nodes at once; one notice per animation frame is
+// enough.
+let pending = false;
+
+function notify() {
+  if (pending) return;
+  pending = true;
+
+  requestAnimationFrame(() => {
+    pending = false;
+    tell("changed", null);
+  });
+}
+
+if (parent !== window) {
+  wire();
+  tell("ready", null);
+  notify();
+}

@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
+import { bridgeScript } from "../bridge/script.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
@@ -31,6 +32,22 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
       if (!project) return;
       const client = `${dev.config.base}@vite/client`;
       dev.middlewares.use(middleware(project, client, resend(dev.watcher)));
+    },
+
+    // The page carries the script that answers the canvas, inline, so a build
+    // on any origin has it with no request.
+    transformIndexHtml: {
+      order: "pre",
+      async handler() {
+        return [
+          {
+            tag: "script",
+            attrs: { "data-lienzo-bridge": "" },
+            children: await bridgeScript(),
+            injectTo: "head-prepend" as const,
+          },
+        ];
+      },
     },
 
     // Before the framework's own transforms, which compile the template away:

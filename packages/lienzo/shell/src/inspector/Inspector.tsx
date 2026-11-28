@@ -4,7 +4,8 @@ import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { apply, revision, setNotice } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
-import { countOf, nodeOf, selected, type Target } from "../state/selection.ts";
+import { ask } from "../state/pages.ts";
+import { selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { ruleKey, rulesOf, sameRule } from "./matched.ts";
 import { Rule } from "./Rule.tsx";
@@ -12,7 +13,11 @@ import { Structure } from "./Structure.tsx";
 import { Style } from "./Style.tsx";
 
 function Heading(props: { target: Target; tag: string }) {
-  const repeats = () => countOf(props.target);
+  const [count] = createResource(
+    () => ({ target: props.target, page: pageChanges() }),
+    ({ target }) => ask(target.frame, "count", { at: target.at }).catch(() => 0),
+  );
+  const repeats = () => count.latest ?? 0;
 
   return (
     <section class="border-b border-line px-3 py-3">
@@ -203,8 +208,8 @@ export function Inspector() {
       return target && { target, revision: revision(), page: pageChanges() };
     },
     async ({ target }) => {
-      const node = nodeOf(target);
-      return { at: target.at, rules: node ? await rulesOf(node) : [] };
+      const applied = await ask(target.frame, "matched", { ref: target }).catch(() => null);
+      return { at: target.at, rules: applied ? await rulesOf(applied) : [] };
     },
   );
   const shown = () => {

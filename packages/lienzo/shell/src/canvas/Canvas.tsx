@@ -3,7 +3,7 @@ import { frames } from "../state/frames.ts";
 import { setSelected } from "../state/selection.ts";
 import { fit, pan, stage, view, zoomByWheel } from "../state/view.ts";
 import { FrameView } from "./FrameView.tsx";
-import { holding, onKeyDown, onKeyUp } from "./keys.ts";
+import { holding, onWindowKeyDown, onWindowKeyUp } from "./keys.ts";
 
 // Moves the canvas with the pointer until the button is released.
 function drag(event: PointerEvent) {
@@ -40,16 +40,16 @@ export function Canvas() {
     stage.surface = surface;
     stage.layer = layer;
 
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("keydown", onWindowKeyDown);
+    window.addEventListener("keyup", onWindowKeyUp);
     surface.addEventListener("wheel", wheel, { passive: false });
 
     fit();
   });
 
   onCleanup(() => {
-    window.removeEventListener("keydown", onKeyDown);
-    window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("keydown", onWindowKeyDown);
+    window.removeEventListener("keyup", onWindowKeyUp);
   });
 
   return (

@@ -3,7 +3,8 @@ import path from "node:path";
 import { run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import type { Project } from "../project/project.ts";
-import { API, BASE, type ProjectInfo, type Result } from "../protocol.ts";
+import { bridgeScript } from "../bridge/script.ts";
+import { API, BASE, BRIDGE, type ProjectInfo, type Result } from "../protocol.ts";
 import { canvases } from "./canvases.ts";
 import { sources } from "./sources.ts";
 
@@ -46,6 +47,11 @@ async function sendShell(response: ServerResponse, relative: string) {
 
   response.setHeader("content-type", served.type);
   response.end(Buffer.from(await served.arrayBuffer()));
+}
+
+async function sendBridge(response: ServerResponse) {
+  response.setHeader("content-type", "text/javascript");
+  response.end(await bridgeScript());
 }
 
 // Runs each task after the one before it settles, failed or not.
@@ -123,6 +129,7 @@ export function middleware(
     const url = (request.url ?? "").split("?")[0]!;
 
     if (!url.startsWith(BASE)) return next();
+    if (url === BRIDGE) return void sendBridge(response);
     if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
 
     return api(url.slice(API.length), request, response);

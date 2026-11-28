@@ -1,57 +1,25 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createResource, createSignal, For, Show } from "solid-js";
 import type { RuleData, StyleData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
 import { pageChanges } from "../state/layers.ts";
-import { nodeOf, type Target } from "../state/selection.ts";
+import { ask } from "../state/pages.ts";
+import type { Target } from "../state/selection.ts";
 import { breakpointAt, edited, groups, shownValue } from "./properties.ts";
 
-// Bumped when the node's attributes or the page's stylesheets change: a hot
-// update restyles a node without replacing it.
-function restyles(node: () => Element | undefined) {
-  const [count, setCount] = createSignal(0, { equals: false });
-
-  createEffect(() => {
-    const current = node();
-    if (!current) return;
-
-    const observer = new MutationObserver(() => setCount(0));
-    observer.observe(current, { attributes: true });
-    observer.observe(current.ownerDocument.head, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    onCleanup(() => observer.disconnect());
-  });
-
-  return count;
-}
-
-// Each edited property as the browser computes it for the node.
+// Each edited property as the browser computes it for the node, asked of the
+// node's page again whenever the page, or the source, changes. The last answer
+// stays on screen while the next is asked for.
 function computedOf(target: () => Target) {
-  const node = createMemo(() => {
-    pageChanges();
-    return nodeOf(target());
-  });
-  const restyled = restyles(node);
+  const [computed] = createResource(
+    () => ({ target: target(), page: pageChanges(), revision: revision() }),
+    ({ target: node }) =>
+      ask(node.frame, "computed", { ref: node, properties: [...edited] }).catch(() => null),
+  );
 
-  return createMemo(() => {
-    restyled();
-    revision();
-
-    const current = node();
-    const view = current?.ownerDocument.defaultView;
-    if (!current || !view) return {} as Record<string, string>;
-
-    const style = view.getComputedStyle(current);
-
-    return Object.fromEntries(
-      edited.map((property) => [property, style.getPropertyValue(property)]),
-    );
-  });
+  return (): Record<string, string> => computed.latest ?? {};
 }
 
 // Where an edit applies: every screen, or the screens the frame stands for.
