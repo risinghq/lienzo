@@ -5,17 +5,18 @@ import type { Project } from "../project/project.ts";
 import { build } from "../serve/build.ts";
 import { capture, rendererOf, type Frame } from "./capture.ts";
 import { commitOf } from "./refs.ts";
-import { hashOf, keyOf, putBlob, writeManifest, type Manifest } from "./manifest.ts";
+import { diskStore, hashOf, keyOf, type Manifest, type Store } from "./manifest.ts";
 import { serveBuild } from "./serve.ts";
 
-export type Snapped =
-  | { ok: true; manifest: Manifest; file: string }
-  | { ok: false; reason: string };
+export type Snapped = { ok: true; manifest: Manifest } | { ok: false; reason: string };
 
 // Builds the project, captures every frame twice and requires the two captures
 // to match byte for byte. A frame that differs from itself would make every
 // comparison against it noise, so the run fails and names it.
-export async function snap(project: Project): Promise<Snapped> {
+export async function snap(
+  project: Project,
+  store: Store = diskStore(project.root),
+): Promise<Snapped> {
   const { output, frames } = await loadConfig(project.root);
 
   const code = await build(project);
@@ -37,10 +38,7 @@ export async function snap(project: Project): Promise<Snapped> {
     const entries = await Promise.all(
       frames.map(async (frame, index) => {
         const shot = first[index]!;
-        return [
-          keyOf(frame),
-          { png: await putBlob(project.root, shot.png), files: shot.files },
-        ] as const;
+        return [keyOf(frame), { png: await store.putBlob(shot.png), files: shot.files }] as const;
       }),
     );
     const manifest: Manifest = {
@@ -49,7 +47,9 @@ export async function snap(project: Project): Promise<Snapped> {
       frames: Object.fromEntries(entries),
     };
 
-    return { ok: true, manifest, file: await writeManifest(project.root, manifest) };
+    await store.putManifest(manifest);
+
+    return { ok: true, manifest };
   } finally {
     await browser.close();
     served.close();
