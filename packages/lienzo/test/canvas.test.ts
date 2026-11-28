@@ -80,25 +80,29 @@ test("a click in a frame selects the element and does not reach the page", async
 test.each([
   { where: "the gap between frames", at: () => gap() },
   { where: "a frame", at: () => centreOf(page.locator("iframe").first()) },
-])("the middle button pans from $where", async ({ at }) => {
-  const layer = page.locator("[data-surface] > div").first();
-  const before = (await layer.boundingBox())!;
-  const from = await at();
+])(
+  "the middle button pans from $where",
+  async ({ at }) => {
+    const layer = page.locator("[data-surface] > div").first();
+    const before = (await layer.boundingBox())!;
+    const from = await at();
 
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down({ button: "middle" });
-  await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
-  await page.mouse.up({ button: "middle" });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
+    await page.mouse.up({ button: "middle" });
 
-  let moved: number[] = [];
-  for (const deadline = Date.now() + 5_000; Date.now() < deadline; await Bun.sleep(50)) {
-    const now = (await layer.boundingBox())!;
-    moved = [Math.round(now.x - before.x), Math.round(now.y - before.y)];
-    if (moved[0] === 60 && moved[1] === 40) break;
-  }
+    let moved: number[] = [];
+    for (const deadline = Date.now() + 5_000; Date.now() < deadline; await Bun.sleep(50)) {
+      const now = (await layer.boundingBox())!;
+      moved = [Math.round(now.x - before.x), Math.round(now.y - before.y)];
+      if (moved[0] === 60 && moved[1] === 40) break;
+    }
 
-  expect(moved).toEqual([60, 40]);
-}, 30_000);
+    expect(moved).toEqual([60, 40]);
+  },
+  30_000,
+);
 
 async function centreOf(locator: ReturnType<Page["locator"]>) {
   const box = (await locator.boundingBox())!;
