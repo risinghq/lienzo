@@ -3,7 +3,7 @@ import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
-import { CLOSE, PORT, PROJECT } from "./env.ts";
+import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
 import lienzo from "./plugin.ts";
 
 // Loaded with `bun --preload` into the process that serves a project's pages:
@@ -32,10 +32,12 @@ process.on("message", (message) => {
 // `httpServer`, and the server that listens may be the framework's own.
 const listen = http.Server.prototype.listen;
 
-http.Server.prototype.listen = function (this: http.Server, ...args: Parameters<typeof listen>) {
-  this.once("listening", () => void report(this));
-  return listen.apply(this, args);
-} as typeof listen;
+if (!process.env[BUILD]) {
+  http.Server.prototype.listen = function (this: http.Server, ...args: Parameters<typeof listen>) {
+    this.once("listening", () => void report(this));
+    return listen.apply(this, args);
+  } as typeof listen;
+}
 
 async function answers(api: URL): Promise<boolean> {
   try {
@@ -87,17 +89,66 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
   return server;
 }
 
-// The module the script imports as `vite`: Vite itself, with `createServer`
-// replaced. A query makes the import inside it load the real file, which this
-// filter does not match.
+// Adds the stamping plugin to a build's config. Vite's CLI builds through
+// `createBuilder`, and a script may call `build` itself.
+export function stamped(config: InlineConfig = {}): InlineConfig {
+  const project = JSON.parse(process.env[PROJECT]!) as Project;
+
+  return { ...config, plugins: [...(config.plugins ?? []), lienzo(project, { build: true })] };
+}
+
+export const build = (vite: Vite, config?: InlineConfig) => vite.build(stamped(config));
+
+export const createBuilder = (
+  vite: Vite,
+  config?: InlineConfig,
+  ...rest: unknown[]
+): ReturnType<Vite["createBuilder"]> =>
+  (vite.createBuilder as (...args: unknown[]) => ReturnType<Vite["createBuilder"]>)(
+    stamped(config),
+    ...rest,
+  );
+
+// The module the script imports as `vite`: Vite itself, with the function that
+// starts the work this process does replaced. A query makes the import inside
+// it load the real file, which this filter does not match.
 function wrapper(entry: string): string {
   const real = JSON.stringify(`${entry}?lienzo`);
+  const here = JSON.stringify(import.meta.path);
+
+  if (process.env[BUILD]) {
+    return [
+      `export * from ${real};`,
+      `import * as vite from ${real};`,
+      `import { build as b, createBuilder as c } from ${here};`,
+      `export const build = (config) => b(vite, config);`,
+      `export const createBuilder = (config, ...rest) => c(vite, config, ...rest);`,
+    ].join("\n");
+  }
 
   return [
     `export * from ${real};`,
     `import * as vite from ${real};`,
-    `import { createServer as withLienzo } from ${JSON.stringify(import.meta.path)};`,
+    `import { createServer as withLienzo } from ${here};`,
     `export const createServer = (config) => withLienzo(vite, config);`,
+  ].join("\n");
+}
+
+// Vite's `vite build` command imports `createBuilder` from an inner chunk, not
+// from the entry, so the entry's wrapper never sees it. This rebinds that one
+// import in the CLI module to the stamping version.
+const CLI = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]cli\.js$/;
+const CLI_IMPORT = /\b(\w+) as createBuilder\b/;
+
+function cli(source: string): string {
+  if (!CLI_IMPORT.test(source)) throw new Error("lienzo build: Vite's CLI no longer imports createBuilder as expected");
+
+  const here = JSON.stringify(import.meta.path);
+
+  return [
+    `import { stamped as lienzoStamped } from ${here};`,
+    `const createBuilder = (config, ...rest) => lienzoCreateBuilder(lienzoStamped(config), ...rest);`,
+    source.replace(CLI_IMPORT, "$1 as lienzoCreateBuilder"),
   ].join("\n");
 }
 
@@ -105,5 +156,11 @@ plugin({
   name: "lienzo",
   setup(build) {
     build.onLoad({ filter: ENTRY }, ({ path }) => ({ loader: "js", contents: wrapper(path) }));
+    if (process.env[BUILD]) {
+      build.onLoad({ filter: CLI }, async ({ path }) => ({
+        loader: "js",
+        contents: cli(await Bun.file(path).text()),
+      }));
+    }
   },
 });

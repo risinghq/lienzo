@@ -13,6 +13,7 @@ const needed = z.strictObject({
 
 const schema = z.strictObject({
   dev: z.string().trim().min(1).default("dev"),
+  build: z.string().trim().min(1).default("build"),
   install: z.string().trim().min(1).optional(),
   env: z.record(z.string().regex(NAME, "is not an env name"), needed).default({}),
 });
