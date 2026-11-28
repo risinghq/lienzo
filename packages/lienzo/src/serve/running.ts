@@ -60,17 +60,24 @@ export async function announce(root: string, canvas: string): Promise<() => Prom
   };
 }
 
-// Runs a command on the canvas that serves the project, or in this process
-// when none does.
-export async function runCommand(project: Project, name: string, params: Params): Promise<Result> {
-  const canvas = await canvasOf(project.root);
-  if (canvas === undefined) return run(project, name, params);
-
+// Runs a command on the canvas at this address, so it joins that canvas's undo
+// history and shows in its Changes tab. The canvas may be on another machine,
+// such as a hosted session.
+export async function runOn(canvas: string, name: string, params: Params): Promise<Result> {
   const response = await fetch(new URL(`${API}run`, canvas), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name, params }),
   });
+  if (!response.ok) throw new Error(`${canvas} answered ${response.status}`);
 
   return (await response.json()) as Result;
+}
+
+// Runs a command on the canvas that serves the project, or in this process
+// when none does.
+export async function runCommand(project: Project, name: string, params: Params): Promise<Result> {
+  const canvas = await canvasOf(project.root);
+
+  return canvas === undefined ? run(project, name, params) : runOn(canvas, name, params);
 }

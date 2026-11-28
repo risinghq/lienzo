@@ -16,7 +16,7 @@ import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
 import { dev } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
-import { runCommand } from "./serve/running.ts";
+import { runCommand, runOn } from "./serve/running.ts";
 
 function usage(): string {
   const listed = commands.flatMap((command) => [
@@ -26,7 +26,8 @@ function usage(): string {
   ]);
 
   return [
-    "lienzo <command> [--root DIR] [--class-attribute className|class] [--param value]...",
+    "lienzo <command> [--root DIR] [--class-attribute className|class] [--canvas URL] [--param value]...",
+    "  --canvas  runs a command, or serves mcp, on the canvas at URL (a session's /__lienzo/ page) instead of this project",
     "",
     "  dev  Starts the project's dev server and the canvas.",
     "      --port  port to listen on",
@@ -82,7 +83,7 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  const { root = ".", "class-attribute": attribute, ...params } = flagsOf(rest);
+  const { root = ".", "class-attribute": attribute, canvas, ...params } = flagsOf(rest);
   if (attribute !== undefined && attribute !== "className" && attribute !== "class") {
     throw new Error("--class-attribute is className or class");
   }
@@ -158,10 +159,26 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  if (canvas !== undefined) {
+    if (name === "mcp") {
+      await serve((command, given) => runOn(canvas, command, given));
+      await untilClosed(process.stdin);
+      return 0;
+    }
+    if (!commands.some((command) => command.name === name)) {
+      throw new Error(`--canvas runs a command, and "${name}" is not one`);
+    }
+
+    const result = await runOn(canvas, name, params);
+    console.log(JSON.stringify(result));
+
+    return result.ok ? 0 : 1;
+  }
+
   const project = await loadProject(root, attribute);
 
   if (name === "mcp") {
-    await serve(project);
+    await serve((command, given) => runCommand(project, command, given));
     await untilClosed(process.stdin);
     return 0;
   }

@@ -208,6 +208,11 @@ see what you see. Keep one canvas open: with two, the agent cannot tell which
 selection you mean. The commands are in
 [commands.md](commands.md#the-open-canvas).
 
+An agent edit runs on the canvas, so it joins the same undo history and shows in
+"Cambios" beside yours. You can check it there, undo it, or refine it by hand.
+For a hosted session, point the agent at the session with `--canvas`
+([commands.md](commands.md#mcp)).
+
 ## Undo
 
 Undo steps back through the edits made from this canvas since the dev server

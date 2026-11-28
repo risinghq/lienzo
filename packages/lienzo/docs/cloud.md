@@ -50,6 +50,16 @@ you to `/session/<id>`.
 it with care. The page's "Propose changes" button opens a pull request with what
 you changed in the canvas. The pull request credits your GitHub login.
 
+A session host runs the project's own code, and it sits under `rising.sh`, so it
+can set a cookie for every sibling host. The login cookie is `__Host-lienzo`:
+the browser refuses that name when it carries a `Domain`, so a session cannot
+plant a login for `ui.rising.sh`. A session host can still read cookies other
+`rising.sh` sites set with a `Domain` attribute.
+
+An agent reaches a session with `lienzo mcp --canvas` and the session's
+`https://s-<32 hex>.rising.sh/__lienzo/` address, and its edits join the
+session's undo history ([commands.md](commands.md#mcp)).
+
 A session container gets no secrets. It clones the repository with a token that
 reads that one repository's contents.
 

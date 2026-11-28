@@ -49,3 +49,21 @@ test("edits and undos sent at once apply one after another", async () => {
   ]);
   expect(await readFile(path.join(root, "A.tsx"), "utf8")).toBe(original);
 });
+
+test("an agent's edit through --canvas joins the canvas's undo history", async () => {
+  const cli = path.resolve(import.meta.dir, "../src/cli.ts");
+  const edit = Bun.spawn(
+    ["bun", cli, "class.set", "--canvas", base, "--at", "A.tsx:1:1", "--class", "agent"],
+    { cwd: tmpdir(), stdout: "pipe", stderr: "pipe" },
+  );
+
+  expect(JSON.parse(await new Response(edit.stdout).text())).toEqual({
+    ok: true,
+    changed: ["A.tsx"],
+  });
+  expect(await edit.exited).toBe(0);
+  expect(await readFile(path.join(root, "A.tsx"), "utf8")).toContain("a agent");
+
+  expect(await post("undo")).toEqual({ ok: true, changed: ["A.tsx"] });
+  expect(await readFile(path.join(root, "A.tsx"), "utf8")).toBe(original);
+});
