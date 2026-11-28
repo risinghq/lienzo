@@ -98,3 +98,62 @@ export async function findProject(db: D1Database, id: string): Promise<Project |
 
   return row ? projectOf(row) : undefined;
 }
+
+export type SessionRow = { label: string; id: string; owner: string | null };
+
+// No vowels, so a label spells no word.
+const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";
+
+// A host label for a session of `name`: the name, then four characters that
+// keep two sessions of one project apart.
+export function labelFor(name: string): string {
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24)
+      .replace(/-+$/, "") || "session";
+  const tail = [...crypto.getRandomValues(new Uint8Array(4))]
+    .map((byte) => LABEL_CHARS[byte % LABEL_CHARS.length])
+    .join("");
+
+  return `${slug}-${tail}`;
+}
+
+// Records a session under a fresh label and returns it. A label another
+// session holds is drawn again.
+export async function recordSession(
+  db: D1Database,
+  name: string,
+  id: string,
+  owner: string | undefined,
+  now: number,
+): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const label = labelFor(name);
+    const placed = await db
+      .prepare(
+        "INSERT INTO sessions (label, id, owner, created) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING label",
+      )
+      .bind(label, id, owner ?? null, now)
+      .first<{ label: string }>();
+    if (placed) return label;
+  }
+
+  throw new Error("no free session label");
+}
+
+export function sessionByLabel(db: D1Database, label: string): Promise<SessionRow | null> {
+  return db
+    .prepare("SELECT label, id, owner FROM sessions WHERE label = ?")
+    .bind(label)
+    .first<SessionRow>();
+}
+
+export function sessionById(db: D1Database, id: string): Promise<SessionRow | null> {
+  return db
+    .prepare("SELECT label, id, owner FROM sessions WHERE id = ?")
+    .bind(id)
+    .first<SessionRow>();
+}

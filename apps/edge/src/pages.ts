@@ -1,5 +1,6 @@
 import { canRead, type AccountEnv } from "./accounts.ts";
-import { findProject } from "./db.ts";
+import { findProject, sessionById } from "./db.ts";
+import { grantUrl } from "./hosts.ts";
 import { readToken } from "./github.ts";
 import { startSession, type SessionEnv } from "./sessions.ts";
 
@@ -113,6 +114,7 @@ export async function openProject(
     new URL(request.url).hostname,
     project.repo,
     resolved.sha,
+    author,
     {
       root: project.root,
       config: project.config,
@@ -128,9 +130,15 @@ export async function openProject(
 }
 
 // GET /session/<id>?canvas=&base=: the signed-in shell around a session's own
-// host. The host is the session's capability; the shell adds the proposal
-// button, which acts as the signed-in login.
-export function sessionPage(author: string | undefined, request: Request, id: string): Response {
+// host, for the session's owner. The frame opens the host through a
+// short-lived grant link; the shell adds the proposal button, which acts as the
+// signed-in login.
+export async function sessionPage(
+  env: AccountEnv,
+  author: string | undefined,
+  request: Request,
+  id: string,
+): Promise<Response> {
   if (!author) return login(request);
   if (!SESSION.test(id)) return html("<p>Not a session.</p>", 400);
 
@@ -139,7 +147,16 @@ export function sessionPage(author: string | undefined, request: Request, id: st
   const base = searchParams.get("base") ?? "";
   if (!CANVAS.test(canvas) || !REF.test(base)) return html("<p>Bad canvas or base.</p>", 400);
 
-  const frame = `https://s-${id}.${hostname.split(".").slice(1).join(".")}${canvas}`;
+  const session = await sessionById(env.DB, id);
+  if (!session || session.owner !== author) return html("<p>No such session.</p>", 404);
+  if (!env.SESSION_SECRET) return html("<p>No login.</p>", 501);
+
+  const frame = await grantUrl(
+    env.SESSION_SECRET,
+    session.label,
+    hostname.split(".").slice(1).join("."),
+    canvas,
+  );
 
   return html(`<style>body{margin:0;max-width:none;padding:0;display:flex;flex-direction:column;height:100vh}
 header{padding:.5rem 1rem;display:flex;gap:1rem;align-items:center}iframe{flex:1;border:0}</style>

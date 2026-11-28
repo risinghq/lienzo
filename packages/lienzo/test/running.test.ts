@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { announce, canvasOf } from "../src/serve/running.ts";
+import { saveCredentials } from "../src/cloud/credentials.ts";
+import { announce, canvasOf, runOn } from "../src/serve/running.ts";
 
 const repo = path.resolve(import.meta.dir, "..");
 const runtime = path.join(repo, ".tmp", `running-${process.pid}`);
@@ -46,4 +47,30 @@ test("a canvas whose process died is forgotten", async () => {
   expect(await canvasOf("/work/dead")).toBeUndefined();
   expect(await readdir(folder)).toEqual([]);
   await withdraw();
+});
+
+test("a command run on a canvas beside the edge carries the login token, and no other canvas sees it", async () => {
+  const home = path.join(runtime, "home");
+  await saveCredentials({ edge: "https://ui.rising.sh", token: "lz_secret", login: "ana" }, home);
+  const savedFetch = globalThis.fetch;
+  const sent: Record<string, string | null> = {};
+  globalThis.fetch = (async (url: URL, init: RequestInit) => {
+    sent[url.hostname] = new Headers(init.headers).get("authorization");
+
+    return Response.json({ ok: true });
+  }) as unknown as typeof fetch;
+
+  try {
+    await runOn("https://site-k3m9.rising.sh/__lienzo/", "x", {}, home);
+    await runOn("https://rising.sh.evil.test/__lienzo/", "x", {}, home);
+    await runOn("http://127.0.0.1:5173/__lienzo/", "x", {}, home);
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+
+  expect(sent).toEqual({
+    "site-k3m9.rising.sh": "Bearer lz_secret",
+    "rising.sh.evil.test": null,
+    "127.0.0.1": null,
+  });
 });

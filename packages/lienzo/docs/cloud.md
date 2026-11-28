@@ -46,9 +46,19 @@ default branch when left empty. "Open" starts a session at that commit and sends
 you to `/session/<id>`.
 
 `/session/<id>` shows the session's canvas, which runs in its own container at
-`s-<32 hex>.rising.sh`. Whoever holds that host name holds the session, so share
-it with care. The page's "Propose changes" button opens a pull request with what
-you changed in the canvas. The pull request credits your GitHub login.
+`<repo name>-<4 characters>.rising.sh`, such as `site-k3m9.rising.sh`. The
+session belongs to the login that opened it, and only that login sees the page.
+The page's "Propose changes" button opens a pull request with what you changed
+in the canvas. The pull request credits your GitHub login.
+
+The host name is not a secret. The edge opens a session host to two callers:
+
+- A browser holding the host's cookie, `__Host-lz-session`. The session page
+  frames a grant link, `/__lz/enter?grant=...`, which the edge signs for one
+  host and for one minute. Following it sets the cookie for that host alone, for
+  eight hours, and redirects to the canvas.
+- The session's owner, signed in with the token `lienzo login` saved. Any other
+  caller gets 403.
 
 A session host runs the project's own code, and it sits under `rising.sh`, so it
 can set a cookie for every sibling host. The login cookie is `__Host-lienzo`:
@@ -57,8 +67,9 @@ plant a login for `ui.rising.sh`. A session host can still read cookies other
 `rising.sh` sites set with a `Domain` attribute.
 
 An agent reaches a session with `lienzo mcp --canvas` and the session's
-`https://s-<32 hex>.rising.sh/__lienzo/` address, and its edits join the
-session's undo history ([commands.md](commands.md#mcp)).
+`https://<repo name>-<4 characters>.rising.sh/__lienzo/` address. The CLI sends
+the saved login token to hosts beside the edge, and to no other host. Its edits
+join the session's undo history ([commands.md](commands.md#mcp)).
 
 A session container gets no secrets. It clones the repository with a token that
 reads that one repository's contents.

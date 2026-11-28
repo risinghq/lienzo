@@ -1,9 +1,14 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
+import { issueToken, recordSession, signUp } from "../src/db.ts";
+import { grantUrl } from "../src/hosts.ts";
+import { seal } from "../src/session.ts";
 import worker, { handle, type Env } from "../src/worker.ts";
+import { migrate } from "./d1.ts";
 
 const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });
 afterAll(() => platform.dispose());
+beforeAll(() => migrate(platform.env.DB));
 
 const env: Env = {
   CAPTURES: platform.env.CAPTURES,
@@ -152,8 +157,9 @@ test("a session's host reaches its dev server as localhost, and its control stay
       },
     }),
   } as unknown as DurableObjectNamespace;
-  const withSessions: Env = { ...env, SESSIONS: sessions };
+  const withSessions: Env = { ...env, SESSIONS: sessions, SESSION_SECRET: "edge-secret" };
   const id = "e".repeat(32);
+  const label = await recordSession(env.DB, "site", id, "ana", Date.now());
   const post = (path: string, body: unknown, token = "secret") =>
     handle(
       new Request(`https://edge.test${path}`, {
@@ -164,15 +170,64 @@ test("a session's host reaches its dev server as localhost, and its control stay
       withSessions,
     );
 
-  // The host's id is the credential: no token is asked.
-  const page = await handle(new Request(`https://s-${id}.rising.sh/__lienzo/?a=1`), withSessions);
+  // The host's name opens nothing: a caller needs a grant, or to be the owner.
+  const host = `https://${label}.rising.sh`;
+  const get = (path: string, headers: Record<string, string> = {}) =>
+    handle(new Request(`${host}${path}`, { headers }), withSessions);
+  expect(label).toMatch(/^site-[bcdfghjkmnpqrstvwxz2-9]{4}$/);
+  expect((await get("/__lienzo/")).status).toBe(403);
+  expect(seen).toEqual([]);
+
+  const entered = await handle(
+    new Request(await grantUrl("edge-secret", label, "rising.sh", "/__lienzo/?a=1")),
+    withSessions,
+  );
+  expect(entered.status).toBe(302);
+  expect(entered.headers.get("location")).toBe("/__lienzo/?a=1");
+  const set = entered.headers.get("set-cookie")!;
+  expect(set).toMatch(
+    /^__Host-lz-session=[^;]+; Max-Age=28800; Path=\/; HttpOnly; Secure; SameSite=Lax$/,
+  );
+
+  const page = await get("/__lienzo/?a=1", { cookie: set.split(";")[0]! });
   expect(page.status).toBe(200);
   expect(seen).toEqual(["GET http://localhost:8080/__lienzo/?a=1"]);
+
+  // A grant is for one host, and lasts a minute.
+  const other = await recordSession(env.DB, "site", "f".repeat(32), "bob", Date.now());
+  const wrong = await grantUrl("edge-secret", other, "rising.sh", "/");
+  expect((await handle(new Request(wrong.replace(other, label)), withSessions)).status).toBe(403);
+  const stale = await grantUrl("edge-secret", label, "rising.sh", "/", Date.now() - 61_000);
+  expect((await handle(new Request(stale), withSessions)).status).toBe(403);
+  // A cookie of another host opens nothing here.
+  const foreign = `__Host-lz-session=${await seal("edge-secret", `host:${other}`, 60)}`;
+  expect((await get("/", { cookie: foreign })).status).toBe(403);
+
+  // The owner's CLI token opens the host, as an agent's does; another login's does not.
+  const issue = (login: string) => issueToken(env.DB, login, "test", Date.now());
+  await signUp(env.DB, "ana", 1, Date.now());
+  await signUp(env.DB, "bob", 2, Date.now());
+  const [ana, bob] = [await issue("ana"), await issue("bob")];
+  expect((await get("/", { authorization: `Bearer ${ana}` })).status).toBe(200);
+  expect((await get("/", { authorization: `Bearer ${bob}` })).status).toBe(403);
+  seen.length = 0;
 
   expect((await post("/sessions", { repo: "acme/site", sha: "main" })).status).toBe(400);
   expect((await post("/sessions", { repo: "acme/site", sha }, "wrong")).status).toBe(401);
   expect((await post("/sessions", { repo: "acme/site", sha })).status).toBe(501);
   expect((await post("/sessions/nope/proposal", {})).status).toBe(400);
+
+  // A login proposes only from its own session.
+  const proposeAs = (token: string) =>
+    handle(
+      new Request(`https://edge.test/sessions/${id}/proposal`, {
+        method: "POST",
+        body: JSON.stringify({ base: "main", branch: "x", title: "t" }),
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      withSessions,
+    );
+  expect((await proposeAs(bob)).status).toBe(403);
 
   // An unedited session has nothing to propose.
   const empty = await post(`/sessions/${id}/proposal`, { base: "main", branch: "x", title: "t" });

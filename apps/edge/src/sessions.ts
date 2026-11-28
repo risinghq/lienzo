@@ -1,15 +1,16 @@
 import { CONTROL } from "./control.ts";
 import { readToken } from "./github.ts";
-import { randomHex } from "./db.ts";
+import { randomHex, recordSession } from "./db.ts";
 
 export type SessionEnv = {
+  DB: D1Database;
   SESSIONS: DurableObjectNamespace;
   GITHUB_APP_ID?: string;
   GITHUB_APP_KEY?: string;
 };
 
 export type Started =
-  | { ok: true; id: string; url: string; canvas: string }
+  | { ok: true; id: string; label: string; url: string; canvas: string }
   | { ok: false; status: number; reason: string };
 
 // Calls the control server of a session's container.
@@ -29,14 +30,16 @@ export function askSession(
   );
 }
 
-// A session's id is its capability: 128 random bits in its hostname, which
-// only the person it was given to can open. `root` and `config` open a
-// project's folder with its stored config.
+// Starts a container for `repo` at `sha` and gives it a readable host,
+// `<repo name>-<4 characters>`. The host is no secret: the edge opens it only
+// for `owner` (see hosts.ts). `root` and `config` open a project's folder with
+// its stored config.
 export async function startSession(
   env: SessionEnv,
   host: string,
   repo: string,
   sha: string,
+  owner: string | undefined,
   project: { root?: string; config?: unknown } = {},
 ): Promise<Started> {
   if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) {
@@ -63,7 +66,14 @@ export async function startSession(
     };
   }
 
+  const label = await recordSession(env.DB, repo.split("/")[1]!, id, owner, Date.now());
   const domain = host.split(".").slice(1).join(".");
 
-  return { ok: true, id, canvas: result.canvas, url: `https://s-${id}.${domain}${result.canvas}` };
+  return {
+    ok: true,
+    id,
+    label,
+    canvas: result.canvas,
+    url: `https://${label}.${domain}${result.canvas}`,
+  };
 }

@@ -5,6 +5,8 @@ import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accou
 import { finishLogin, startLogin } from "./login.ts";
 import { openProject, projectPage, sessionPage } from "./pages.ts";
 import { askSession, startSession } from "./sessions.ts";
+import { serveSession, sessionOfHost } from "./hosts.ts";
+import { sessionById } from "./db.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
@@ -52,7 +54,6 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const SESSION = /^[0-9a-f]{32}$/;
-const SESSION_HOST = /^s-([0-9a-f]{32})\./;
 
 // Opens a pull request of `files` against `base`, credited to the signed-in
 // login. A `guest` is a login, not the Worker's token: it must read the repo.
@@ -106,18 +107,8 @@ async function propose(
 export async function handle(request: Request, env: Env): Promise<Response> {
   const store = r2Store(env.CAPTURES);
 
-  // A session's own host serves its dev server. The id in the name is the
-  // only credential, so there is no token or cookie to check.
-  const session = SESSION_HOST.exec(new URL(request.url).hostname)?.[1];
-  if (session) {
-    const url = new URL(request.url);
-    const container = env.SESSIONS.get(env.SESSIONS.idFromName(session));
-
-    // The dev server accepts only the host it was started for.
-    return container.fetch(
-      new Request(`http://localhost:8080${url.pathname}${url.search}`, request),
-    );
-  }
+  const session = await sessionOfHost(env, new URL(request.url).hostname);
+  if (session) return serveSession(request, env, session);
 
   const [, kind, id, other] = new URL(request.url).pathname.split("/");
 
@@ -158,7 +149,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return openProject(env, author, request, id);
   }
   if (kind === "session" && id !== undefined && request.method === "GET") {
-    return sessionPage(author, request, id);
+    return sessionPage(env, author, request, id);
   }
 
   const guest = !authorized(request, env.TOKEN);
@@ -256,7 +247,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return refuse(403, `${author ?? "nobody"} cannot read ${body!.repo}`);
     }
 
-    const started = await startSession(env, new URL(request.url).hostname, body!.repo!, body!.sha!);
+    const started = await startSession(
+      env,
+      new URL(request.url).hostname,
+      body!.repo!,
+      body!.sha!,
+      author,
+    );
 
     return started.ok
       ? Response.json({ ok: true, id: started.id, url: started.url })
@@ -265,6 +262,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 
   if (kind === "sessions" && other === "proposal" && request.method === "POST") {
     if (!SESSION.test(id ?? "")) return refuse(400, "not a session");
+    if (guest && (await sessionById(env.DB, id!))?.owner !== author) {
+      return refuse(403, "this session is not yours");
+    }
     const changes = await askSession(env, id!, "/changed");
     const { repo, changed } = (await changes.json()) as {
       repo: string;
@@ -322,9 +322,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 // The route `*.rising.sh/*` also catches hosts this Worker does not own, since
 // a route may only wildcard the start of a hostname. Those go on to their origin.
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     const host = new URL(request.url).hostname;
-    const ours = host === env.UI_HOST || SESSION_HOST.test(host);
+    const ours = host === env.UI_HOST || (await sessionOfHost(env, host)) !== undefined;
 
     return env.UI_HOST && !ours ? fetch(request) : handle(request, env);
   },
