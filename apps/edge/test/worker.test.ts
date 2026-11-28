@@ -63,7 +63,8 @@ test("the review page shows what the head capture changed against the base, and 
   expect(html).toContain(`/blobs/${"2".repeat(64)}`);
   expect((await send(`/review/${before}/${elsewhere}`)).status).toBe(409);
   expect((await send(`/review/${before}/${"9".repeat(40)}`)).status).toBe(404);
-  expect((await send(`/review/${before}/${after}`, {}, "wrong")).status).toBe(401);
+  expect((await send(`/review/${before}/${after}`, {}, "wrong")).status).toBe(302);
+  expect((await send(`/manifests/${before}`, {}, "wrong")).status).toBe(401);
 });
 
 test("the Worker refuses a manifest filed under another commit, a malformed id and an unknown path", async () => {
