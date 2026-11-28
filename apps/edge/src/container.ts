@@ -23,4 +23,14 @@ export class JobRunner extends Container {
     "registry.yarnpkg.com",
   ];
   entrypoint = ["sh", "-c", TRUST];
+
+  // A cold start pulls a large image, longer than the default wait for the port.
+  override async fetch(request: Request): Promise<Response> {
+    await this.startAndWaitForPorts({
+      ports: this.defaultPort,
+      cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
+    });
+
+    return super.fetch(request);
+  }
 }
