@@ -48,9 +48,15 @@ async function bytesOf(container: Container, path: string): Promise<Uint8Array> 
 
 // Runs the job in the container, then moves its capture into `store`. The
 // container keeps no credential, so it cannot write there itself.
-export async function runJob(container: Container, job: Job, store: Store): Promise<Ran> {
+// `token` reads the job's repository, for one that is private.
+export async function runJob(
+  container: Container,
+  job: Job,
+  store: Store,
+  token?: string,
+): Promise<Ran> {
   const ran = await container.fetch(
-    new Request("http://job/run", { method: "POST", body: JSON.stringify(job) }),
+    new Request("http://job/run", { method: "POST", body: JSON.stringify({ ...job, token }) }),
   );
   if (!ran.ok) {
     const failed = (await ran.json().catch(() => undefined)) as { reason?: string } | undefined;

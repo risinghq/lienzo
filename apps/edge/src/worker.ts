@@ -1,4 +1,5 @@
 import type { Manifest } from "lienzo/capture/store";
+import { readToken } from "./github.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
@@ -8,6 +9,11 @@ export type Env = {
 
   // One JobRunner container per distinct job.
   JOBS: DurableObjectNamespace;
+
+  // The GitHub App that reads private repositories. Both are Worker secrets;
+  // without them only public repositories are cloned.
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_KEY?: string;
 
   // The bearer token every request carries. A Worker secret, never in the repo.
   TOKEN: string;
@@ -64,7 +70,14 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     if (typeof job === "string") return refuse(400, job);
 
     const container = env.JOBS.get(env.JOBS.idFromName(await jobKey(job)));
-    const ran = await runJob(container, job, store);
+    const app = env.GITHUB_APP_ID && env.GITHUB_APP_KEY;
+    const token = app
+      ? await readToken(
+          { id: env.GITHUB_APP_ID!, key: env.GITHUB_APP_KEY! },
+          job.repo.replace("https://github.com/", ""),
+        )
+      : undefined;
+    const ran = await runJob(container, job, store, token);
 
     return ran.ok ? Response.json(ran) : Response.json(ran, { status: 422 });
   }
