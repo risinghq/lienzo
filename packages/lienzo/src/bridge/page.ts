@@ -250,8 +250,35 @@ async function answer(event: MessageEvent) {
 // While recording, the page acts as it does for a visitor.
 const SWALLOWED = ["mousedown", "pointerdown", "submit", "dblclick"];
 
+const isMiddle = (event: Event) => (event as MouseEvent).button === 1;
+
+// The middle button pans the canvas wherever it is pressed, as in every editor.
+// Screen coordinates ignore the scale the canvas draws the frame at.
+function panWithMiddle() {
+  let last: { x: number; y: number } | undefined;
+
+  document.addEventListener(
+    "mousedown",
+    (event) => {
+      if (event.button === 1) last = { x: event.screenX, y: event.screenY };
+    },
+    true,
+  );
+  document.addEventListener("mousemove", (event) => {
+    if (!last) return;
+    if (!(event.buttons & 4)) {
+      last = undefined;
+      return;
+    }
+
+    tell("pan", { dx: event.screenX - last.x, dy: event.screenY - last.y });
+    last = { x: event.screenX, y: event.screenY };
+  });
+  document.addEventListener("mouseup", () => (last = undefined));
+}
+
 function swallow(event: Event) {
-  if (recording.on) return;
+  if (recording.on && !isMiddle(event)) return;
   event.preventDefault();
   event.stopPropagation();
 }
@@ -299,6 +326,8 @@ function wire() {
 
   document.addEventListener("keydown", key);
   document.addEventListener("keyup", key);
+
+  panWithMiddle();
 
   // A plain wheel scrolls the page. A pinch, or ctrl and wheel, zooms the canvas.
   document.addEventListener(

@@ -75,6 +75,43 @@ test("a click in a frame selects the element and does not reach the page", async
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
 
+// The middle button pans from the gap between frames and from inside a frame,
+// where the page owns the pointer.
+test.each([
+  { where: "the gap between frames", at: () => gap() },
+  { where: "a frame", at: () => centreOf(page.locator("iframe").first()) },
+])("the middle button pans from $where", async ({ at }) => {
+  const layer = page.locator("[data-surface] > div").first();
+  const before = (await layer.boundingBox())!;
+  const from = await at();
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
+  await page.mouse.up({ button: "middle" });
+
+  await expect
+    .poll(async () => {
+      const now = (await layer.boundingBox())!;
+      return [Math.round(now.x - before.x), Math.round(now.y - before.y)];
+    })
+    .toEqual([60, 40]);
+}, 30_000);
+
+async function centreOf(locator: ReturnType<Page["locator"]>) {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+// A point between the first two frames.
+async function gap() {
+  const [a, b] = [
+    (await page.locator("iframe").nth(0).boundingBox())!,
+    (await page.locator("iframe").nth(1).boundingBox())!,
+  ];
+  return { x: (a.x + a.width + b.x) / 2, y: a.y + a.height / 2 };
+}
+
 function cli(...args: string[]) {
   const done = Bun.spawnSync(["bun", path.join(repo, "src/cli.ts"), ...args, "--root", root]);
 

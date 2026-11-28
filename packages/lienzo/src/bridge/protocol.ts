@@ -57,6 +57,8 @@ export type Events = {
   boxes: { hover: Box | null; selected: Box | null };
   key: Key;
   wheel: { x: number; y: number; deltaY: number };
+  // How far the middle button dragged since the last notice, in screen px.
+  pan: { dx: number; dy: number };
 };
 
 export type Call = {

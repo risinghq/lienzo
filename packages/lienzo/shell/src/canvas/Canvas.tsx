@@ -29,8 +29,17 @@ export function Canvas() {
   let surface!: HTMLDivElement;
   let layer!: HTMLDivElement;
 
-  function pressBackground(event: PointerEvent) {
-    if (event.target !== event.currentTarget) return;
+  // The middle button pans from anywhere on the surface. The primary button
+  // pans from the background, the gap between frames included, and clears the
+  // selection there.
+  function press(event: PointerEvent) {
+    if (event.button === 1) {
+      event.preventDefault();
+      drag(event);
+      return;
+    }
+
+    if (event.target !== surface && event.target !== layer) return;
 
     setSelected(undefined);
     drag(event);
@@ -58,7 +67,7 @@ export function Canvas() {
       class="relative min-w-0 flex-1 overflow-hidden"
       classList={{ "cursor-grab": holding() }}
       data-surface
-      onPointerDown={pressBackground}
+      onPointerDown={press}
     >
       <div
         ref={layer}
