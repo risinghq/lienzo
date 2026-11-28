@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import { handle, type Env } from "../src/worker.ts";
+import worker, { handle, type Env } from "../src/worker.ts";
 
 const platform = await getPlatformProxy<Pick<Env, "CAPTURES">>({ persist: false });
 afterAll(() => platform.dispose());
@@ -176,4 +176,25 @@ test("a session's host reaches its dev server as localhost, and its control stay
   const empty = await post(`/sessions/${id}/proposal`, { base: "main", branch: "x", title: "t" });
   expect(empty.status).toBe(400);
   expect(seen.at(-1)).toBe("GET http://session/_lienzo_control/changed");
+});
+
+test("a host the route catches by its wildcard goes on to its origin", async () => {
+  const real = globalThis.fetch;
+  const origin: string[] = [];
+  globalThis.fetch = (async (request: Request) => {
+    origin.push(request.url);
+
+    return new Response("origin");
+  }) as unknown as typeof fetch;
+
+  try {
+    const routed: Env = { ...env, UI_HOST: "ui.rising.sh" };
+    const get = (url: string) => worker.fetch!(new Request(url) as never, routed);
+
+    expect(await (await get("https://cicat-db.rising.sh/x")).text()).toBe("origin");
+    expect(origin).toEqual(["https://cicat-db.rising.sh/x"]);
+    expect((await get("https://ui.rising.sh/manifests/" + sha)).status).toBe(401);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

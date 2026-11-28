@@ -4,8 +4,9 @@
   "compatibility_date": "2026-11-01",
   "routes": [
     { "pattern": "ui.rising.sh", "custom_domain": true },
-    { "pattern": "s-*.rising.sh/*", "zone_name": "rising.sh" },
+    { "pattern": "*.rising.sh/*", "zone_name": "rising.sh" },
   ],
+  "vars": { "UI_HOST": "ui.rising.sh" },
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "lienzo-captures" }],
   "containers": [
     {

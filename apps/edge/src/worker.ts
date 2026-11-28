@@ -23,6 +23,10 @@ export type Env = LoginEnv & {
 
   // The bearer token every request carries. A Worker secret, never in the repo.
   TOKEN: string;
+
+  // The host of the API. Any other host that reaches the Worker and is not a
+  // session's goes on to its origin.
+  UI_HOST?: string;
 };
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -314,4 +318,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   return refuse(404, "not found");
 }
 
-export default { fetch: handle } satisfies ExportedHandler<Env>;
+// The route `*.rising.sh/*` also catches hosts this Worker does not own, since
+// a route may only wildcard the start of a hostname. Those go on to their origin.
+export default {
+  fetch(request, env) {
+    const host = new URL(request.url).hostname;
+    const ours = host === env.UI_HOST || SESSION_HOST.test(host);
+
+    return env.UI_HOST && !ours ? fetch(request) : handle(request, env);
+  },
+} satisfies ExportedHandler<Env>;
