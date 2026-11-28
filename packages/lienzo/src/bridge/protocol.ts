@@ -45,6 +45,9 @@ export type Methods = {
   // While on, the page acts on clicks and keys as it does for a visitor, and
   // tells each one as a `step` instead of selecting what was clicked.
   record: { params: { on: boolean }; result: null };
+  // Hides or shows every node a stamped element draws. Only the page's look
+  // changes: the source and the layout stay.
+  hide: { params: { at: string; hidden: boolean }; result: null };
 };
 
 // What the page tells the canvas without being asked.

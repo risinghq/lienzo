@@ -293,6 +293,25 @@ test("a layer row selects the parent of the element picked in the frame", async 
   expect(await page.locator("[data-selection]").textContent()).toStartWith("main ");
 }, 30_000);
 
+test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
+  await page.getByRole("tab", { name: "Capas" }).click();
+  const before = await source();
+  const row = page.locator("[data-layers] [role=treeitem]", { hasText: "App.tsx:18" });
+  const visibility = () =>
+    phone()
+      .locator("#plain")
+      .evaluate((n) => getComputedStyle(n).visibility);
+
+  await row.getByRole("button", { name: "Ocultar" }).click();
+  await row.getByRole("button", { name: "Mostrar" }).waitFor();
+  expect(await visibility()).toBe("hidden");
+  expect(await source()).toBe(before);
+
+  await row.getByRole("button", { name: "Mostrar" }).click();
+  await row.getByRole("button", { name: "Ocultar" }).waitFor();
+  expect(await visibility()).toBe("visible");
+}, 30_000);
+
 test("a token typed in the panel lands in the stylesheet and in the frame", async () => {
   await page.getByRole("tab", { name: "Tokens" }).click();
   const field = page.locator(`[data-tokens] input[name="--color-brand"]`);
@@ -576,7 +595,7 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
   expect(await inspector().getByText("src/App.tsx:19:7").count()).toBe(0);
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("status").getByRole("button", { name: "Recuperar" }).click();
   await inspector().getByText("src/App.tsx:19:7").waitFor();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();

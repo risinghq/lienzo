@@ -1,5 +1,8 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { setNotice } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
+import { isHidden, remember } from "../state/hidden.ts";
+import { ask } from "../state/pages.ts";
 import { keyOf, layerFrame, layersOf, pathTo, sameTarget, type Layer } from "../state/layers.ts";
 import { hovered, selected, setHovered, setSelected } from "../state/selection.ts";
 
@@ -20,6 +23,20 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
   const key = () => keyOf(props.layer.target);
   const open = () => props.folding.isOpen(key());
   const isSelected = () => sameTarget(selected(), props.layer.target);
+
+  const off = () => isHidden(props.layer.target.frame, props.layer.target.at);
+
+  async function toggle() {
+    const { frame, at } = props.layer.target;
+    const hide = !off();
+
+    try {
+      await ask(frame, "hide", { at, hidden: hide });
+      remember(frame, at, hide);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   createEffect(() => {
     if (isSelected()) row.scrollIntoView({ block: "nearest" });
@@ -55,10 +72,31 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
           {open() ? "▾" : "▸"}
         </button>
 
-        <span classList={{ "opacity-60": props.layer.target.at === "" }}>{props.layer.tag}</span>
-        <span class="truncate" classList={{ "text-muted": !isSelected() }}>
+        <span classList={{ "opacity-60": props.layer.target.at === "" || off() }}>
+          {props.layer.tag}
+        </span>
+        <span
+          class="flex-1 truncate"
+          classList={{ "text-muted": !isSelected(), "opacity-60": off() }}
+        >
           {placeOf(props.layer.target.at)}
         </span>
+
+        <Show when={props.layer.target.at !== ""}>
+          <button
+            class="w-4 shrink-0 text-center"
+            classList={{ "opacity-40 hover:opacity-100": !off() }}
+            aria-label={off() ? "Mostrar" : "Ocultar"}
+            aria-pressed={off()}
+            title={off() ? "Mostrar en el lienzo" : "Ocultar en el lienzo, sin tocar el código"}
+            onClick={(event) => {
+              event.stopPropagation();
+              void toggle();
+            }}
+          >
+            {off() ? "◌" : "●"}
+          </button>
+        </Show>
       </div>
 
       <Show when={open()}>

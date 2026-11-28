@@ -10,7 +10,7 @@ export const [revision, setRevision] = createSignal(0);
 
 // What the canvas tells the person, shown until the next edit. `handoff` is
 // the text that hands a refused edit to an agent.
-export type Notice = { text: string; handoff?: string };
+export type Notice = { text: string; handoff?: string; undoable?: true };
 
 const [shown, setShown] = createSignal<Notice>();
 
@@ -55,11 +55,15 @@ async function settle(pending: Promise<Result>, edit?: Edit): Promise<Result> {
 
   if (result.ok && isPlaced(result.data)) place(result.data);
 
-  setShown(
-    result.ok
-      ? undefined
-      : { text: result.reason, handoff: edit && handoffOf(edit, result.reason) },
-  );
+  if (!result.ok) {
+    setShown({ text: result.reason, handoff: edit && handoffOf(edit, result.reason) });
+  } else {
+    // A removal is the one edit that takes code out of sight, so the canvas
+    // says so and offers the way back.
+    setShown(
+      edit?.name === "element.remove" ? { text: "Elemento eliminado.", undoable: true } : undefined,
+    );
+  }
   setRevision((count) => count + 1);
 
   return result;

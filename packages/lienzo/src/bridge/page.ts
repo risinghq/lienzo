@@ -252,6 +252,21 @@ function track({ hover, selected }: Methods["track"]["params"]): null {
   return null;
 }
 
+// A rule in the page's own head outlives a hot update that redraws the node.
+const hiding = new Set<string>();
+const veil = document.createElement("style");
+
+function hide({ at, hidden }: Methods["hide"]["params"]): null {
+  if (at === UNSTAMPED) throw new Error("only a stamped element can be hidden");
+  if (hidden) hiding.add(at);
+  else hiding.delete(at);
+
+  veil.textContent = [...hiding].map((one) => `${slot(one)}{visibility:hidden!important}`).join("");
+  if (!veil.isConnected) document.head.append(veil);
+
+  return null;
+}
+
 const recording = record((step) => tell("step", step));
 
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
@@ -265,6 +280,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   computed: ({ ref, properties }) => computed(ref, properties),
   matched: ({ ref }) => matched(ref),
   track,
+  hide,
 };
 
 async function answer(event: MessageEvent) {
