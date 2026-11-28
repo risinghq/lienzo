@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Params } from "../commands/command.ts";
 import { run } from "../commands/registry.ts";
-import { snap, type Snapped } from "../capture/snap.ts";
-import type { Store } from "../capture/manifest.ts";
+import { snap } from "../capture/snap.ts";
+import type { Manifest, Store } from "../capture/manifest.ts";
 import { loadConfig } from "../project/config.ts";
 import { loadProject } from "../project/project.ts";
 import { installOf } from "../sandbox/install.ts";
@@ -16,7 +16,14 @@ export type Step = { name: string; params: Params };
 // laptop, in Docker or in a Cloudflare container is interchangeable.
 export type Job = { repo: string; sha: string; steps?: Step[] };
 
-export type Done = Snapped;
+// A file the steps changed, as it reads after them.
+export type Change = { path: string; content: string };
+
+// `changed` is what a pull request must commit to reproduce the capture. The
+// Docker runner copies a capture between stores and cannot say, so it omits it.
+export type Done =
+  | { ok: true; manifest: Manifest; changed?: Change[] }
+  | { ok: false; reason: string };
 
 export interface Runner {
   run(job: Job, store: Store): Promise<Done>;
@@ -47,6 +54,22 @@ async function installFrom(root: string): Promise<void> {
   await exec(cwd, ["sh", "-c", command]);
 }
 
+// The tracked files that differ from the checkout, read as text. A deleted
+// file is left out: a proposal commits content, and the steps delete nothing.
+async function changesOf(dir: string): Promise<Change[]> {
+  const child = Bun.spawn(["git", "diff", "--name-only", "-z"], { cwd: dir, stdout: "pipe" });
+  const names = (await new Response(child.stdout).text()).split("\0").filter(Boolean);
+  const files = await Promise.all(
+    names.map(async (name) => {
+      const file = Bun.file(path.join(dir, name));
+
+      return (await file.exists()) ? { path: name, content: await file.text() } : undefined;
+    }),
+  );
+
+  return files.filter((file) => file !== undefined);
+}
+
 // Fixed, so that the same steps on the same commit make the same commit.
 const AUTHOR = {
   GIT_AUTHOR_NAME: "lienzo",
@@ -72,12 +95,15 @@ export function localRunner({ work, install = installFrom }: Options): Runner {
           const result = await run(project, step.name, step.params);
           if (!result.ok) return { ok: false, reason: `step ${step.name}: ${result.reason}` };
         }
+        const changed = await changesOf(dir);
         if ((job.steps ?? []).length > 0) {
           await exec(dir, ["git", "commit", "-q", "-a", "--allow-empty", "-m", "steps"], AUTHOR);
         }
 
         await install(dir);
-        return await snap(project, store);
+        const snapped = await snap(project, store);
+
+        return snapped.ok ? { ...snapped, changed } : snapped;
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

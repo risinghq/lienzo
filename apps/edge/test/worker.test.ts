@@ -88,7 +88,7 @@ function fakeJobs(png: Uint8Array, hash: string, commit: string): DurableObjectN
         const job = (await request.json()) as { repo: string };
         return job.repo.endsWith("/broken")
           ? Response.json({ ok: false, reason: "no install" }, { status: 422 })
-          : Response.json({ ok: true, commit });
+          : Response.json({ ok: true, commit, changed: [{ path: "a.css", content: "b" }] });
       }
       if (pathname === `/manifests/${commit}`) return Response.json(manifest);
       if (pathname === `/blobs/${hash}`) return new Response(png);
@@ -120,7 +120,11 @@ test("a job runs in its container, and its capture lands in the store", async ()
 
   const done = await post(job);
 
-  expect(await done.json()).toEqual({ ok: true, commit });
+  expect(await done.json()).toEqual({
+    ok: true,
+    commit,
+    changed: [{ path: "a.css", content: "b" }],
+  });
   expect(((await (await send(`/manifests/${commit}`)).json()) as { commit: string }).commit).toBe(
     commit,
   );

@@ -19,7 +19,7 @@ const runner: Runner = {
     const manifest = { commit: job.sha, renderer: "r", frames: { "a@1x1": { png, files: [] } } };
     await store.putManifest(manifest);
 
-    return { ok: true, manifest };
+    return { ok: true, manifest, changed: [] };
   },
 };
 
