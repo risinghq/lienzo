@@ -39,6 +39,16 @@ export async function putBlob(root: string, bytes: Uint8Array): Promise<string> 
   return hash;
 }
 
+export function blobPath(root: string, hash: string): string {
+  return path.join(root, FOLDER, "blobs", `${hash}.png`);
+}
+
+export async function readManifest(root: string, commit: string): Promise<Manifest | undefined> {
+  const file = Bun.file(manifestPath(root, commit));
+
+  return (await file.exists()) ? ((await file.json()) as Manifest) : undefined;
+}
+
 export function manifestPath(root: string, commit: string): string {
   return path.join(root, FOLDER, "captures", `${commit}.json`);
 }
