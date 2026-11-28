@@ -1,8 +1,12 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
+import { mkdtemp } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { cloud } from "../src/app.ts";
 import type { GitHub, User } from "../src/github.ts";
 import type { Tunnel } from "../src/proxy.ts";
 import { Sessions, type Driver, type Spec } from "../src/sessions.ts";
+import { Vault } from "../src/vault.ts";
 
 // The sandbox: echoes what reached it, streams events, and echoes on a socket
 // with Vite's subprotocol.
@@ -50,6 +54,7 @@ const byCode: Record<string, User> = { ada, bob };
 const started: Spec[] = [];
 const stopped: string[] = [];
 const driver: Driver = {
+  provides: ["GH_TOKEN"],
   async start(spec) {
     started.push(spec);
     if (spec.folder === "breaks") throw new Error("bun install exited with code 1");
@@ -81,17 +86,37 @@ const fakeGitHub: GitHub = {
   async hasBranch(_token, _repo, branch) {
     return branch === "main" || branch === "design";
   },
+  async file(_token, repo, _branch, path) {
+    return files[`${repo}/${path}`];
+  },
+};
+
+// The lienzo.json of each project folder that has one.
+const files: Record<string, string> = {
+  "acme/site/broken/lienzo.json": '{ "dev": "dev", }',
+  "acme/site/shop/lienzo.json": JSON.stringify({
+    env: {
+      SHOP_KEY: { description: "La clave de la tienda", docs: "https://shop.test/keys" },
+      GH_TOKEN: { description: "El token de GitHub" },
+    },
+  }),
 };
 
 const origin = "http://cloud.test";
 let sessions: Sessions;
 let server: ReturnType<typeof Bun.serve<Tunnel>>;
 let base = "";
+const KEY = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
+let values = "";
+let vault: Vault;
 
 beforeEach(async () => {
   await server?.stop(true);
   sessions = new Sessions(driver, 2);
-  const app = cloud(origin, fakeGitHub, sessions);
+  const home = await mkdtemp(path.join(os.tmpdir(), "lienzo-cloud-"));
+  values = path.join(home, "values.json");
+  vault = await Vault.open(values, KEY);
+  const app = cloud(origin, fakeGitHub, sessions, vault);
   server = Bun.serve<Tunnel>({ port: 0, fetch: app.fetch, websocket: app.websocket });
   base = `http://127.0.0.1:${server.port}`;
   started.length = 0;
@@ -180,12 +205,42 @@ test.each<{ name: string; fields: Record<string, string> }>([
   { name: "a repository the user cannot push to", fields: { repo: "acme/other" } },
   { name: "a branch the repository lacks", fields: { repo: "acme/site", branch: "nope" } },
   { name: "a folder that climbs out", fields: { repo: "acme/site", folder: "sites/../.." } },
+  { name: "a lienzo.json that does not parse", fields: { repo: "acme/site", folder: "broken" } },
 ])("a session on $name is refused before a sandbox starts", async ({ fields }) => {
   const jar = await signIn("ada");
   const answer = await send(jar, "/_cloud/sessions", form(fields));
 
   expect(answer.status).toBe(400);
   expect(started).toEqual([]);
+});
+
+test("a project's env values are asked once, kept, and reach only its sandbox", async () => {
+  const jar = await signIn("ada");
+  const shop = { repo: "acme/site", branch: "main", folder: "shop" };
+
+  const asked = await send(jar, "/_cloud/sessions", form({ repo: "acme/site", folder: "shop" }));
+  const page = await asked.text();
+  expect(asked.status).toBe(200);
+  expect(page).toContain('name="env.SHOP_KEY"');
+  expect(page).toContain("https://shop.test/keys");
+  expect(page).not.toContain("env.GH_TOKEN");
+
+  const empty = await send(jar, "/_cloud/sessions", form({ ...shop, asked: "1" }));
+  expect(empty.status).toBe(400);
+  expect(await empty.text()).toContain("faltan valores: SHOP_KEY");
+  expect(started).toEqual([]);
+
+  await send(jar, "/_cloud/sessions", form({ ...shop, asked: "1", "env.SHOP_KEY": "sk-1" }));
+  await send(jar, "/_cloud/sessions", form({ repo: "acme/site", folder: "shop" }));
+  expect(started.map((spec) => spec.env)).toEqual([{ SHOP_KEY: "sk-1" }, { SHOP_KEY: "sk-1" }]);
+  await sessions.stopAll();
+
+  const change = await send(jar, "/_cloud/sessions", form({ ...shop, change: "on" }));
+  const kept = await change.text();
+  expect(kept).toContain("guardado");
+  expect(kept).not.toContain("sk-1");
+  await send(jar, "/_cloud/sessions", form({ ...shop, asked: "1", "env.SHOP_KEY": "sk-2" }));
+  expect(started.at(-1)!.env).toEqual({ SHOP_KEY: "sk-2" });
 });
 
 test("a form posted from another site starts nothing", async () => {

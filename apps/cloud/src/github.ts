@@ -13,6 +13,8 @@ export type GitHub = {
   // The repositories the app is installed on that the user can push to.
   repos(token: string): Promise<Repo[]>;
   hasBranch(token: string, repo: string, branch: string): Promise<boolean>;
+  // A file's text at the branch, or undefined when the branch lacks it.
+  file(token: string, repo: string, branch: string, path: string): Promise<string | undefined>;
 };
 
 const API = "https://api.github.com";
@@ -20,11 +22,15 @@ const HOURS_8 = 8 * 60 * 60;
 
 type App = { clientId: string; clientSecret: string; callback: string };
 
-async function call(token: string, url: string): Promise<Response> {
+async function call(
+  token: string,
+  url: string,
+  accept = "application/vnd.github+json",
+): Promise<Response> {
   return fetch(url, {
     headers: {
       authorization: `Bearer ${token}`,
-      accept: "application/vnd.github+json",
+      accept,
       "x-github-api-version": "2022-11-28",
     },
   });
@@ -132,6 +138,16 @@ export function github(app: App): GitHub {
       );
 
       return answer.ok;
+    },
+
+    async file(token, repo, branch, path) {
+      const url = new URL(`${API}/repos/${repo}/contents/${path}`);
+      url.searchParams.set("ref", branch);
+      const answer = await call(token, url.href, "application/vnd.github.raw+json");
+      if (answer.status === 404) return undefined;
+      if (!answer.ok) throw new Error(`GitHub answered ${answer.status} to ${url.pathname}`);
+
+      return answer.text();
     },
   };
 }
