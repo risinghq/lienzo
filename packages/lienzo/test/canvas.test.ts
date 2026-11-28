@@ -75,6 +75,28 @@ test("a click in a frame selects the element and does not reach the page", async
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
 
+// A page whose source the plugin does not stamp still lists its elements and
+// selects one to read, and offers no edit.
+test("an unstamped page lists its elements, and a click selects one read-only", async () => {
+  try {
+    await phone()
+      .locator("#save")
+      .evaluate(() => {
+        for (const node of document.querySelectorAll("[data-lz]")) node.removeAttribute("data-lz");
+      });
+    await page.locator("[data-layers] [role=treeitem]", { hasText: "button" }).first().waitFor();
+
+    await phone().locator("#save").click();
+    await page.locator("[data-page-only]").waitFor();
+
+    expect(await page.locator("[data-page-only]").textContent()).toContain("<button>");
+    expect(await page.locator("[data-inspector] button", { hasText: "Eliminar" }).count()).toBe(0);
+  } finally {
+    await page.reload();
+    await page.locator("iframe").first().waitFor();
+  }
+}, 30_000);
+
 // The middle button pans from the gap between frames and from inside a frame,
 // where the page owns the pointer.
 test.each([

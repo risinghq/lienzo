@@ -15,7 +15,8 @@ async function selection(): Promise<Result> {
   const target = selected();
   if (!target) return { ok: false, reason: "nothing is selected" };
 
-  const count = await ask(target.frame, "count", { at: target.at }).catch(() => 0);
+  const count =
+    target.at === "" ? 1 : await ask(target.frame, "count", { at: target.at }).catch(() => 0);
   const data: SelectionData = { ...target, count };
 
   return { ok: true, changed: [], data };

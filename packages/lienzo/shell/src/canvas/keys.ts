@@ -46,7 +46,8 @@ export function onKeyDown(event: Shortcut) {
   }
 
   const target = selected();
-  if (!target) return;
+  // An element the source does not stamp has no source to edit.
+  if (!target || target.at === "") return;
 
   if (event.key === "Delete" || event.key === "Backspace") {
     stop();

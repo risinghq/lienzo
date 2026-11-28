@@ -29,23 +29,60 @@ function tell<K extends keyof Events>(event: K, data: Events[K]) {
 
 const slot = (at: string) => `[${ATTRIBUTE}="${CSS.escape(at)}"]`;
 
+// A node the source does not stamp has `at` "" and its position among every
+// element of the body, in document order.
+const UNSTAMPED = "";
+
+const domNodes = () => [...document.body.querySelectorAll("*")];
+
 function nodesOf(at: string): Element[] {
-  return [...document.querySelectorAll(slot(at))];
+  return at === UNSTAMPED ? domNodes() : [...document.querySelectorAll(slot(at))];
 }
 
 function nodeOf(ref: Ref): Element | undefined {
   return nodesOf(ref.at)[ref.index];
 }
 
+// The nearest stamped node at or above the element, else the element itself
+// as an unstamped node.
 function refOf(node: Element): Ref | null {
   const stamped = node.closest(`[${ATTRIBUTE}]`);
   const at = stamped?.getAttribute(ATTRIBUTE);
-  if (!stamped || !at) return null;
+  if (stamped && at) return { at, index: nodesOf(at).indexOf(stamped) };
 
-  return { at, index: nodesOf(at).indexOf(stamped) };
+  const index = domNodes().indexOf(node);
+  return index < 0 ? null : { at: UNSTAMPED, index };
 }
 
+// A page the source stamps shows its stamped nodes. A page with none shows
+// every element, so a person can still pick and read one.
 function layers(): PageLayer[] {
+  return document.body.querySelector(`[${ATTRIBUTE}]`) ? stampedLayers() : domLayers();
+}
+
+const HIDDEN_TAGS = new Set(["script", "style", "link", "meta", "noscript", "template"]);
+const MAX_DOM_LAYERS = 3000;
+
+function domLayers(): PageLayer[] {
+  const roots: PageLayer[] = [];
+  const built = new Map<Element, PageLayer>();
+
+  domNodes()
+    .slice(0, MAX_DOM_LAYERS)
+    .forEach((node, index) => {
+      if (HIDDEN_TAGS.has(node.localName)) return;
+
+      const layer: PageLayer = { ref: { at: UNSTAMPED, index }, tag: node.localName, children: [] };
+      built.set(node, layer);
+
+      const parent = node.parentElement && built.get(node.parentElement);
+      (parent?.children ?? roots).push(layer);
+    });
+
+  return roots;
+}
+
+function stampedLayers(): PageLayer[] {
   const roots: PageLayer[] = [];
   const built = new Map<Element, PageLayer>();
   const counts = new Map<string, number>();
