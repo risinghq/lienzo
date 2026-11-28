@@ -1,11 +1,12 @@
 import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
 import { checkRun, readToken } from "./github.ts";
+import { finishLogin, signedIn, startLogin, type LoginEnv } from "./login.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
 
-export type Env = {
+export type Env = LoginEnv & {
   CAPTURES: R2Bucket;
 
   // One JobRunner container per distinct job.
@@ -65,7 +66,23 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       : refuse(404, "no such blob");
   }
 
-  if (!authorized(request, env.TOKEN)) return refuse(401, "unauthorized");
+  if (kind === "_cloud" && id === "login") {
+    return startLogin(request, env, new URL(request.url).searchParams.get("next"));
+  }
+  if (kind === "_cloud" && id === "callback") return finishLogin(request, env);
+
+  if (!authorized(request, env.TOKEN)) {
+    // A review is read in a browser, which signs in rather than carrying a token.
+    const review = kind === "review" && request.method === "GET";
+    if (!review) return refuse(401, "unauthorized");
+    if (!(await signedIn(request, env))) {
+      const here = new URL(request.url);
+      const login = new URL("/_cloud/login", here);
+      login.searchParams.set("next", here.pathname);
+
+      return Response.redirect(login.toString(), 302);
+    }
+  }
 
   if (kind === "jobs" && request.method === "POST" && id === undefined) {
     const job = parseJob(await request.json().catch(() => undefined));
