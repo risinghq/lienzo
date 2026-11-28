@@ -128,8 +128,12 @@ test("a project opens at its branch as a session in its folder with its stored c
 
   const shell = await call(`${to.pathname}${to.search}`, ana);
   const text = await shell.text();
-  expect(text).toContain(`src="https://s-${to.pathname.split("/")[2]}.test/__lienzo/"`);
+  expect(text).toMatch(
+    /src="https:\/\/site-[bcdfghjkmnpqrstvwxz2-9]{4}\.test\/__lz\/enter\?grant=/,
+  );
+  expect(text).toContain("next=%2F__lienzo%2F");
   expect(text).toContain('data-base="main"');
+  expect((await call(`${to.pathname}${to.search}`, bob)).status).toBe(404);
   expect((await call(`${to.pathname}?canvas=//evil`, ana)).status).toBe(400);
   expect((await call(to.pathname)).status).toBe(302);
 });

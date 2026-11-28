@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { loadCredentials } from "../cloud/credentials.ts";
 import type { Params } from "../commands/command.ts";
 import { run } from "../commands/registry.ts";
 import type { Project } from "../project/project.ts";
@@ -60,13 +61,32 @@ export async function announce(root: string, canvas: string): Promise<() => Prom
   };
 }
 
+// The saved `lienzo login` token, for a canvas on a host beside the edge. A
+// session host opens for its owner's token; no other host sees it.
+async function signedIn(canvas: string, home: string): Promise<Record<string, string>> {
+  const credentials = await loadCredentials(home);
+  if (!credentials) return {};
+
+  const site = new URL(credentials.edge).hostname.split(".").slice(1).join(".");
+  const host = new URL(canvas).hostname;
+
+  return site !== "" && host.endsWith(`.${site}`)
+    ? { authorization: `Bearer ${credentials.token}` }
+    : {};
+}
+
 // Runs a command on the canvas at this address, so it joins that canvas's undo
 // history and shows in its Changes tab. The canvas may be on another machine,
 // such as a hosted session.
-export async function runOn(canvas: string, name: string, params: Params): Promise<Result> {
+export async function runOn(
+  canvas: string,
+  name: string,
+  params: Params,
+  home = os.homedir(),
+): Promise<Result> {
   const response = await fetch(new URL(`${API}run`, canvas), {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(await signedIn(canvas, home)) },
     body: JSON.stringify({ name, params }),
   });
   if (!response.ok) throw new Error(`${canvas} answered ${response.status}`);
