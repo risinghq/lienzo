@@ -4,11 +4,12 @@ import type { Change, Project, Session, Written } from "./project.ts";
 
 // Undo and redo for one dev server. It refuses to step over a file that
 // changed since, because someone else's edit would be lost. It also keeps
-// what it wrote to each file, which is the session a commit takes.
-export function history(project: Project) {
+// what it wrote to each file, which is the session a commit takes. `written`
+// hears the absolute path of each file once it is on disk.
+export function history(project: Project, written: (file: string) => void = () => {}) {
   const done: Change[] = [];
   const undone: Change[] = [];
-  const written = new Map<string, Written>();
+  const writes = new Map<string, Written>();
 
   async function write(
     change: Change,
@@ -33,18 +34,19 @@ export function history(project: Project) {
   }
 
   function wrote(file: string, before: string, after: string) {
-    const known = written.get(file);
+    const known = writes.get(file);
 
-    written.set(file, { file, base: known?.base ?? before, wrote: after });
+    writes.set(file, { file, base: known?.base ?? before, wrote: after });
+    written(path.join(project.root, file));
   }
 
   const session: Session = {
-    written: () => [...written.values()],
+    written: () => [...writes.values()],
 
     committed(files) {
       for (const file of files) {
-        const known = written.get(file);
-        if (known) written.set(file, { ...known, base: known.wrote });
+        const known = writes.get(file);
+        if (known) writes.set(file, { ...known, base: known.wrote });
       }
     },
   };

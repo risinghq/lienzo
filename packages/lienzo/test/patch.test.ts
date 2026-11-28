@@ -22,7 +22,10 @@ test("rewrites only the literal it means", () => {
 
 test("adds the attribute when the element has none", () => {
   const patch = set(6, 5);
-  expect(patch).toEqual({ ok: true, code: source.replace("<img />", `<img className="p-8" />`) });
+  expect(patch).toEqual({
+    ok: true,
+    code: source.replace("<img />", `<img className="p-8" />`),
+  });
 });
 
 test("removes the attribute when its list empties, so an added class removed gives back the source", () => {
@@ -30,7 +33,10 @@ test("removes the attribute when its list empties, so an added class removed giv
   const added = patchClasses(source, at, "className", () => "p-8");
   if (!added.ok) throw new Error(added.reason);
 
-  expect(patchClasses(added.code, at, "className", () => "")).toEqual({ ok: true, code: source });
+  expect(patchClasses(added.code, at, "className", () => "")).toEqual({
+    ok: true,
+    code: source,
+  });
 });
 
 test("refuses a list that would break out of the quotes, whether it replaces or adds", () => {
@@ -44,18 +50,17 @@ test("refuses a list that would break out of the quotes, whether it replaces or 
       "className",
       () => `a" b`,
     );
-    expect(patch).toEqual({ ok: false, reason: `"a" b" cannot be a class list` });
+    expect(patch).toEqual({
+      ok: false,
+      reason: `"a" b" cannot be a class list`,
+    });
   }
 });
 
-test("refuses a computed class", () => {
-  expect(set(4, 5)).toEqual({ ok: false, reason: "className of <h1> is computed, not a literal" });
-});
-
-test("refuses when a spread may carry the class", () => {
-  expect(set(5, 5)).toEqual({ ok: false, reason: "<p> spreads props that may set className" });
-});
-
-test("refuses a location where no tag starts", () => {
-  expect(set(3, 4).ok).toBe(false);
+test.each([
+  ["a computed class", 4, 5, "className of <h1> is computed, not a literal"],
+  ["a spread that may carry the class", 5, 5, "<p> spreads props that may set className"],
+  ["a location where no tag starts", 3, 4, "no element starts at 3:4; the file changed"],
+] as const)("refuses %s", (_, line, column, reason) => {
+  expect(set(line, column)).toEqual({ ok: false, reason });
 });

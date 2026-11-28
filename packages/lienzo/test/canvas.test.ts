@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { API, FILES_CHANGED } from "../src/protocol.ts";
@@ -28,9 +28,22 @@ beforeAll(async () => {
   git("config", "commit.gpgsign", "false");
   git("add", ".");
   git("commit", "--quiet", "-m", "start");
+  start = git("rev-parse", "HEAD").trim();
 }, 60_000);
 
 afterAll(() => canvas?.close());
+
+// Each test undoes its own edits, so any one runs alone or in any order.
+let start: string;
+afterEach(() => {
+  expect({
+    head: git("rev-parse", "HEAD").trim(),
+    status: git("status", "--porcelain"),
+  }).toEqual({
+    head: start,
+    status: "",
+  });
+});
 
 // The narrow frame, where the fixture's `md:` classes do not apply.
 const phone = () => page.frameLocator("iframe").first();
@@ -48,7 +61,10 @@ async function sourceBecomes(expected: string) {
     if ((await source()) === expected) return;
   }
   const notice = await page.getByRole("status").allTextContents();
-  expect({ source: await source(), notice }).toEqual({ source: expected, notice: [] });
+  expect({ source: await source(), notice }).toEqual({
+    source: expected,
+    notice: [],
+  });
 }
 
 test("a click in a frame selects the element and does not reach the page", async () => {
@@ -77,8 +93,20 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
     ok: true,
     changed: [],
     data: [
-      { id: "a", path: "/", url: new URL("/", page.url()).href, width: 390, height: 844 },
-      { id: "b", path: "/", url: new URL("/", page.url()).href, width: 1280, height: 800 },
+      {
+        id: "a",
+        path: "/",
+        url: new URL("/", page.url()).href,
+        width: 390,
+        height: 844,
+      },
+      {
+        id: "b",
+        path: "/",
+        url: new URL("/", page.url()).href,
+        width: 1280,
+        height: 800,
+      },
     ],
   });
 
@@ -104,7 +132,10 @@ test("a project without Storybook refuses story.list and shows no story picker o
 }, 30_000);
 
 test("an agent draws a frame to a PNG at the frame's size", async () => {
-  const shot = cli("frame.screenshot", "--frame", "a") as { ok: true; data: { file: string } };
+  const shot = cli("frame.screenshot", "--frame", "a") as {
+    ok: true;
+    data: { file: string };
+  };
   const png = new DataView(await Bun.file(shot.data.file).arrayBuffer());
 
   // A PNG's header holds its width and height at bytes 16 and 20.
@@ -115,7 +146,9 @@ test("an agent draws a frame to a PNG at the frame's size", async () => {
   });
 }, 30_000);
 
-test("a control writes the class to source and the frame shows it", async () => {
+test("a control writes the class to source and the frame, and undo restores both", async () => {
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();
   await page.waitForFunction(
     () =>
@@ -124,9 +157,7 @@ test("a control writes the class to source and the frame shows it", async () => 
   );
   expect(await source()).toContain(`className="rounded bg-slate-900 p-8 text-white md:p-3"`);
   await inspector().locator("[aria-pressed=true]", { hasText: "8" }).waitFor();
-}, 30_000);
 
-test("undo restores the file and the frame", async () => {
   await page.getByRole("button", { name: "Deshacer" }).click();
   await page.waitForFunction(
     () =>
@@ -144,16 +175,21 @@ test("a computed class shows as not editable", async () => {
 }, 30_000);
 
 test("text typed in the inspector lands in source", async () => {
+  const before = await source();
   await phone().locator("#plain").click();
   const field = inspector().locator("textarea[name=text]");
   await field.fill("Guardado");
   await field.blur();
   await phone().getByText("Guardado").waitFor();
   expect(await source()).toContain(`<p id="plain">Guardado</p>`);
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await sourceBecomes(before);
 }, 30_000);
 
 test("a refused edit copies the exact edit and its reason for an agent", async () => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const before = await source();
   // Another element first, so the inspector reads #plain afresh instead of
   // finishing the read-back of the last test's edit over the typed text.
   await phone().locator("#save").click();
@@ -170,7 +206,7 @@ test("a refused edit copies the exact edit and its reason for an agent", async (
 
   expect(copied).toStartWith(`lienzo refused this edit to ${path.basename(root)}.`);
   expect(copied).toContain("\nCommand: text.set\nat: src/App.tsx:18:7\ntext: a {b}\nReason: ");
-  expect(await source()).toContain(`<p id="plain">Guardado</p>`);
+  expect(await source()).toBe(before);
 }, 30_000);
 
 test("a layer row selects the parent of the element picked in the frame", async () => {
@@ -252,6 +288,12 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
     original.replace("color: #0f172a;", "color: #ff0000;\n  margin-top: 12px;"),
   );
   expect(await add.inputValue()).toBe("");
+
+  // Two writes in quick succession: the frame shows the second.
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await styled("color", "rgb(15, 23, 42)");
+  expect(await stylesheet()).toBe(original);
 }, 30_000);
 
 test("a declaration being typed survives a read that changes its rule", async () => {
@@ -266,17 +308,17 @@ test("a declaration being typed survives a read that changes its rule", async ()
     );
 
   await phone().locator("#module").click();
-  await colorShows("#ff0000");
+  await colorShows("#0f172a");
   const add = inspector().locator("input[name=declaration]");
   await add.fill("gap: 4px");
 
-  await Bun.write(file, original.replace("color: #ff0000;", "color: #00ff00;"));
+  await Bun.write(file, original.replace("color: #0f172a;", "color: #00ff00;"));
   await colorShows("#00ff00");
   expect(await add.inputValue()).toBe("gap: 4px");
 
   await add.fill("");
   await Bun.write(file, original);
-  await colorShows("#ff0000");
+  await colorShows("#0f172a");
 }, 30_000);
 
 // Writing a file's own text again gets no hot update, since the page already
@@ -327,7 +369,9 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
 
   await phone().locator("#narrow").click();
   await inspector().locator("[data-condition]", { hasText: "@media (max-width: 640px)" }).waitFor();
-  const narrow = inspector().getByRole("radio", { name: "Solo con @media (max-width: 640px)" });
+  const narrow = inspector().getByRole("radio", {
+    name: "Solo con @media (max-width: 640px)",
+  });
   expect(await narrow.getAttribute("aria-checked")).toBe("true");
 
   const field = inspector().locator("input[name=style-padding-top]");
@@ -348,6 +392,11 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
       .replace("padding-top: 2px", "padding-top: 6px")
       .replace("padding-top: 4px", "padding-top: 10px"),
   );
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await framesShow("2px", "4px");
+  expect(await stylesheet()).toBe(original);
 }, 30_000);
 
 // A hot update swaps a module's stylesheet. An element selected while its
@@ -392,9 +441,18 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
   expect(await stylesheet()).toBe(
     "main > #plain {\n  letter-spacing: 1px;\n  margin-top: 6px;\n}\n",
   );
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#plain")!)
+        .marginTop === "0px",
+  );
+  expect(await stylesheet()).toBe("main > #plain {\n  letter-spacing: 1px;\n}\n");
 }, 30_000);
 
 test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
+  const before = await source();
   await page.frameLocator("iframe").nth(1).locator("#save").click();
   await inspector().getByRole("radio", { name: "Desde 1280 px (xl)" }).waitFor();
 
@@ -421,6 +479,9 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
       document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
         ?.value === "20px",
   );
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await sourceBecomes(before);
 }, 30_000);
 
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {
@@ -523,4 +584,13 @@ test("the Cambios tab shows the edit's diff and commits it", async () => {
   expect(git("show", "--name-only", "--format=", "HEAD")).toContain("src/App.tsx");
   expect(git("status", "--porcelain", "--", "src/App.tsx")).toBe("");
   await change.waitFor({ state: "detached" });
+
+  git("reset", "--quiet", "--hard", start);
+  await page.waitForFunction(() => {
+    const padding = (at: number) =>
+      getComputedStyle(
+        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
+      ).paddingTop;
+    return padding(0) === "8px" && padding(1) === "12px";
+  });
 }, 30_000);
