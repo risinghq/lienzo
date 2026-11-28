@@ -290,7 +290,9 @@ test("a layer row selects the parent of the element picked in the frame", async 
 
   await layers.getByRole("treeitem").filter({ hasText: "main" }).click();
   await inspector().getByText("src/App.tsx:9:5").waitFor();
-  expect(await page.locator("[data-selection]").textContent()).toStartWith("main ");
+  await page.waitForFunction(() =>
+    document.querySelector("[data-selection]")?.textContent?.startsWith("main "),
+  );
 }, 30_000);
 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
