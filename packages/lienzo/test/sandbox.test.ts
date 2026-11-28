@@ -122,10 +122,16 @@ test("the sandbox refuses before it installs when env is missing", async () => {
   expect(await Bun.file(path.join(root, "installed")).exists()).toBe(false);
 });
 
-test("the sandbox stops when the install fails", async () => {
-  const root = await repoWith({ "package.json": "{}", "lienzo.json": '{"install":"exit 3"}' });
+test("the sandbox stops when the install fails, and says what it printed", async () => {
+  const command = "echo registry unreachable >&2; exit 3";
+  const root = await repoWith({
+    "package.json": "{}",
+    "lienzo.json": JSON.stringify({ install: command }),
+  });
 
-  await expect(sandbox(await loadProject(root), 0)).rejects.toThrow("exit 3 exited with code 3");
+  await expect(sandbox(await loadProject(root), 0)).rejects.toThrow(
+    `${command} exited with code 3:\nregistry unreachable`,
+  );
 });
 
 test.each([

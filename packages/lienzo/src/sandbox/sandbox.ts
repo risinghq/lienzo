@@ -11,15 +11,30 @@ export function missingEnv(names: string[], env = process.env): string[] {
   return names.filter((name) => env[name] === undefined);
 }
 
+// The lines of a failed install's stderr a reason carries: a hosted session's
+// stderr is a container log nobody reads, and the reason is what the person sees.
+const REASON_LINES = 15;
+
 async function install(root: string, configured?: string): Promise<void> {
   const { command, cwd } = await installOf(root, configured);
   const child = Bun.spawn(["sh", "-c", command], {
     cwd,
     env: process.env,
-    stdio: ["ignore", "inherit", "inherit"],
+    stdio: ["ignore", "inherit", "pipe"],
   });
+
+  let stderr = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of child.stderr) {
+    process.stderr.write(chunk);
+    stderr += decoder.decode(chunk, { stream: true });
+  }
+
   const code = await child.exited;
-  if (code !== 0) throw new Error(`${command} exited with code ${code}`);
+  if (code === 0) return;
+
+  const tail = stderr.trim().split("\n").slice(-REASON_LINES).join("\n");
+  throw new Error(`${command} exited with code ${code}${tail ? `:\n${tail}` : ""}`);
 }
 
 // What a hosted session runs in its container, in a clone of the project's
