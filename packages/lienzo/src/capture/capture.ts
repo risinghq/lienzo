@@ -1,6 +1,6 @@
 import os from "node:os";
-import type { Browser, Page } from "playwright-core";
-import type { Step } from "../project/config.ts";
+import { chromium, type Browser, type Page } from "playwright-core";
+import type { Step } from "../project/step.ts";
 
 export type Frame = {
   id: string;
@@ -57,6 +57,16 @@ async function act(page: Page, frame: string, step: Step): Promise<void> {
   await page.evaluate(SETTLED);
 }
 
+// The browser every capture runs in. It rasterizes in software: Chrome's GPU
+// raster moves an antialiased edge by one level between two loads of the same
+// page, which fails a determinism check for no change a person made.
+export function launch(): Promise<Browser> {
+  return chromium.launch({
+    channel: "chrome",
+    args: ["--use-gl=angle", "--use-angle=swiftshader"],
+  });
+}
+
 export async function rendererOf(browser: Browser): Promise<string> {
   return `chrome-${browser.version()}/${os.platform()}-${os.arch()}`;
 }
@@ -64,7 +74,9 @@ export async function rendererOf(browser: Browser): Promise<string> {
 // Draws each frame of a served build in a fresh page of one browser. A frame
 // differs between two captures only by what the page itself does: the clock,
 // random numbers, animation, fonts and the network are fixed.
-export async function capture(browser: Browser, origin: string, frames: Frame[]): Promise<Shot[]> {
+export async function capture(browser: Browser, site: string, frames: Frame[]): Promise<Shot[]> {
+  // A site may be given with a path or a trailing slash; a request's origin has neither.
+  const origin = new URL(site).origin;
   const shots: Shot[] = [];
 
   for (const frame of frames) {
@@ -96,7 +108,11 @@ export async function capture(browser: Browser, origin: string, frames: Frame[])
       }
 
       await page.evaluate(SETTLED);
-      for (const step of frame.steps) await act(page, frame.id, step);
+      for (const [index, step] of frame.steps.entries()) {
+        await act(page, frame.id, step).catch((error: Error) => {
+          throw new Error(`step ${index + 1} of ${error.message}`);
+        });
+      }
       const png = await page.screenshot({ animations: "disabled", caret: "hide" });
       const files = await page.evaluate<string[]>(STAMPED);
       shots.push({ png, files });

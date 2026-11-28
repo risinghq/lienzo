@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { step } from "./step.ts";
 
 export const CONFIG = "lienzo.json";
 
@@ -10,19 +11,6 @@ const needed = z.strictObject({
   description: z.string().trim().min(1),
   docs: z.url({ protocol: /^https?$/ }).optional(),
 });
-
-// One interaction, addressed by the stamp of the element it acts on
-// (`file:line:column`, as `data-lz` holds it), so a flow survives restyling.
-// A component rendered in a list stamps many elements alike, and `nth` picks
-// one by its index among them in document order.
-const target = { at: z.string().min(1), nth: z.number().int().min(0).optional() };
-const step = z.discriminatedUnion("do", [
-  z.strictObject({ do: z.enum(["click", "hover"]), ...target }),
-  z.strictObject({ do: z.literal("fill"), ...target, value: z.string() }),
-  z.strictObject({ do: z.literal("press"), ...target, key: z.string().min(1) }),
-]);
-
-export type Step = z.infer<typeof step>;
 
 // A page a person looks at, drawn at one size. `id` names it across commits.
 // `steps` act on the page after it loads; the frame is the state they leave.
@@ -69,6 +57,37 @@ export function parseConfig(text: string): Config {
   if (!parsed.success) throw new Error(`${CONFIG}: ${problemOf(parsed.error)}`);
 
   return parsed.data;
+}
+
+export type NewFrame = z.input<typeof frame>;
+
+// The text of a lienzo.json with one more frame, or the reason it cannot hold
+// it. A file that lists no frames draws the default home frame, so that frame
+// is written out before the new one joins it.
+export function withFrame(
+  text: string,
+  added: NewFrame,
+): { ok: true; code: string } | { ok: false; reason: string } {
+  let json: Record<string, unknown>;
+  try {
+    json = JSON.parse(text) as Record<string, unknown>;
+  } catch (error) {
+    return { ok: false, reason: `${CONFIG} is not JSON: ${(error as Error).message}` };
+  }
+
+  const listed = (json.frames as unknown[] | undefined) ?? schema.parse({}).frames;
+  const code = `${JSON.stringify({ ...json, frames: [...listed, added] }, null, 2)}\n`;
+
+  try {
+    const ids = parseConfig(code).frames.map((candidate) => candidate.id);
+    if (new Set(ids).size !== ids.length) {
+      return { ok: false, reason: `${CONFIG} already has a frame "${added.id}"` };
+    }
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
+
+  return { ok: true, code };
 }
 
 // The project's config, or the defaults when it has none.

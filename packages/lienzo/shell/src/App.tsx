@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Canvas } from "./canvas/Canvas.tsx";
 import { Changes } from "./changes/Changes.tsx";
+import { Flow } from "./flow/Flow.tsx";
 import { Layers } from "./layers/Layers.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
@@ -56,7 +57,13 @@ function Notice() {
   );
 }
 
-const PANELS = { Capas: Layers, Tokens, Historias: Stories, Cambios: Changes } as const;
+const PANELS = {
+  Capas: Layers,
+  Tokens,
+  Historias: Stories,
+  Flujo: Flow,
+  Cambios: Changes,
+} as const;
 
 type Panel = keyof typeof PANELS;
 
