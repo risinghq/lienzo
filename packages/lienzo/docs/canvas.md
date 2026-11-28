@@ -119,12 +119,12 @@ how many. An edit reaches all of them.
 
 ## Layers
 
-The panel on the left has three tabs, "Capas", "Tokens" and "Cambios". "Capas"
-shows the page of the selected element's frame, or of the first frame, as a
-tree. A row is one element that a source tag drew, with its tag and its
-`file:line`. Nodes that no tag of the project drew, such as a library
-component's own markup, are left out, and their children move up to the nearest
-drawn element.
+The panel on the left has five tabs: "Capas", "Tokens", "Historias", "Flujo" and
+"Cambios". "Capas" shows the page of the selected element's frame, or of the
+first frame, as a tree. A row is one element that a source tag drew, with its
+tag and its `file:line`. Nodes that no tag of the project drew, such as a
+library component's own markup, are left out, and their children move up to the
+nearest drawn element.
 
 - A click on a row selects its element, so a parent or a child that the pointer
   cannot reach in the frame is one click away.
@@ -158,6 +158,26 @@ frame draws: the literal values the story states in its own `args` object.
 
 The edit rewrites the stories file, and Storybook redraws the story. The
 commands are in [commands.md](commands.md#stories).
+
+## Flows
+
+The "Flujo" tab records a flow and saves it as a frame with
+[`steps`](configuration.md).
+
+1. Choose a frame and press "Grabar". The tab starts a new list.
+2. Use the page. A click, the text you type into a field and the keys Enter,
+   Escape and Tab each become a step. The page acts on them as it does for a
+   visitor, and the canvas selects nothing.
+3. Press "Detener". Reorder a step with ↑ and ↓, or remove it with ×.
+4. Name the flow and press "Guardar como frame".
+
+A step names its element by its `data-lz` stamp, with `nth` only when other
+elements share the stamp. Typing is one `fill` with the field's final value.
+Hovering is not recorded, and a `<select>` is not supported.
+
+The save runs [`frame.add`](commands.md#flows), which plays the flow twice and
+refuses one that fails to find a target or draws differently each time. The tab
+shows the reason, and the list stays for you to fix.
 
 ## Changes
 

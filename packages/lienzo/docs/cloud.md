@@ -1,0 +1,89 @@
+# Cloud
+
+`ui.rising.sh` runs lienzo for a project you registered, with no checkout on
+your machine. You sign in with GitHub, link a repository, and open its canvas in
+a browser.
+
+```sh
+lienzo login
+lienzo link
+```
+
+`lienzo link` prints the project's page, `https://ui.rising.sh/project/<id>`.
+
+## Sign in
+
+`lienzo login [--edge URL]` signs in with GitHub's device flow: it prints a code
+and a URL, and waits while you confirm. The GitHub token stays in the process.
+lienzo trades it for its own token and saves that to `~/.config/lienzo/token`,
+readable by you alone. `--edge` names another service than
+`https://ui.rising.sh`.
+
+A browser signs in at `/_cloud/login`. The service sets a cookie that lasts
+eight hours.
+
+## Link a project
+
+`lienzo link [--yes]` reads the `origin` remote of the current checkout, which
+must be on GitHub. It picks the folder you stand in when lienzo knows its stack,
+and otherwise the shallowest folder that has one. It prints what it found and
+asks before it registers the project. `--yes 1` skips the question.
+
+A `lienzo.json` the folder holds is the project's config. Otherwise the detected
+config is sent.
+
+## Open a project
+
+`/project/<id>` is the owner's page. It takes a branch or a commit, and the
+default branch when left empty. "Open" starts a session at that commit and sends
+you to `/session/<id>`.
+
+`/session/<id>` shows the session's canvas, which runs in its own container at
+`s-<32 hex>.rising.sh`. Whoever holds that host name holds the session, so share
+it with care. The page's "Propose changes" button opens a pull request with what
+you changed in the canvas. The pull request credits your GitHub login.
+
+A session container gets no secrets. It clones the repository with a token that
+reads that one repository's contents.
+
+## Who may do what
+
+| Caller              | May                                                           |
+| ------------------- | ------------------------------------------------------------- |
+| Anyone              | Read a blob by its hash, and sign in.                         |
+| A signed-in login   | Own projects, start sessions, propose changes, read a review. |
+| The service's token | Everything above, and run jobs and checks.                    |
+
+A login reads a repository when the GitHub App is installed on it and the login
+has access to it on GitHub. A call without either answers 401. A review page
+sends a visitor to sign in.
+
+A login presents its CLI token as `Authorization: Bearer lz_...`, or the browser
+sends its cookie.
+
+## Endpoints
+
+| Route                          | Does                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /cli`                     | Returns the GitHub App's `clientId` for the device flow.                               |
+| `POST /cli/token`              | Takes `{accessToken, label?}` and returns `{token, login}`.                            |
+| `POST /projects`               | Takes `{repo, root?, config?}` and returns `{ok, id, url}`.                            |
+| `GET /projects`                | Lists your projects.                                                                   |
+| `GET /projects/<id>`           | Shows one of your projects.                                                            |
+| `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                   |
+| `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`. |
+| `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.             |
+| `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                  |
+
+The service's token alone may call these:
+
+| Route                  | Does                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `POST /jobs`           | Takes `{repo, sha, steps}`, captures the commit in a container and returns its manifest's commit. |
+| `POST /checks`         | Takes `{repo, base, sha, on?}` and places a check run on `on`, which links the review.            |
+| `PUT /blobs`           | Stores PNG bytes and returns their hash.                                                          |
+| `GET /blobs/<hash>`    | Returns the PNG. It needs no token, since an image tag cannot send one.                           |
+| `PUT /manifests/<sha>` | Stores a manifest, which must name that commit.                                                   |
+| `GET /manifests/<sha>` | Returns the manifest.                                                                             |
+
+A refusal carries its reason as the body.
