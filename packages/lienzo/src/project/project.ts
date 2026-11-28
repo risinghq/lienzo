@@ -35,6 +35,10 @@ export type Project = {
   // Called with each file a command writes.
   record?: (change: Change) => void;
 
+  // Text a command wrote that is not on disk yet. A read sees it, a write
+  // replaces it. Present only inside `stage`.
+  staged?: Map<string, string>;
+
   // Called with the absolute path of each file a command reads, so the canvas
   // hears when it changes. Absent outside a dev server.
   follow?: (file: string) => void;

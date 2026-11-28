@@ -12,7 +12,7 @@ export async function read(project: Project, relative: string) {
     throw new Error(`${relative} is outside the project`);
   }
 
-  const source = await Bun.file(file).text();
+  const source = project.staged?.get(file) ?? (await Bun.file(file).text());
   project.follow?.(file);
 
   return { file, source };
@@ -54,7 +54,8 @@ export async function editFile(
     placed = { at: after };
   }
 
-  await Bun.write(file, patched.code);
+  if (project.staged) project.staged.set(file, patched.code);
+  else await Bun.write(file, patched.code);
   project.record?.(change);
 
   return { ok: true, changed: [relative], data: placed };

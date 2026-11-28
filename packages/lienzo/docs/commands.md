@@ -98,6 +98,22 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `class.remove`      | `at`, `class`        | Removes a class.                                      |
 | `text.set`          | `at`, `text`         | Replaces the text of an element that holds only text. |
 
+## Several edits at once
+
+`transaction` and `touches` take `--calls`, a JSON array of `{ "name", "params" }`.
+
+```sh
+bun src/cli.ts transaction --root DIR --calls '[{"name":"text.set","params":{"at":"A.tsx:3:5","text":"1"}}]'
+```
+
+`transaction` runs the calls in order, each seeing what the one before wrote.
+If one is refused, it names the call and writes nothing. Otherwise it writes
+every file, and undo steps back over the calls one at a time. It is refused if a
+file changed on disk while the calls ran. A transaction does not hold another.
+
+`touches` runs the same calls and writes nothing. It returns each file the calls
+would change, with the SHA-256 of its text before and after.
+
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
 `px-4`, and keeps `md:p-3`. In a project that does not declare `tailwindcss`, in
 its `package.json` or one above it, `class.set` adds the class at the end and
