@@ -55,8 +55,8 @@ The host name is not a secret. The edge opens a session host to two callers:
 
 - A browser holding the host's cookie, `__Host-lz-session`. The session page
   frames a grant link, `/__lz/enter?grant=...`, which the edge signs for one
-  host and for one minute. Following it sets the cookie for that host alone,
-  for eight hours, and redirects to the canvas.
+  host and for one minute. Following it sets the cookie for that host alone, for
+  eight hours, and redirects to the canvas.
 - The session's owner, signed in with the token `lienzo login` saved. Any other
   caller gets 403.
 
