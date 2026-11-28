@@ -20,6 +20,10 @@ frames.
 
 A frame has a fixed height and scrolls inside.
 
+The canvas does not read a frame's DOM. A script in the page, the bridge,
+answers its questions and reports hover, clicks, keys and wheel by
+`postMessage`, so a frame can be served from another origin.
+
 In a project whose dev server runs Storybook, the top bar also has a "Historia"
 list of its stories. Picking one fills the path with the story's own page, which
 draws it alone through the project's `.storybook/preview`. The default frames on
