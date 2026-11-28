@@ -11,7 +11,8 @@ function hexOf(value: string): string | undefined {
 
 // One named value of a stylesheet: its label, a swatch when it is a hex
 // colour, and a field. The field holds a draft while it has focus: `set` runs
-// once, with the new value, when it loses focus or the swatch closes.
+// once, with the new value, when Enter is pressed, it loses focus, or the
+// swatch closes. Escape drops the draft.
 export function ValueRow(props: {
   name: string;
   label: string;
@@ -46,6 +47,13 @@ export function ValueRow(props: {
         class="w-24 shrink-0 rounded border border-line bg-white px-1.5 py-1 font-mono outline-none focus:border-accent"
         style={{ "font-size": "11px" }}
         value={props.value}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") {
+            event.currentTarget.value = props.value;
+            event.currentTarget.blur();
+          }
+        }}
         onBlur={(event) => {
           const draft = event.currentTarget.value;
           if (draft !== props.value) props.set(draft);
