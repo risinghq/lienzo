@@ -1,0 +1,100 @@
+import { expect, test } from "bun:test";
+import { detect, folders } from "../src/project/detect.ts";
+
+const manifest = (needs: string[], scripts: Record<string, string> = {}) =>
+  JSON.stringify({ scripts, dependencies: Object.fromEntries(needs.map((name) => [name, "1"])) });
+
+const repo = (files: Record<string, string>) => ({
+  paths: Object.keys(files),
+  read: async (file: string) => files[file],
+});
+
+test("detect reads the stack, manager, commands and pages of the project in a folder", async () => {
+  const cases: {
+    name: string;
+    files: Record<string, string>;
+    root: string;
+    expected: unknown;
+  }[] = [
+    {
+      name: "a Vite app has one home frame and its manager comes from the lockfile",
+      files: { "package.json": manifest(["vite"]), "pnpm-lock.yaml": "" },
+      root: "",
+      expected: { stack: "vite", manager: "pnpm", output: "dist", frames: ["home:/"] },
+    },
+    {
+      name: "a Next app lists its static pages and skips parameters, groups and api routes",
+      files: {
+        "package.json": manifest(["next", "react"]),
+        "src/app/page.tsx": "",
+        "src/app/about/page.tsx": "",
+        "src/app/(shop)/cart/page.tsx": "",
+        "src/app/blog/[slug]/page.tsx": "",
+        "src/app/api/hook/page.tsx": "",
+        "src/pages/_app.tsx": "",
+      },
+      root: "",
+      expected: {
+        stack: "next",
+        manager: undefined,
+        output: "out",
+        frames: ["home:/", "about:/about", "cart:/cart"],
+      },
+    },
+    {
+      name: "an Astro app in a folder finds its pages and the lockfile at the top",
+      files: {
+        "bun.lock": "",
+        "web/package.json": manifest(["astro"]),
+        "web/src/pages/index.astro": "",
+        "web/src/pages/docs/index.md": "",
+        "web/src/pages/docs/start.mdx": "",
+      },
+      root: "web",
+      expected: {
+        stack: "astro",
+        manager: "bun",
+        output: "dist",
+        frames: ["home:/", "docs:/docs", "docs-start:/docs/start"],
+      },
+    },
+    {
+      name: "a Nuxt app builds with generate when it has the script",
+      files: { "package.json": manifest(["nuxt"], { generate: "nuxt generate" }) },
+      root: "",
+      expected: { stack: "nuxt", manager: undefined, output: ".output/public", frames: ["home:/"] },
+    },
+  ];
+
+  for (const { name, files, root, expected } of cases) {
+    const { paths, read } = repo(files);
+    const found = await detect(root, paths, read);
+    const got = found && {
+      stack: found.stack,
+      manager: found.manager,
+      output: found.config.output,
+      frames: found.config.frames.map((frame) => `${frame.id}:${frame.path}`),
+    };
+    expect({ name, got }).toEqual({ name, got: expected });
+  }
+});
+
+test("a folder with no known stack, or a manifest that is not JSON, detects nothing", async () => {
+  const { paths, read } = repo({ "package.json": manifest(["left-pad"]), "bad/package.json": "{" });
+
+  expect(await detect("", paths, read)).toBeUndefined();
+  expect(await detect("bad", paths, read)).toBeUndefined();
+  expect(await detect("missing", paths, read)).toBeUndefined();
+});
+
+test("folders lists the projects of a repository, shallowest first, never one under node_modules", async () => {
+  const { paths, read } = repo({
+    "package.json": manifest([]),
+    "apps/site/package.json": manifest(["astro"]),
+    "apps/site/node_modules/vite/package.json": manifest(["vite"]),
+    "tools/package.json": manifest(["vite"]),
+    "deep/er/app/package.json": manifest(["next"]),
+  });
+
+  expect(await folders(paths, read)).toEqual(["tools", "apps/site", "deep/er/app"]);
+});

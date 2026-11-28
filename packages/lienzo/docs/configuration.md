@@ -34,6 +34,28 @@ lienzo.json: Unrecognized key: "devv"
 | `install` | the lockfile's install | The shell command `lienzo sandbox` installs the project with. See [Sandbox](sandbox.md).                                                                                                                                        |
 | `env`     | `{}`                   | The env values the project needs, by name. `lienzo sandbox` refuses to start while one is unset.                                                                                                                                |
 
+A frame may carry `steps`, which act on the page after it loads. The frame is
+the state they leave:
+
+```json
+{
+  "id": "cart-open",
+  "path": "/",
+  "steps": [
+    { "do": "click", "at": "src/Cart.tsx:12:5" },
+    { "do": "fill", "at": "src/Search.tsx:8:7", "value": "tea" },
+    { "do": "press", "at": "src/Search.tsx:8:7", "key": "Enter" },
+    { "do": "click", "at": "src/Item.tsx:4:10", "nth": 1 }
+  ]
+}
+```
+
+`do` is `click`, `hover`, `fill` (with `value`) or `press` (with `key`). `at` is
+the `data-lz` stamp of the element, `file:line:column`. A stamp that matches no
+element, or several, fails the frame. A component rendered in a list stamps all
+its elements alike, and `nth` picks one by its index among them in document
+order, counting from 0.
+
 Each `env` entry holds a `description` of the value and, optionally, a `docs`
 URL that says where to get it. The values stay out of the file. Locally they
 come from the shell or the framework's own `.env`.

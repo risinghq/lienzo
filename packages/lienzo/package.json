@@ -9,6 +9,7 @@
   "exports": {
     "./vite": "./src/serve/plugin.ts",
     "./config": "./src/project/config.ts",
+    "./detect": "./src/project/detect.ts",
     "./capture/store": "./src/capture/store.ts",
     "./capture/compare": "./src/capture/compare.ts"
   },
