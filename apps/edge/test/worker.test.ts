@@ -62,6 +62,7 @@ test("the review page shows what the head capture changed against the base, and 
   expect(html).toContain("home@1x1");
   expect(html).toContain(`/blobs/${"1".repeat(64)}`);
   expect(html).toContain(`/blobs/${"2".repeat(64)}`);
+  expect(html).toContain("<figcaption>difference</figcaption>");
   expect((await send(`/review/${before}/${elsewhere}`)).status).toBe(409);
   expect((await send(`/review/${before}/${"9".repeat(40)}`)).status).toBe(404);
   expect((await send(`/review/${before}/${after}`, {}, "wrong")).status).toBe(302);

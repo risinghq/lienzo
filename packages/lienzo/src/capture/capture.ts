@@ -1,7 +1,14 @@
 import os from "node:os";
-import type { Browser } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import type { Step } from "../project/config.ts";
 
-export type Frame = { id: string; path: string; width: number; height: number };
+export type Frame = {
+  id: string;
+  path: string;
+  steps: Step[];
+  width: number;
+  height: number;
+};
 export type Shot = { png: Uint8Array; files: string[] };
 
 // The instant every page sees as now.
@@ -28,6 +35,21 @@ const SETTLED = `(async () => {
 // The source files the page's stamps name.
 const STAMPED = `[...new Set([...document.querySelectorAll("[data-lz]")]
   .map((element) => element.getAttribute("data-lz").replace(/:\\d+:\\d+$/, "")))].sort()`;
+
+// Performs one step on the element its stamp names. A stamp that matches no
+// element, or several, fails the frame: a flow that cannot find its target
+// would otherwise capture the wrong state.
+async function act(page: Page, frame: string, step: Step): Promise<void> {
+  const target = page.locator(`[data-lz="${step.at}"]`);
+  const found = await target.count();
+  if (found !== 1) throw new Error(`frame "${frame}": ${step.at} matches ${found} elements`);
+
+  if (step.do === "click") await target.click();
+  else if (step.do === "hover") await target.hover();
+  else if (step.do === "fill") await target.fill(step.value);
+  else if (step.do === "press") await target.press(step.key);
+  await page.evaluate(SETTLED);
+}
 
 export async function rendererOf(browser: Browser): Promise<string> {
   return `chrome-${browser.version()}/${os.platform()}-${os.arch()}`;
@@ -68,6 +90,7 @@ export async function capture(browser: Browser, origin: string, frames: Frame[])
       }
 
       await page.evaluate(SETTLED);
+      for (const step of frame.steps) await act(page, frame.id, step);
       const png = await page.screenshot({ animations: "disabled", caret: "hide" });
       const files = await page.evaluate<string[]>(STAMPED);
       shots.push({ png, files });

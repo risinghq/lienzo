@@ -55,3 +55,33 @@ test("a page that differs between two loads fails the run and names the frame", 
     reason: "not deterministic: home@600x400",
   });
 }, 90_000);
+
+// The button is the tag at line 4, column 10.
+const counter = `import { createRoot } from "react-dom/client";
+import { useState } from "react";
+const Counter = () => { const [n, set] = useState(0);
+  return <button onClick={() => set(n + 1)}>{n}</button>; };
+createRoot(document.getElementById("root")!).render(<Counter />);`;
+
+const flow = (steps: object[]) =>
+  JSON.stringify({ frames: [{ id: "home", path: "/", width: 300, height: 200, steps }] });
+
+test("a frame with steps captures the state they leave, and a stamp that matches nothing fails the run", async () => {
+  const click = { do: "click", at: "src/main.tsx:4:10" };
+  const pngOf = async (steps: object[]) => {
+    const root = await copyOfReact({ "lienzo.json": flow(steps), "src/main.tsx": counter });
+    const snapped = await snap(await loadProject(root));
+    if (!snapped.ok) throw new Error(snapped.reason);
+
+    return snapped.manifest.frames["home@300x200"]!.png;
+  };
+  expect(await pngOf([click])).not.toBe(await pngOf([]));
+
+  const root = await copyOfReact({
+    "lienzo.json": flow([{ do: "click", at: "src/main.tsx:9:9" }]),
+    "src/main.tsx": counter,
+  });
+  const failed = await snap(await loadProject(root));
+  expect(failed).toMatchObject({ ok: false });
+  expect(JSON.stringify(failed)).toContain("matches 0 elements");
+}, 120_000);
