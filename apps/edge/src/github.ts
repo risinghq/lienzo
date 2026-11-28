@@ -75,6 +75,67 @@ async function installationToken(
   return ((await minted.json()) as { token: string }).token;
 }
 
+export type Proposal = {
+  base: string;
+  branch: string;
+  title: string;
+  body: string;
+  files: { path: string; content: string }[];
+};
+
+// A branch off `base` holding `files`, and a pull request from it, all made by
+// the App so the cloud is the author. Returns the pull request's URL, or
+// undefined when the App is not installed.
+export async function openPullRequest(
+  credentials: Credentials,
+  repo: string,
+  { base, branch, title, body, files }: Proposal,
+): Promise<string | undefined> {
+  const token = await installationToken(credentials, repo, {
+    contents: "write",
+    pull_requests: "write",
+  });
+  if (token === undefined) return undefined;
+
+  const call = async (path: string, init?: RequestInit) => {
+    const response = await api(`/repos/${repo}${path}`, token, init);
+    if (!response.ok && !(init === undefined && response.status === 404)) {
+      throw new Error(`GitHub refused ${init?.method ?? "GET"} ${path}: ${response.status}`);
+    }
+
+    return response;
+  };
+
+  const { object } = (await (await call(`/git/ref/heads/${base}`)).json()) as {
+    object: { sha: string };
+  };
+  await call("/git/refs", {
+    method: "POST",
+    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: object.sha }),
+  });
+
+  for (const { path, content } of files) {
+    const existing = await call(`/contents/${path}?ref=${encodeURIComponent(branch)}`);
+    const sha = existing.ok ? ((await existing.json()) as { sha: string }).sha : undefined;
+    await call(`/contents/${path}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: title,
+        branch,
+        sha,
+        content: btoa(String.fromCharCode(...encoder.encode(content))),
+      }),
+    });
+  }
+
+  const made = await call("/pulls", {
+    method: "POST",
+    body: JSON.stringify({ title, body, head: branch, base }),
+  });
+
+  return ((await made.json()) as { html_url: string }).html_url;
+}
+
 export type Check = { title: string; summary: string; url: string };
 
 // A completed check run on `sha`, so the commit and its pull request link to
