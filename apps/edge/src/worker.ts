@@ -1,5 +1,6 @@
+import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
-import { readToken } from "./github.ts";
+import { checkRun, readToken } from "./github.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
@@ -38,6 +39,7 @@ function authorized(request: Request, token: string): boolean {
 const refuse = (status: number, message: string) => new Response(message, { status });
 
 // POST /jobs            body: {repo, sha, steps} -> {ok, commit}, once captured
+// POST /checks          body: {repo, base, sha} -> a check run on sha linking its review
 // PUT /blobs            body: PNG bytes       -> its hash
 // GET /blobs/<hash>                           -> the PNG, with no token
 // GET /review/<base>/<head>                   -> the page of what head changed
@@ -80,6 +82,37 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const ran = await runJob(container, job, store, token);
 
     return ran.ok ? Response.json(ran) : Response.json(ran, { status: 422 });
+  }
+
+  if (kind === "checks" && request.method === "POST" && id === undefined) {
+    const body = (await request.json().catch(() => undefined)) as
+      | { repo?: string; base?: string; sha?: string }
+      | undefined;
+    const repo = /^[\w.-]+\/[\w.-]+$/.test(body?.repo ?? "") ? body!.repo! : undefined;
+    if (!repo || !COMMIT.test(body?.base ?? "") || !COMMIT.test(body?.sha ?? "")) {
+      return refuse(400, "repo is OWNER/NAME, base and sha are commits");
+    }
+    if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
+
+    const [base, head] = await Promise.all([
+      store.getManifest(body!.base!),
+      store.getManifest(body!.sha!),
+    ]);
+    if (!base || !head) return refuse(404, "no such manifest");
+    const comparison = compare(base, head);
+    if ("refused" in comparison) return refuse(409, comparison.refused);
+
+    const placed = await checkRun(
+      { id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY },
+      repo,
+      body!.sha!,
+      {
+        ...checkOf(comparison),
+        url: `${new URL(request.url).origin}/review/${body!.base}/${body!.sha}`,
+      },
+    );
+
+    return placed ? Response.json({ ok: true }) : refuse(404, "the App is not installed there");
   }
 
   if (kind === "blobs" && request.method === "PUT" && id === undefined) {

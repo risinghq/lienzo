@@ -46,8 +46,16 @@ async function api(path: string, jwt: string, init: RequestInit = {}): Promise<R
 // Undefined when the App is not installed there, so a public repository is
 // cloned without one.
 export async function readToken(
+  credentials: Credentials,
+  repo: string,
+): Promise<string | undefined> {
+  return installationToken(credentials, repo, { contents: "read" });
+}
+
+async function installationToken(
   { id, key }: Credentials,
   repo: string,
+  permissions: Record<string, string>,
 ): Promise<string | undefined> {
   const jwt = await appJwt(id, key);
   const installation = await api(`/repos/${repo}/installation`, jwt);
@@ -59,10 +67,39 @@ export async function readToken(
     method: "POST",
     body: JSON.stringify({
       repositories: [repo.split("/")[1]],
-      permissions: { contents: "read" },
+      permissions,
     }),
   });
   if (!minted.ok) throw new Error(`GitHub refused a token for ${repo}: ${minted.status}`);
 
   return ((await minted.json()) as { token: string }).token;
+}
+
+export type Check = { title: string; summary: string; url: string };
+
+// A completed check run on `sha`, so the commit and its pull request link to
+// the review of what it changed. Returns false when the App is not installed.
+export async function checkRun(
+  credentials: Credentials,
+  repo: string,
+  sha: string,
+  { title, summary, url }: Check,
+): Promise<boolean> {
+  const token = await installationToken(credentials, repo, { checks: "write" });
+  if (token === undefined) return false;
+
+  const made = await api(`/repos/${repo}/check-runs`, token, {
+    method: "POST",
+    body: JSON.stringify({
+      name: "lienzo",
+      head_sha: sha,
+      status: "completed",
+      conclusion: "neutral",
+      details_url: url,
+      output: { title, summary },
+    }),
+  });
+  if (!made.ok) throw new Error(`GitHub refused a check run for ${repo}@${sha}: ${made.status}`);
+
+  return true;
 }
