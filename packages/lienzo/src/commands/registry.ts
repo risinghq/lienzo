@@ -13,10 +13,14 @@ import {
   elementWrap,
 } from "./element.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
+import type { Dispatch } from "./stage.ts";
+import { touchesOf, transactionOf } from "./transaction.ts";
 import { argsGet, argsSet, storyList } from "./story.ts";
 import { styleGet, styleSet } from "./style.ts";
 import { textSet } from "./text.ts";
 import { tokenList, tokenSet } from "./token.ts";
+
+const dispatch: Dispatch = (project, name, params) => run(project, name, params);
 
 // Every command lienzo has. A new one is added here and nowhere else.
 export const commands: Command[] = [
@@ -45,6 +49,8 @@ export const commands: Command[] = [
   storyList,
   argsGet,
   argsSet,
+  touchesOf(dispatch),
+  transactionOf(dispatch),
 ];
 
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
