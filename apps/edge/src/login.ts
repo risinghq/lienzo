@@ -10,11 +10,11 @@ const COOKIE = "lienzo";
 const SESSION_SECONDS = 8 * 60 * 60;
 const STATE_SECONDS = 10 * 60;
 
-// Whether the request carries a session this Worker issued.
-export async function signedIn(request: Request, env: LoginEnv): Promise<boolean> {
+// The GitHub login of the session this Worker issued, or undefined.
+export async function signedIn(request: Request, env: LoginEnv): Promise<string | undefined> {
   const sealed = cookieOf(request, COOKIE);
 
-  return Boolean(env.SESSION_SECRET && sealed && (await open(env.SESSION_SECRET, sealed)));
+  return env.SESSION_SECRET && sealed ? open(env.SESSION_SECRET, sealed) : undefined;
 }
 
 // Sends the browser to GitHub, and back to `next` once it has signed in.
@@ -38,8 +38,9 @@ export async function startLogin(
   return Response.redirect(authorize.toString(), 302);
 }
 
-// A user may read a review when the App is installed where they can see it.
-async function mayReview(code: string, env: Required<LoginEnv>): Promise<boolean> {
+// The user's login when the App is installed where they can see it, so they
+// may read a review; undefined otherwise.
+async function reviewer(code: string, env: Required<LoginEnv>): Promise<string | undefined> {
   const exchanged = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
@@ -50,20 +51,24 @@ async function mayReview(code: string, env: Required<LoginEnv>): Promise<boolean
     }),
   });
   const { access_token } = (await exchanged.json().catch(() => ({}))) as { access_token?: string };
-  if (!access_token) return false;
+  if (!access_token) return undefined;
 
-  const installations = await fetch("https://api.github.com/user/installations", {
-    headers: {
-      authorization: `Bearer ${access_token}`,
-      accept: "application/vnd.github+json",
-      "user-agent": "lienzo-edge",
-    },
-  });
-  if (!installations.ok) return false;
-
+  const ask = (path: string) =>
+    fetch(`https://api.github.com${path}`, {
+      headers: {
+        authorization: `Bearer ${access_token}`,
+        accept: "application/vnd.github+json",
+        "user-agent": "lienzo-edge",
+      },
+    });
+  const installations = await ask("/user/installations");
+  if (!installations.ok) return undefined;
   const { total_count } = (await installations.json()) as { total_count: number };
+  if (total_count === 0) return undefined;
 
-  return total_count > 0;
+  const user = await ask("/user");
+
+  return user.ok ? ((await user.json()) as { login: string }).login : undefined;
 }
 
 export async function finishLogin(request: Request, env: LoginEnv): Promise<Response> {
@@ -75,11 +80,10 @@ export async function finishLogin(request: Request, env: LoginEnv): Promise<Resp
   const next = await open(env.SESSION_SECRET, params.get("state") ?? "");
   const code = params.get("code");
   if (next === undefined || !code) return new Response("login expired", { status: 400 });
-  if (!(await mayReview(code, env as Required<LoginEnv>))) {
-    return new Response("this GitHub account cannot see the App", { status: 403 });
-  }
+  const login = await reviewer(code, env as Required<LoginEnv>);
+  if (!login) return new Response("this GitHub account cannot see the App", { status: 403 });
 
-  const session = await seal(env.SESSION_SECRET, "reviewer", SESSION_SECONDS);
+  const session = await seal(env.SESSION_SECRET, login, SESSION_SECONDS);
 
   return new Response(null, {
     status: 302,
