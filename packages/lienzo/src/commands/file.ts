@@ -12,7 +12,10 @@ export async function read(project: Project, relative: string) {
     throw new Error(`${relative} is outside the project`);
   }
 
-  return { file, source: await Bun.file(file).text() };
+  const source = await Bun.file(file).text();
+  project.follow?.(file);
+
+  return { file, source };
 }
 
 // Reads the file a location names.

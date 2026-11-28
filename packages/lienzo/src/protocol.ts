@@ -56,6 +56,9 @@ export type StyleData =
 // posts its answer, a Result, with the id.
 export type Question = { id: string; name: "selection" | "frames" };
 
+// The event the dev server sends a canvas when a file a command read changes.
+export const FILES_CHANGED = "files";
+
 // What `selection.get` returns: the selected node, by its frame and its
 // element's location, and how many nodes that element draws in the frame.
 export type SelectionData = { frame: string; at: string; index: number; count: number };

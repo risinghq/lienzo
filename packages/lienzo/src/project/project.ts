@@ -35,6 +35,10 @@ export type Project = {
   // Called with each file a command writes.
   record?: (change: Change) => void;
 
+  // Called with the absolute path of each file a command reads, so the canvas
+  // hears when it changes. Absent outside a dev server.
+  follow?: (file: string) => void;
+
   // Asks the open canvas what only it knows. Absent outside a dev server.
   ask?: (name: Question["name"]) => Promise<Result>;
 

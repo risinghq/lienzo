@@ -185,8 +185,8 @@ function current<T extends { at: string }>(answer: { latest: T | undefined }): T
 
 // Shows the selected element as its source states it, and edits that source.
 export function Inspector() {
-  // The source is read again after each edit, so the panel never shows a
-  // class list the file does not hold.
+  // The source is read again after each edit and each write to a file it
+  // read, so the panel never shows a class list the file does not hold.
   const [answer] = createResource(
     () => {
       const target = selected();

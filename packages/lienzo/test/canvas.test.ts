@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Page } from "playwright-core";
+import { API, FILES_CHANGED } from "../src/protocol.ts";
 import { openCanvas, repo, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
@@ -276,6 +277,33 @@ test("a declaration being typed survives a read that changes its rule", async ()
   await add.fill("");
   await Bun.write(file, original);
   await colorShows("#ff0000");
+}, 30_000);
+
+// Writing a file's own text again gets no hot update, since the page already
+// holds that stylesheet, so only the dev server can tell the canvas.
+test("the dev server tells the canvas when a file a command read is written", async () => {
+  const file = path.join(root, "src/card.module.css");
+  await phone().locator("#module").click();
+  await inspector().locator("input[name=color]").waitFor();
+
+  type Listening = typeof globalThis & { heard?: Promise<void> };
+  await page.evaluate(
+    ({ events, name }) =>
+      new Promise<void>((opened) => {
+        const stream = new EventSource(events);
+        stream.onopen = () => opened();
+        (globalThis as Listening).heard = new Promise((heard) =>
+          stream.addEventListener(name, () => {
+            stream.close();
+            heard();
+          }),
+        );
+      }),
+    { events: `${API}events`, name: FILES_CHANGED },
+  );
+
+  await Bun.write(file, await Bun.file(file).text());
+  await page.evaluate(() => (globalThis as Listening).heard);
 }, 30_000);
 
 // The fixture's `.narrow` has a rule in `@media (max-width: 640px)`, which
