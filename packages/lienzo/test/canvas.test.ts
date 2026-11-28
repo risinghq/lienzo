@@ -91,6 +91,10 @@ test("an unstamped page lists its elements, and a click selects one read-only", 
 
     expect(await page.locator("[data-page-only]").textContent()).toContain("<button>");
     expect(await page.locator("[data-inspector] button", { hasText: "Eliminar" }).count()).toBe(0);
+
+    // The panel reads nothing from source for an element the source lacks.
+    await Bun.sleep(500);
+    expect(await page.getByRole("status").count()).toBe(0);
   } finally {
     await page.reload();
     await page.locator("iframe").first().waitFor();
