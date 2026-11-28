@@ -5,7 +5,11 @@ import { handle, type Env } from "../src/worker.ts";
 const platform = await getPlatformProxy<Pick<Env, "CAPTURES">>({ persist: false });
 afterAll(() => platform.dispose());
 
-const env: Env = { CAPTURES: platform.env.CAPTURES, TOKEN: "secret" };
+const env: Env = {
+  CAPTURES: platform.env.CAPTURES,
+  JOBS: undefined as unknown as DurableObjectNamespace,
+  TOKEN: "secret",
+};
 const send = (path: string, init: RequestInit = {}, token = "secret") =>
   handle(
     new Request(`https://edge.test${path}`, {
@@ -71,4 +75,59 @@ test("the Worker refuses a manifest filed under another commit, a malformed id a
   expect((await send("/blobs/not-a-hash")).status).toBe(400);
   expect((await send(`/manifests/${"c".repeat(40)}`)).status).toBe(404);
   expect((await send("/elsewhere")).status).toBe(404);
+});
+
+// A container as the job server answers: one job, its manifest, its PNG.
+function fakeJobs(png: Uint8Array, hash: string, commit: string): DurableObjectNamespace {
+  const manifest = { commit, renderer: "r", frames: { "x@1x1": { png: hash, files: [] } } };
+  const container = {
+    async fetch(request: Request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/run") {
+        const job = (await request.json()) as { repo: string };
+        return job.repo.endsWith("/broken")
+          ? Response.json({ ok: false, reason: "no install" }, { status: 422 })
+          : Response.json({ ok: true, commit });
+      }
+      if (pathname === `/manifests/${commit}`) return Response.json(manifest);
+      if (pathname === `/blobs/${hash}`) return new Response(png);
+      return new Response("no", { status: 404 });
+    },
+  };
+
+  return {
+    idFromName: (name: string) => name,
+    get: () => container,
+  } as unknown as DurableObjectNamespace;
+}
+
+test("a job runs in its container, and its capture lands in the store", async () => {
+  const png = new Uint8Array([137, 80, 78, 71, 7]);
+  const hash = await (await send("/blobs", { method: "PUT", body: png })).text();
+  const commit = "d".repeat(40);
+  const jobs: Env = { ...env, JOBS: fakeJobs(png, hash, commit) };
+  const post = (body: unknown, token = "secret") =>
+    handle(
+      new Request("https://edge.test/jobs", {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      jobs,
+    );
+  const job = { repo: "https://github.com/acme/site", sha };
+
+  const done = await post(job);
+
+  expect(await done.json()).toEqual({ ok: true, commit });
+  expect(((await (await send(`/manifests/${commit}`)).json()) as { commit: string }).commit).toBe(
+    commit,
+  );
+  expect(await (await post({ ...job, repo: "https://github.com/acme/broken" })).json()).toEqual({
+    ok: false,
+    reason: "no install",
+  });
+  expect((await post({ ...job, repo: "file:///etc" })).status).toBe(400);
+  expect((await post({ ...job, sha: "main" })).status).toBe(400);
+  expect((await post(job, "wrong")).status).toBe(401);
 });

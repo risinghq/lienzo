@@ -1,9 +1,13 @@
 import type { Manifest } from "lienzo/capture/store";
 import { r2Store } from "./r2store.ts";
+import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
 
 export type Env = {
   CAPTURES: R2Bucket;
+
+  // One JobRunner container per distinct job.
+  JOBS: DurableObjectNamespace;
 
   // The bearer token every request carries. A Worker secret, never in the repo.
   TOKEN: string;
@@ -27,6 +31,7 @@ function authorized(request: Request, token: string): boolean {
 
 const refuse = (status: number, message: string) => new Response(message, { status });
 
+// POST /jobs            body: {repo, sha, steps} -> {ok, commit}, once captured
 // PUT /blobs            body: PNG bytes       -> its hash
 // GET /blobs/<hash>                           -> the PNG, with no token
 // GET /review/<base>/<head>                   -> the page of what head changed
@@ -53,6 +58,16 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (!authorized(request, env.TOKEN)) return refuse(401, "unauthorized");
+
+  if (kind === "jobs" && request.method === "POST" && id === undefined) {
+    const job = parseJob(await request.json().catch(() => undefined));
+    if (typeof job === "string") return refuse(400, job);
+
+    const container = env.JOBS.get(env.JOBS.idFromName(await jobKey(job)));
+    const ran = await runJob(container, job, store);
+
+    return ran.ok ? Response.json(ran) : Response.json(ran, { status: 422 });
+  }
 
   if (kind === "blobs" && request.method === "PUT" && id === undefined) {
     return new Response(await store.putBlob(new Uint8Array(await request.arrayBuffer())));

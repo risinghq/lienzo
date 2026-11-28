@@ -6,7 +6,7 @@ repository in a Docker container. "Proponer cambios" in the canvas opens the
 pull request as that user.
 
 ```sh
-docker build -f packages/lienzo/Dockerfile -t lienzo .
+docker build -f packages/lienzo/Dockerfile --target session -t lienzo .
 LIENZO_CLOUD_URL=http://localhost:8787 LIENZO_CLOUD_KEY=... \
   GITHUB_CLIENT_ID=... GITHUB_CLIENT_SECRET=... bun run --cwd apps/cloud start
 ```

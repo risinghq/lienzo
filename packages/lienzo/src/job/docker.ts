@@ -5,7 +5,7 @@ import { diskStore, type Store } from "../capture/manifest.ts";
 import type { Done, Job, Runner } from "./job.ts";
 
 type Options = {
-  // The image `lienzo job` runs in: the Dockerfile's `job` target.
+  // The image `lienzo job` runs in: the Dockerfile's `job` target, its default.
   image: string;
 
   // Stops a job that runs longer, in milliseconds.
