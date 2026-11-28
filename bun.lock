@@ -23,6 +23,21 @@
         "wrangler": "^4.0.0",
       },
     },
+    "packages/demo": {
+      "name": "lienzo-demo",
+      "dependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+      },
+      "devDependencies": {
+        "@tailwindcss/vite": "^4.3.5",
+        "@types/react": "^19.3.2",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.3.0",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.3.8",
+      },
+    },
     "packages/lienzo": {
       "name": "lienzo",
       "version": "0.0.0",
@@ -1419,6 +1434,8 @@
     "lazystream": ["lazystream@1.0.1", "", { "dependencies": { "readable-stream": "^2.0.5" } }, "sha512-b94GiNHQNy6JNTrt5w6zNyffMrNkXZb3KTkCZJb2V1xaEGCk093vkZ2jk3tpaeP33/OiXC+WvK9AxUebnf5nbw=="],
 
     "lienzo": ["lienzo@workspace:packages/lienzo"],
+
+    "lienzo-demo": ["lienzo-demo@workspace:packages/demo"],
 
     "lienzo-edge": ["lienzo-edge@workspace:apps/edge"],
 
