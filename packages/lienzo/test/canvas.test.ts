@@ -90,12 +90,14 @@ test.each([
   await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
   await page.mouse.up({ button: "middle" });
 
-  await expect
-    .poll(async () => {
-      const now = (await layer.boundingBox())!;
-      return [Math.round(now.x - before.x), Math.round(now.y - before.y)];
-    })
-    .toEqual([60, 40]);
+  let moved: number[] = [];
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline; await Bun.sleep(50)) {
+    const now = (await layer.boundingBox())!;
+    moved = [Math.round(now.x - before.x), Math.round(now.y - before.y)];
+    if (moved[0] === 60 && moved[1] === 40) break;
+  }
+
+  expect(moved).toEqual([60, 40]);
 }, 30_000);
 
 async function centreOf(locator: ReturnType<Page["locator"]>) {
