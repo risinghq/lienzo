@@ -4,7 +4,8 @@ import { redo, run, undo } from "../api.ts";
 import { info } from "./project.ts";
 import { selected, setSelected, type Target } from "./selection.ts";
 
-// Counts edits, so a reader of source knows to read again.
+// Counts edits and changes to the files the commands read, so a reader of
+// source knows to read again.
 export const [revision, setRevision] = createSignal(0);
 
 // What the canvas tells the person, shown until the next edit. `handoff` is

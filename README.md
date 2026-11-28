@@ -5,11 +5,13 @@ patches the source file that made the element, so the design cannot drift from
 the code. [packages/lienzo](packages/lienzo/README.md) says what it edits and
 how to run it.
 
-This repository is a Bun workspace. Each folder under `packages/` is a package.
+This repository is a Bun workspace. Each folder under `packages/` is a package
+and each folder under `apps/` is a server that runs one.
 
-| Package                             | Holds                                         |
-| ----------------------------------- | --------------------------------------------- |
-| [packages/lienzo](packages/lienzo/) | The canvas, the Vite plugin, the CLI and MCP. |
+| Folder                              | Holds                                                 |
+| ----------------------------------- | ----------------------------------------------------- |
+| [packages/lienzo](packages/lienzo/) | The canvas, the Vite plugin, the CLI and MCP.         |
+| [apps/cloud](apps/cloud/README.md)  | Hosted sessions: GitHub login and a sandbox per user. |
 
 A part moves into its own package when code outside lienzo imports it.
 

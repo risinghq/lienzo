@@ -5,6 +5,7 @@ import { history } from "../project/history.ts";
 import type { Project } from "../project/project.ts";
 import { API, BASE, type ProjectInfo, type Result } from "../protocol.ts";
 import { canvases } from "./canvases.ts";
+import { sources } from "./sources.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
@@ -52,9 +53,11 @@ async function sendShell(response: ServerResponse, relative: string) {
 export function middleware(project: Project, client: string | null) {
   const past = history(project);
   const open = canvases();
+  const files = sources(open.changed);
   const recording: Project = {
     ...project,
     record: past.record,
+    follow: files.follow,
     ask: open.ask,
     session: past.session,
   };

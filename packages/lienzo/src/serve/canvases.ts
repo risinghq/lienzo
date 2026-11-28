@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import type { Question, Result } from "../protocol.ts";
+import { FILES_CHANGED, type Question, type Result } from "../protocol.ts";
 
 // How long a question waits for the canvas, which answers from state it holds.
 const PATIENCE = 5_000;
@@ -56,5 +56,10 @@ export function canvases() {
     waiting.get(id)?.(result);
   }
 
-  return { connect, ask, answer };
+  // Tells every canvas that a file it shows changed, so it reads it again.
+  function changed() {
+    for (const canvas of open) canvas.write(`event: ${FILES_CHANGED}\ndata:\n\n`);
+  }
+
+  return { connect, ask, answer, changed };
 }

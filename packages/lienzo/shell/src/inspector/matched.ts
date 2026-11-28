@@ -105,5 +105,8 @@ export async function rulesOf(node: Element): Promise<RuleData[]> {
   return rules.filter((rule, at) => rules.findIndex((other) => sameRule(other, rule)) === at);
 }
 
-export const sameRule = (one: RuleData, other: RuleData) =>
-  one.file === other.file && one.selector === other.selector && one.condition === other.condition;
+// A rule is the same rule while its file, selector and condition stay, though
+// its declarations change.
+export const ruleKey = (rule: RuleData) => [rule.file, rule.selector, rule.condition].join("\n");
+
+export const sameRule = (one: RuleData, other: RuleData) => ruleKey(one) === ruleKey(other);

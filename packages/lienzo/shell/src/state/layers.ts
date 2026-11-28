@@ -7,8 +7,10 @@ import { selected, type Target } from "./selection.ts";
 // the source does not stamp, such as a component's own wrapper, are skipped.
 export type Layer = { target: Target; tag: string; children: Layer[] };
 
-// Bumped when any frame's page loads or changes its nodes, so the tree is
-// built again and a node is looked up again.
+// Bumped when any frame's page loads, changes its nodes or changes a node's
+// class, so the tree is built again and a node and its rules are looked up
+// again. A CSS module's class names hash its content: after an edit, the hot
+// update swaps the stylesheet first and renames the class later.
 const [changes, setChanges] = createSignal(0, { equals: false });
 export const pageChanges = changes;
 
@@ -31,7 +33,7 @@ export function watchPage(page: Document) {
   new MutationObserver(changed).observe(page.documentElement, {
     childList: true,
     subtree: true,
-    attributeFilter: [ATTRIBUTE],
+    attributeFilter: [ATTRIBUTE, "class"],
   });
   changed();
 }
