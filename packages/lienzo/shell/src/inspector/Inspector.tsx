@@ -204,7 +204,10 @@ function PageOnly(props: { target: Target }) {
       <div class="font-mono" style={{ "font-size": "13px" }}>
         &lt;{tag()}&gt;
       </div>
-      <p class="mt-1 text-muted">La fuente no marca este elemento, así que solo se puede leer.</p>
+      <p class="mt-1 text-muted">
+        Ninguna línea del código de este proyecto dibuja este elemento (lo dibuja una biblioteca, o
+        la página no es parte del proyecto), así que solo se puede leer.
+      </p>
       <dl class="mt-2 font-mono" style={{ "font-size": "11px" }}>
         <For each={Object.entries(values.latest ?? {})}>
           {([name, value]) => (
@@ -226,7 +229,7 @@ export function Inspector() {
   const [answer] = createResource(
     () => {
       const target = selected();
-      return target && { at: target.at, revision: revision() };
+      return target?.at ? { at: target.at, revision: revision() } : undefined;
     },
     ({ at }) => read(at),
   );
@@ -236,7 +239,7 @@ export function Inspector() {
   const [found] = createResource(
     () => {
       const target = selected();
-      return target && { target, revision: revision(), page: pageChanges() };
+      return target?.at ? { target, revision: revision(), page: pageChanges() } : undefined;
     },
     async ({ target }) => {
       const applied = await ask(target.frame, "matched", { ref: target }).catch(() => null);
