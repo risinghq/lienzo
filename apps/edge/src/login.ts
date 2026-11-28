@@ -6,7 +6,11 @@ export type LoginEnv = {
   SESSION_SECRET?: string;
 };
 
-const COOKIE = "lienzo";
+// A session host runs a project's own code under rising.sh, so it can set a
+// cookie for every host there. The `__Host-` prefix makes the browser refuse
+// any cookie of this name that names a Domain, so a sibling host cannot plant
+// a login for this one.
+const COOKIE = "__Host-lienzo";
 const SESSION_SECONDS = 8 * 60 * 60;
 const STATE_SECONDS = 10 * 60;
 
