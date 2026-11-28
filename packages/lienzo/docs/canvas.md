@@ -127,6 +127,11 @@ tag and its `file:line`. Nodes that no tag of the project drew, such as a
 library component's own markup, are left out, and their children move up to the
 nearest drawn element.
 
+A page with no stamped element at all shows every element of its body instead,
+dimmed. Such an element can be selected and read: the inspector lists its
+computed `display`, size, colours and font size, and offers no edit, because no
+source line is known for it.
+
 - A click on a row selects its element, so a parent or a child that the pointer
   cannot reach in the frame is one click away.
 - Pointing at a row outlines its element in the frame.
