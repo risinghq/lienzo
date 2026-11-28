@@ -97,6 +97,7 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `class.set`         | `at`, `class`        | Adds a class, replacing the classes it overrides.     |
 | `class.remove`      | `at`, `class`        | Removes a class.                                      |
 | `text.set`          | `at`, `text`         | Replaces the text of an element that holds only text. |
+| `prop.set`          | `at`, `name`, `value` | Sets an attribute to a plain string; refuses a computed one. |
 
 ## Several edits at once
 

@@ -12,6 +12,7 @@ import {
   elementRemove,
   elementWrap,
 } from "./element.ts";
+import { propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import type { Dispatch } from "./stage.ts";
 import { touchesOf, transactionOf } from "./transaction.ts";
@@ -33,6 +34,7 @@ export const commands: Command[] = [
   classSet,
   classRemove,
   textSet,
+  propSet,
   ruleGet,
   ruleSet,
   ruleFind,
