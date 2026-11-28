@@ -56,8 +56,8 @@ Builds the project as `build` does, serves its `output`, and draws each of its
 network are fixed. If a frame's two PNGs differ, the command exits 1 and names
 the frame. Otherwise it writes the PNGs by hash to `.lienzo/blobs/` and a
 manifest of frame to PNG hash and source files to `.lienzo/captures/`. The
-manifest is named for `HEAD`, or `working` when tracked files have changes.
-Add `.lienzo/` to the project's `.gitignore`.
+manifest is named for `HEAD`, or `working` when tracked files have changes. Add
+`.lienzo/` to the project's `.gitignore`.
 
 ## Locations
 
