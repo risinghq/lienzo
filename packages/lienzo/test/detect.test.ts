@@ -18,7 +18,7 @@ test("detect reads the stack, manager, commands and pages of the project in a fo
   }[] = [
     {
       name: "a Vite app has one home frame and its manager comes from the lockfile",
-      files: { "package.json": manifest(["vite"]), "pnpm-lock.yaml": "" },
+      files: { "package.json": manifest(["vite"]), "index.html": "", "pnpm-lock.yaml": "" },
       root: "",
       expected: { stack: "vite", manager: "pnpm", output: "dist", frames: ["home:/"] },
     },
@@ -60,7 +60,7 @@ test("detect reads the stack, manager, commands and pages of the project in a fo
     },
     {
       name: "a Nuxt app builds with generate when it has the script",
-      files: { "package.json": manifest(["nuxt"], { generate: "nuxt generate" }) },
+      files: { "package.json": manifest(["nuxt"], { generate: "nuxt generate" }), "app.vue": "" },
       root: "",
       expected: { stack: "nuxt", manager: undefined, output: ".output/public", frames: ["home:/"] },
     },
@@ -91,9 +91,16 @@ test("folders lists the projects of a repository, shallowest first, never one un
   const { paths, read } = repo({
     "package.json": manifest([]),
     "apps/site/package.json": manifest(["astro"]),
+    "apps/site/src/pages/index.astro": "",
     "apps/site/node_modules/vite/package.json": manifest(["vite"]),
     "tools/package.json": manifest(["vite"]),
+    "tools/index.html": "",
     "deep/er/app/package.json": manifest(["next"]),
+    "deep/er/app/app/page.tsx": "",
+    // Depends on every stack for its fixtures, and is an app of none.
+    "pkg/package.json": manifest(["nuxt", "next", "astro", "vite"]),
+    "pkg/fixture/nuxt/nuxt.config.ts": "",
+    "pkg/shell/index.html": "",
   });
 
   expect(await folders(paths, read)).toEqual(["tools", "apps/site", "deep/er/app"]);
