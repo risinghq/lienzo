@@ -28,6 +28,7 @@ lienzo.json: Unrecognized key: "devv"
 | Field     | Default                | What it sets                                                                                                                                                               |
 | --------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dev`     | `"dev"`                | The package script `lienzo dev` serves, chosen as the [README](../README.md#run-it) describes for `dev`. lienzo refuses a name other than `dev` that `package.json` lacks. |
+| `build`   | `"build"`              | The package script `lienzo build` runs, with the stamping plugin added to each Vite build in it. A project without that script builds from its Vite config. lienzo refuses a name other than `build` that `package.json` lacks. |
 | `install` | the lockfile's install | The shell command `lienzo sandbox` installs the project with. See [Sandbox](sandbox.md).                                                                                   |
 | `env`     | `{}`                   | The env values the project needs, by name. `lienzo sandbox` refuses to start while one is unset.                                                                           |
 

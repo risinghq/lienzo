@@ -31,6 +31,16 @@ it runs. With no `dev` running, the command runs in its own process. `dev`
 refuses to start for a root another `dev` already serves, since the two would
 keep separate undo histories.
 
+## Build
+
+```sh
+bun src/cli.ts build --root DIR
+```
+
+Builds the project as it ships, with each element's `data-lz` stamp kept in the
+minified output. The output sits where the project's build puts it. The command
+exits with the build's code.
+
 ## Locations
 
 `--at` is `file:line:column` of the `<` that opens the element, with the file
