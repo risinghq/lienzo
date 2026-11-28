@@ -36,7 +36,12 @@ async function maskBlob(root: string, base: string, head: string): Promise<strin
   return hash;
 }
 
-async function render(root: string, base: Manifest, head: Manifest, c: Comparison): Promise<string> {
+async function render(
+  root: string,
+  base: Manifest,
+  head: Manifest,
+  c: Comparison,
+): Promise<string> {
   const parts: string[] = [];
   for (const key of c.changed) {
     const diff = await maskBlob(root, base.frames[key]!.png, head.frames[key]!.png);

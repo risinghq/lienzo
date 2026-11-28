@@ -11,7 +11,8 @@ async function copyOfReact(files: Record<string, string> = {}): Promise<string> 
   const root = path.join(repo, ".tmp", `build-${process.pid}-${copies.length}`);
   await mkdir(root, { recursive: true });
   await cp(path.join(repo, "fixture", "react"), root, { recursive: true });
-  for (const [name, content] of Object.entries(files)) await Bun.write(path.join(root, name), content);
+  for (const [name, content] of Object.entries(files))
+    await Bun.write(path.join(root, name), content);
   copies.push(root);
 
   return root;
@@ -25,7 +26,9 @@ async function built(root: string): Promise<string> {
   const assets = path.join(root, "dist", "assets");
   const scripts = (await readdir(assets)).filter((name) => name.endsWith(".js"));
 
-  return (await Promise.all(scripts.map((name) => Bun.file(path.join(assets, name)).text()))).join("\n");
+  return (await Promise.all(scripts.map((name) => Bun.file(path.join(assets, name)).text()))).join(
+    "\n",
+  );
 }
 
 test.each([
@@ -34,10 +37,14 @@ test.each([
     name: "a project whose build script runs Vite",
     files: { "package.json": JSON.stringify({ scripts: { build: "vite build" } }) },
   },
-])("$name ships its elements stamped with their source", async ({ files }) => {
-  const root = await copyOfReact(files);
+])(
+  "$name ships its elements stamped with their source",
+  async ({ files }) => {
+    const root = await copyOfReact(files);
 
-  expect(await build(await loadProject(root))).toBe(0);
+    expect(await build(await loadProject(root))).toBe(0);
 
-  expect(await built(root)).toMatch(/data-lz":\s*[`"']src\/App\.tsx:\d+:\d+[`"']/);
-}, 60_000);
+    expect(await built(root)).toMatch(/data-lz":\s*[`"']src\/App\.tsx:\d+:\d+[`"']/);
+  },
+  60_000,
+);

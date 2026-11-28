@@ -25,7 +25,13 @@ async function repoWith(files: Record<string, string>): Promise<string> {
 }
 
 test("a project without lienzo.json gets the defaults", async () => {
-  expect(await loadConfig(await repoWith({}))).toEqual({ dev: "dev", env: {} });
+  expect(await loadConfig(await repoWith({}))).toEqual({
+    dev: "dev",
+    build: "build",
+    env: {},
+    output: "dist",
+    frames: [{ id: "home", path: "/", width: 1280, height: 800 }],
+  });
 });
 
 const needs = (env: unknown) => JSON.stringify({ env });
