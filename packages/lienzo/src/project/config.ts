@@ -11,9 +11,19 @@ const needed = z.strictObject({
   docs: z.url({ protocol: /^https?$/ }).optional(),
 });
 
+// A page a person looks at, drawn at one size. `id` names it across commits.
+const frame = z.strictObject({
+  id: z.string().trim().min(1),
+  path: z.string().startsWith("/"),
+  width: z.number().int().positive().default(1280),
+  height: z.number().int().positive().default(800),
+});
+
 const schema = z.strictObject({
   dev: z.string().trim().min(1).default("dev"),
   build: z.string().trim().min(1).default("build"),
+  output: z.string().trim().min(1).default("dist"),
+  frames: z.array(frame).default([{ id: "home", path: "/", width: 1280, height: 800 }]),
   install: z.string().trim().min(1).optional(),
   env: z.record(z.string().regex(NAME, "is not an env name"), needed).default({}),
 });
