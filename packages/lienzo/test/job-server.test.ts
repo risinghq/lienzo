@@ -58,3 +58,29 @@ test("a job runs over HTTP and its capture is read back; a refused or failed job
     await server.stop(true);
   }
 });
+
+test("a token clones a private repository, and no failure carries it out", async () => {
+  const seen: string[] = [];
+  const echoing: Runner = {
+    async run(job) {
+      seen.push(job.repo);
+      throw new Error(`fatal: unable to access '${job.repo}'`);
+    },
+  };
+  const server = jobServer(echoing, diskStore(root), 0);
+
+  try {
+    const answer = await fetch(new URL("/run", server.url), {
+      method: "POST",
+      body: JSON.stringify({ repo: "https://github.com/a/b", sha: "a".repeat(40), token: "ghs_x" }),
+    });
+
+    expect(seen).toEqual(["https://x-access-token:ghs_x@github.com/a/b"]);
+    expect(await answer.json()).toEqual({
+      ok: false,
+      reason: "fatal: unable to access 'https://x-access-token:***@github.com/a/b'",
+    });
+  } finally {
+    await server.stop(true);
+  }
+});
