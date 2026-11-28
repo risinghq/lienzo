@@ -60,8 +60,10 @@ tag, its `file:line:column`, its text and its classes.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
 - "Duplicar" copies the element right after itself and selects the copy.
-  "Eliminar" removes it. Undo brings it back and selects it again. "Subir" and
-  "Bajar" move it past its previous or next sibling, and keep it selected.
+  "Eliminar" removes it and the canvas offers "Recuperar", which is undo. Undo
+  brings it back and selects it again. To judge a removal first, hide the
+  element in "Capas". "Subir" and "Bajar" move it past its previous or next
+  sibling, and keep it selected.
 - "Etiqueta nueva" names a tag, `div` by default. "Envolver" wraps the element
   in it, "Insertar dentro" adds an empty one after its last child, and "Insertar
   después" adds one after the element. The new element is selected, so its text
@@ -137,6 +139,10 @@ source line is known for it.
 - Pointing at a row outlines its element in the frame.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
+- The dot at the end of a row hides every node of that element in the frame. The
+  source and the layout stay, and nothing reaches Cambios. The frame keeps the
+  element hidden while the canvas is open, across a reload of the page. A page
+  with no stamped element has no dot.
 
 The tree follows the page as it reloads.
 

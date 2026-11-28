@@ -12,6 +12,7 @@ import {
   type Ref,
 } from "../../../src/bridge/protocol.ts";
 import { documents } from "./frames.ts";
+import { hiddenIn } from "./hidden.ts";
 import { layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
 import { hovered, selected, setHovered, setSelected, type Target } from "./selection.ts";
@@ -129,6 +130,7 @@ function heard(frame: string, notice: Notice) {
         post(frame, { channel: CHANNEL, id, method: call.method, params: call.params });
     }
     track(frame, true);
+    for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
   }
 
   // A page that loads again forgets it is recording.
