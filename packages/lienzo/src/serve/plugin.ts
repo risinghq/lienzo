@@ -4,6 +4,7 @@ import type { Project } from "../project/project.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
+import { resend } from "./resend.ts";
 
 // Stamps source locations on the elements of every file a language reads,
 // while the dev server runs. A build is left alone. With a project, it also
@@ -27,7 +28,9 @@ export default function lienzo(project?: Project): Plugin {
 
     configureServer(dev) {
       server = dev;
-      if (project) dev.middlewares.use(middleware(project, `${dev.config.base}@vite/client`));
+      if (!project) return;
+      const client = `${dev.config.base}@vite/client`;
+      dev.middlewares.use(middleware(project, client, resend(dev.watcher)));
     },
 
     // Before the framework's own transforms, which compile the template away:

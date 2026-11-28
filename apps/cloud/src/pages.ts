@@ -1,5 +1,6 @@
+import type { Config } from "lienzo/config";
 import type { Repo, User } from "./github.ts";
-import type { Session } from "./sessions.ts";
+import type { Session, Spec } from "./sessions.ts";
 
 // The cloud's pages. Designers read them, so they are in Spanish, like the
 // canvas.
@@ -24,6 +25,7 @@ body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 3rem auto
 form.inline { display: inline; }
 label { display: block; margin-top: 0.75rem; }
 input, select { font: inherit; width: 100%; }
+input[type="checkbox"] { width: auto; }
 li { margin: 0.5rem 0; }
 pre { white-space: pre-wrap; background: #f4f4f4; padding: 0.5rem; }
 </style>
@@ -75,6 +77,7 @@ export function homePage(
 <label>Repositorio <select name="repo">${options}</select></label>
 <label>Rama <input name="branch" placeholder="la rama principal"></label>
 <label>Carpeta del proyecto <input name="folder" placeholder="sites/linear, o vacío para la raíz"></label>
+<label><input type="checkbox" name="change"> Cambiar los valores del proyecto</label>
 <p><button>Abrir sesión</button></p>
 </form>`
     : "<p>La app de lienzo no está instalada en ningún repositorio donde puedas escribir.</p>";
@@ -88,5 +91,43 @@ ${list}
 <h2>Nueva sesión</h2>
 ${form}`,
     sessions.some((session) => session.state === "starting"),
+  );
+}
+
+// Asks for the env values a project's lienzo.json names. A value never comes
+// back to the page: a stored one shows as kept, and an empty field keeps it.
+export function envPage(
+  spec: Pick<Spec, "repo" | "branch" | "folder">,
+  env: Config["env"],
+  stored: Set<string>,
+  problem?: string,
+): Response {
+  const where = escape(`${spec.repo} ${spec.branch}${spec.folder ? ` /${spec.folder}` : ""}`);
+  const fields = Object.entries(env)
+    .map(([name, needed]) => {
+      const docs = needed.docs
+        ? ` <a href="${escape(needed.docs)}" target="_blank" rel="noreferrer">Dónde conseguirlo</a>`
+        : "";
+      const kept = stored.has(name) ? ' placeholder="guardado; déjalo vacío para mantenerlo"' : "";
+
+      return `<label><code>${escape(name)}</code>: ${escape(needed.description)}${docs}
+<input type="password" name="env.${escape(name)}" autocomplete="off"${kept}></label>`;
+    })
+    .join("\n");
+  const hidden = (["repo", "branch", "folder"] as const)
+    .map((name) => `<input type="hidden" name="${name}" value="${escape(spec[name])}">`)
+    .join("");
+
+  return page(
+    "lienzo",
+    `<p><a href="/_cloud/">Volver</a></p>
+<h1>Valores del proyecto</h1>
+<p>${where} necesita estos valores para correr. lienzo los guarda cifrados y solo los pasa a las sesiones de este proyecto. Quien pueda hacer push al repositorio puede leerlos con el código que sube.</p>
+${problem ? `<p role="alert">${escape(problem)}</p>` : ""}
+<form method="post" action="/_cloud/sessions">
+${hidden}<input type="hidden" name="asked" value="1">
+${fields}
+<p><button>Abrir sesión</button></p>
+</form>`,
   );
 }

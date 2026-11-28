@@ -1,19 +1,23 @@
 import type { User } from "./github.ts";
 
 // What a sandbox runs: the repository's branch, and the folder in it that
-// holds the project. The token is the user's, so the sandbox acts as them.
+// holds the project, with the env values its lienzo.json asks for. The token
+// is the user's, so the sandbox acts as them.
 export type Spec = {
   repo: string;
   branch: string;
   folder: string;
   user: User;
   token: string;
+  env: Record<string, string>;
 };
 
 // A running sandbox: where its canvas answers, and how to end it.
 export type Sandbox = { target: URL; stop(): Promise<void> };
 
 export type Driver = {
+  // The env names every sandbox gets from the driver, over a project's own.
+  provides: readonly string[];
   // Resolves once the canvas answers, or rejects with why it never will.
   start(spec: Spec): Promise<Sandbox>;
   // Removes every sandbox this driver started before.
@@ -41,6 +45,10 @@ export class Sessions {
     private readonly driver: Driver,
     private readonly limit: number,
   ) {}
+
+  get provides(): readonly string[] {
+    return this.driver.provides;
+  }
 
   of(owner: number): Session[] {
     return [...this.all.values()].filter((session) => session.owner === owner);

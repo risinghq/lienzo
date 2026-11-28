@@ -48,10 +48,26 @@ async function sendShell(response: ServerResponse, relative: string) {
   response.end(Buffer.from(await served.arrayBuffer()));
 }
 
+// Runs each task after the one before it settles, failed or not.
+function serial() {
+  let last: Promise<unknown> = Promise.resolve();
+
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const next = last.then(task, task);
+    last = next.catch(() => {});
+    return next;
+  };
+}
+
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
-export function middleware(project: Project, client: string | null) {
-  const past = history(project);
+// `written` hears each file lienzo writes, by absolute path.
+export function middleware(
+  project: Project,
+  client: string | null,
+  written?: (file: string) => void,
+) {
+  const past = history(project, written);
   const open = canvases();
   const files = sources(open.changed);
   const recording: Project = {
@@ -61,6 +77,11 @@ export function middleware(project: Project, client: string | null) {
     ask: open.ask,
     session: past.session,
   };
+  // An edit reads a file, then writes it, and undo checks the file against
+  // its record before it writes. Interleaved, two edits lose one and two
+  // undos clear the history, so commands and undo/redo run one at a time.
+  // `answer` stays outside: a queued command can be waiting on it.
+  const queue = serial();
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
@@ -74,8 +95,8 @@ export function middleware(project: Project, client: string | null) {
 
     if (request.method !== "POST") return sendStatus(response, 405);
 
-    if (route === "undo") return sendJson(response, await past.undo());
-    if (route === "redo") return sendJson(response, await past.redo());
+    if (route === "undo") return sendJson(response, await queue(past.undo));
+    if (route === "redo") return sendJson(response, await queue(past.redo));
 
     if (route === "answer") {
       const { id, result } = await bodyOf(request);
@@ -85,10 +106,12 @@ export function middleware(project: Project, client: string | null) {
 
     if (route === "run") {
       const { name, params } = await bodyOf(request);
-      const result = await run(
-        { ...recording, site: siteOf(request) },
-        String(name),
-        (params ?? {}) as Record<string, string>,
+      const result = await queue(() =>
+        run(
+          { ...recording, site: siteOf(request) },
+          String(name),
+          (params ?? {}) as Record<string, string>,
+        ),
       );
       return sendJson(response, result);
     }

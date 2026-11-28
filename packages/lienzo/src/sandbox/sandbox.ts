@@ -28,7 +28,7 @@ async function install(root: string, configured?: string): Promise<void> {
 // project's config lists is not set.
 export async function sandbox(project: Project, port: number): Promise<Sandboxed> {
   const config = await loadConfig(project.root);
-  const missing = missingEnv(config.env);
+  const missing = missingEnv(Object.keys(config.env));
   if (missing.length > 0) throw new Error(`the sandbox lacks env ${missing.join(", ")}`);
 
   await install(project.root, config.install);

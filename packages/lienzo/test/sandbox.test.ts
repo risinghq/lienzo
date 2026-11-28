@@ -25,14 +25,35 @@ async function repoWith(files: Record<string, string>): Promise<string> {
 }
 
 test("a project without lienzo.json gets the defaults", async () => {
-  expect(await loadConfig(await repoWith({}))).toEqual({ dev: "dev", env: [] });
+  expect(await loadConfig(await repoWith({}))).toEqual({ dev: "dev", env: {} });
 });
+
+const needs = (env: unknown) => JSON.stringify({ env });
 
 test.each([
   { name: "a file that is not JSON", text: "{ dev: ", problem: "lienzo.json is not JSON" },
   { name: "an unknown field", text: '{"devv":"start"}', problem: "lienzo.json: Unrecognized key" },
   { name: "an empty script", text: '{"dev":"  "}', problem: "lienzo.json: dev:" },
-  { name: "a bad env name", text: '{"env":["A-B"]}', problem: "env.0: is not an env name" },
+  {
+    name: "a bad env name",
+    text: needs({ "A-B": { description: "x" } }),
+    problem: "lienzo.json: env.A-B: is not an env name",
+  },
+  {
+    name: "an env value nobody describes",
+    text: needs({ A: {} }),
+    problem: "lienzo.json: env.A.description:",
+  },
+  {
+    name: "env docs that are not a web page",
+    text: needs({ A: { description: "x", docs: "javascript:alert(1)" } }),
+    problem: "lienzo.json: env.A.docs: Invalid URL",
+  },
+  {
+    name: "env as a list of names",
+    text: needs(["A"]),
+    problem: "lienzo.json: env: Invalid input",
+  },
 ])("lienzo.json with $name is refused", async ({ text, problem }) => {
   const root = await repoWith({ "lienzo.json": text });
 
@@ -83,7 +104,10 @@ test("missingEnv lists the names the env lacks", () => {
 test("the sandbox refuses before it installs when env is missing", async () => {
   const root = await repoWith({
     "package.json": "{}",
-    "lienzo.json": JSON.stringify({ install: "touch installed", env: ["LIENZO_TEST_ABSENT"] }),
+    "lienzo.json": JSON.stringify({
+      install: "touch installed",
+      env: { LIENZO_TEST_ABSENT: { description: "absent on purpose" } },
+    }),
   });
 
   await expect(sandbox(await loadProject(root), 0)).rejects.toThrow(

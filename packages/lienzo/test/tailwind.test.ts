@@ -6,26 +6,21 @@ import { run } from "../src/commands/registry.ts";
 import { loadProject } from "../src/project/project.ts";
 import { withClass, withoutClass, withPlainClass } from "../src/source/tailwind.ts";
 
-test("a class replaces the one it overrides, in place", () => {
-  expect(withClass("rounded p-2 text-white", "p-8")).toBe("rounded p-8 text-white");
-});
-
-test("a variant is a different slot", () => {
-  expect(withClass("p-2 md:p-3", "md:p-8")).toBe("p-2 md:p-8");
-  expect(withClass("p-2", "md:p-8")).toBe("p-2 md:p-8");
-});
-
-test("a shorthand replaces every longhand it covers", () => {
-  expect(withClass("px-2 flex py-4", "p-8")).toBe("p-8 flex");
-});
-
-test("a class already present is not repeated", () => {
-  expect(withClass("flex gap-2", "flex")).toBe("flex gap-2");
-});
-
-test("an unrelated class goes last", () => {
-  expect(withClass("flex", "gap-2")).toBe("flex gap-2");
-  expect(withClass("", "gap-2")).toBe("gap-2");
+test.each([
+  [
+    "a class replaces the one it overrides, in place",
+    "rounded p-2 text-white",
+    "p-8",
+    "rounded p-8 text-white",
+  ],
+  ["a variant replaces its own variant", "p-2 md:p-3", "md:p-8", "p-2 md:p-8"],
+  ["a variant leaves the base class", "p-2", "md:p-8", "p-2 md:p-8"],
+  ["a shorthand replaces every longhand it covers", "px-2 flex py-4", "p-8", "p-8 flex"],
+  ["a class already present is not repeated", "flex gap-2", "flex", "flex gap-2"],
+  ["an unrelated class goes last", "flex", "gap-2", "flex gap-2"],
+  ["a class is added to an empty list", "", "gap-2", "gap-2"],
+] as const)("%s", (_, list, added, expected) => {
+  expect(withClass(list, added)).toBe(expected);
 });
 
 test("a plain class goes last and replaces nothing", () => {

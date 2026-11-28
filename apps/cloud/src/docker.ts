@@ -5,6 +5,13 @@ import type { Driver, Sandbox, Spec } from "./sessions.ts";
 const LABEL = "lienzo.cloud";
 const PORT = 8080;
 const READY_MS = 10 * 60 * 1000;
+const PROVIDES = [
+  "GH_TOKEN",
+  "GIT_AUTHOR_NAME",
+  "GIT_AUTHOR_EMAIL",
+  "GIT_COMMITTER_NAME",
+  "GIT_COMMITTER_EMAIL",
+] as const;
 
 // Runs in the image as `sh -c SCRIPT sh REPO BRANCH FOLDER`. gh lends git the
 // user's token, so the clone and the pull request act as the user.
@@ -56,11 +63,14 @@ async function ready(id: string, target: URL): Promise<void> {
 
 export function dockerDriver(image: string): Driver {
   return {
+    provides: PROVIDES,
+
     async start(spec: Spec): Promise<Sandbox> {
       const { user } = spec;
       const email = `${user.id}+${user.login}@users.noreply.github.com`;
       // Values pass in docker's env and only the names in its arguments.
-      const env = {
+      const env: Record<string, string> = {
+        ...spec.env,
         GH_TOKEN: spec.token,
         GIT_AUTHOR_NAME: user.name,
         GIT_AUTHOR_EMAIL: email,

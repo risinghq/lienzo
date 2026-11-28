@@ -1,8 +1,10 @@
 import type { Server } from "bun";
+import { CONFIG, parseConfig } from "lienzo/config";
 import type { GitHub, Token, User } from "./github.ts";
-import { homePage, loginPage } from "./pages.ts";
+import { envPage, homePage, loginPage } from "./pages.ts";
 import { proxy, tunnel, type Tunnel } from "./proxy.ts";
-import type { Sessions } from "./sessions.ts";
+import type { Sessions, Spec } from "./sessions.ts";
+import type { Vault } from "./vault.ts";
 
 // The cloud's paths. Every other path belongs to the session the
 // `lienzo_open` cookie names, so the project's pages keep their own URLs.
@@ -45,8 +47,9 @@ function token(): string {
 }
 
 // The cloud's request handler. `origin` is its public URL; a POST from any
-// other origin is refused.
-export function cloud(origin: string, github: GitHub, sessions: Sessions): Cloud {
+// other origin is refused. `vault` holds the env values each project's
+// lienzo.json asks for.
+export function cloud(origin: string, github: GitHub, sessions: Sessions, vault: Vault): Cloud {
   const signed = new Map<string, Signed>();
   const logins = new Map<string, { verifier: string; expires: number }>();
   const secure = new URL(origin).protocol === "https:" ? "; Secure" : "";
@@ -115,14 +118,58 @@ export function cloud(origin: string, github: GitHub, sessions: Sessions): Cloud
     }
     if (folder && !FOLDER.test(folder)) return { problem: `la carpeta ${folder} no es válida` };
 
-    return { spec: { repo, branch, folder, user: me.user, token: me.token.value } };
+    return { spec: { repo, branch, folder, user: me.user, token: me.token.value, env: {} } };
   }
 
-  async function start(me: Signed, request: Request): Promise<Response> {
-    const found = await specOf(me, await request.formData());
-    if ("problem" in found) return home(me, found.problem);
+  // The env the project's lienzo.json asks for at the branch, past the names
+  // the driver sets itself, or why the file cannot say.
+  async function envOf(spec: Spec) {
+    const file = spec.folder ? `${spec.folder}/${CONFIG}` : CONFIG;
     try {
-      sessions.start(found.spec, me.token.expires);
+      const text = await github.file(spec.token, spec.repo, spec.branch, file);
+      const { env } = parseConfig(text ?? "{}");
+      for (const name of sessions.provides) delete env[name];
+
+      return { env };
+    } catch (error) {
+      return { problem: `${spec.repo} no se puede abrir: ${(error as Error).message}` };
+    }
+  }
+
+  // Stores the values the env page sent, then starts the session once every
+  // value the project asks for is stored. The page comes back while one is
+  // missing, or when the user asked to change them. It marks its own form
+  // with `asked`.
+  async function start(me: Signed, request: Request): Promise<Response> {
+    const form = await request.formData();
+    const found = await specOf(me, form);
+    if ("problem" in found) return home(me, found.problem);
+    const { spec } = found;
+    const asked = await envOf(spec);
+    if ("problem" in asked) return home(me, asked.problem);
+
+    const names = Object.keys(asked.env);
+    const scope = `${spec.repo}:${spec.folder}`;
+    const sent = names.flatMap((name) => {
+      const value = String(form.get(`env.${name}`) ?? "");
+      return value ? [[name, value] as const] : [];
+    });
+    if (sent.length > 0) await vault.set(scope, Object.fromEntries(sent));
+
+    const stored = vault.get(scope);
+    const missing = names.filter((name) => !stored[name]);
+    const answered = form.has("asked");
+    if (missing.length > 0 || (form.has("change") && !answered)) {
+      const problem =
+        answered && missing.length > 0 ? `faltan valores: ${missing.join(", ")}` : undefined;
+      const shown = envPage(spec, asked.env, new Set(Object.keys(stored)), problem);
+
+      return problem ? new Response(shown.body, { status: 400, headers: shown.headers }) : shown;
+    }
+
+    try {
+      const env = Object.fromEntries(names.map((name) => [name, stored[name]!]));
+      sessions.start({ ...spec, env }, me.token.expires);
     } catch (error) {
       return home(me, (error as Error).message);
     }

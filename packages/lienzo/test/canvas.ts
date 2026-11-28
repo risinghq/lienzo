@@ -35,6 +35,10 @@ export async function openCanvas(
     browser = await chromium.launch({ channel: "chrome" });
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     await page.goto(running.canvas);
+    // Under every test's own timeout. When a test times out, Bun kills the
+    // processes it spawned, the browser among them, and every later test in
+    // the file fails on a closed page; a wait that fails first names its step.
+    page.setDefaultTimeout(20_000);
 
     return { root, page, close };
   } catch (error) {
