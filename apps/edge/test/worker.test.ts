@@ -32,8 +32,34 @@ test("a runner stores a capture and a reader gets it back, and nobody without th
   expect(blob.headers.get("content-type")).toBe("image/png");
   expect(new Uint8Array(await blob.arrayBuffer())).toEqual(png);
 
-  expect((await send(`/blobs/${hash}`, {}, "wrong")).status).toBe(401);
+  expect((await send("/blobs", { method: "PUT", body: png }, "wrong")).status).toBe(401);
   expect((await send(`/manifests/${sha}`, {}, "")).status).toBe(401);
+  expect((await send(`/blobs/${hash}`, {}, "wrong")).status).toBe(200);
+});
+
+test("the review page shows what the head capture changed against the base, and refuses two renderers", async () => {
+  const [before, after] = ["d", "e"].map((c) => c.repeat(40));
+  const frame = (png: string) => ({ "home@1x1": { png, files: [] } });
+  const put = (m: object) =>
+    send(`/manifests/${(m as { commit: string }).commit}`, {
+      method: "PUT",
+      body: JSON.stringify(m),
+    });
+  await put({ commit: before, renderer: "r", frames: frame("1".repeat(64)) });
+  await put({ commit: after, renderer: "r", frames: frame("2".repeat(64)) });
+  const elsewhere = "f".repeat(40);
+  await put({ commit: elsewhere, renderer: "other", frames: frame("2".repeat(64)) });
+
+  const page = await send(`/review/${before}/${after}`);
+  const html = await page.text();
+
+  expect(page.headers.get("content-type")).toContain("text/html");
+  expect(html).toContain("home@1x1");
+  expect(html).toContain(`/blobs/${"1".repeat(64)}`);
+  expect(html).toContain(`/blobs/${"2".repeat(64)}`);
+  expect((await send(`/review/${before}/${elsewhere}`)).status).toBe(409);
+  expect((await send(`/review/${before}/${"9".repeat(40)}`)).status).toBe(404);
+  expect((await send(`/review/${before}/${after}`, {}, "wrong")).status).toBe(401);
 });
 
 test("the Worker refuses a manifest filed under another commit, a malformed id and an unknown path", async () => {

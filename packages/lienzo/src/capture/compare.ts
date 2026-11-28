@@ -1,4 +1,4 @@
-import type { Manifest } from "./manifest.ts";
+import type { Manifest } from "./store.ts";
 
 export type Comparison = {
   // Frames in both captures whose PNGs differ.

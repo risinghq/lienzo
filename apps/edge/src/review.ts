@@ -1,0 +1,32 @@
+import { checkOf, compare } from "lienzo/capture/compare";
+import type { Manifest } from "lienzo/capture/store";
+
+const escape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+function figure(label: string, hash: string | undefined): string {
+  const body = hash ? `<img src="/blobs/${hash}" alt="${label}">` : "<p>none</p>";
+  return `<figure><figcaption>${label}</figcaption>${body}</figure>`;
+}
+
+function section(key: string, state: string, base?: string, head?: string): string {
+  return `<section><h2>${escape(key)} <small>${state}</small></h2><div>${figure("before", base)}${figure("after", head)}</div></section>`;
+}
+
+// The page of what a head capture changed against a base capture, or the
+// reason the two cannot be compared.
+export function reviewPage(base: Manifest, head: Manifest): string | { refused: string } {
+  const comparison = compare(base, head);
+  if ("refused" in comparison) return comparison;
+
+  const parts = [
+    ...comparison.changed.map((k) =>
+      section(k, "changed", base.frames[k]!.png, head.frames[k]!.png),
+    ),
+    ...comparison.added.map((k) => section(k, "added", undefined, head.frames[k]!.png)),
+    ...comparison.removed.map((k) => section(k, "removed", base.frames[k]!.png)),
+  ];
+  const { title, summary } = checkOf(comparison);
+
+  return `<!doctype html><meta charset="utf-8"><title>${escape(title)}</title><style>body{font:14px system-ui;margin:2rem}div{display:flex;gap:1rem;align-items:flex-start}img{max-width:30vw;border:1px solid #ccc}</style><h1>${escape(title)}</h1><p>${escape(summary)}</p>${parts.join("")}`;
+}
