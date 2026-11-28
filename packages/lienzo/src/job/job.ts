@@ -51,7 +51,8 @@ async function exec(cwd: string, command: string[], env: Record<string, string> 
 
 async function installFrom(root: string): Promise<void> {
   const { command, cwd } = await installOf(root, (await loadConfig(root)).install);
-  await exec(cwd, ["sh", "-c", command]);
+  // A package registry sometimes serves a truncated tarball; the second try gets a whole one.
+  await exec(cwd, ["sh", "-c", command]).catch(() => exec(cwd, ["sh", "-c", command]));
 }
 
 // The tracked files that differ from the checkout, read as text. A deleted
