@@ -1,8 +1,6 @@
 import type { User } from "./github.ts";
 
-// What a sandbox runs: the repository's branch, and the folder in it that
-// holds the project, with the env values its lienzo.json asks for. The token
-// is the user's, so the sandbox acts as them.
+// The token is the user's, so the sandbox acts as them.
 export type Spec = {
   repo: string;
   branch: string;
@@ -12,7 +10,6 @@ export type Spec = {
   env: Record<string, string>;
 };
 
-// A running sandbox: where its canvas answers, and how to end it.
 export type Sandbox = { target: URL; stop(): Promise<void> };
 
 export type Driver = {
