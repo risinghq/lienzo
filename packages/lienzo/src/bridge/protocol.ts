@@ -1,0 +1,92 @@
+// What the canvas and the bridge in a framed page say to each other, by
+// `postMessage`. The page may sit on another origin than the canvas, so the
+// canvas never reads the page's document: it asks the bridge.
+
+export const CHANNEL = "lienzo";
+
+// One node of the page: the element's stamped location, and which of the nodes
+// that element draws.
+export type Ref = { at: string; index: number };
+
+// A node's box in the page's viewport, in px, and its tag.
+export type Box = { x: number; y: number; width: number; height: number; tag: string };
+
+// A stamped node and the stamped nodes nearest below it.
+export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
+
+// A rule the browser applies to a node: the text of its stylesheet, its index
+// in the sheet and its selector, which `rule.find` takes, and the file the
+// sheet was served from, when the page names it.
+export type Matched = { css: string; index: string; selector: string; from?: string };
+
+// A key the page heard, as much of it as a shortcut reads.
+export type Key = {
+  type: "keydown" | "keyup";
+  key: string;
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+};
+
+// What the canvas asks. `track` names the nodes whose boxes the bridge reports
+// as they move.
+export type Methods = {
+  count: { params: { at: string }; result: number };
+  layers: { params: Record<string, never>; result: PageLayer[] };
+  computed: {
+    params: { ref: Ref; properties: string[] };
+    result: Record<string, string> | null;
+  };
+  matched: { params: { ref: Ref }; result: Matched[] | null };
+  track: { params: { hover: Ref | null; selected: Ref | null }; result: null };
+};
+
+// What the page tells the canvas without being asked.
+export type Events = {
+  ready: null;
+  changed: null;
+  hover: Ref | null;
+  select: Ref | null;
+  boxes: { hover: Box | null; selected: Box | null };
+  key: Key;
+  wheel: { x: number; y: number; deltaY: number };
+};
+
+export type Call = {
+  channel: typeof CHANNEL;
+  id: number;
+  method: keyof Methods;
+  params: unknown;
+};
+
+export type Reply = {
+  channel: typeof CHANNEL;
+  id: number;
+  result?: unknown;
+  error?: string;
+};
+
+export type Notice = {
+  channel: typeof CHANNEL;
+  event: keyof Events;
+  data: unknown;
+};
+
+export function isCall(value: unknown): value is Call {
+  const call = value as Call | null;
+
+  return call?.channel === CHANNEL && typeof call.id === "number" && "method" in call;
+}
+
+export function isReply(value: unknown): value is Reply {
+  const reply = value as Reply | null;
+
+  return reply?.channel === CHANNEL && typeof reply.id === "number" && !("method" in reply);
+}
+
+export function isNotice(value: unknown): value is Notice {
+  const notice = value as Notice | null;
+
+  return notice?.channel === CHANNEL && typeof notice.event === "string";
+}

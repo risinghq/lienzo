@@ -5,6 +5,9 @@ export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
 export const ATTRIBUTE = "data-lz";
 
+// The script a framed page runs to answer the canvas.
+export const BRIDGE = `${BASE}bridge.js`;
+
 // `changed` lists the files a command wrote, relative to the project root.
 export type Result =
   | { ok: true; changed: string[]; data?: unknown }

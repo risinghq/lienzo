@@ -1,29 +1,31 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import { documents } from "../state/frames.ts";
-import { hovered, nodeOf, selected, type Target } from "../state/selection.ts";
+import { boxes } from "../state/pages.ts";
+import { hovered, selected, type Target } from "../state/selection.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
-// A node's box in the canvas window, cut to the part its frame shows.
-function boxOf(target: Target | undefined): Box | undefined {
+// A node's box in the canvas window, cut to the part its frame shows. The
+// page reports the box in its own viewport; the frame's place and scale on the
+// canvas change without the page knowing.
+function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | undefined {
   if (!target) return undefined;
 
   const iframe = documents.get(target.frame);
-  const node = nodeOf(target);
-  if (!iframe || !node) return undefined;
+  const inner = boxes[target.frame]?.[kind];
+  if (!iframe || !inner) return undefined;
 
   const outer = iframe.getBoundingClientRect();
-  const inner = node.getBoundingClientRect();
   const scale = outer.width / iframe.offsetWidth;
 
-  const left = Math.max(outer.left, outer.left + inner.left * scale);
-  const top = Math.max(outer.top, outer.top + inner.top * scale);
-  const right = Math.min(outer.right, outer.left + inner.right * scale);
-  const bottom = Math.min(outer.bottom, outer.top + inner.bottom * scale);
+  const left = Math.max(outer.left, outer.left + inner.x * scale);
+  const top = Math.max(outer.top, outer.top + inner.y * scale);
+  const right = Math.min(outer.right, outer.left + (inner.x + inner.width) * scale);
+  const bottom = Math.min(outer.bottom, outer.top + (inner.y + inner.height) * scale);
   if (right <= left || bottom <= top) return undefined;
 
   const size = `${Math.round(inner.width)} × ${Math.round(inner.height)}`;
-  const label = `${node.tagName.toLowerCase()} ${size}`;
+  const label = `${inner.tag} ${size}`;
 
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
@@ -41,16 +43,16 @@ function place(box: Box) {
   };
 }
 
-// Draws the hover and selection boxes over the frames. Pages scroll, reflow
-// and hot reload on their own, so the boxes are measured every animation
-// frame instead of on a list of events that could miss one.
+// Draws the hover and selection boxes over the frames. The pages report their
+// boxes as they move; the canvas pans and zooms the frames on its own, so the
+// boxes are placed every animation frame.
 export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
 
   let handle = requestAnimationFrame(function measure() {
-    setHoverBox(boxOf(hovered()));
-    setSelectBox(boxOf(selected()));
+    setHoverBox(boxOf(hovered(), "hover"));
+    setSelectBox(boxOf(selected(), "selected"));
 
     handle = requestAnimationFrame(measure);
   });

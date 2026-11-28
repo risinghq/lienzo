@@ -177,6 +177,9 @@ test("a computed class shows as not editable", async () => {
 test("text typed in the inspector lands in source", async () => {
   const before = await source();
   await phone().locator("#plain").click();
+  // The page reports the click by message; the panel shows the new element
+  // once it arrives.
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
   const field = inspector().locator("textarea[name=text]");
   await field.fill("Guardado");
   await field.blur();

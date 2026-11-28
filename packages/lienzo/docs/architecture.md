@@ -29,12 +29,20 @@ Solid app in the browser that draws the canvas. They share one file,
    element the language marks as drawn by the browser, so a node on the page
    names the tag that made it.
 3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
-   `/__lienzo/`. It serves the built shell and an API. The shell and the pages
-   share an origin, so the shell can reach into its iframes.
+   `/__lienzo/`. It serves the built shell, an API and the bridge script
+   ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
+   page's `<head>`.
 4. The shell draws each frame as an iframe
-   ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)). A click reads the
-   nearest `data-lz` and becomes the selection
-   ([selection.ts](../shell/src/state/selection.ts)).
+   ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)). It never reads a page's
+   DOM. It and the bridge talk by `postMessage`, in the messages
+   [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
+   `layers`, `computed`, `matched`, `track`) and the bridge tells (`ready`,
+   `changed`, `hover`, `select`, `boxes`, `key`, `wheel`). A click in the page
+   reads the nearest `data-lz` and becomes the selection
+   ([pages.ts](../shell/src/state/pages.ts),
+   [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
+   messages from the other's window and origin. A same-origin page that lacks
+   the bridge gets it from the shell.
 5. An inspector control calls `apply("class.set", …)`
    ([edits.ts](../shell/src/state/edits.ts)), which posts to
    `/__lienzo/api/run`.
