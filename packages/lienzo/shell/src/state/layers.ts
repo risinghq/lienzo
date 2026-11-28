@@ -30,7 +30,10 @@ function layerOf(frame: string, page: PageLayer): Layer {
 }
 
 export function setLayers(frame: string, tree: PageLayer[]) {
-  setTrees(frame, tree.map((page) => layerOf(frame, page)));
+  setTrees(
+    frame,
+    tree.map((page) => layerOf(frame, page)),
+  );
 }
 
 // The frame whose page the tree shows: the selection's, or the first one.

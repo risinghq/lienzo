@@ -18,5 +18,7 @@ export async function bridgeScript(canvas?: string): Promise<string> {
 
   const code = await bundled;
 
-  return canvas === undefined ? code : `globalThis.__lienzoCanvas=${JSON.stringify(canvas)};\n${code}`;
+  return canvas === undefined
+    ? code
+    : `globalThis.__lienzoCanvas=${JSON.stringify(canvas)};\n${code}`;
 }

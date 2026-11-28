@@ -124,7 +124,8 @@ function heard(frame: string, notice: Notice) {
 
   if (event === "ready") {
     for (const [id, call] of waiting) {
-      if (call.frame === frame) post(frame, { channel: CHANNEL, id, method: call.method, params: call.params });
+      if (call.frame === frame)
+        post(frame, { channel: CHANNEL, id, method: call.method, params: call.params });
     }
     track(frame, true);
   }
