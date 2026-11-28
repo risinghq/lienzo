@@ -213,6 +213,27 @@ scrolled it.
 
 Pass `file` when more than one stylesheet declares the token.
 
+## Flows
+
+`frame.add` writes a frame to `lienzo.json`, creating the file when the project
+has none. The canvas's "Flujo" tab calls it with the steps it recorded.
+
+| Parameter | Required | Meaning                                                        |
+| --------- | -------- | -------------------------------------------------------------- |
+| `id`      | yes      | The frame's name. A name `lienzo.json` already has is refused. |
+| `path`    | yes      | The page path, starting with `/`.                              |
+| `steps`   | yes      | The [steps](configuration.md) as a JSON array in a string.     |
+| `width`   | no       | In px, 1280 by default.                                        |
+| `height`  | no       | In px, 800 by default.                                         |
+
+A file that lists no frames gets the default `home` frame written out first.
+When the canvas's dev server serves the page and `steps` is not empty, the
+command plays the frame twice in fresh pages. It saves the frame only when every
+step finds its target and both runs draw the same PNG. A refusal names the step
+and its stamp, as in
+`step 2 of frame "cart": src/Cart.tsx:12:5 matches 0 elements`. The edit is
+undoable.
+
 ## Changes
 
 The change commands review, commit and propose what the running `lienzo dev`
