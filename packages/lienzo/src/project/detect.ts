@@ -58,10 +58,30 @@ function manifestOf(text: string | undefined): Manifest | undefined {
   }
 }
 
-function stackOf(manifest: Manifest): Stack | undefined {
+// What a folder holds when it is an app of the stack and not a package that
+// only depends on it, as lienzo's own does for its fixtures: a Nuxt
+// dependency alone draws Nuxt's welcome page, which no source of the project
+// states. Each pattern is relative to the folder.
+const ENTRIES: Record<Stack, RegExp> = {
+  next: /^(?:next\.config\.[cm]?[jt]s|(?:src\/)?(?:app|pages)\/.+)$/,
+  nuxt: /^(?:nuxt\.config\.[cm]?[jt]s|(?:app\/)?(?:app\.vue|pages\/.+))$/,
+  astro: /^(?:astro\.config\.[cm]?[jt]s|src\/pages\/.+)$/,
+  sveltekit: /^(?:svelte\.config\.[cm]?[jt]s|src\/routes\/.+)$/,
+  vite: /^(?:index\.html|vite\.config\.[cm]?[jt]s)$/,
+};
+
+function holds(root: string, paths: string[], stack: Stack): boolean {
+  const prefix = root === "" ? "" : `${root}/`;
+
+  return paths.some(
+    (file) => file.startsWith(prefix) && ENTRIES[stack].test(file.slice(prefix.length)),
+  );
+}
+
+function stackOf(manifest: Manifest, root: string, paths: string[]): Stack | undefined {
   const needs = { ...manifest.dependencies, ...manifest.devDependencies };
 
-  return MARKERS.find(([, name]) => name in needs)?.[0];
+  return MARKERS.find(([stack, name]) => name in needs && holds(root, paths, stack))?.[0];
 }
 
 const inside = (root: string, file: string) => (root === "" ? file : `${root}/${file}`);
@@ -79,7 +99,7 @@ export async function folders(paths: string[], read: Read): Promise<string[]> {
   const known: string[] = [];
   for (const root of roots) {
     const manifest = manifestOf(await read(inside(root, "package.json")));
-    if (manifest && stackOf(manifest)) known.push(root);
+    if (manifest && stackOf(manifest, root, paths)) known.push(root);
   }
 
   return known;
@@ -130,7 +150,7 @@ export async function detect(
   read: Read,
 ): Promise<Detected | undefined> {
   const manifest = manifestOf(await read(inside(root, "package.json")));
-  const stack = manifest && stackOf(manifest);
+  const stack = manifest && stackOf(manifest, root, paths);
   if (!manifest || !stack) return undefined;
 
   let manager: string | undefined;

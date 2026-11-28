@@ -29,6 +29,13 @@ must be on GitHub. It picks the folder you stand in when lienzo knows its stack,
 and otherwise the shallowest folder that has one. It prints what it found and
 asks before it registers the project. `--yes 1` skips the question.
 
+A folder has a stack when its `package.json` depends on the framework and the
+folder holds an app of it: `index.html` or `vite.config.*` for Vite, `app/` or
+`pages/` for Next, `app.vue`, `pages/` or `nuxt.config.*` for Nuxt, `src/pages/`
+or `astro.config.*` for Astro, and `src/routes/` or `svelte.config.*` for
+SvelteKit. A package that only depends on a framework, as lienzo's own does for
+its fixtures, has none.
+
 A `lienzo.json` the folder holds is the project's config. Otherwise the detected
 config is sent.
 
