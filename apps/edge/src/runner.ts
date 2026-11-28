@@ -6,7 +6,10 @@ export type Job = {
   steps?: { name: string; params: Record<string, string> }[];
 };
 
-export type Ran = { ok: true; commit: string } | { ok: false; reason: string };
+// `changed` is what the job's steps wrote, ready for a proposal to commit.
+export type Ran =
+  | { ok: true; commit: string; changed: { path: string; content: string }[] }
+  | { ok: false; reason: string };
 
 // Anything that answers HTTP for one container: a Durable Object stub.
 export type Container = { fetch(request: Request): Promise<Response> };
@@ -63,7 +66,10 @@ export async function runJob(
     return { ok: false, reason: failed?.reason ?? `the container answered ${ran.status}` };
   }
 
-  const { commit } = (await ran.json()) as { commit: string };
+  const { commit, changed } = (await ran.json()) as {
+    commit: string;
+    changed: { path: string; content: string }[];
+  };
   const manifest = JSON.parse(
     new TextDecoder().decode(await bytesOf(container, `/manifests/${commit}`)),
   ) as Manifest;
@@ -76,5 +82,5 @@ export async function runJob(
   );
   await store.putManifest(manifest);
 
-  return { ok: true, commit };
+  return { ok: true, commit, changed: changed ?? [] };
 }

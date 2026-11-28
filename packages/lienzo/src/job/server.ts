@@ -34,7 +34,11 @@ export function jobServer(runner: Runner, store: Store, port: number) {
         if (!result.ok) result.reason = hide(result.reason);
 
         return result.ok
-          ? Response.json({ ok: true, commit: result.manifest.commit })
+          ? Response.json({
+              ok: true,
+              commit: result.manifest.commit,
+              changed: result.changed,
+            })
           : Response.json(result, { status: 422 });
       }
 

@@ -76,6 +76,10 @@ test("a job captures its commit, and a step changes the capture and files it und
     plain.manifest.frames["home@300x200"]!.png,
   );
   expect(again.manifest).toEqual(edited.manifest);
+  expect(plain.changed).toEqual([]);
+  expect(edited.changed).toEqual([
+    { path: "src/main.tsx", content: expect.stringContaining("after") },
+  ]);
   expect(store.manifests.map((m) => m.commit)).toEqual([sha, edited.manifest.commit]);
   expect(await readdir(work)).toEqual([]);
 }, 120_000);
