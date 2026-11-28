@@ -40,7 +40,13 @@ export function sessionServer(open: Open, work: string, port: number) {
           return Response.json({ ok: false, reason: "started" }, { status: 409 });
         starting = true;
 
-        const { token, repo, sha, root = "", config } = (await request.json()) as {
+        const {
+          token,
+          repo,
+          sha,
+          root = "",
+          config,
+        } = (await request.json()) as {
           repo: string;
           sha: string;
           token?: string;
