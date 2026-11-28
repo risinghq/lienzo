@@ -36,8 +36,6 @@ lienzo.json: Unrecognized key: "devv"
 
 Each `env` entry holds a `description` of the value and, optionally, a `docs`
 URL that says where to get it. The values stay out of the file. Locally they
-come from the shell or the framework's own `.env`. The hosted cloud asks for
-each one on a form, once per project, and shows the description and the link
-([lienzo cloud](../../../apps/cloud/README.md#project-env-values)).
+come from the shell or the framework's own `.env`.
 
 [config.ts](../src/project/config.ts) reads the file.

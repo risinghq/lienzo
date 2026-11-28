@@ -9,17 +9,6 @@
         "oxlint": "^1.95.0",
       },
     },
-    "apps/cloud": {
-      "name": "lienzo-cloud",
-      "version": "0.0.0",
-      "dependencies": {
-        "lienzo": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "^1.4.5",
-        "typescript": "^7.0.2",
-      },
-    },
     "apps/edge": {
       "name": "lienzo-edge",
       "version": "0.0.0",
@@ -1430,8 +1419,6 @@
     "lazystream": ["lazystream@1.0.1", "", { "dependencies": { "readable-stream": "^2.0.5" } }, "sha512-b94GiNHQNy6JNTrt5w6zNyffMrNkXZb3KTkCZJb2V1xaEGCk093vkZ2jk3tpaeP33/OiXC+WvK9AxUebnf5nbw=="],
 
     "lienzo": ["lienzo@workspace:packages/lienzo"],
-
-    "lienzo-cloud": ["lienzo-cloud@workspace:apps/cloud"],
 
     "lienzo-edge": ["lienzo-edge@workspace:apps/edge"],
 

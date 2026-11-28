@@ -8,10 +8,10 @@ how to run it.
 This repository is a Bun workspace. Each folder under `packages/` is a package
 and each folder under `apps/` is a server that runs one.
 
-| Folder                              | Holds                                                 |
-| ----------------------------------- | ----------------------------------------------------- |
-| [packages/lienzo](packages/lienzo/) | The canvas, the Vite plugin, the CLI and MCP.         |
-| [apps/cloud](apps/cloud/README.md)  | Hosted sessions: GitHub login and a sandbox per user. |
+| Folder                              | Holds                                                                |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| [packages/lienzo](packages/lienzo/) | The canvas, the Vite plugin, the CLI and MCP.                        |
+| [apps/edge](apps/edge/)             | The hosted service on Cloudflare: login, captures, review, sessions. |
 
 A part moves into its own package when code outside lienzo imports it.
 
