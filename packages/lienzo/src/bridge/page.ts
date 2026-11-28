@@ -1,4 +1,5 @@
 import { ATTRIBUTE } from "../protocol.ts";
+import { record } from "./record.ts";
 import {
   CHANNEL,
   isCall,
@@ -214,7 +215,14 @@ function track({ hover, selected }: Methods["track"]["params"]): null {
   return null;
 }
 
+const recording = record((step) => tell("step", step));
+
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
+  record: ({ on }) => {
+    recording.set(on);
+
+    return null;
+  },
   count: ({ at }) => nodesOf(at).length,
   layers: () => layers(),
   computed: ({ ref, properties }) => computed(ref, properties),
@@ -239,9 +247,11 @@ async function answer(event: MessageEvent) {
 }
 
 // In the canvas a click selects, so the page's own handlers must not see it.
+// While recording, the page acts as it does for a visitor.
 const SWALLOWED = ["mousedown", "pointerdown", "submit", "dblclick"];
 
 function swallow(event: Event) {
+  if (recording.on) return;
   event.preventDefault();
   event.stopPropagation();
 }
@@ -279,6 +289,7 @@ function wire() {
   document.addEventListener(
     "click",
     (event) => {
+      if (recording.on) return;
       swallow(event);
       tell("select", event.target instanceof Element ? refOf(event.target) : null);
     },

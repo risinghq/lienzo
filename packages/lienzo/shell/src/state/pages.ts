@@ -13,6 +13,7 @@ import {
 } from "../../../src/bridge/protocol.ts";
 import { documents } from "./frames.ts";
 import { layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { addStep, recording } from "./recorder.ts";
 import { hovered, selected, setHovered, setSelected, type Target } from "./selection.ts";
 import { zoomByWheel } from "./view.ts";
 import { onKeyDown, onKeyUp } from "../canvas/keys.ts";
@@ -129,6 +130,11 @@ function heard(frame: string, notice: Notice) {
     }
     track(frame, true);
   }
+
+  // A page that loads again forgets it is recording.
+  if (event === "ready" && recording() === frame) void ask(frame, "record", { on: true });
+
+  if (event === "step") addStep(data as Events["step"]);
 
   if (event === "ready" || event === "changed") {
     pageChanged();

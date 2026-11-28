@@ -2,6 +2,8 @@
 // `postMessage`. The page may sit on another origin than the canvas, so the
 // canvas never reads the page's document: it asks the bridge.
 
+import type { Step } from "../project/step.ts";
+
 export const CHANNEL = "lienzo";
 
 // One node of the page: the element's stamped location, and which of the nodes
@@ -40,6 +42,9 @@ export type Methods = {
   };
   matched: { params: { ref: Ref }; result: Matched[] | null };
   track: { params: { hover: Ref | null; selected: Ref | null }; result: null };
+  // While on, the page acts on clicks and keys as it does for a visitor, and
+  // tells each one as a `step` instead of selecting what was clicked.
+  record: { params: { on: boolean }; result: null };
 };
 
 // What the page tells the canvas without being asked.
@@ -48,6 +53,7 @@ export type Events = {
   changed: null;
   hover: Ref | null;
   select: Ref | null;
+  step: Step;
   boxes: { hover: Box | null; selected: Box | null };
   key: Key;
   wheel: { x: number; y: number; deltaY: number };
