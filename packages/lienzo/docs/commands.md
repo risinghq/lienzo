@@ -41,6 +41,24 @@ Builds the project as it ships, with each element's `data-lz` stamp kept in the
 minified output. The output sits where the project's build puts it. The command
 exits with the build's code.
 
+## Snap
+
+```sh
+bun src/cli.ts snap --root DIR
+```
+
+```text
+1 frames  DIR/.lienzo/captures/<commit>.json
+```
+
+Builds the project as `build` does, serves its `output`, and draws each of its
+`frames` twice in Chrome. The clock, random numbers, animation, fonts and the
+network are fixed. If a frame's two PNGs differ, the command exits 1 and names
+the frame. Otherwise it writes the PNGs by hash to `.lienzo/blobs/` and a
+manifest of frame to PNG hash and source files to `.lienzo/captures/`. The
+manifest is named for `HEAD`, or `working` when tracked files have changes.
+Add `.lienzo/` to the project's `.gitignore`.
+
 ## Locations
 
 `--at` is `file:line:column` of the `<` that opens the element, with the file

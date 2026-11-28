@@ -141,7 +141,8 @@ const CLI = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]cli\.js$/;
 const CLI_IMPORT = /\b(\w+) as createBuilder\b/;
 
 function cli(source: string): string {
-  if (!CLI_IMPORT.test(source)) throw new Error("lienzo build: Vite's CLI no longer imports createBuilder as expected");
+  if (!CLI_IMPORT.test(source))
+    throw new Error("lienzo build: Vite's CLI no longer imports createBuilder as expected");
 
   const here = JSON.stringify(import.meta.path);
 

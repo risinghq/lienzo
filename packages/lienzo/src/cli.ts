@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
 import { sandbox } from "./sandbox/sandbox.ts";
@@ -20,6 +21,7 @@ function usage(): string {
     "  dev  Starts the project's dev server and the canvas.",
     "      --port  port to listen on",
     "  build  Builds the project as it ships, with each element stamped with its source.",
+    "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
@@ -74,6 +76,17 @@ async function main(): Promise<number> {
   }
 
   if (name === "build") return await build(project);
+
+  if (name === "snap") {
+    const snapped = await snap(project);
+    if (!snapped.ok) {
+      console.error(snapped.reason);
+      return 1;
+    }
+
+    console.log(`${Object.keys(snapped.manifest.frames).length} frames  ${snapped.file}`);
+    return 0;
+  }
 
   if (name === "sandbox") {
     if (!params.port) throw new Error("sandbox needs --port");
