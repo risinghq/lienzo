@@ -8,6 +8,7 @@ afterAll(() => platform.dispose());
 const env: Env = {
   CAPTURES: platform.env.CAPTURES,
   JOBS: undefined as unknown as DurableObjectNamespace,
+  SESSIONS: undefined as unknown as DurableObjectNamespace,
   TOKEN: "secret",
 };
 const send = (path: string, init: RequestInit = {}, token = "secret") =>
@@ -135,4 +136,44 @@ test("a job runs in its container, and its capture lands in the store", async ()
   expect((await post({ ...job, repo: "file:///etc" })).status).toBe(400);
   expect((await post({ ...job, sha: "main" })).status).toBe(400);
   expect((await post(job, "wrong")).status).toBe(401);
+});
+
+test("a session's host reaches its dev server as localhost, and its control stays behind the token", async () => {
+  const seen: string[] = [];
+  const sessions = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      async fetch(request: Request) {
+        seen.push(`${request.method} ${request.url}`);
+
+        return Response.json({ ok: true, repo: "https://github.com/acme/site", changed: [] });
+      },
+    }),
+  } as unknown as DurableObjectNamespace;
+  const withSessions: Env = { ...env, SESSIONS: sessions };
+  const id = "e".repeat(32);
+  const post = (path: string, body: unknown, token = "secret") =>
+    handle(
+      new Request(`https://edge.test${path}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      withSessions,
+    );
+
+  // The host's id is the credential: no token is asked.
+  const page = await handle(new Request(`https://s-${id}.rising.sh/__lienzo/?a=1`), withSessions);
+  expect(page.status).toBe(200);
+  expect(seen).toEqual(["GET http://localhost:8080/__lienzo/?a=1"]);
+
+  expect((await post("/sessions", { repo: "acme/site", sha: "main" })).status).toBe(400);
+  expect((await post("/sessions", { repo: "acme/site", sha }, "wrong")).status).toBe(401);
+  expect((await post("/sessions", { repo: "acme/site", sha })).status).toBe(501);
+  expect((await post("/sessions/nope/proposal", {})).status).toBe(400);
+
+  // An unedited session has nothing to propose.
+  const empty = await post(`/sessions/${id}/proposal`, { base: "main", branch: "x", title: "t" });
+  expect(empty.status).toBe(400);
+  expect(seen.at(-1)).toBe("GET http://session/_lienzo_control/changed");
 });

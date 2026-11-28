@@ -8,6 +8,7 @@ import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
 import { sandbox } from "./sandbox/sandbox.ts";
+import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
 import { dev } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
@@ -39,6 +40,9 @@ function usage(): string {
     "      [--work]  folder to clone in",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
+    "  session  Serves the control of a hosted authoring session: POST /start clones, installs and opens the dev server on 8080; GET /changed lists the edited files.",
+    "      [--port]  control port, 8081 by default",
+    "      [--work]  folder to clone in",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     ...listed,
   ].join("\n");
@@ -97,6 +101,21 @@ async function main(): Promise<number> {
       Number(params.port ?? 8080),
     );
     console.log(`jobs  ${server.url.href}`);
+
+    return await new Promise<number>(() => {});
+  }
+
+  if (name === "session") {
+    const server = sessionServer(
+      async (dir) => {
+        const { running } = await sandbox(await loadProject(dir, attribute), 8080);
+
+        return { canvas: new URL(running.canvas).pathname, close: running.close };
+      },
+      params.work ?? os.tmpdir(),
+      Number(params.port ?? 8081),
+    );
+    console.log(`session  ${server.url.href}`);
 
     return await new Promise<number>(() => {});
   }

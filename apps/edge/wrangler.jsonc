@@ -2,7 +2,10 @@
   "name": "lienzo-edge",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  "routes": [{ "pattern": "ui.rising.sh", "custom_domain": true }],
+  "routes": [
+    { "pattern": "ui.rising.sh", "custom_domain": true },
+    { "pattern": "s-*.rising.sh/*", "zone_name": "rising.sh" },
+  ],
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "lienzo-captures" }],
   "containers": [
     {
@@ -12,7 +15,22 @@
       "instance_type": "standard-2",
       "max_instances": 5,
     },
+    {
+      "class_name": "SessionRunner",
+      "image": "../../packages/lienzo/Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-2",
+      "max_instances": 5,
+    },
   ],
-  "durable_objects": { "bindings": [{ "class_name": "JobRunner", "name": "JOBS" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobRunner"] }],
+  "durable_objects": {
+    "bindings": [
+      { "class_name": "JobRunner", "name": "JOBS" },
+      { "class_name": "SessionRunner", "name": "SESSIONS" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["JobRunner"] },
+    { "tag": "v2", "new_sqlite_classes": ["SessionRunner"] },
+  ],
 }

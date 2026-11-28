@@ -1,5 +1,6 @@
 import { checkOf, compare } from "lienzo/capture/compare";
 import type { Manifest } from "lienzo/capture/store";
+import { CONTROL } from "./control.ts";
 import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
 import { finishLogin, signedIn, startLogin, type LoginEnv } from "./login.ts";
 import { r2Store } from "./r2store.ts";
@@ -11,6 +12,9 @@ export type Env = LoginEnv & {
 
   // One JobRunner container per distinct job.
   JOBS: DurableObjectNamespace;
+
+  // One SessionRunner container per authoring session.
+  SESSIONS: DurableObjectNamespace;
 
   // The GitHub App that reads private repositories. Both are Worker secrets;
   // without them only public repositories are cloned.
@@ -39,6 +43,86 @@ function authorized(request: Request, token: string): boolean {
 
 const refuse = (status: number, message: string) => new Response(message, { status });
 
+const REPO = /^[\w.-]+\/[\w.-]+$/;
+const SESSION = /^[0-9a-f]{32}$/;
+const SESSION_HOST = /^s-([0-9a-f]{32})\./;
+
+// Calls the control server of a session's container.
+function askSession(env: Env, id: string, path: string, body?: unknown): Promise<Response> {
+  const container = env.SESSIONS.get(env.SESSIONS.idFromName(id));
+
+  return container.fetch(
+    new Request(`http://session${CONTROL}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  );
+}
+
+// A session's id is its capability: 128 random bits in its hostname, which
+// only the person it was given to can open.
+async function startSession(env: Env, host: string, repo: string, sha: string): Promise<Response> {
+  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
+
+  const id = [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  const token = await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
+  const started = await askSession(env, id, "/start", {
+    repo: `https://github.com/${repo}`,
+    sha,
+    token,
+  });
+  const result = (await started.json().catch(() => undefined)) as
+    | { ok: true; canvas: string }
+    | { ok: false; reason: string }
+    | undefined;
+  if (!result?.ok) {
+    return Response.json(
+      result ?? { ok: false, reason: `the session answered ${started.status}` },
+      {
+        status: 422,
+      },
+    );
+  }
+
+  const domain = host.split(".").slice(1).join(".");
+
+  return Response.json({ ok: true, id, url: `https://s-${id}.${domain}${result.canvas}` });
+}
+
+// Opens a pull request of `files` against `base`, credited to the signed-in login.
+async function propose(env: Env, author: string | undefined, value: unknown): Promise<Response> {
+  const body = value as ({ repo?: string } & Partial<Proposal>) | undefined;
+  const repo = REPO.test(body?.repo ?? "") ? body!.repo! : undefined;
+  const ref = /^[\w./-]+$/;
+  const files = body?.files;
+  if (
+    !repo ||
+    !ref.test(body?.base ?? "") ||
+    !ref.test(body?.branch ?? "") ||
+    !body?.title ||
+    !Array.isArray(files) ||
+    files.length === 0 ||
+    files.some((f) => typeof f.content !== "string" || !ref.test(f.path) || f.path.includes(".."))
+  ) {
+    return refuse(400, "repo, base, branch, title and files are required");
+  }
+  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
+
+  const url = await openPullRequest({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, {
+    base: body.base!,
+    branch: body.branch!,
+    title: body.title,
+    body: author
+      ? `${body.body ?? ""}\n\nProposed by @${author} in Lienzo.`.trim()
+      : (body.body ?? ""),
+    files,
+  });
+
+  return url ? Response.json({ ok: true, url }) : refuse(404, "the App is not installed there");
+}
+
 // POST /jobs            body: {repo, sha, steps} -> {ok, commit}, once captured
 // POST /checks          body: {repo, base, sha, on?} -> a check run on `on` (default sha) linking its review
 // POST /proposals       body: {repo, base, branch, title, body, files} -> {ok, url} of the pull request
@@ -49,6 +133,20 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 // GET /manifests/<sha>                        -> the Manifest JSON
 export async function handle(request: Request, env: Env): Promise<Response> {
   const store = r2Store(env.CAPTURES);
+
+  // A session's own host serves its dev server. The id in the name is the
+  // only credential, so there is no token or cookie to check.
+  const session = SESSION_HOST.exec(new URL(request.url).hostname)?.[1];
+  if (session) {
+    const url = new URL(request.url);
+    const container = env.SESSIONS.get(env.SESSIONS.idFromName(session));
+
+    // The dev server accepts only the host it was started for.
+    return container.fetch(
+      new Request(`http://localhost:8080${url.pathname}${url.search}`, request),
+    );
+  }
+
   const [, kind, id, other] = new URL(request.url).pathname.split("/");
 
   // A page's <img> cannot carry a bearer token, so a blob is read by its hash
@@ -79,7 +177,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     // A browser signs in rather than carrying a token: it reads a review and
     // proposes an edit, which the pull request credits to its login.
     const review = kind === "review" && request.method === "GET";
-    const proposal = kind === "proposals" && request.method === "POST";
+    const proposal = (kind === "proposals" || kind === "sessions") && request.method === "POST";
     if (proposal && author) {
       // proceeds
     } else if (!review) {
@@ -146,36 +244,35 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (kind === "proposals" && request.method === "POST" && id === undefined) {
+    return propose(env, author, await request.json().catch(() => undefined));
+  }
+
+  if (kind === "sessions" && request.method === "POST" && id === undefined) {
     const body = (await request.json().catch(() => undefined)) as
-      | ({ repo?: string } & Partial<Proposal>)
+      | { repo?: string; sha?: string }
       | undefined;
-    const repo = /^[\w.-]+\/[\w.-]+$/.test(body?.repo ?? "") ? body!.repo! : undefined;
-    const ref = /^[\w./-]+$/;
-    const files = body?.files;
-    if (
-      !repo ||
-      !ref.test(body?.base ?? "") ||
-      !ref.test(body?.branch ?? "") ||
-      !body?.title ||
-      !Array.isArray(files) ||
-      files.length === 0 ||
-      files.some((f) => typeof f.content !== "string" || !ref.test(f.path) || f.path.includes(".."))
-    ) {
-      return refuse(400, "repo, base, branch, title and files are required");
+    if (!REPO.test(body?.repo ?? "") || !/^[0-9a-f]{40}$/.test(body?.sha ?? "")) {
+      return refuse(400, "repo is OWNER/NAME, sha is a full commit");
     }
-    if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return refuse(501, "no GitHub App");
 
-    const url = await openPullRequest({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, {
-      base: body.base!,
-      branch: body.branch!,
-      title: body.title,
-      body: author
-        ? `${body.body ?? ""}\n\nProposed by @${author} in Lienzo.`.trim()
-        : (body.body ?? ""),
-      files,
+    return startSession(env, new URL(request.url).hostname, body!.repo!, body!.sha!);
+  }
+
+  if (kind === "sessions" && other === "proposal" && request.method === "POST") {
+    if (!SESSION.test(id ?? "")) return refuse(400, "not a session");
+    const changes = await askSession(env, id!, "/changed");
+    const { repo, changed } = (await changes.json()) as {
+      repo: string;
+      changed: { path: string; content: string }[];
+    };
+    if (!changes.ok) return refuse(changes.status, "the session is not running");
+    const given = (await request.json().catch(() => undefined)) as Partial<Proposal> | undefined;
+
+    return propose(env, author, {
+      ...given,
+      repo: repo.replace("https://github.com/", ""),
+      files: changed,
     });
-
-    return url ? Response.json({ ok: true, url }) : refuse(404, "the App is not installed there");
   }
 
   if (kind === "blobs" && request.method === "PUT" && id === undefined) {

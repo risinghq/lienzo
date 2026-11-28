@@ -55,11 +55,12 @@ async function installFrom(root: string): Promise<void> {
   await exec(cwd, ["sh", "-c", command]).catch(() => exec(cwd, ["sh", "-c", command]));
 }
 
-// The tracked files that differ from the checkout, read as text. A deleted
-// file is left out: a proposal commits content, and the steps delete nothing.
-async function changesOf(dir: string): Promise<Change[]> {
-  const child = Bun.spawn(["git", "diff", "--name-only", "-z"], { cwd: dir, stdout: "pipe" });
-  const names = (await new Response(child.stdout).text()).split("\0").filter(Boolean);
+// The files that differ from the checkout, new ones included and ignored ones
+// not, read as text. A deleted file is left out: a proposal commits content.
+export async function changesOf(dir: string): Promise<Change[]> {
+  const listing = ["git", "ls-files", "--modified", "--others", "--exclude-standard", "-z"];
+  const child = Bun.spawn(listing, { cwd: dir, stdout: "pipe" });
+  const names = (await new Response(child.stdout).text()).split("\0").filter(Boolean).sort();
   const files = await Promise.all(
     names.map(async (name) => {
       const file = Bun.file(path.join(dir, name));
@@ -81,16 +82,27 @@ const AUTHOR = {
   GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z",
 };
 
+// A fresh clone of the repository under `work`, checked out at the commit.
+export async function cloneAt(work: string, repo: string, sha: string): Promise<string> {
+  await mkdir(work, { recursive: true });
+  const dir = await mkdtemp(path.join(work, "job-"));
+  try {
+    await exec(work, ["git", "clone", "-q", "--no-checkout", repo, dir]);
+    await exec(dir, ["git", "checkout", "-q", "--detach", sha]);
+  } catch (error) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
+
+  return dir;
+}
+
 // Runs jobs on this machine, in a clone under `work`.
 export function localRunner({ work, install = installFrom }: Options): Runner {
   return {
     async run(job, store) {
-      await mkdir(work, { recursive: true });
-      const dir = await mkdtemp(path.join(work, "job-"));
+      const dir = await cloneAt(work, job.repo, job.sha);
       try {
-        await exec(work, ["git", "clone", "-q", "--no-checkout", job.repo, dir]);
-        await exec(dir, ["git", "checkout", "-q", "--detach", job.sha]);
-
         const project = await loadProject(dir);
         for (const step of job.steps ?? []) {
           const result = await run(project, step.name, step.params);
