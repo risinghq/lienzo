@@ -5,6 +5,7 @@ import { forget } from "../state/pages.ts";
 import { loaded } from "../state/project.ts";
 import { selected, setSelected } from "../state/selection.ts";
 import { source } from "../state/source.ts";
+import { tierOf } from "../state/tier.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
 
 const MARK = "data-lienzo-bridge";
@@ -38,6 +39,8 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 export function FrameView(props: { frame: Frame }) {
   let iframe!: HTMLIFrameElement;
   let stopMirror: (() => void) | undefined;
+  let stopWatching: (() => void) | undefined;
+  const tier = tierOf();
 
   function onFrameLoad() {
     if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
@@ -50,6 +53,7 @@ export function FrameView(props: { frame: Frame }) {
   }
 
   onCleanup(() => {
+    stopWatching?.();
     documents.delete(props.frame.id);
     forget(props.frame.id);
     stopMirror?.();
@@ -76,6 +80,7 @@ export function FrameView(props: { frame: Frame }) {
         ref={(element) => {
           iframe = element;
           documents.set(props.frame.id, element);
+          stopWatching = tier.watch(element);
         }}
         title={`${props.frame.path} ${props.frame.width}`}
         src={source === "live" ? props.frame.path : undefined}
@@ -86,6 +91,7 @@ export function FrameView(props: { frame: Frame }) {
           width: `${props.frame.width}px`,
           height: `${props.frame.height}px`,
           border: "0",
+          "content-visibility": tier.parked() ? "hidden" : "visible",
         }}
       />
     </div>

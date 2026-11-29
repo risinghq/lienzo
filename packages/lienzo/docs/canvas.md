@@ -20,6 +20,13 @@ frames.
 
 A frame has a fixed height and scrolls inside.
 
+A frame is parked when it is more than half a screen outside the canvas, or when
+the zoom is below 25%. A parked frame has `content-visibility: hidden`, so the
+browser stops painting it and recalculating its styles. It shows an empty white
+page at its size until it returns. `lienzo bench` measures the effect: on the
+12-frame linear site, pan went from 13 to 46 frames per second and zoom from 10
+to 60.
+
 The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
