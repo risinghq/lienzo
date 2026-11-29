@@ -9,6 +9,7 @@ import { selected, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { ruleKey, rulesOf, sameRule } from "./matched.ts";
 import { Rule } from "./Rule.tsx";
+import { State } from "./State.tsx";
 import { Structure } from "./Structure.tsx";
 import { Style } from "./Style.tsx";
 
@@ -121,6 +122,7 @@ function Details(props: { target: Target; read: Read; page: RuleData[] }) {
     <>
       <Heading target={props.target} tag={data().tag} />
       <Structure at={props.target.at} />
+      <State target={props.target} />
 
       <Show when={data().text !== null}>
         <Text at={props.target.at} text={data().text ?? ""} />

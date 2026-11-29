@@ -21,6 +21,23 @@ export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 // sheet was served from, when the page names it.
 export type Matched = { css: string; index: string; selector: string; from?: string };
 
+export const FORCED_STATES = ["hover", "focus", "focus-visible", "active"] as const;
+export type ForcedState = (typeof FORCED_STATES)[number] | "focus-within";
+
+// One running animation of the page. `index` is its place in the page's list
+// now, which `scrub` takes; `time` and `duration` are in ms.
+export type AnimationInfo = {
+  index: number;
+  name: string;
+  kind: "css-animation" | "css-transition" | "script";
+  target: Ref | null;
+  duration: number;
+  delay: number;
+  iterations: number;
+  time: number;
+  paused: boolean;
+};
+
 // A key the page heard, as much of it as a shortcut reads.
 export type Key = {
   type: "keydown" | "keyup";
@@ -48,6 +65,10 @@ export type Methods = {
   // Hides or shows every node a stamped element draws. Only the page's look
   // changes: the source and the layout stay.
   hide: { params: { at: string; hidden: boolean }; result: null };
+  pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
+  animations: { params: Record<string, never>; result: AnimationInfo[] };
+  scrub: { params: { index: number; time: number }; result: null };
+  playback: { params: { paused: boolean }; result: null };
 };
 
 // What the page tells the canvas without being asked.

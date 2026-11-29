@@ -127,6 +127,29 @@ an http address other than localhost, the same text shows for you to select.
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
 
+### State and animation
+
+The "Estado y animación" section of the inspector shows the selected element
+under a state a pointer or key would put it in, and lists the frame's
+animations.
+
+- The `:hover`, `:focus`, `:focus-visible` and `:active` buttons hold the
+  element in that state. The bridge cannot make the browser hold a real
+  pseudo-class, so it copies each rule of the page's stylesheets that names one
+  under an attribute it sets on the element. An ancestor of a hovered or active
+  element is marked too, as the browser does. A `@media (hover: hover)` wrapper
+  is dropped from the copy, so the state shows on a page that reports no hover.
+  Rules inside `@layer` are copied outside it, so they win a tie with unlayered
+  rules. The state ends when the selection changes, and a full reload of the
+  page drops it.
+- Each animation, CSS animation, CSS transition or script, has a slider over its
+  duration. Moving it pauses that animation at that time. "Pausar" and
+  "Reanudar" act on every animation of the frame. A script animation library
+  that writes styles on each frame has no entry; read its styles in the
+  inspector.
+
+Neither changes the source, so nothing reaches Cambios.
+
 ## Layers
 
 The panel on the left has five tabs: "Capas", "Tokens", "Historias", "Flujo" and
