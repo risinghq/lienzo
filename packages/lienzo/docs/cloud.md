@@ -79,7 +79,9 @@ reads that one repository's contents.
 `lienzo dev --share 1` opens the running dev server to a designer. It needs
 `lienzo login`. The command prints a `share` link, such as
 `https://site-k3m9.rising.sh/__lz/enter?grant=...`. The link signs the designer
-in to that host for 8 hours, and it works for 24 hours.
+in to that host for 8 hours, and it works for 24 hours. The command also prints
+a `viewer` link of the same shape, for a reviewer who only looks
+([roles](#roles-and-revocation)).
 
 No container runs. The command keeps a websocket open to the edge, and the edge
 relays each request the designer's browser makes to your dev server, then
