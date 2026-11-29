@@ -7,6 +7,7 @@ import { openProject, projectPage, sessionPage } from "./pages.ts";
 import { askSession, startSession } from "./sessions.ts";
 import { serveSession, sessionOfHost } from "./hosts.ts";
 import { sessionById } from "./db.ts";
+import { connectShare, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
@@ -20,6 +21,9 @@ export type Env = AccountEnv & {
 
   // One SessionRunner container per authoring session.
   SESSIONS: DurableObjectNamespace;
+
+  // One ShareRoom per shared dev server.
+  SHARES: DurableObjectNamespace;
 
   // The GitHub App that reads private repositories. Both are Worker secrets;
   // without them only public repositories are cloned.
@@ -150,6 +154,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (kind === "session" && id !== undefined && request.method === "GET") {
     return sessionPage(env, author, request, id);
+  }
+
+  if (kind === "shares" && request.method === "POST" && id === undefined) {
+    return startShare(env, request);
+  }
+  if (kind === "shares" && other === "connect" && request.method === "GET") {
+    return connectShare(env, request, id!);
   }
 
   const guest = !authorized(request, env.TOKEN);

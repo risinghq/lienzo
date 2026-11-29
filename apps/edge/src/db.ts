@@ -99,7 +99,11 @@ export async function findProject(db: D1Database, id: string): Promise<Project |
   return row ? projectOf(row) : undefined;
 }
 
-export type SessionRow = { label: string; id: string; owner: string | null };
+// A `session` runs in a container; a `share` is a developer's own dev server,
+// reached through the relay.
+export type Kind = "session" | "share";
+
+export type SessionRow = { label: string; id: string; owner: string | null; kind: Kind };
 
 // No vowels, so a label spells no word.
 const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";
@@ -129,14 +133,15 @@ export async function recordSession(
   id: string,
   owner: string | undefined,
   now: number,
+  kind: Kind = "session",
 ): Promise<string> {
   for (let attempt = 0; attempt < 8; attempt++) {
     const label = labelFor(name);
     const placed = await db
       .prepare(
-        "INSERT INTO sessions (label, id, owner, created) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING label",
+        "INSERT INTO sessions (label, id, owner, created, kind) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING label",
       )
-      .bind(label, id, owner ?? null, now)
+      .bind(label, id, owner ?? null, now, kind)
       .first<{ label: string }>();
     if (placed) return label;
   }
@@ -146,14 +151,23 @@ export async function recordSession(
 
 export function sessionByLabel(db: D1Database, label: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner FROM sessions WHERE label = ?")
+    .prepare("SELECT label, id, owner, kind FROM sessions WHERE label = ?")
     .bind(label)
     .first<SessionRow>();
 }
 
+// The container session of `id`; a share is not one, so a page that asks a
+// container never starts one for a share's id.
 export function sessionById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner FROM sessions WHERE id = ?")
+    .prepare("SELECT label, id, owner, kind FROM sessions WHERE id = ? AND kind = 'session'")
+    .bind(id)
+    .first<SessionRow>();
+}
+
+export function shareById(db: D1Database, id: string): Promise<SessionRow | null> {
+  return db
+    .prepare("SELECT label, id, owner, kind FROM sessions WHERE id = ? AND kind = 'share'")
     .bind(id)
     .first<SessionRow>();
 }

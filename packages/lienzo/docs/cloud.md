@@ -74,6 +74,25 @@ join the session's undo history ([commands.md](commands.md#mcp)).
 A session container gets no secrets. It clones the repository with a token that
 reads that one repository's contents.
 
+## Share a dev server
+
+`lienzo dev --share 1` opens the running dev server to a designer. It needs
+`lienzo login`. The command prints a `share` link, such as
+`https://site-k3m9.rising.sh/__lz/enter?grant=...`. The link signs the designer
+in to that host for 8 hours, and it works for 24 hours.
+
+No container runs. The command keeps a websocket open to the edge, and the edge
+relays each request the designer's browser makes to your dev server, then
+returns the answer. Your edits write to your own checkout, and the designer sees
+them on reload. The edge drops the designer's `Cookie` and `Authorization`
+headers before the request reaches your server, and the command rewrites a
+redirect to your server's own origin into a path.
+
+A dropped socket reconnects with backoff. While it is down, the host
+answers 502. The relay buffers each body, so it carries no streaming and no
+websockets. Hot reload does not reach the designer: a websocket upgrade
+gets 501. The designer's browser runs your page's JavaScript.
+
 ## Who may do what
 
 | Caller              | May                                                           |
@@ -91,17 +110,18 @@ sends its cookie.
 
 ## Endpoints
 
-| Route                          | Does                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `GET /cli`                     | Returns the GitHub App's `clientId` for the device flow.                               |
-| `POST /cli/token`              | Takes `{accessToken, label?}` and returns `{token, login}`.                            |
-| `POST /projects`               | Takes `{repo, root?, config?}` and returns `{ok, id, url}`.                            |
-| `GET /projects`                | Lists your projects.                                                                   |
-| `GET /projects/<id>`           | Shows one of your projects.                                                            |
-| `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                   |
-| `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`. |
-| `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.             |
-| `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                  |
+| Route                          | Does                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `GET /cli`                     | Returns the GitHub App's `clientId` for the device flow.                                      |
+| `POST /cli/token`              | Takes `{accessToken, label?}` and returns `{token, login}`.                                   |
+| `POST /projects`               | Takes `{repo, root?, config?}` and returns `{ok, id, url}`.                                   |
+| `GET /projects`                | Lists your projects.                                                                          |
+| `GET /projects/<id>`           | Shows one of your projects.                                                                   |
+| `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                          |
+| `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`.        |
+| `POST /shares`                 | Takes `{name}` and returns `{ok, id, link, connect}`. `connect` is the developer's websocket. |
+| `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.                    |
+| `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                         |
 
 The service's token alone may call these:
 

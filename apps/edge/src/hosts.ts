@@ -1,5 +1,6 @@
 import { identify, type AccountEnv } from "./accounts.ts";
-import { sessionByLabel } from "./db.ts";
+import { sessionByLabel, type Kind } from "./db.ts";
+import { DEVELOPER } from "./relay.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
@@ -12,7 +13,11 @@ const COOKIE = "__Host-lz-session";
 const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
 
-export type HostEnv = AccountEnv & { SESSIONS: DurableObjectNamespace; UI_HOST?: string };
+export type HostEnv = AccountEnv & {
+  SESSIONS: DurableObjectNamespace;
+  SHARES: DurableObjectNamespace;
+  UI_HOST?: string;
+};
 
 // The label of the session a hostname names, if the registry has it.
 export async function sessionOfHost(env: HostEnv, hostname: string) {
@@ -30,8 +35,9 @@ export function grantUrl(
   domain: string,
   canvas: string,
   now = Date.now(),
+  seconds = GRANT_SECONDS,
 ): Promise<string> {
-  return seal(secret, `enter:${label}`, GRANT_SECONDS, now).then((grant) => {
+  return seal(secret, `enter:${label}`, seconds, now).then((grant) => {
     const url = new URL(`https://${label}.${domain}${ENTER}`);
     url.searchParams.set("grant", grant);
     url.searchParams.set("next", canvas);
@@ -49,7 +55,7 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 export async function serveSession(
   request: Request,
   env: HostEnv,
-  session: { label: string; id: string; owner: string | null },
+  session: { label: string; id: string; owner: string | null; kind: Kind },
 ): Promise<Response> {
   const secret = env.SESSION_SECRET;
   if (!secret) return refuse(501, "no login");
@@ -76,6 +82,16 @@ export async function serveSession(
   const owner = holdsCookie ? undefined : await identify(request, env);
   if (!holdsCookie && !(session.owner && owner === session.owner)) {
     return refuse(403, "open this session from its project page");
+  }
+
+  if (session.kind === "share") {
+    if (request.headers.get("upgrade") !== null) return refuse(501, "not relayed");
+    const headers = new Headers(request.headers);
+    headers.delete(DEVELOPER);
+
+    return env.SHARES.get(env.SHARES.idFromName(session.id)).fetch(
+      new Request(request.url, { method: request.method, headers, body: request.body }),
+    );
   }
 
   const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));

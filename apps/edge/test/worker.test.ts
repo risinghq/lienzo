@@ -15,6 +15,7 @@ const env: Env = {
   DB: platform.env.DB,
   JOBS: undefined as unknown as DurableObjectNamespace,
   SESSIONS: undefined as unknown as DurableObjectNamespace,
+  SHARES: undefined as unknown as DurableObjectNamespace,
   TOKEN: "secret",
 };
 const send = (path: string, init: RequestInit = {}, token = "secret") =>

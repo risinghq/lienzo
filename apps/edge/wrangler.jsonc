@@ -35,10 +35,12 @@
     "bindings": [
       { "class_name": "JobRunner", "name": "JOBS" },
       { "class_name": "SessionRunner", "name": "SESSIONS" },
+      { "class_name": "ShareRoom", "name": "SHARES" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["JobRunner"] },
     { "tag": "v2", "new_sqlite_classes": ["SessionRunner"] },
+    { "tag": "v3", "new_sqlite_classes": ["ShareRoom"] },
   ],
 }
