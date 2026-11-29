@@ -1,3 +1,4 @@
+import { MIRROR_PATH } from "lienzo/mirror/transport";
 import { ACTOR, MCP } from "lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
@@ -14,6 +15,7 @@ const COOKIE = "__Host-lz-session";
 const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
 const AGENT_PATH = "/__lz/agent";
+const ROLE_PATH = "/__lz/role";
 const AGENT_SECONDS = 8 * 60 * 60;
 const READS = ["GET", "HEAD"];
 
@@ -134,6 +136,8 @@ export async function serveSession(
     // mcp` sends its commands as an agent's.
     if (held) headers.delete(ACTOR);
 
+    if (url.pathname === ROLE_PATH) return Response.json({ role: held ?? "editor" });
+
     if (url.pathname === AGENT_PATH) {
       if (held) return refuse(403, "only the owner mints an agent token");
 
@@ -142,7 +146,9 @@ export async function serveSession(
   }
 
   if (session.kind === "share") {
-    if (request.headers.get("upgrade") !== null) return refuse(501, "not relayed");
+    if (request.headers.get("upgrade") !== null && url.pathname !== MIRROR_PATH) {
+      return refuse(501, "not relayed");
+    }
 
     return env.SHARES.get(env.SHARES.idFromName(session.id)).fetch(
       new Request(request.url, { method: request.method, headers, body: request.body }),

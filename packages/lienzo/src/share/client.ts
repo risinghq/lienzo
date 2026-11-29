@@ -1,3 +1,5 @@
+import { MirrorHost } from "../mirror/host.ts";
+import type { Order } from "../mirror/transport.ts";
 import { decode, encode, type Frame } from "./frame.ts";
 
 // What the dev server must not take from a viewer's request, or hand back as
@@ -87,6 +89,12 @@ export async function share(options: Options): Promise<Shared> {
 
   let closed = false;
   let socket: WebSocket | undefined;
+  const mirror = new MirrorHost({
+    site: options.site,
+    send: (delivery) => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(delivery));
+    },
+  });
   const backoff = options.backoff ?? ((attempt) => Math.min(RETRY_LIMIT, 250 * 2 ** attempt));
 
   const open = (attempt: number) => {
@@ -101,6 +109,7 @@ export async function share(options: Options): Promise<Shared> {
       attempt = 0;
     };
     next.onmessage = async (event) => {
+      if (typeof event.data === "string") return mirror.order(JSON.parse(event.data) as Order);
       const response = await answer(options.site, decode(event.data as ArrayBuffer));
       if (next.readyState === WebSocket.OPEN) next.send(encode(response));
     };
@@ -115,6 +124,7 @@ export async function share(options: Options): Promise<Shared> {
     close: () => {
       closed = true;
       socket?.close();
+      void mirror.close();
     },
   };
 }

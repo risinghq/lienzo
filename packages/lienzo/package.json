@@ -13,6 +13,7 @@
     "./capture/store": "./src/capture/store.ts",
     "./capture/compare": "./src/capture/compare.ts",
     "./share/frame": "./src/share/frame.ts",
+    "./mirror/transport": "./src/mirror/transport.ts",
     "./protocol": "./src/protocol.ts"
   },
   "scripts": {
