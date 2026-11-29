@@ -31,6 +31,28 @@ export const classSet: Command = {
   },
 };
 
+const VARIANT = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
+
+export const variantSet: Command = {
+  name: "variant.set",
+  does: "Sets a class of an element under a Tailwind variant, such as hover or md, replacing the class of that variant it overrides.",
+  params: {
+    at: AT,
+    variant: "the variant, without the colon, for example hover or md:dark",
+    class: "the class without the variant, for example bg-blue-600",
+  },
+
+  async run(project, params) {
+    const variant = need(params, "variant");
+    const added = need(params, "class");
+    if (!project.tailwind) return refuse("the project does not declare tailwindcss");
+    if (!VARIANT.test(variant)) return refuse(`"${variant}" is not a variant`);
+    if (added.includes(":")) return refuse(`"${added}" already holds a variant`);
+
+    return classSet.run(project, { at: need(params, "at"), class: `${variant}:${added}` });
+  },
+};
+
 export const classRemove: Command = {
   name: "class.remove",
   does: "Removes a class from an element.",

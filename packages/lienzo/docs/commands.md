@@ -99,6 +99,38 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `text.set`          | `at`, `text`          | Replaces the text of an element that holds only text.        |
 | `prop.set`          | `at`, `name`, `value` | Sets an attribute to a plain string; refuses a computed one. |
 
+| Command             | Parameters               | Does                                                      |
+| ------------------- | ------------------------ | --------------------------------------------------------- |
+| `variant.set`       | `at`, `variant`, `class` | Sets a class under a Tailwind variant, as `hover:bg-red`. |
+| `page.create`       | `route`                  | Creates the page file the router serves for a route.      |
+| `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
+| `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |
+
+## Creating
+
+These commands add files or move code, on the same seam as the edits above. Undo
+of a created file leaves it empty.
+
+- `variant.set` writes `class.set` with `variant:` before the class, so the
+  Tailwind rule that one class replaces another of the same variant holds:
+  `hover:bg-slate-700` then `hover:bg-slate-500` leaves the second. It refuses a
+  project without `tailwindcss`.
+- `page.create` takes a static route of lowercase words, and refuses one that
+  has a file already. Next gets `app/<route>/page.tsx`, or `pages/<route>.tsx`
+  in a project with only `pages/`, under `src/` when the project uses it. Astro
+  gets `src/pages/<route>.astro`, Nuxt `pages/<route>.vue` (under `app/` when it
+  exists) and SvelteKit `src/routes/<route>/+page.svelte`. A Vite project has no
+  file router, so it refuses.
+- `story.create` writes `Name.stories.tsx` beside a JSX file, with a CSF 3
+  `meta` and a `Default` story with no args. It needs one of
+  `@storybook/nextjs`, `@storybook/react-vite` or `@storybook/react` in the
+  project or a manifest above it, and the file's first capitalised export is the
+  component.
+- `component.extract` works in JSX files. It moves the element to `Name.tsx` in
+  the same folder and imports it after the file's last import. It refuses an
+  element with a `{}` expression, since the expression may use a value of the
+  file, a name the file already uses, and a file that exists.
+
 ## Several edits at once
 
 `transaction` and `touches` take `--calls`, a JSON array of

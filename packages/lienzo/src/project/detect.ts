@@ -78,6 +78,13 @@ function holds(root: string, paths: string[], stack: Stack): boolean {
   );
 }
 
+export function stackNamed(manifestText: string | undefined): Stack | undefined {
+  const manifest = manifestOf(manifestText);
+  const needs = { ...manifest?.dependencies, ...manifest?.devDependencies };
+
+  return MARKERS.find(([, name]) => name in needs)?.[0];
+}
+
 function stackOf(manifest: Manifest, root: string, paths: string[]): Stack | undefined {
   const needs = { ...manifest.dependencies, ...manifest.devDependencies };
 

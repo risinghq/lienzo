@@ -80,7 +80,7 @@ function needsOf(manifest: Manifest): Record<string, string> {
 }
 
 // A workspace declares shared tools in a manifest above the project.
-async function declaredAbove(root: string, dependency: string): Promise<boolean> {
+export async function declaredAbove(root: string, dependency: string): Promise<boolean> {
   if (dependency in needsOf(await manifestOf(root))) return true;
 
   const parent = path.dirname(root);
