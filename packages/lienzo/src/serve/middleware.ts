@@ -2,10 +2,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
-import type { Project } from "../project/project.ts";
+import type { Actor, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import { API, BASE, BRIDGE, type ProjectInfo, type Result } from "../protocol.ts";
+import { ACTOR, API, BASE, BRIDGE, MCP, type ProjectInfo, type Result } from "../protocol.ts";
 import { canvases } from "./canvases.ts";
+import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
@@ -76,9 +77,12 @@ export function middleware(
   const past = history(project, written);
   const open = canvases();
   const files = sources(open.changed);
+  // Commands run one at a time, so the actor of the command running is the
+  // actor of each edit it records.
+  let actor: Actor = "human";
   const recording: Project = {
     ...project,
-    record: past.record,
+    record: (change) => past.record(change, actor),
     follow: files.follow,
     ask: open.ask,
     session: past.session,
@@ -88,6 +92,14 @@ export function middleware(
   // undos clear the history, so commands and undo/redo run one at a time.
   // `answer` stays outside: a queued command can be waiting on it.
   const queue = serial();
+
+  function runAs(by: Actor, site: string, name: string, params: unknown): Promise<Result> {
+    return queue(() => {
+      actor = by;
+
+      return run({ ...recording, site }, name, (params ?? {}) as Record<string, string>);
+    });
+  }
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
@@ -112,14 +124,9 @@ export function middleware(
 
     if (route === "run") {
       const { name, params } = await bodyOf(request);
-      const result = await queue(() =>
-        run(
-          { ...recording, site: siteOf(request) },
-          String(name),
-          (params ?? {}) as Record<string, string>,
-        ),
-      );
-      return sendJson(response, result);
+      const by = request.headers[ACTOR] === "agent" ? "agent" : "human";
+
+      return sendJson(response, await runAs(by, siteOf(request), String(name), params));
     }
 
     return sendStatus(response, 404);
@@ -130,6 +137,15 @@ export function middleware(
 
     if (!url.startsWith(BASE)) return next();
     if (url === BRIDGE) return void sendBridge(response);
+    if (url === MCP) {
+      const site = siteOf(request);
+
+      return void serveHttp(
+        (name, params) => runAs("agent", site, name, params),
+        request,
+        response,
+      );
+    }
     if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
 
     return api(url.slice(API.length), request, response);

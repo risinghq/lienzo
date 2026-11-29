@@ -244,6 +244,7 @@ monorepo.
 | Command          | Parameters | Does                                                                                                          |
 | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
 | `change.list`    | none       | Lists each file the dev server's edits changed since the last commit: its `file`, its `diff` and `foreign`.   |
+| `edits.list`     | none       | Lists the edits not undone, oldest first: each `file` and `by`, `human` or `agent`.                           |
 | `change.commit`  | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
 | `change.propose` | `message`  | Commits like `change.commit`, pushes the branch to `origin` and opens its pull request with gh.               |
 
@@ -596,3 +597,8 @@ bun src/cli.ts class.set --canvas https://site-k3m9.rising.sh/__lienzo/ --at src
 Each call runs on that canvas, so it joins the canvas's undo history. With
 `--canvas`, `--root` is not read and no local project is needed. Whoever holds a
 session's address holds the session, so treat it as a secret.
+
+A running dev server also serves MCP over HTTP at `/__lienzo/mcp`, for an agent
+that cannot start `lienzo mcp`. Calls through either path record as an agent's
+edits. [Cloud](cloud.md#let-an-agent-edit) covers access on a hosted or shared
+host.

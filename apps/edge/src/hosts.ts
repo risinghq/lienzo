@@ -1,3 +1,4 @@
+import { ACTOR, MCP } from "lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
 import { DEVELOPER } from "./relay.ts";
@@ -12,6 +13,8 @@ const ENTER = "/__lz/enter";
 const COOKIE = "__Host-lz-session";
 const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
+const AGENT_PATH = "/__lz/agent";
+const AGENT_SECONDS = 8 * 60 * 60;
 
 export type HostEnv = AccountEnv & {
   SESSIONS: DurableObjectNamespace;
@@ -76,18 +79,34 @@ export async function serveSession(
     });
   }
 
+  const headers = new Headers(request.headers);
+  headers.delete(DEVELOPER);
+
   const sealed = cookieOf(request, COOKIE);
   const holdsCookie =
     sealed !== undefined && (await open(secret, sealed)) === `host:${session.label}`;
-  const owner = holdsCookie ? undefined : await identify(request, env);
-  if (!holdsCookie && !(session.owner && owner === session.owner)) {
-    return refuse(403, "open this session from its project page");
+  const agent = await holdsAgentToken(secret, request, session.label);
+
+  if (agent) {
+    // A token for agents opens the MCP endpoint and nothing else on the host.
+    if (url.pathname !== MCP) return refuse(403, "an agent token opens only the MCP endpoint");
+    headers.set(ACTOR, "agent");
+  } else {
+    const owner = holdsCookie ? undefined : await identify(request, env);
+    const isOwner = session.owner !== null && owner === session.owner;
+    if (!holdsCookie && !isOwner) return refuse(403, "open this session from its project page");
+
+    // A browser is a person. The owner's CLI says for itself, since `lienzo
+    // mcp` sends its commands as an agent's.
+    if (holdsCookie) headers.delete(ACTOR);
+
+    if (url.pathname === AGENT_PATH) {
+      return Response.json({ ok: true, ...(await agentAccess(secret, url, session.label)) });
+    }
   }
 
   if (session.kind === "share") {
     if (request.headers.get("upgrade") !== null) return refuse(501, "not relayed");
-    const headers = new Headers(request.headers);
-    headers.delete(DEVELOPER);
 
     return env.SHARES.get(env.SHARES.idFromName(session.id)).fetch(
       new Request(request.url, { method: request.method, headers, body: request.body }),
@@ -97,5 +116,25 @@ export async function serveSession(
   const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));
 
   // The dev server accepts only the host it was started for.
-  return container.fetch(new Request(`http://localhost:8080${url.pathname}${url.search}`, request));
+  return container.fetch(
+    new Request(`http://localhost:8080${url.pathname}${url.search}`, {
+      method: request.method,
+      headers,
+      body: request.body,
+    }),
+  );
+}
+
+async function holdsAgentToken(secret: string, request: Request, label: string) {
+  const bearer = request.headers.get("authorization")?.match(/^Bearer (lza_.+)$/)?.[1];
+
+  return bearer !== undefined && (await open(secret, bearer.slice(4))) === `agent:${label}`;
+}
+
+// What an agent needs to work on a host: the MCP address and a token that opens
+// that address alone, for hours and for this host only.
+export async function agentAccess(secret: string, host: URL, label: string, now = Date.now()) {
+  const token = await seal(secret, `agent:${label}`, AGENT_SECONDS, now);
+
+  return { mcp: `https://${host.host}${MCP}`, token: `lza_${token}` };
 }

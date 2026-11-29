@@ -93,6 +93,23 @@ answers 502. The relay buffers each body, so it carries no streaming and no
 websockets. Hot reload does not reach the designer: a websocket upgrade
 gets 501. The designer's browser runs your page's JavaScript.
 
+## Let an agent edit
+
+A session host and a shared dev server serve an MCP endpoint at `/__lienzo/mcp`,
+over HTTP. An agent that cannot run a process beside the project connects to it.
+`lienzo dev --share 1` prints the `mcp` address and a `token`. For a hosted
+session, its owner gets the same pair from `GET /__lz/agent` on the host, with
+the CLI token.
+
+The agent sends `Authorization: Bearer lza_...`. The token opens `/__lienzo/mcp`
+on its own host and nothing else, and it lasts 8 hours. The edge has no
+revocation before then.
+
+Every edit records who made it. The edge sets `x-lienzo-actor` on each request
+it relays: `agent` for an agent token, and nothing for a browser, so a designer
+cannot claim to be an agent. `lienzo mcp` sends its commands as an agent.
+`edits.list` returns each edit's file and `by`, `human` or `agent`.
+
 ## Who may do what
 
 | Caller              | May                                                           |
