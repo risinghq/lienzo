@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
 import os from "node:os";
+import path from "node:path";
+import { share } from "./share/client.ts";
 import { checkoutOf } from "./cloud/checkout.ts";
 import { DEFAULT_EDGE, loadCredentials, saveCredentials } from "./cloud/credentials.ts";
 import { choose, describe, link } from "./cloud/link.ts";
@@ -29,7 +31,7 @@ function usage(): string {
     "lienzo <command> [--root DIR] [--class-attribute className|class] [--canvas URL] [--param value]...",
     "  --canvas  runs a command, or serves mcp, on the canvas at URL (a session's /__lienzo/ page) instead of this project",
     "",
-    "  dev  Starts the project's dev server and the canvas.",
+    "  dev  Starts the project's dev server and the canvas. [--share 1] also opens it to a designer at a link on the edge.",
     "      --port  port to listen on",
     "  build  Builds the project as it ships, with each element stamped with its source.",
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
@@ -186,6 +188,19 @@ async function main(): Promise<number> {
   if (name === "dev") {
     const running = await dev(project, params.port ? Number(params.port) : undefined);
     console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
+
+    if (params.share === "1") {
+      const credentials = await loadCredentials();
+      if (!credentials) throw new Error("run `lienzo login` before --share 1");
+      const shared = await share({
+        site: running.site,
+        edge: params.edge ?? credentials.edge,
+        token: credentials.token,
+        name: path.basename(path.resolve(root)),
+      });
+      console.log(`share   ${shared.link}`);
+      void running.exited.then(shared.close);
+    }
 
     return await running.exited;
   }

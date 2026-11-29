@@ -1,0 +1,56 @@
+import { identify, type AccountEnv } from "./accounts.ts";
+import { randomHex, recordSession, shareById } from "./db.ts";
+import { grantUrl } from "./hosts.ts";
+import { DEVELOPER } from "./relay.ts";
+
+export type ShareEnv = AccountEnv & { SHARES: DurableObjectNamespace; UI_HOST?: string };
+
+const refuse = (status: number, message: string) => new Response(message, { status });
+
+// A viewer link lasts a day. Following it sets the host's own cookie.
+const LINK_SECONDS = 24 * 60 * 60;
+
+// POST /shares: registers a share of the signed-in login's dev server and
+// answers with the link a designer opens and the socket the developer connects.
+export async function startShare(env: ShareEnv, request: Request): Promise<Response> {
+  const owner = await identify(request, env);
+  if (!owner) return refuse(401, "sign in with `lienzo login`");
+  if (!env.SESSION_SECRET) return refuse(501, "no login");
+
+  const body = (await request.json().catch(() => undefined)) as { name?: string } | undefined;
+  const id = randomHex(16);
+  const url = new URL(request.url);
+  const label = await recordSession(env.DB, body?.name ?? "", id, owner, Date.now(), "share");
+  const domain = url.hostname.split(".").slice(1).join(".");
+  const link = await grantUrl(
+    env.SESSION_SECRET,
+    label,
+    domain,
+    "/__lienzo/",
+    Date.now(),
+    LINK_SECONDS,
+  );
+
+  return Response.json({
+    ok: true,
+    id,
+    link,
+    connect: `wss://${url.host}/shares/${id}/connect`,
+  });
+}
+
+// GET /shares/<id>/connect: the share's owner opens the socket that carries
+// the viewers' requests.
+export async function connectShare(env: ShareEnv, request: Request, id: string): Promise<Response> {
+  const share = await shareById(env.DB, id);
+  if (!share) return refuse(404, "no such share");
+  if (request.headers.get("upgrade") !== "websocket") return refuse(426, "a websocket");
+  if (!share.owner || (await identify(request, env)) !== share.owner) {
+    return refuse(403, "this share is not yours");
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set(DEVELOPER, "1");
+
+  return env.SHARES.get(env.SHARES.idFromName(id)).fetch(new Request(request.url, { headers }));
+}

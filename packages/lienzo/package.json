@@ -11,7 +11,8 @@
     "./config": "./src/project/config.ts",
     "./detect": "./src/project/detect.ts",
     "./capture/store": "./src/capture/store.ts",
-    "./capture/compare": "./src/capture/compare.ts"
+    "./capture/compare": "./src/capture/compare.ts",
+    "./share/frame": "./src/share/frame.ts"
   },
   "scripts": {
     "build": "vite build --config shell/vite.config.ts --logLevel warn",
