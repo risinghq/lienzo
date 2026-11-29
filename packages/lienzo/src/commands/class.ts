@@ -1,8 +1,10 @@
 import type { Project } from "../project/project.ts";
 import { patchClasses } from "../source/patch.ts";
+import { refuse } from "../source/refusal.ts";
 import { withClass, withoutClass, withPlainClass } from "../source/tailwind.ts";
 import { AT, need, type Command } from "./command.ts";
 import { edit } from "./file.ts";
+import { classIsComputed, overrideClass } from "./override.ts";
 
 export function editClasses(project: Project, at: string, change: (list: string) => string) {
   return edit(project, at, (source, location) =>
@@ -15,11 +17,17 @@ export const classSet: Command = {
   does: "Adds a class to an element. A Tailwind class replaces the classes it overrides.",
   params: { at: AT, class: "the class, for example p-8 or md:gap-4" },
 
-  run(project, params) {
+  async run(project, params) {
     const added = need(params, "class");
+    const at = need(params, "at");
     const add = project.tailwind ? withClass : withPlainClass;
 
-    return editClasses(project, need(params, "at"), (list) => add(list, added));
+    const edited = await editClasses(project, at, (list) => add(list, added));
+    if (edited.ok || !(await classIsComputed(project, at))) return edited;
+
+    const overridden = await overrideClass(project, at, added);
+
+    return overridden.ok ? overridden : refuse(`${edited.reason}, and ${overridden.reason}`);
   },
 };
 

@@ -122,6 +122,21 @@ its `package.json` or one above it, `class.set` adds the class at the end and
 replaces nothing. When `class.remove` takes the last class, it removes the
 attribute too.
 
+A class edit reports the `rung` it ran on:
+
+| `rung`     | Where the edit went                                                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `literal`  | The class list the source states.                                                                                                                                             |
+| `helper`   | A string argument of `cn(...)`, `clsx(...)`, `cx(...)`, `classNames(...)` or `twMerge(...)` in JSX. `class.set` and `class.remove` change the first argument the edit alters. |
+| `override` | A rule in `lienzo.overrides.css` at the project root, keyed by the element's `data-lz` location. Only `class.set`, in a Tailwind project, for a class with no variant.        |
+
+`class.set` reaches the override only when the class attribute is computed and
+no string argument of a helper carries it. The rule holds the CSS Tailwind
+writes for the class, and the canvas loads the file in each frame. Fold it into
+the source and delete the rule: the file is a record of edits that had no place
+in the code, and `change.list` shows it. A rule goes stale when an edit above
+the element moves its line.
+
 `element.duplicate` and `element.remove` change the list of children the element
 stands in. An element alone on its lines is removed with them, and its copy gets
 lines of its own at the same indent. An element that shares a line is removed or
@@ -502,7 +517,7 @@ A command refuses instead of guessing. The reasons:
 | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | No language reads the file's extension, such as `.mdx`.                                                                                  | all that take `at`                                                                      |
 | No element starts at the location. The file changed.                                                                                     | all that take `at`                                                                      |
-| The class attribute is an expression, such as `cn(...)`, or holds one.                                                                   | `class.set`, `class.remove`                                                             |
+| The class attribute is an expression the ladder cannot reach: not a class helper, or `class.remove`, or a class with a variant.          | `class.set`, `class.remove`                                                             |
 | The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                                                             |
 | The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                                                             |
 | The element holds elements or expressions, not only text.                                                                                | `text.set`                                                                              |

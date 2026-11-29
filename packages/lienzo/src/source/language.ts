@@ -18,7 +18,14 @@ export type Stated = { ok: true; value: string; start: number; end: number };
 
 // A class list the source states, and the span of its whole attribute, which
 // an empty list removes.
-export type Listed = Stated & { attribute: { start: number; end: number } };
+export type Listed = Stated & {
+  attribute: { start: number; end: number };
+  strings?: Span[];
+};
+
+// A string literal and its offsets, quotes included. A class helper such as
+// `cn("a", cond && "b")` lends its string arguments as spans.
+export type Span = { start: number; end: number; value: string };
 
 // An element with no class attribute, the offset where one goes, and the
 // attribute's name.
@@ -53,7 +60,13 @@ export type Attribute = {
   // Offsets of the value, quotes or braces included. Absent for `<a disabled>`.
   // `literal` is the value when the source states all of it; `member` is set
   // when the value is one expression like `{styles.card}`.
-  value?: { start: number; end: number; literal?: string; member?: MemberName };
+  value?: {
+    start: number;
+    end: number;
+    literal?: string;
+    member?: MemberName;
+    strings?: Span[];
+  };
 };
 
 // One element as a language reads it.

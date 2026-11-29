@@ -1,4 +1,4 @@
-import { ATTRIBUTE } from "../protocol.ts";
+import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
 import { record } from "./record.ts";
 import {
   CHANNEL,
@@ -410,8 +410,16 @@ function notify() {
   });
 }
 
+function loadOverrides() {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = OVERRIDES;
+  document.head.append(link);
+}
+
 if (parent !== window) {
   wire();
+  loadOverrides();
   tell("ready", null);
   notify();
 }

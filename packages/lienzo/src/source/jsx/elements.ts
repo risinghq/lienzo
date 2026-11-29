@@ -1,6 +1,6 @@
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
-import type { Attribute, Element } from "../language.ts";
+import type { Attribute, Element, Span } from "../language.ts";
 
 // A string the source states outright: "a b", {"a b"} or {`a b`}.
 function literal(value: Node): string | undefined {
@@ -19,6 +19,22 @@ function literal(value: Node): string | undefined {
   return interpolated ? undefined : (quasis[0]?.value.cooked ?? undefined);
 }
 
+const CLASS_HELPERS = new Set(["cn", "clsx", "cx", "classNames", "twMerge"]);
+
+function helperStrings(value: Node): Span[] | undefined {
+  if (value.type !== "JSXExpressionContainer" || !isNode(value.expression)) return undefined;
+
+  const call = value.expression;
+  if (call.type !== "CallExpression" || !isNode(call.callee)) return undefined;
+  if (call.callee.type !== "Identifier" || !CLASS_HELPERS.has(call.callee.name as string)) {
+    return undefined;
+  }
+
+  return (call.arguments as Node[])
+    .filter((argument) => argument.type === "Literal" && typeof argument.value === "string")
+    .map(({ start, end, value: text }) => ({ start, end, value: text as string }));
+}
+
 function member(value: Node) {
   if (value.type !== "JSXExpressionContainer" || !isNode(value.expression)) return undefined;
 
@@ -35,7 +51,13 @@ function attribute(node: Node): Attribute | undefined {
   const { start, end } = node.value;
   return {
     ...whole,
-    value: { start, end, literal: literal(node.value), member: member(node.value) },
+    value: {
+      start,
+      end,
+      literal: literal(node.value),
+      member: member(node.value),
+      strings: helperStrings(node.value),
+    },
   };
 }
 
