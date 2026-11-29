@@ -26,8 +26,6 @@ export function Details(props: { target: Target; read: Read; page: RuleData[] })
     <>
       <Heading target={props.target} tag={data().tag} />
       <Structure at={props.target.at} />
-      <State target={props.target} />
-
       <Show when={data().text !== null}>
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>
@@ -53,6 +51,8 @@ export function Details(props: { target: Target; read: Read; page: RuleData[] })
       <Show when={style()}>
         {(style) => <Style target={props.target} style={style()} rules={rules()} />}
       </Show>
+
+      <State target={props.target} />
     </>
   );
 }
