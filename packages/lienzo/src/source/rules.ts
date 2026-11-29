@@ -149,6 +149,30 @@ function nodeAt(root: Root, index: number[]): ChildNode | undefined {
   return node;
 }
 
+const PARSED_SHEETS = 8;
+const parsedSheets = new Map<string, Root | null>();
+
+// An inspector read asks once per matched rule, and most of them name the same
+// stylesheet text. Parsing it and decoding its source map is the cost, so a
+// parse is kept for the next ask. originOf only reads the tree.
+function parsedSheet(file: string, css: string): Root | null {
+  const key = `${file}\0${css}`;
+  const kept = parsedSheets.get(key);
+  if (kept !== undefined) return kept;
+
+  let root: Root | null;
+  try {
+    root = parseCss(file, css);
+  } catch {
+    root = null;
+  }
+
+  parsedSheets.set(key, root);
+  if (parsedSheets.size > PARSED_SHEETS) parsedSheets.delete(parsedSheets.keys().next().value!);
+
+  return root;
+}
+
 // The source of the rule at `index` in a stylesheet the browser holds, as
 // nodeAt counts it. The dev server writes the source map into the text, and
 // `selector`, as the CSSOM states it, checks that the text is the one the
@@ -163,12 +187,8 @@ export function originOf(
   if (from !== undefined && !path.isAbsolute(from))
     return refuse(`${from} is not an absolute path`);
 
-  let root;
-  try {
-    root = parseCss(from ?? "stylesheet", css);
-  } catch {
-    return refuse("the stylesheet does not parse");
-  }
+  const root = parsedSheet(from ?? "stylesheet", css);
+  if (!root) return refuse("the stylesheet does not parse");
 
   const rule = nodeAt(root, index);
   if (rule?.type !== "rule" || normal(rule.selector) !== normal(selector)) {
