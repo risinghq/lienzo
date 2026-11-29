@@ -203,6 +203,15 @@ async function main(): Promise<number> {
         name: path.basename(path.resolve(root)),
       });
       console.log(`share   ${shared.link}`);
+      const viewing = await fetch(
+        new URL(`/shares/${shared.id}/link`, params.edge ?? credentials.edge),
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${credentials.token}` },
+          body: JSON.stringify({ role: "viewer" }),
+        },
+      );
+      if (viewing.ok) console.log(`viewer  ${((await viewing.json()) as { link: string }).link}`);
       const access = await fetch(new URL("/__lz/agent", shared.link), {
         headers: { authorization: `Bearer ${credentials.token}` },
       });
