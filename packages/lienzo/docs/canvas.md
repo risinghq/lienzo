@@ -30,7 +30,7 @@ The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
 
-In a project whose dev server runs Storybook, the top bar also has a "Historia"
+In a project whose dev server runs Storybook, the top bar also has a "Story"
 list of its stories. Picking one fills the path with the story's own page, which
 draws it alone through the project's `.storybook/preview`. The default frames on
 `/` show Storybook's manager, which lienzo does not stamp.
@@ -106,14 +106,14 @@ the project's theme names for the value. With a CSS module class, it writes the
 rule. Without either, it writes the last rule the inspector shows, which wins
 when the selectors are as specific.
 
-In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Estilo"
-row offers "Desde 1280 px (xl)", the default, and "Todas las pantallas". The
+In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Style"
+row offers "From 1280 px (xl)", the default, and "All screens". The
 first writes `xl:pt-5`, so narrower frames keep their style. The second writes
 `pt-5`. See [`style.set`](commands.md#style).
 
 With a CSS module class whose rule is repeated under an `@media` or `@supports`
-that holds in the selected frame, the row offers "Solo con" and that condition,
-the default, and "Todas las pantallas". The first writes the rule under the
+that holds in the selected frame, the row offers "Only with" and that condition,
+the default, and "All screens". The first writes the rule under the
 condition, and the second the rule outside any at-rule. lienzo does not add an
 `@media` block the stylesheet lacks.
 
@@ -142,8 +142,8 @@ animations.
   rules. The state ends when the selection changes, and a full reload of the
   page drops it.
 - Each animation, CSS animation, CSS transition or script, has a slider over its
-  duration. Moving it pauses that animation at that time. "Pausar" and
-  "Reanudar" act on every animation of the frame. A script animation library
+  duration. Moving it pauses that animation at that time. "Pause" and
+  "Resume" act on every animation of the frame. A script animation library
   that writes styles on each frame has no entry; read its styles in the
   inspector.
 
@@ -195,7 +195,7 @@ frame draws: the literal values the story states in its own `args` object.
 - A string or number arg has a field. A new value is written when you leave the
   field.
 - A boolean arg has a checkbox.
-- An arg the source computes shows as "calculado" and takes no edit.
+- An arg the source computes shows as "computed" and takes no edit.
 
 The edit rewrites the stories file, and Storybook redraws the story. The
 commands are in [commands.md](commands.md#stories).
@@ -223,7 +223,7 @@ shows the reason, and the list stays for you to fix.
 ## Changes
 
 The "Changes" tab lists each file this canvas's dev server changed since the
-last commit, with its diff. Type a message and press "Crear commit" to commit
+last commit, with its diff. Type a message and press "Create commit" to commit
 those files and no others. A file that also holds changes made outside lienzo
 shows why, and the button stays off until you commit that file by hand. The
 commands are in [commands.md](commands.md#changes).
