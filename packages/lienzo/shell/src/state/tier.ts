@@ -7,13 +7,10 @@ export function tierOf() {
   const [near, setNear] = createSignal(true);
 
   const watch = (target: HTMLElement) => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setNear(entry!.isIntersecting),
-      {
-        root: stage.surface ?? null,
-        rootMargin: "50%",
-      },
-    );
+    const observer = new IntersectionObserver(([entry]) => setNear(entry!.isIntersecting), {
+      root: stage.surface ?? null,
+      rootMargin: "50%",
+    });
     observer.observe(target);
 
     return () => observer.disconnect();
