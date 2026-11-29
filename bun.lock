@@ -23,6 +23,12 @@
         "wrangler": "^4.0.0",
       },
     },
+    "apps/site": {
+      "name": "lienzo-site",
+      "devDependencies": {
+        "vite": "^8.3.8",
+      },
+    },
     "packages/demo": {
       "name": "lienzo-demo",
       "dependencies": {
@@ -1438,6 +1444,8 @@
     "lienzo-demo": ["lienzo-demo@workspace:packages/demo"],
 
     "lienzo-edge": ["lienzo-edge@workspace:apps/edge"],
+
+    "lienzo-site": ["lienzo-site@workspace:apps/site"],
 
     "lightningcss": ["lightningcss@1.33.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.33.0", "lightningcss-darwin-arm64": "1.33.0", "lightningcss-darwin-x64": "1.33.0", "lightningcss-freebsd-x64": "1.33.0", "lightningcss-linux-arm-gnueabihf": "1.33.0", "lightningcss-linux-arm64-gnu": "1.33.0", "lightningcss-linux-arm64-musl": "1.33.0", "lightningcss-linux-x64-gnu": "1.33.0", "lightningcss-linux-x64-musl": "1.33.0", "lightningcss-win32-arm64-msvc": "1.33.0", "lightningcss-win32-x64-msvc": "1.33.0" } }, "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA=="],
 
