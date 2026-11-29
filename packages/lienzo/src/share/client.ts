@@ -56,7 +56,7 @@ export async function answer(site: string, request: Frame): Promise<Frame> {
 }
 
 export type Shared = {
-  // The link that opens the shared canvas in a browser.
+  id: string;
   link: string;
   close: () => void;
 };
@@ -85,7 +85,11 @@ export async function share(options: Options): Promise<Shared> {
   });
   if (!registered.ok)
     throw new Error(`${options.edge} refused the share: ${await registered.text()}`);
-  const { link, connect } = (await registered.json()) as { link: string; connect: string };
+  const { id, link, connect } = (await registered.json()) as {
+    id: string;
+    link: string;
+    connect: string;
+  };
 
   let closed = false;
   let socket: WebSocket | undefined;
@@ -120,6 +124,7 @@ export async function share(options: Options): Promise<Shared> {
   open(0);
 
   return {
+    id,
     link,
     close: () => {
       closed = true;
