@@ -1,4 +1,4 @@
-import { createResource, onCleanup, Show } from "solid-js";
+import { onCleanup } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
 import { documents, removeFrame, type Frame } from "../state/frames.ts";
 import { forget } from "../state/pages.ts";
@@ -38,10 +38,9 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 export function FrameView(props: { frame: Frame }) {
   let iframe!: HTMLIFrameElement;
   let stopMirror: (() => void) | undefined;
-  const [kind] = createResource(() => source);
 
   function onFrameLoad() {
-    if (kind() === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
+    if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
     else void loaded.then(({ client }) => equip(iframe, client));
   }
 
@@ -73,24 +72,22 @@ export function FrameView(props: { frame: Frame }) {
         </button>
       </div>
 
-      <Show when={kind()}>
-        <iframe
-          ref={(element) => {
-            iframe = element;
-            documents.set(props.frame.id, element);
-          }}
-          title={`${props.frame.path} ${props.frame.width}`}
-          src={kind() === "live" ? props.frame.path : undefined}
-          srcdoc={kind() === "snapshot" ? blankPage() : undefined}
-          onLoad={onFrameLoad}
-          class="block bg-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_24px_rgb(0_0_0/0.06)]"
-          style={{
-            width: `${props.frame.width}px`,
-            height: `${props.frame.height}px`,
-            border: "0",
-          }}
-        />
-      </Show>
+      <iframe
+        ref={(element) => {
+          iframe = element;
+          documents.set(props.frame.id, element);
+        }}
+        title={`${props.frame.path} ${props.frame.width}`}
+        src={source === "live" ? props.frame.path : undefined}
+        srcdoc={source === "snapshot" ? blankPage() : undefined}
+        onLoad={onFrameLoad}
+        class="block bg-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_24px_rgb(0_0_0/0.06)]"
+        style={{
+          width: `${props.frame.width}px`,
+          height: `${props.frame.height}px`,
+          border: "0",
+        }}
+      />
     </div>
   );
 }

@@ -14,4 +14,4 @@ async function sourceOfFrames(): Promise<Source> {
   }
 }
 
-export const source: Promise<Source> = sourceOfFrames();
+export const source: Source = await sourceOfFrames();
