@@ -1,12 +1,13 @@
 import { For, Show } from "solid-js";
 import type { Result, RuleData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
+import { TextField } from "../parts/TextField.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
-import { apply, setNotice } from "../state/edits.ts";
+import { apply } from "../state/edits.ts";
+import { setNotice } from "../state/notice.ts";
 
 type Set = (property: string, value: string) => Promise<Result>;
 
-// `color: red;` is the property `color` and the value `red`.
 function declarationOf(text: string): [string, string] | undefined {
   const typed = text.trim().replace(/;$/, "");
   const colon = typed.indexOf(":");
@@ -23,33 +24,28 @@ function AddDeclaration(props: { set: Set }) {
 
     const declaration = declarationOf(input.value);
     if (!declaration) {
-      setNotice("Escribe la declaración como propiedad: valor, por ejemplo gap: 8px");
+      setNotice("Write the declaration as property: value, for example gap: 8px");
       return;
     }
 
-    // A refused declaration stays in the field, so it can be corrected.
     const result = await props.set(...declaration);
     if (result.ok) input.value = "";
   }
 
   return (
     <form class="mt-2" onSubmit={submit}>
-      <input
+      <TextField
         ref={input}
+        mono
         name="declaration"
-        aria-label="Añadir declaración"
-        placeholder="Añadir, por ejemplo gap: 8px"
-        autocomplete="off"
-        spellcheck={false}
-        class="w-full rounded border border-line bg-raised px-2 py-1.5 font-mono outline-none focus:border-accent"
+        aria-label="Add declaration"
+        placeholder="Add, for example gap: 8px"
         style={{ "font-size": "12px" }}
       />
     </form>
   );
 }
 
-// A rule that styles the element: its selector, its stylesheet, a row per
-// declaration and a field to add one.
 export function Rule(props: { rule: RuleData }) {
   const set: Set = (property, value) =>
     apply("rule.set", {
@@ -63,7 +59,7 @@ export function Rule(props: { rule: RuleData }) {
     props.rule.declarations.find((declaration) => declaration.property === property)?.value ?? "";
 
   return (
-    <Field label="Regla CSS">
+    <Field label="CSS rule">
       <Show when={props.rule.condition}>
         <div class="font-mono text-accent" style={{ "font-size": "11px" }} data-condition>
           {props.rule.condition}
@@ -78,8 +74,6 @@ export function Rule(props: { rule: RuleData }) {
         {props.rule.file}
       </div>
 
-      {/* Keyed by property, so a read after an edit keeps the field being
-          typed in. */}
       <For each={props.rule.declarations.map((declaration) => declaration.property)}>
         {(property) => (
           <ValueRow

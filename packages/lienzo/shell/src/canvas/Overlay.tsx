@@ -1,13 +1,10 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import { documents } from "../state/frames.ts";
-import { boxes } from "../state/pages.ts";
+import { boxes } from "../state/boxes.ts";
 import { hovered, selected, type Target } from "../state/selection.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
-// A node's box in the canvas window, cut to the part its frame shows. The
-// page reports the box in its own viewport; the frame's place and scale on the
-// canvas change without the page knowing.
 function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | undefined {
   if (!target) return undefined;
 
@@ -43,9 +40,6 @@ function place(box: Box) {
   };
 }
 
-// Draws the hover and selection boxes over the frames. The pages report their
-// boxes as they move; the canvas pans and zooms the frames on its own, so the
-// boxes are placed every animation frame.
 export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });

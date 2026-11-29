@@ -1,0 +1,29 @@
+import { Show } from "solid-js";
+import { stepBack } from "../state/edits.ts";
+import { notice } from "../state/notice.ts";
+import { Handoff } from "./Handoff.tsx";
+
+const onInk = "rounded bg-ground/15 px-2 py-0.5 hover:bg-ground/25";
+
+export function Notice() {
+  return (
+    <Show when={notice()}>
+      {(shown) => (
+        <div
+          role="status"
+          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded bg-ink px-3 py-2 text-ground"
+        >
+          {shown().text}
+          <Show when={shown().undoable}>
+            <button type="button" class={`ml-3 ${onInk}`} onClick={() => void stepBack()}>
+              Restore
+            </button>
+          </Show>
+          <Show when={shown().handoff} keyed>
+            {(text) => <Handoff text={text} />}
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}

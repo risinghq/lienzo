@@ -1,12 +1,9 @@
 import { createSignal } from "solid-js";
-import { apply, stepBack, stepForward } from "../state/edits.ts";
-import { selected, setSelected } from "../state/selection.ts";
+import { apply, stepBack, stepForward } from "./edits.ts";
+import { selected, setSelected } from "./selection.ts";
 
-// True while space is down: a drag then moves the canvas, even over a frame.
 export const [holding, setHolding] = createSignal(false);
 
-// A key as a shortcut reads it. A key heard in a frame arrives from the
-// bridge without a `preventDefault`: the page has done what it must.
 type Shortcut = Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey"> & {
   preventDefault?: () => void;
 };
@@ -15,8 +12,6 @@ function isTyping(event: KeyboardEvent): boolean {
   return Boolean((event.target as Element | null)?.closest("input, textarea"));
 }
 
-// The canvas window's own keys. A field in a frame belongs to the page, and
-// the page's bridge sends the canvas its keys.
 export function onWindowKeyDown(event: KeyboardEvent) {
   if (!isTyping(event)) onKeyDown(event);
 }
@@ -25,8 +20,6 @@ export function onWindowKeyUp(event: KeyboardEvent) {
   onKeyUp(event);
 }
 
-// The window and every frame send their keys here, so a shortcut works
-// wherever the focus is.
 export function onKeyDown(event: Shortcut) {
   const stop = () => event.preventDefault?.();
 
@@ -46,7 +39,6 @@ export function onKeyDown(event: Shortcut) {
   }
 
   const target = selected();
-  // An element the source does not stamp has no source to edit.
   if (!target || target.at === "") return;
 
   if (event.key === "Delete" || event.key === "Backspace") {
@@ -60,7 +52,6 @@ export function onKeyDown(event: Shortcut) {
     void apply("element.move", { at: target.at, place });
   }
 
-  // Ctrl+D would bookmark the page.
   if (command && key === "d") {
     stop();
     void apply("element.duplicate", { at: target.at });

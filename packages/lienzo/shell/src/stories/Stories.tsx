@@ -2,6 +2,7 @@ import { createResource, For, Match, Show, Switch } from "solid-js";
 import type { ArgData, StoryData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
+import { Hint } from "../parts/Hint.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
@@ -14,7 +15,6 @@ async function readArgs(story: StoryData): Promise<ArgData[]> {
 }
 
 function Arg(props: { story: StoryData; arg: ArgData }) {
-  // args.set takes JSON: a string arg is sent quoted, a number as typed.
   const set = (value: string) =>
     apply("args.set", {
       file: props.story.file,
@@ -22,7 +22,7 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
       arg: props.arg.name,
       value,
     });
-  const label = `${props.arg.name} en ${props.story.file}`;
+  const label = `${props.arg.name} in ${props.story.file}`;
 
   return (
     <Switch>
@@ -31,7 +31,7 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
           <span class="min-w-0 flex-1 truncate font-mono" style={{ "font-size": "11px" }}>
             {props.arg.name}
           </span>
-          <span class="text-muted">calculado</span>
+          <span class="text-muted">computed</span>
         </div>
       </Match>
 
@@ -63,7 +63,6 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
 }
 
 function Story(props: { story: StoryData }) {
-  // Read again after each edit, like the inspector, so undo shows here too.
   const [args] = createResource(
     () => [props.story, revision()] as const,
     ([story]) => readArgs(story),
@@ -75,7 +74,7 @@ function Story(props: { story: StoryData }) {
         when={(args.latest ?? []).length > 0}
         fallback={
           <Show when={!args.loading}>
-            <p class="text-muted">Esta historia no declara args literales.</p>
+            <p class="text-muted">This story declares no literal args.</p>
           </Show>
         }
       >
@@ -85,17 +84,12 @@ function Story(props: { story: StoryData }) {
   );
 }
 
-// The args of each story a frame draws. A change rewrites the story's own
-// args object in its stories file.
 export function Stories() {
   const shown = () => [...new Set(frames.flatMap((frame) => storyAt(frame.path) ?? []))];
 
   return (
     <div data-stories>
-      <Show
-        when={shown().length > 0}
-        fallback={<p class="px-3 py-4 text-muted">Ningún marco muestra una historia.</p>}
-      >
+      <Show when={shown().length > 0} fallback={<Hint>No frame shows a story.</Hint>}>
         <For each={shown()}>{(story) => <Story story={story} />}</For>
       </Show>
     </div>

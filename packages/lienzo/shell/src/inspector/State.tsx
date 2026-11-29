@@ -1,11 +1,10 @@
 import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { FORCED_STATES, type ForcedState } from "../../../src/bridge/protocol.ts";
+import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { pageChanges } from "../state/layers.ts";
-import { ask } from "../state/pages.ts";
+import { ask } from "../state/bridge.ts";
 import type { Target } from "../state/selection.ts";
-
-const BUTTON = "rounded border border-line px-2 py-1 hover:border-muted";
 
 function Pseudo(props: { target: Target }) {
   const [states, setStates] = createSignal<ForcedState[]>([]);
@@ -26,14 +25,13 @@ function Pseudo(props: { target: Target }) {
     <div class="flex flex-wrap gap-2">
       <For each={FORCED_STATES}>
         {(state) => (
-          <button
-            class={BUTTON}
+          <Button
             classList={{ "border-accent": states().includes(state) }}
             aria-pressed={states().includes(state)}
             onClick={() => void toggle(state)}
           >
             :{state}
-          </button>
+          </Button>
         )}
       </For>
     </div>
@@ -60,13 +58,11 @@ function Animations(props: { frame: string }) {
   return (
     <Show
       when={(list.latest ?? []).length > 0}
-      fallback={<p class="mt-3 text-muted">Ninguna animación corre en este marco.</p>}
+      fallback={<p class="mt-3 text-muted">No animation runs in this frame.</p>}
     >
       <div class="mt-3 flex items-center justify-between">
-        <span class="text-muted">{list.latest?.length} animaciones</span>
-        <button class={BUTTON} onClick={() => void toggle()}>
-          {paused() ? "Reanudar" : "Pausar"}
-        </button>
+        <span class="text-muted">{list.latest?.length} animations</span>
+        <Button onClick={() => void toggle()}>{paused() ? "Resume" : "Pause"}</Button>
       </div>
 
       <For each={list.latest}>
@@ -93,7 +89,7 @@ function Animations(props: { frame: string }) {
 
 export function State(props: { target: Target }) {
   return (
-    <Field label="Estado y animación">
+    <Field label="State and animation">
       <Show when={`${props.target.at}#${props.target.index}`} keyed>
         {(_element) => <Pseudo target={props.target} />}
       </Show>

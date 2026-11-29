@@ -263,7 +263,7 @@ Pass `file` when more than one stylesheet declares the token.
 ## Flows
 
 `frame.add` writes a frame to `lienzo.json`, creating the file when the project
-has none. The canvas's "Flujo" tab calls it with the steps it recorded.
+has none. The canvas's "Flow" tab calls it with the steps it recorded.
 
 | Parameter | Required | Meaning                                                        |
 | --------- | -------- | -------------------------------------------------------------- |

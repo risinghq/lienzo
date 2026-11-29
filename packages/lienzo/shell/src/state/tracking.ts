@@ -1,0 +1,48 @@
+import { createEffect, on, untrack } from "solid-js";
+import type { Ref } from "../../../src/bridge/protocol.ts";
+import { tell } from "./bridge.ts";
+import { boxes, setBoxes } from "./boxes.ts";
+import { documents } from "./frames.ts";
+import { hovered, selected, type Target } from "./selection.ts";
+
+const told = new Map<string, string>();
+
+const refOf = (target: Target | undefined, frame: string): Ref | null =>
+  target?.frame === frame ? { at: target.at, index: target.index } : null;
+
+export function track(frame: string, again = false) {
+  const { hover, selected: chosen } = untrack(() => ({
+    hover: refOf(hovered(), frame),
+    selected: refOf(selected(), frame),
+  }));
+
+  const key = JSON.stringify([hover, chosen]);
+  if (!again && told.get(frame) === key) return;
+  told.set(frame, key);
+
+  tell(frame, "track", { hover, selected: chosen });
+}
+
+export function untrackFrame(frame: string) {
+  told.delete(frame);
+  setBoxes(frame, undefined);
+}
+
+export function followSelection() {
+  createEffect(
+    on(
+      selected,
+      () => {
+        for (const frame of Object.keys(boxes)) setBoxes(frame, "selected", null);
+      },
+      { defer: true },
+    ),
+  );
+
+  createEffect(() => {
+    hovered();
+    selected();
+
+    for (const frame of documents.keys()) track(frame);
+  });
+}

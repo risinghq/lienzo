@@ -1,4 +1,6 @@
 import { For, Show } from "solid-js";
+import { Button } from "../parts/Button.tsx";
+import { TextField } from "../parts/TextField.tsx";
 import { stepBack, stepForward } from "../state/edits.ts";
 import { addFrame } from "../state/frames.ts";
 import { info } from "../state/project.ts";
@@ -15,34 +17,32 @@ function AddFrame() {
     event.preventDefault();
 
     addFrame(path.value.trim() || "/", Number(width.value));
-
-    // The new frame has no size until Solid draws it.
     queueMicrotask(fit);
   }
 
   return (
     <form class="ml-6 flex items-center gap-1" onSubmit={submit}>
-      <input
+      <TextField
+        mono
         ref={path}
         name="path"
         value="/"
-        aria-label="Ruta de la página"
-        spellcheck={false}
-        class="w-40 rounded border border-line bg-raised px-2 py-1 font-mono outline-none focus:border-accent"
+        aria-label="Page path"
+        class="w-40 py-1"
         style={{ "font-size": "12px" }}
       />
 
       <Show when={stories().length > 0}>
         <select
           name="story"
-          aria-label="Historia"
+          aria-label="Story"
           class="w-44 rounded border border-line bg-raised px-1 py-1"
           onChange={(event) => {
             const id = event.currentTarget.value;
             path.value = id === "" ? "/" : storyPath(id);
           }}
         >
-          <option value="">Historia…</option>
+          <option value="">Story…</option>
           <For each={stories()}>
             {(story) => (
               <option value={story.id}>
@@ -56,16 +56,18 @@ function AddFrame() {
       <select
         ref={width}
         name="width"
-        aria-label="Ancho del marco"
+        aria-label="Frame width"
         class="rounded border border-line bg-raised px-1 py-1"
       >
         <For each={WIDTHS}>{(option) => <option value={option}>{option} px</option>}</For>
       </select>
 
-      <button class="rounded border border-line px-2 py-1 hover:border-muted">Añadir marco</button>
+      <Button type="submit">Add frame</Button>
     </form>
   );
 }
+
+const quiet = "rounded border-transparent hover:bg-line";
 
 export function Toolbar() {
   return (
@@ -76,21 +78,17 @@ export function Toolbar() {
       <AddFrame />
 
       <div class="ml-auto flex items-center gap-1">
-        <button class="rounded px-2 py-1 hover:bg-line" title="Ctrl Z" onClick={stepBack}>
-          Deshacer
-        </button>
+        <Button class={quiet} title="Ctrl Z" onClick={stepBack}>
+          Undo
+        </Button>
 
-        <button class="rounded px-2 py-1 hover:bg-line" title="Ctrl Mayús Z" onClick={stepForward}>
-          Rehacer
-        </button>
+        <Button class={quiet} title="Ctrl Shift Z" onClick={stepForward}>
+          Redo
+        </Button>
 
-        <button
-          class="rounded px-2 py-1 font-mono hover:bg-line"
-          title="Ajustar a la ventana"
-          onClick={fit}
-        >
+        <Button class={`${quiet} font-mono`} title="Fit to window" onClick={fit}>
           {Math.round(view().zoom * 100)}%
-        </button>
+        </Button>
       </div>
     </header>
   );

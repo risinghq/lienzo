@@ -1,7 +1,7 @@
 import { onCleanup } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
 import { documents, removeFrame, type Frame } from "../state/frames.ts";
-import { forget } from "../state/pages.ts";
+import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
 import { selected, setSelected } from "../state/selection.ts";
 import { source } from "../state/source.ts";
@@ -18,10 +18,6 @@ function addScript(page: Document, source: string, module: boolean, mark?: strin
   page.head.append(script);
 }
 
-// A page the project's server renders may come without the bridge, and
-// without Vite's client, which reloads it when its source changes. A page on
-// the canvas's own origin gets both. A page on another origin is out of
-// reach, and the server that serves it adds the bridge.
 function equip(iframe: HTMLIFrameElement, client: string | null) {
   try {
     const page = iframe.contentDocument;
@@ -32,7 +28,7 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
       addScript(page, client, true);
     }
   } catch {
-    // A page on another origin carries its own bridge.
+    return;
   }
 }
 
@@ -68,8 +64,10 @@ export function FrameView(props: { frame: Frame }) {
         </span>
 
         <button
+          type="button"
           class="ml-auto rounded px-1 opacity-0 hover:bg-line group-hover:opacity-100"
-          title="Quitar marco"
+          title="Remove frame"
+          aria-label="Remove frame"
           onClick={remove}
         >
           ×

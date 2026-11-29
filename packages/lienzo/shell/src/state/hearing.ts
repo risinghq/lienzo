@@ -1,0 +1,109 @@
+import { createEffect, createRoot } from "solid-js";
+import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge/protocol.ts";
+import { abandon, answer, ask, askAgain, originOf } from "./bridge.ts";
+import { setBoxes } from "./boxes.ts";
+import { documents } from "./frames.ts";
+import { hiddenIn } from "./hidden.ts";
+import { onKeyDown, onKeyUp } from "./keys.ts";
+import { layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { addStep, recording } from "./recorder.ts";
+import { setHovered, setSelected } from "./selection.ts";
+import { followSelection, track, untrackFrame } from "./tracking.ts";
+import { pan, zoomByWheel } from "./view.ts";
+
+export function forget(frame: string) {
+  abandon(frame);
+  untrackFrame(frame);
+}
+
+async function refreshLayers(frame: string) {
+  if (frame !== layerFrame()) return;
+
+  try {
+    setLayers(frame, await ask(frame, "layers", {}));
+  } catch {
+    return;
+  }
+}
+
+function frameOf(event: MessageEvent): string | undefined {
+  for (const [id, iframe] of documents) {
+    if (iframe.contentWindow !== event.source) continue;
+
+    return event.origin === originOf(iframe) ? id : undefined;
+  }
+
+  return undefined;
+}
+
+function heard(frame: string, notice: Notice) {
+  const event = notice.event;
+  const data = notice.data as Events[typeof event];
+
+  if (event === "ready") {
+    askAgain(frame);
+    track(frame, true);
+    for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
+    if (recording() === frame) void ask(frame, "record", { on: true });
+  }
+
+  if (event === "step") addStep(data as Events["step"]);
+
+  if (event === "ready" || event === "changed") {
+    pageChanged();
+    void refreshLayers(frame);
+  }
+
+  if (event === "hover") {
+    const ref = data as Events["hover"];
+    setHovered(ref ? { frame, ...ref } : undefined);
+  }
+
+  if (event === "select") {
+    const ref = data as Events["select"];
+    setSelected(ref ? { frame, ...ref } : undefined);
+  }
+
+  if (event === "boxes") setBoxes(frame, data as Events["boxes"]);
+
+  if (event === "key") {
+    const key = data as Events["key"];
+    if (key.type === "keydown") onKeyDown(key);
+    else onKeyUp(key);
+  }
+
+  if (event === "pan") {
+    const { dx, dy } = data as Events["pan"];
+    pan(dx, dy);
+  }
+
+  if (event === "wheel") {
+    const { x, y, deltaY } = data as Events["wheel"];
+    const iframe = documents.get(frame)!;
+    const box = iframe.getBoundingClientRect();
+    const scale = box.width / iframe.offsetWidth;
+
+    zoomByWheel(box.x + x * scale, box.y + y * scale, deltaY);
+  }
+}
+
+function hear(event: MessageEvent) {
+  const frame = frameOf(event);
+  if (!frame) return;
+
+  if (isReply(event.data)) answer(event.data);
+  else if (isNotice(event.data)) heard(frame, event.data);
+}
+
+export function connect() {
+  window.addEventListener("message", hear);
+
+  createRoot(() => {
+    followSelection();
+
+    createEffect(() => {
+      const frame = layerFrame();
+      if (frame) void refreshLayers(frame);
+    });
+  });
+}

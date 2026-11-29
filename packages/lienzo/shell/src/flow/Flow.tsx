@@ -1,7 +1,10 @@
 import { createSignal, For, Show } from "solid-js";
+import { Button } from "../parts/Button.tsx";
+import { Hint } from "../parts/Hint.tsx";
+import { TextField } from "../parts/TextField.tsx";
+import { ask } from "../state/bridge.ts";
 import { apply } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
-import { ask } from "../state/pages.ts";
 import {
   clearSteps,
   describe,
@@ -12,10 +15,6 @@ import {
   steps,
 } from "../state/recorder.ts";
 
-const button = "rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50";
-
-// Records a flow in one of the canvas's frames: what the person clicks and
-// types there becomes steps, which save as a frame of lienzo.json.
 export function Flow() {
   const [chosen, setChosen] = createSignal<string>();
   const [name, setName] = createSignal("");
@@ -73,18 +72,14 @@ export function Flow() {
             )}
           </For>
         </select>
-        <button class={`mt-2 ${button}`} disabled={!frame()} onClick={() => void toggle()}>
-          {recording() === undefined ? "Grabar" : "Detener"}
-        </button>
+        <Button class="mt-2" disabled={!frame()} onClick={() => void toggle()}>
+          {recording() === undefined ? "Record" : "Stop"}
+        </Button>
       </div>
 
       <Show
         when={steps.length > 0}
-        fallback={
-          <p class="px-3 py-4 text-muted">
-            Pulsa Grabar y usa la página: cada clic, texto y tecla es un paso.
-          </p>
-        }
+        fallback={<Hint>Press Record and use the page: each click, text and key is a step.</Hint>}
       >
         <ol class="border-b border-line">
           <For each={steps}>
@@ -92,7 +87,8 @@ export function Flow() {
               <li data-step class="flex items-center gap-1 border-b border-line px-3 py-1.5">
                 <span class="min-w-0 flex-1 break-all">{describe(step)}</span>
                 <button
-                  aria-label="Subir"
+                  type="button"
+                  aria-label="Move up"
                   class="px-1 disabled:opacity-30"
                   disabled={index() === 0}
                   onClick={() => moveStep(index(), -1)}
@@ -100,14 +96,20 @@ export function Flow() {
                   ↑
                 </button>
                 <button
-                  aria-label="Bajar"
+                  type="button"
+                  aria-label="Move down"
                   class="px-1 disabled:opacity-30"
                   disabled={index() === steps.length - 1}
                   onClick={() => moveStep(index(), 1)}
                 >
                   ↓
                 </button>
-                <button aria-label="Quitar" class="px-1" onClick={() => removeStep(index())}>
+                <button
+                  type="button"
+                  aria-label="Remove"
+                  class="px-1"
+                  onClick={() => removeStep(index())}
+                >
                   ×
                 </button>
               </li>
@@ -116,20 +118,20 @@ export function Flow() {
         </ol>
 
         <form class="px-3 py-2" onSubmit={(event) => void save(event)}>
-          <input
+          <TextField
             name="id"
-            aria-label="Nombre del frame"
-            placeholder="Nombre del frame"
-            class="w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent"
+            aria-label="Frame name"
+            placeholder="Frame name"
             value={name()}
             onInput={(event) => setName(event.currentTarget.value)}
           />
-          <button
-            class={`mt-2 ${button}`}
+          <Button
+            type="submit"
+            class="mt-2"
             disabled={saving() || recording() !== undefined || name().trim() === ""}
           >
-            Guardar como frame
-          </button>
+            Save as frame
+          </Button>
           <Show when={problem()}>{(reason) => <p class="mt-2 text-removed">{reason()}</p>}</Show>
         </form>
       </Show>

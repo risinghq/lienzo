@@ -2,7 +2,6 @@ import type { TokenData } from "../../../src/protocol.ts";
 
 export type Group = { name: string; tokens: TokenData[] };
 
-// `--color-brand` is `brand` in the namespace `color`.
 const NAMESPACED = /^--([^-]+)-(.+)$/;
 
 export function labelOf(name: string): string {
@@ -10,10 +9,9 @@ export function labelOf(name: string): string {
 }
 
 function namespaceOf(name: string): string {
-  return NAMESPACED.exec(name)?.[1] ?? "otros";
+  return NAMESPACED.exec(name)?.[1] ?? "other";
 }
 
-// Groups tokens by namespace, in the order the stylesheets declare them.
 export function groupsOf(tokens: TokenData[]): Group[] {
   const groups = new Map<string, TokenData[]>();
 
