@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import os from "node:os";
 import path from "node:path";
+import { bench } from "./bench/bench.ts";
 import { share } from "./share/client.ts";
 import { checkoutOf } from "./cloud/checkout.ts";
 import { DEFAULT_EDGE, loadCredentials, saveCredentials } from "./cloud/credentials.ts";
@@ -33,6 +34,9 @@ function usage(): string {
     "",
     "  dev  Starts the project's dev server and the canvas. [--share 1] also opens it to a designer at a link on the edge.",
     "      --port  port to listen on",
+    "  bench  Opens frames of a page on the canvas, pans and zooms, and prints the frame rate and the work the browser did.",
+    "      [--frames]  frames to open, 12 by default",
+    "      [--path]  page to open, / by default",
     "  build  Builds the project as it ships, with each element stamped with its source.",
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
     "  review  Compares this commit's capture with its merge-base's and writes a page of the differences.",
@@ -210,6 +214,18 @@ async function main(): Promise<number> {
     }
 
     return await running.exited;
+  }
+
+  if (name === "bench") {
+    const running = await dev(project);
+    try {
+      const result = await bench(running.canvas, params.path ?? "/", Number(params.frames ?? 12));
+      console.log(JSON.stringify(result, null, 2));
+    } finally {
+      await running.close();
+    }
+
+    return 0;
   }
 
   if (name === "build") return await build(project);
