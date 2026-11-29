@@ -180,7 +180,9 @@ test("a session's host reaches its dev server as localhost, and its control stay
   expect(seen).toEqual([]);
 
   const entered = await handle(
-    new Request(await grantUrl("edge-secret", label, "rising.sh", "/__lienzo/?a=1")),
+    new Request(
+      await grantUrl("edge-secret", { label, epoch: 0 }, "editor", "rising.sh", "/__lienzo/?a=1"),
+    ),
     withSessions,
   );
   expect(entered.status).toBe(302);
@@ -196,13 +198,30 @@ test("a session's host reaches its dev server as localhost, and its control stay
 
   // A grant is for one host, and lasts a minute.
   const other = await recordSession(env.DB, "site", "f".repeat(32), "bob", Date.now());
-  const wrong = await grantUrl("edge-secret", other, "rising.sh", "/");
+  const wrong = await grantUrl("edge-secret", { label: other, epoch: 0 }, "editor", "rising.sh", "/");
   expect((await handle(new Request(wrong.replace(other, label)), withSessions)).status).toBe(403);
-  const stale = await grantUrl("edge-secret", label, "rising.sh", "/", Date.now() - 61_000);
+  const stale = await grantUrl(
+    "edge-secret",
+    { label, epoch: 0 },
+    "editor",
+    "rising.sh",
+    "/",
+    Date.now() - 61_000,
+  );
   expect((await handle(new Request(stale), withSessions)).status).toBe(403);
   // A cookie of another host opens nothing here.
-  const foreign = `__Host-lz-session=${await seal("edge-secret", `host:${other}`, 60)}`;
+  const foreign = `__Host-lz-session=${await seal("edge-secret", `host:${other}:editor:0`, 60)}`;
   expect((await get("/", { cookie: foreign })).status).toBe(403);
+
+  // A viewer's cookie reads and sends nothing. Revoking the host ends it.
+  const cookieFor = async (role: string, epoch: number) =>
+    `__Host-lz-session=${await seal("edge-secret", `host:${label}:${role}:${epoch}`, 60)}`;
+  const viewer = { cookie: await cookieFor("viewer", 0) };
+  expect((await get("/", viewer)).status).toBe(200);
+  const sent = await handle(new Request(`${host}/x`, { method: "POST", headers: viewer }), withSessions);
+  expect(sent.status).toBe(403);
+  expect((await get("/__lienzo/mcp", viewer)).status).toBe(403);
+  expect((await get("/", { cookie: await cookieFor("editor", 0) })).status).toBe(200);
 
   // The owner's CLI token opens the host, as an agent's does; another login's does not.
   const issue = (login: string) => issueToken(env.DB, login, "test", Date.now());
@@ -211,6 +230,21 @@ test("a session's host reaches its dev server as localhost, and its control stay
   const [ana, bob] = [await issue("ana"), await issue("bob")];
   expect((await get("/", { authorization: `Bearer ${ana}` })).status).toBe(200);
   expect((await get("/", { authorization: `Bearer ${bob}` })).status).toBe(403);
+  seen.length = 0;
+
+  const revokeAs = (token: string) =>
+    handle(
+      new Request(`https://edge.test/hosts/${id}/revoke`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      withSessions,
+    );
+  expect((await revokeAs(bob)).status).toBe(404);
+  expect((await get("/", viewer)).status).toBe(200);
+  expect((await revokeAs(ana)).status).toBe(200);
+  expect((await get("/", viewer)).status).toBe(403);
+  expect((await get("/", { cookie: await cookieFor("editor", 1) })).status).toBe(200);
   seen.length = 0;
 
   expect((await post("/sessions", { repo: "acme/site", sha: "main" })).status).toBe(400);

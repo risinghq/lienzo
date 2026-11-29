@@ -102,13 +102,30 @@ session, its owner gets the same pair from `GET /__lz/agent` on the host, with
 the CLI token.
 
 The agent sends `Authorization: Bearer lza_...`. The token opens `/__lienzo/mcp`
-on its own host and nothing else, and it lasts 8 hours. The edge has no
-revocation before then.
+on its own host and nothing else, and it lasts 8 hours. Revoking the host ends
+it sooner.
 
 Every edit records who made it. The edge sets `x-lienzo-actor` on each request
 it relays: `agent` for an agent token, and nothing for a browser, so a designer
 cannot claim to be an agent. `lienzo mcp` sends its commands as an agent.
 `edits.list` returns each edit's file and `by`, `human` or `agent`.
+
+## Roles and revocation
+
+A link, a cookie and an agent token each carry the host, a role and the host's
+epoch. The role decides what the edge forwards:
+
+| Role     | Gets                                                        |
+| -------- | ----------------------------------------------------------- |
+| `editor` | Everything on the host.                                     |
+| `viewer` | `GET` and `HEAD` only. No commands, no MCP, no agent token. |
+| `agent`  | `/__lienzo/mcp` only.                                       |
+
+`POST /shares/<id>/link` takes `{role}`, `editor` by default, and returns a new
+link of that role for the share's owner. `POST /hosts/<id>/revoke` raises the
+host's epoch, so every link, cookie and token issued before it stops opening
+the host. The owner mints new links afterwards. Both calls need the owner's CLI
+token.
 
 ## Who may do what
 
@@ -137,6 +154,8 @@ sends its cookie.
 | `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                          |
 | `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`.        |
 | `POST /shares`                 | Takes `{name}` and returns `{ok, id, link, connect}`. `connect` is the developer's websocket. |
+| `POST /shares/<id>/link`       | Takes `{role?}` and returns `{ok, link}`: a new link to your share.                           |
+| `POST /hosts/<id>/revoke`      | Ends every link, cookie and token issued for your session or share so far.                    |
 | `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.                    |
 | `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                         |
 

@@ -15,6 +15,32 @@ const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
 const AGENT_PATH = "/__lz/agent";
 const AGENT_SECONDS = 8 * 60 * 60;
+const READS = ["GET", "HEAD"];
+
+// What a claim lets its holder do on a host. An editor runs commands. A viewer
+// only reads. An agent reaches the MCP endpoint and nothing else.
+export type Role = "editor" | "viewer" | "agent";
+
+const ROLES: readonly string[] = ["editor", "viewer", "agent"];
+
+type Host = { label: string; epoch: number };
+
+const claim = (kind: string, host: Host, role: Role) =>
+  `${kind}:${host.label}:${role}:${host.epoch}`;
+
+// The role a sealed claim of `kind` grants on `host`. A claim for another
+// host, or issued before the host's last revocation, grants none.
+async function roleOf(
+  secret: string,
+  sealed: string,
+  kind: string,
+  host: Host,
+): Promise<Role | undefined> {
+  const [found, label, role, epoch] = ((await open(secret, sealed)) ?? "").split(":");
+  if (found !== kind || label !== host.label || Number(epoch) !== host.epoch) return undefined;
+
+  return ROLES.includes(role!) ? (role as Role) : undefined;
+}
 
 export type HostEnv = AccountEnv & {
   SESSIONS: DurableObjectNamespace;
@@ -34,13 +60,16 @@ export async function sessionOfHost(env: HostEnv, hostname: string) {
 // signed-in shell puts it in the frame it shows.
 export function grantUrl(
   secret: string,
-  label: string,
+  host: Host,
+  role: Role,
   domain: string,
   canvas: string,
   now = Date.now(),
   seconds = GRANT_SECONDS,
 ): Promise<string> {
-  return seal(secret, `enter:${label}`, seconds, now).then((grant) => {
+  const { label } = host;
+
+  return seal(secret, claim("enter", host, role), seconds, now).then((grant) => {
     const url = new URL(`https://${label}.${domain}${ENTER}`);
     url.searchParams.set("grant", grant);
     url.searchParams.set("next", canvas);
@@ -58,17 +87,17 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 export async function serveSession(
   request: Request,
   env: HostEnv,
-  session: { label: string; id: string; owner: string | null; kind: Kind },
+  session: { label: string; id: string; owner: string | null; kind: Kind; epoch: number },
 ): Promise<Response> {
   const secret = env.SESSION_SECRET;
   if (!secret) return refuse(501, "no login");
 
   const url = new URL(request.url);
   if (url.pathname === ENTER) {
-    const granted = await open(secret, url.searchParams.get("grant") ?? "");
-    if (granted !== `enter:${session.label}`) return refuse(403, "this link expired");
+    const role = await roleOf(secret, url.searchParams.get("grant") ?? "", "enter", session);
+    if (role !== "editor" && role !== "viewer") return refuse(403, "this link expired");
 
-    const cookie = await seal(secret, `host:${session.label}`, COOKIE_SECONDS);
+    const cookie = await seal(secret, claim("host", session, role), COOKIE_SECONDS);
 
     return new Response(null, {
       status: 302,
@@ -83,25 +112,32 @@ export async function serveSession(
   headers.delete(DEVELOPER);
 
   const sealed = cookieOf(request, COOKIE);
-  const holdsCookie =
-    sealed !== undefined && (await open(secret, sealed)) === `host:${session.label}`;
-  const agent = await holdsAgentToken(secret, request, session.label);
+  const held = sealed === undefined ? undefined : await roleOf(secret, sealed, "host", session);
+  const agent = await holdsAgentToken(secret, request, session);
 
   if (agent) {
     // A token for agents opens the MCP endpoint and nothing else on the host.
     if (url.pathname !== MCP) return refuse(403, "an agent token opens only the MCP endpoint");
     headers.set(ACTOR, "agent");
   } else {
-    const owner = holdsCookie ? undefined : await identify(request, env);
+    const owner = held ? undefined : await identify(request, env);
     const isOwner = session.owner !== null && owner === session.owner;
-    if (!holdsCookie && !isOwner) return refuse(403, "open this session from its project page");
+    if (!held && !isOwner) return refuse(403, "open this session from its project page");
+
+    // A viewer reads the page and cannot send a command, whatever the path.
+    if (held === "viewer" && !READS.includes(request.method)) {
+      return refuse(403, "a viewer cannot change anything");
+    }
+    if (held === "viewer" && url.pathname === MCP) return refuse(403, "a viewer has no agent");
 
     // A browser is a person. The owner's CLI says for itself, since `lienzo
     // mcp` sends its commands as an agent's.
-    if (holdsCookie) headers.delete(ACTOR);
+    if (held) headers.delete(ACTOR);
 
     if (url.pathname === AGENT_PATH) {
-      return Response.json({ ok: true, ...(await agentAccess(secret, url, session.label)) });
+      if (held) return refuse(403, "only the owner mints an agent token");
+
+      return Response.json({ ok: true, ...(await agentAccess(secret, url, session)) });
     }
   }
 
@@ -125,16 +161,16 @@ export async function serveSession(
   );
 }
 
-async function holdsAgentToken(secret: string, request: Request, label: string) {
+async function holdsAgentToken(secret: string, request: Request, host: Host) {
   const bearer = request.headers.get("authorization")?.match(/^Bearer (lza_.+)$/)?.[1];
 
-  return bearer !== undefined && (await open(secret, bearer.slice(4))) === `agent:${label}`;
+  return bearer !== undefined && (await roleOf(secret, bearer.slice(4), "agent", host)) === "agent";
 }
 
 // What an agent needs to work on a host: the MCP address and a token that opens
 // that address alone, for hours and for this host only.
-export async function agentAccess(secret: string, host: URL, label: string, now = Date.now()) {
-  const token = await seal(secret, `agent:${label}`, AGENT_SECONDS, now);
+export async function agentAccess(secret: string, address: URL, host: Host, now = Date.now()) {
+  const token = await seal(secret, claim("agent", host, "agent"), AGENT_SECONDS, now);
 
-  return { mcp: `https://${host.host}${MCP}`, token: `lza_${token}` };
+  return { mcp: `https://${address.host}${MCP}`, token: `lza_${token}` };
 }
