@@ -71,14 +71,15 @@ test("a class set from the page's own location lands in source and on the page",
   expect(await page.textContent("#save")).toBe("Saved 2");
 }, 30_000);
 
-test("a computed class is refused and the file is untouched", async () => {
+test("a computed class the ladder cannot reach is refused and the file is untouched", async () => {
   const before = await Bun.file(app).text();
   const at = await page.getAttribute("h1", "data-lz");
-  const { code, result } = await run("class.set", "--at", at!, "--class", "p-8");
+  const { code, result } = await run("class.set", "--at", at!, "--class", "md:p-8");
   expect(code).toBe(1);
   expect(result).toEqual({
     ok: false,
-    reason: "className of <h1> is computed, not a literal",
+    reason:
+      "className of <h1> is computed, not a literal, and md:p-8 holds a variant, which an override does not carry",
   });
   expect(await Bun.file(app).text()).toBe(before);
 }, 30_000);

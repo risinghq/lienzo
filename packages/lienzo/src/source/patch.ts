@@ -1,11 +1,12 @@
 import MagicString from "magic-string";
-import { tagAt, type ClassAttribute } from "./language.ts";
+import type { Rung } from "../protocol.ts";
+import { tagAt, type ClassAttribute, type Span } from "./language.ts";
 import type { Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
 // `select` is the offset in `code` of the element a structure edit leaves
 // selected, or null when it leaves none. Other edits keep the selection.
-export type Patch = { ok: true; code: string; select?: number | null } | Refusal;
+export type Patch = { ok: true; code: string; select?: number | null; rung?: Rung } | Refusal;
 
 // Replaces the text between an element's tags, keeping the whitespace around it.
 export function patchText(source: string, at: Location, text: string): Patch {
@@ -28,6 +29,21 @@ export function patchText(source: string, at: Location, text: string): Patch {
   return { ok: true, code: out.toString() };
 }
 
+function patchHelper(source: string, strings: Span[], change: (list: string) => string): Patch {
+  for (const span of strings) {
+    const list = change(span.value);
+    if (list === span.value) continue;
+    if (/["{}\\`]/.test(list)) return refuse(`"${list}" cannot be a class list`);
+
+    const out = new MagicString(source);
+    out.overwrite(span.start, span.end, `"${list}"`);
+
+    return { ok: true, code: out.toString(), rung: "helper" };
+  }
+
+  return { ok: true, code: source, rung: "helper" };
+}
+
 // Rewrites the class list of the element whose tag starts at `at`.
 export function patchClasses(
   source: string,
@@ -40,6 +56,7 @@ export function patchClasses(
 
   const classes = tag.classes(attribute);
   if (!classes.ok) return classes;
+  if ("strings" in classes && classes.strings) return patchHelper(source, classes.strings, change);
 
   const list = change(classes.value);
   if (/["{}\\`]/.test(list)) return refuse(`"${list}" cannot be a class list`);

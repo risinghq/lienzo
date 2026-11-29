@@ -4,7 +4,17 @@ import { run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import type { Actor, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import { ACTOR, API, BASE, BRIDGE, MCP, type ProjectInfo, type Result } from "../protocol.ts";
+import {
+  ACTOR,
+  API,
+  BASE,
+  BRIDGE,
+  MCP,
+  OVERRIDES,
+  type ProjectInfo,
+  type Result,
+} from "../protocol.ts";
+import { OVERRIDES_FILE } from "../source/overrides.ts";
 import { canvases } from "./canvases.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
@@ -53,6 +63,14 @@ async function sendShell(response: ServerResponse, relative: string) {
 async function sendBridge(response: ServerResponse) {
   response.setHeader("content-type", "text/javascript");
   response.end(await bridgeScript());
+}
+
+async function sendOverrides(project: Project, response: ServerResponse) {
+  const file = Bun.file(path.join(project.root, OVERRIDES_FILE));
+
+  response.setHeader("content-type", "text/css");
+  response.setHeader("cache-control", "no-store");
+  response.end((await file.exists()) ? await file.text() : "");
 }
 
 // Runs each task after the one before it settles, failed or not.
@@ -137,6 +155,7 @@ export function middleware(
 
     if (!url.startsWith(BASE)) return next();
     if (url === BRIDGE) return void sendBridge(response);
+    if (url === OVERRIDES) return void sendOverrides(project, response);
     if (url === MCP) {
       const site = siteOf(request);
 

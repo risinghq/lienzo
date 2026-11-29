@@ -58,7 +58,7 @@ export async function editFile(
   else await Bun.write(file, patched.code);
   project.record?.(change);
 
-  return { ok: true, changed: [relative], data: placed };
+  return { ok: true, changed: [relative], data: placed, rung: patched.rung };
 }
 
 // Applies a patch to the file a location names.

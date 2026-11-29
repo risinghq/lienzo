@@ -32,6 +32,16 @@ function classes(element: Element, attribute: ClassAttribute): Listed | Absent |
   }
 
   const value = stated.value;
+  const first = value?.strings?.[0];
+  if (value && first && value.literal === undefined) {
+    return {
+      ok: true,
+      ...first,
+      attribute: { start: stated.start, end: stated.end },
+      strings: value.strings,
+    };
+  }
+
   if (value?.literal === undefined) {
     return refuse(`${attribute} of <${element.name}> is computed, not a literal`);
   }

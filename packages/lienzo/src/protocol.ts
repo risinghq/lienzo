@@ -16,9 +16,17 @@ export const ACTOR = "x-lienzo-actor";
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 
+// The stylesheet a framed page loads: the project's `lienzo.overrides.css`.
+export const OVERRIDES = `${BASE}overrides.css`;
+
+// How a class edit reached the source: in the class list the source states,
+// in a string argument of a class helper such as `cn(...)`, or as a rule in
+// the project's overrides file.
+export type Rung = "literal" | "helper" | "override";
+
 // `changed` lists the files a command wrote, relative to the project root.
 export type Result =
-  | { ok: true; changed: string[]; data?: unknown }
+  | { ok: true; changed: string[]; data?: unknown; rung?: Rung }
   | { ok: false; reason: string };
 
 // What an edit that moves the selection returns, and its undo and redo: the
