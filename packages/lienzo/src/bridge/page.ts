@@ -1,5 +1,6 @@
 import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
 import { record } from "./record.ts";
+import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import {
   CHANNEL,
   isCall,
@@ -281,6 +282,22 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   matched: ({ ref }) => matched(ref),
   track,
   hide,
+  pseudo: ({ ref, states }) => {
+    force(ref && (nodeOf(ref) ?? null), states);
+
+    return null;
+  },
+  animations: () => animationsOf(refOf),
+  scrub: ({ index, time }) => {
+    scrub(index, time);
+
+    return null;
+  },
+  playback: ({ paused }) => {
+    playback(paused);
+
+    return null;
+  },
 };
 
 async function answer(event: MessageEvent) {
@@ -406,6 +423,7 @@ function notify() {
 
   requestAnimationFrame(() => {
     pending = false;
+    refreshForced();
     tell("changed", null);
   });
 }

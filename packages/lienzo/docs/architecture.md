@@ -36,10 +36,10 @@ Solid app in the browser that draws the canvas. They share one file,
    ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)). It never reads a page's
    DOM. It and the bridge talk by `postMessage`, in the messages
    [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
-   `layers`, `computed`, `matched`, `track`) and the bridge tells (`ready`,
-   `changed`, `hover`, `select`, `boxes`, `key`, `wheel`). A click in the page
-   reads the nearest `data-lz` and becomes the selection
-   ([pages.ts](../shell/src/state/pages.ts),
+   `layers`, `computed`, `matched`, `track`, `pseudo`, `animations`, `scrub`,
+   `playback`) and the bridge tells (`ready`, `changed`, `hover`, `select`,
+   `boxes`, `key`, `wheel`). A click in the page reads the nearest `data-lz` and
+   becomes the selection ([pages.ts](../shell/src/state/pages.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.
