@@ -2,6 +2,7 @@
 import os from "node:os";
 import path from "node:path";
 import { bench } from "./bench/bench.ts";
+import { askOnTerminal } from "./share/ask.ts";
 import { share } from "./share/client.ts";
 import { checkoutOf } from "./cloud/checkout.ts";
 import { DEFAULT_EDGE, loadCredentials, saveCredentials } from "./cloud/credentials.ts";
@@ -200,6 +201,7 @@ async function main(): Promise<number> {
         site: running.site,
         edge: params.edge ?? credentials.edge,
         token: credentials.token,
+        approve: askOnTerminal(process.stdin, process.stdout),
         name: path.basename(path.resolve(root)),
       });
       console.log(`share   ${shared.link}`);

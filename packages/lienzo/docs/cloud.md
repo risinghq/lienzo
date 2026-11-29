@@ -95,6 +95,19 @@ answers 502. The relay buffers each body, so it carries no streaming and no
 websockets. Hot reload does not reach the designer: a websocket upgrade gets
 501, except at `/__lz/mirror`.
 
+A designer with an editor link sends a change for review from the canvas's
+Changes panel. The command is `change.commit` or `change.propose`, which writes
+to your checkout, and `change.propose` also pushes your branch and opens a pull
+request as you. The command asks on your terminal before it runs it:
+
+```
+designer asks for change.propose: "Wider button". Accept? [y/N]
+```
+
+`y` runs it, and the designer's panel shows the pull request. Anything else, or
+a terminal that is not interactive, answers the designer that you did not accept
+it. Edits to your files need no question.
+
 An editor's browser runs your page's JavaScript. A viewer's browser does not.
 
 ## Viewer frames
