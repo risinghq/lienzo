@@ -30,11 +30,28 @@ const send = (path: string, init: RequestInit = {}, token = "secret") =>
 
 const sha = "a".repeat(40);
 
-test("the landing page is served at the root with no token", async () => {
-  const page = await handle(new Request("https://edge.test/"), env);
+test("only a GET of the root or an asset reaches the site, and it needs no token", async () => {
+  const reached: string[] = [];
+  const site = {
+    fetch: async (request: Request) => {
+      reached.push(`${request.method} ${new URL(request.url).pathname}`);
+      return new Response("site");
+    },
+  } as unknown as Fetcher;
+  const call = (method: string, path: string) =>
+    handle(new Request(`https://edge.test${path}`, { method }), { ...env, SITE: site });
 
-  expect(page.status).toBe(200);
-  expect(await page.text()).toBe("<h1>lienzo</h1>");
+  expect((await call("GET", "/")).status).toBe(200);
+  expect((await call("GET", "/assets/index.css")).status).toBe(200);
+  expect(reached).toEqual(["GET /", "GET /assets/index.css"]);
+
+  const refused = [
+    await call("POST", "/"),
+    await call("GET", "/projects"),
+    await call("GET", `/manifests/${sha}`),
+  ];
+  expect(refused.map((response) => response.status)).toEqual([401, 401, 401]);
+  expect(reached).toHaveLength(2);
 });
 
 test("a runner stores a capture and a reader gets it back, and nobody without the token gets anything", async () => {
