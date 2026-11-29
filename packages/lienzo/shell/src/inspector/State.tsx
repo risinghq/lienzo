@@ -6,6 +6,8 @@ import { pageChanges } from "../state/layers.ts";
 import { ask } from "../state/bridge.ts";
 import type { Target } from "../state/selection.ts";
 
+const VISIBLE_ANIMATIONS = 8;
+
 function Pseudo(props: { target: Target }) {
   const [states, setStates] = createSignal<ForcedState[]>([]);
   const frame = props.target.frame;
@@ -43,6 +45,10 @@ function Animations(props: { frame: string }) {
     () => ({ frame: props.frame, page: pageChanges() }),
     ({ frame }) => ask(frame, "animations", {}).catch(() => []),
   );
+  const [expanded, setExpanded] = createSignal(false);
+  const shown = () => (expanded() ? list.latest : list.latest?.slice(0, VISIBLE_ANIMATIONS));
+  const hidden = () =>
+    expanded() ? 0 : Math.max(0, (list.latest?.length ?? 0) - VISIBLE_ANIMATIONS);
   const paused = () => (list.latest ?? []).every((animation) => animation.paused);
 
   async function scrub(index: number, time: number) {
@@ -65,7 +71,7 @@ function Animations(props: { frame: string }) {
         <Button onClick={() => void toggle()}>{paused() ? "Resume" : "Pause"}</Button>
       </div>
 
-      <For each={list.latest}>
+      <For each={shown()}>
         {(animation) => (
           <label class="mt-2 block">
             <span class="flex justify-between font-mono" style={{ "font-size": "11px" }}>
@@ -83,6 +89,12 @@ function Animations(props: { frame: string }) {
           </label>
         )}
       </For>
+
+      <Show when={hidden() > 0}>
+        <Button class="mt-2" onClick={() => setExpanded(true)}>
+          Show {hidden()} more
+        </Button>
+      </Show>
     </Show>
   );
 }

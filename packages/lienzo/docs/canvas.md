@@ -128,8 +128,8 @@ how many. An edit reaches all of them.
 
 ### State and animation
 
-The "State and animation" section of the inspector shows the selected element
-under a state a pointer or key would put it in, and lists the frame's
+The "State and animation" section, the last of the inspector, shows the selected
+element under a state a pointer or key would put it in, and lists the frame's
 animations.
 
 - The `:hover`, `:focus`, `:focus-visible` and `:active` buttons hold the
@@ -142,9 +142,10 @@ animations.
   rules. The state ends when the selection changes, and a full reload of the
   page drops it.
 - Each animation, CSS animation, CSS transition or script, has a slider over its
-  duration. Moving it pauses that animation at that time. "Pause" and "Resume"
-  act on every animation of the frame. A script animation library that writes
-  styles on each frame has no entry; read its styles in the inspector.
+  duration. The list shows the first 8; "Show more" lists the rest. Moving it
+  pauses that animation at that time. "Pause" and "Resume" act on every
+  animation of the frame. A script animation library that writes styles on each
+  frame has no entry; read its styles in the inspector.
 
 Neither changes the source, so nothing reaches Changes.
 
