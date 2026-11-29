@@ -61,6 +61,29 @@ export async function editFile(
   return { ok: true, changed: [relative], data: placed, rung: patched.rung };
 }
 
+export async function exists(project: Project, relative: string): Promise<boolean> {
+  const file = path.resolve(project.root, relative);
+
+  return project.staged?.has(file) || (await Bun.file(file).exists());
+}
+
+// Writes a file the project does not have and records it for undo, which
+// leaves it empty.
+export async function createFile(
+  project: Project,
+  relative: string,
+  code: string,
+): Promise<Result> {
+  if (await exists(project, relative)) return { ok: false, reason: `${relative} exists` };
+
+  const file = path.resolve(project.root, relative);
+  if (project.staged) project.staged.set(file, code);
+  else await Bun.write(file, code);
+  project.record?.({ file: relative, before: "", after: code });
+
+  return { ok: true, changed: [relative] };
+}
+
 // Applies a patch to the file a location names.
 export function edit(
   project: Project,
