@@ -5,6 +5,14 @@ export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
 export const ATTRIBUTE = "data-lz";
 
+// The MCP endpoint of a dev server, for an agent that cannot run a process
+// beside it.
+export const MCP = `${BASE}mcp`;
+
+// The request header that says who sends a command: "agent", or a person when
+// absent. The edge sets it on requests it relays, from how the caller signed in.
+export const ACTOR = "x-lienzo-actor";
+
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 

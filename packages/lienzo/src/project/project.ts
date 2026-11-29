@@ -12,6 +12,12 @@ export type Change = {
   at?: { before: string; after: string | null };
 };
 
+// Who made an edit: a person at the canvas, or an agent through MCP.
+export type Actor = "human" | "agent";
+
+// One edit still in effect, oldest first.
+export type Edit = { file: string; by: Actor };
+
 // A file a dev server's commands wrote: its text before lienzo's first write
 // since the last commit, and the text lienzo wrote last.
 export type Written = { file: string; base: string; wrote: string };
@@ -19,6 +25,9 @@ export type Written = { file: string; base: string; wrote: string };
 // What one dev server wrote, which only it knows.
 export type Session = {
   written(): Written[];
+
+  // The edits not undone, and who made each.
+  edits(): Edit[];
 
   // The files a commit took, whose text is now the base.
   committed(files: string[]): void;

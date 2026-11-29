@@ -2,7 +2,7 @@ import type { Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
 import { frameAdd } from "./frame.ts";
-import { changeCommit, changeList, changePropose } from "./change.ts";
+import { changeCommit, changeList, changePropose, editsList } from "./change.ts";
 import { classRemove, classSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import {
@@ -48,6 +48,7 @@ export const commands: Command[] = [
   frameAdd,
   frameScreenshot,
   changeList,
+  editsList,
   changeCommit,
   changePropose,
   storyList,

@@ -163,7 +163,7 @@ async function main(): Promise<number> {
 
   if (canvas !== undefined) {
     if (name === "mcp") {
-      await serve((command, given) => runOn(canvas, command, given));
+      await serve((command, given) => runOn(canvas, command, given, undefined, "agent"));
       await untilClosed(process.stdin);
       return 0;
     }
@@ -180,7 +180,7 @@ async function main(): Promise<number> {
   const project = await loadProject(root, attribute);
 
   if (name === "mcp") {
-    await serve((command, given) => runCommand(project, command, given));
+    await serve((command, given) => runCommand(project, command, given, "agent"));
     await untilClosed(process.stdin);
     return 0;
   }
@@ -199,6 +199,13 @@ async function main(): Promise<number> {
         name: path.basename(path.resolve(root)),
       });
       console.log(`share   ${shared.link}`);
+      const access = await fetch(new URL("/__lz/agent", shared.link), {
+        headers: { authorization: `Bearer ${credentials.token}` },
+      });
+      if (access.ok) {
+        const { mcp, token } = (await access.json()) as { mcp: string; token: string };
+        console.log(`mcp     ${mcp}\ntoken   ${token}`);
+      }
       void running.exited.then(shared.close);
     }
 
