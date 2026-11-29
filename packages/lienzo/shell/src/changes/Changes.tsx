@@ -1,6 +1,9 @@
 import { createResource, createSignal, For, Show } from "solid-js";
 import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
+import { Button } from "../parts/Button.tsx";
+import { Hint } from "../parts/Hint.tsx";
+import { TextField } from "../parts/TextField.tsx";
 import { apply, revision } from "../state/edits.ts";
 
 async function read(): Promise<ChangeData[]> {
@@ -18,7 +21,6 @@ function tone(line: string): string {
   return "";
 }
 
-// The diff without git's header lines, which name the file again.
 function bodyOf(diff: string): string[] {
   const lines = diff.trimEnd().split("\n");
   const start = lines.findIndex((line) => line.startsWith("@@"));
@@ -42,10 +44,7 @@ function File(props: { change: ChangeData }) {
   );
 }
 
-// The files lienzo changed since the last commit, and a commit of only them,
-// kept here or proposed as a pull request.
 export function Changes() {
-  // Read again after each edit, like the inspector, so undo shows here too.
   const [changes] = createResource(revision, read);
   const [message, setMessage] = createSignal("");
   const [made, setMade] = createSignal<CommitData>();
@@ -77,14 +76,14 @@ export function Changes() {
       <Show when={made()}>
         {(commit) => (
           <p class="border-b border-line px-3 py-2 text-muted">
-            Commit {commit().commit}: {commit().files.length} archivo(s).
+            Commit {commit().commit}: {commit().files.length} file(s).
           </p>
         )}
       </Show>
       <Show when={proposed()}>
         {(pull) => (
           <p class="border-b border-line px-3 py-2 text-muted">
-            {pull().opened ? "Pull request abierto" : "Pull request actualizado"} desde{" "}
+            {pull().opened ? "Pull request opened" : "Pull request updated"} from{" "}
             <span class="font-mono">{pull().branch}</span>:{" "}
             <a class="text-accent underline" href={pull().pull} target="_blank" rel="noreferrer">
               {pull().pull}
@@ -93,34 +92,22 @@ export function Changes() {
         )}
       </Show>
 
-      <Show
-        when={list().length > 0}
-        fallback={<p class="px-3 py-4 text-muted">No hay cambios desde el último commit.</p>}
-      >
+      <Show when={list().length > 0} fallback={<Hint>No changes since the last commit.</Hint>}>
         <form class="border-b border-line px-3 py-2" onSubmit={(event) => void commit(event)}>
-          <input
+          <TextField
             name="message"
-            aria-label="Mensaje del commit"
-            placeholder="Mensaje del commit"
-            class="w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent"
+            aria-label="Commit message"
+            placeholder="Commit message"
             value={message()}
             onInput={(event) => setMessage(event.currentTarget.value)}
           />
           <div class="mt-2 flex gap-2">
-            <button
-              class="rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
-              disabled={blocked()}
-            >
-              Crear commit
-            </button>
-            <button
-              type="button"
-              class="rounded border border-line px-2 py-1 hover:border-muted disabled:opacity-50"
-              disabled={blocked()}
-              onClick={() => void propose()}
-            >
-              Proponer cambios
-            </button>
+            <Button type="submit" disabled={blocked()}>
+              Create commit
+            </Button>
+            <Button disabled={blocked()} onClick={() => void propose()}>
+              Propose changes
+            </Button>
           </div>
         </form>
 

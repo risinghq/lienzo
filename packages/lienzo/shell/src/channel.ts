@@ -8,7 +8,7 @@ import {
 } from "../../src/protocol.ts";
 import { setRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
-import { ask } from "./state/pages.ts";
+import { ask } from "./state/bridge.ts";
 import { selected } from "./state/selection.ts";
 
 async function selection(): Promise<Result> {
@@ -39,9 +39,6 @@ const ANSWERS: Record<Question["name"], () => Result | Promise<Result>> = {
   frames: frameList,
 };
 
-// Answers what the dev server asks on behalf of a command, such as an agent's
-// `selection.get`, and reads the source again when a file it read changes.
-// EventSource reconnects by itself after a server restart.
 export function listen() {
   const events = new EventSource(`${API}events`);
 

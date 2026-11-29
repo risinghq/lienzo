@@ -1,12 +1,12 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { setNotice } from "../state/edits.ts";
+import { Hint } from "../parts/Hint.tsx";
+import { ask } from "../state/bridge.ts";
 import { frames } from "../state/frames.ts";
 import { isHidden, remember } from "../state/hidden.ts";
-import { ask } from "../state/pages.ts";
 import { keyOf, layerFrame, layersOf, pathTo, sameTarget, type Layer } from "../state/layers.ts";
+import { setNotice } from "../state/notice.ts";
 import { hovered, selected, setHovered, setSelected } from "../state/selection.ts";
 
-// `src/parts/Card.tsx:12:5` reads as `Card.tsx:12`.
 function placeOf(at: string): string {
   if (at === "") return "";
   const parts = at.split(":");
@@ -61,9 +61,10 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
         onMouseLeave={() => setHovered(undefined)}
       >
         <button
+          type="button"
           class="w-3 shrink-0 text-center"
           classList={{ invisible: props.layer.children.length === 0 }}
-          aria-label={open() ? "Plegar" : "Desplegar"}
+          aria-label={open() ? "Collapse" : "Expand"}
           onClick={(event) => {
             event.stopPropagation();
             props.folding.toggle(key());
@@ -84,11 +85,12 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
 
         <Show when={props.layer.target.at !== ""}>
           <button
+            type="button"
             class="w-4 shrink-0 text-center"
             classList={{ "opacity-40 hover:opacity-100": !off() }}
-            aria-label={off() ? "Mostrar" : "Ocultar"}
+            aria-label={off() ? "Show" : "Hide"}
             aria-pressed={off()}
-            title={off() ? "Mostrar en el lienzo" : "Ocultar en el lienzo, sin tocar el código"}
+            title={off() ? "Show on the canvas" : "Hide on the canvas, without touching the code"}
             onClick={(event) => {
               event.stopPropagation();
               void toggle();
@@ -108,8 +110,6 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
   );
 }
 
-// The stamped nodes of one frame's page as a tree. A row selects its node,
-// so a parent or a child that the pointer cannot reach is one click away.
 export function Layers() {
   const frame = () => frames.find((candidate) => candidate.id === layerFrame());
   const layers = createMemo(() => {
@@ -129,7 +129,6 @@ export function Layers() {
       }),
   };
 
-  // A selection made in a frame opens the rows above it.
   createEffect(() => {
     const target = selected();
     if (!target) return;
@@ -149,16 +148,16 @@ export function Layers() {
       <Show when={frame()}>
         {(shown) => (
           <p class="px-3 py-2 text-muted" style={{ "font-size": "12px" }}>
-            {shown().path} a {shown().width} px
+            {shown().path} at {shown().width} px
           </p>
         )}
       </Show>
 
       <Show
         when={layers().length > 0}
-        fallback={<p class="px-3 py-2 text-muted">Esta página no tiene elementos marcados.</p>}
+        fallback={<Hint class="py-2">This page has no marked elements.</Hint>}
       >
-        <div role="tree" aria-label="Capas" class="pb-3">
+        <div role="tree" aria-label="Layers" class="pb-3">
           <For each={layers()}>{(layer) => <Row layer={layer} depth={0} folding={folding} />}</For>
         </div>
       </Show>

@@ -25,8 +25,8 @@ async function stepsBecome(count: number): Promise<string[]> {
 }
 
 test("a recorded flow saves as a frame, and a taken name is refused with its reason", async () => {
-  await page.getByRole("tab", { name: "Flujo" }).click();
-  await page.getByRole("button", { name: "Grabar" }).click();
+  await page.getByRole("tab", { name: "Flow" }).click();
+  await page.getByRole("button", { name: "Record" }).click();
   await phone().locator("#save").click();
   await phone().locator("#save").click();
   expect(await stepsBecome(2)).toHaveLength(2);
@@ -34,9 +34,9 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
   // The page acted on the clicks, and nothing was selected.
   expect(await phone().locator("#save").textContent()).toBe("Saved 2");
 
-  await page.getByRole("button", { name: "Detener" }).click();
-  await page.getByLabel("Nombre del frame").fill("twice");
-  await page.getByRole("button", { name: "Guardar como frame" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByLabel("Frame name").fill("twice");
+  await page.getByRole("button", { name: "Save as frame" }).click();
 
   expect(await stepsBecome(0)).toEqual([]);
 
@@ -45,12 +45,12 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
   expect(frame.path).toBe("/");
   expect(frame.steps.map((step: { do: string }) => step.do)).toEqual(["click", "click"]);
 
-  await page.getByRole("button", { name: "Grabar" }).click();
+  await page.getByRole("button", { name: "Record" }).click();
   await phone().locator("#save").click();
   expect(await stepsBecome(1)).toHaveLength(1);
-  await page.getByRole("button", { name: "Detener" }).click();
-  await page.getByLabel("Nombre del frame").fill("twice");
-  await page.getByRole("button", { name: "Guardar como frame" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByLabel("Frame name").fill("twice");
+  await page.getByRole("button", { name: "Save as frame" }).click();
 
   await page.getByText('already has a frame "twice"').first().waitFor();
   expect(await stepsBecome(1)).toHaveLength(1);

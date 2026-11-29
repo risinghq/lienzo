@@ -2,16 +2,13 @@ import { createResource, createSignal, For, Show } from "solid-js";
 import type { RuleData, StyleData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
+import { ask } from "../state/bridge.ts";
 import { apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
 import { pageChanges } from "../state/layers.ts";
-import { ask } from "../state/pages.ts";
 import type { Target } from "../state/selection.ts";
 import { breakpointAt, edited, groups, shownValue } from "./properties.ts";
 
-// Each edited property as the browser computes it for the node, asked of the
-// node's page again whenever the page, or the source, changes. The last answer
-// stays on screen while the next is asked for.
 function computedOf(target: () => Target) {
   const [computed] = createResource(
     () => ({ target: target(), page: pageChanges(), revision: revision() }),
@@ -22,7 +19,6 @@ function computedOf(target: () => Target) {
   return (): Record<string, string> => computed.latest ?? {};
 }
 
-// Where an edit applies: every screen, or the screens the frame stands for.
 function Reach(props: {
   narrow: string;
   everywhere: boolean;
@@ -30,6 +26,7 @@ function Reach(props: {
 }) {
   const option = (everywhere: boolean, label: string) => (
     <button
+      type="button"
       role="radio"
       aria-checked={props.everywhere === everywhere}
       class="rounded border px-2 py-1"
@@ -44,19 +41,13 @@ function Reach(props: {
   );
 
   return (
-    <div role="radiogroup" aria-label="Dónde se aplica" class="flex flex-wrap gap-1">
+    <div role="radiogroup" aria-label="Where it applies" class="flex flex-wrap gap-1">
       {option(false, props.narrow)}
-      {option(true, "Todas las pantallas")}
+      {option(true, "All screens")}
     </div>
   );
 }
 
-// The element's style as CSS properties. A field shows what the browser
-// computes in the selected frame; a change writes the class the theme names,
-// or the CSS module rule. In a frame a breakpoint reaches, the change holds
-// from that breakpoint up, and in a frame where a conditional rule with the
-// rule's selector holds, the change goes in the last such rule, unless "Todas
-// las pantallas" is chosen. `rules` are the rules that hold in the frame.
 export function Style(props: { target: Target; style: StyleData; rules: RuleData[] }) {
   const computed = computedOf(() => props.target);
   const [everywhere, setEverywhere] = createSignal(false);
@@ -85,14 +76,12 @@ export function Style(props: { target: Target; style: StyleData; rules: RuleData
 
   const narrow = () => {
     const reached = breakpoint();
-    if (reached) return `Desde ${reached.width} px (${reached.name})`;
+    if (reached) return `From ${reached.width} px (${reached.name})`;
 
     const condition = held();
-    return condition && `Solo con ${condition}`;
+    return condition && `Only with ${condition}`;
   };
 
-  // A rule is written by stylesheet and selector: it may be one that no class
-  // attribute of the element names, as a plain stylesheet's `.card > p`.
   const set = (property: string, value: string) => {
     const style = props.style;
     const condition = everywhere() ? "" : (held() ?? "");
@@ -112,7 +101,7 @@ export function Style(props: { target: Target; style: StyleData; rules: RuleData
     <div data-style>
       <Show when={narrow()}>
         {(label) => (
-          <Field label="Estilo">
+          <Field label="Style">
             <Reach narrow={label()} everywhere={everywhere()} setEverywhere={setEverywhere} />
           </Field>
         )}
@@ -127,7 +116,7 @@ export function Style(props: { target: Target; style: StyleData; rules: RuleData
                   name={`style-${property}`}
                   label={property}
                   value={shownValue(computed()[property] ?? "")}
-                  title={`${property}, como lo calcula el navegador en este marco`}
+                  title={`${property}, as the browser computes it in this frame`}
                   set={(value) => set(property, value)}
                 />
               )}

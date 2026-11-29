@@ -15,8 +15,7 @@ Open the canvas address. Without `--port`, Vite picks the port.
 
 A frame is one page of the project at one width. The canvas starts with `/` at
 390 and 1280 px. To add one, type a path in the top bar, pick a width and press
-"Añadir marco". The × above a frame removes it. The browser remembers the
-frames.
+"Add frame". The × above a frame removes it. The browser remembers the frames.
 
 A frame has a fixed height and scrolls inside.
 
@@ -66,15 +65,15 @@ tag, its `file:line:column`, its text and its classes.
 - A chip is one class. Its × removes it.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it.
-- "Duplicar" copies the element right after itself and selects the copy.
-  "Eliminar" removes it and the canvas offers "Recuperar", which is undo. Undo
+- "Duplicate" copies the element right after itself and selects the copy.
+  "Delete" removes it and the canvas offers "Restore", which is undo. Undo
   brings it back and selects it again. To judge a removal first, hide the
-  element in "Capas". "Subir" and "Bajar" move it past its previous or next
-  sibling, and keep it selected.
-- "Etiqueta nueva" names a tag, `div` by default. "Envolver" wraps the element
-  in it, "Insertar dentro" adds an empty one after its last child, and "Insertar
-  después" adds one after the element. The new element is selected, so its text
-  and classes are edited next.
+  element in "Layers". "Move up" and "Move down" move it past its previous or
+  next sibling, and keep it selected.
+- "New tag" names a tag, `div` by default. "Wrap" wraps the element in it,
+  "Insert inside" adds an empty one after its last child, and "Insert after"
+  adds one after the element. The new element is selected, so its text and
+  classes are edited next.
 
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its
@@ -119,17 +118,17 @@ condition, and the second the rule outside any at-rule. lienzo does not add an
 `@media` block the stylesheet lacks.
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
-at the bottom of the window. "Copiar para un agente" copies the edit for an
-agent to make in source by hand: the project, the command, each parameter as the
-canvas sent it, and the reason. Where the browser refuses the clipboard, as on
-an http address other than localhost, the same text shows for you to select.
+at the bottom of the window. "Copy for an agent" copies the edit for an agent to
+make in source by hand: the project, the command, each parameter as the canvas
+sent it, and the reason. Where the browser refuses the clipboard, as on an http
+address other than localhost, the same text shows for you to select.
 
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
 
 ### State and animation
 
-The "Estado y animación" section of the inspector shows the selected element
+The "State and animation" section of the inspector shows the selected element
 under a state a pointer or key would put it in, and lists the frame's
 animations.
 
@@ -148,12 +147,12 @@ animations.
   that writes styles on each frame has no entry; read its styles in the
   inspector.
 
-Neither changes the source, so nothing reaches Cambios.
+Neither changes the source, so nothing reaches Changes.
 
 ## Layers
 
-The panel on the left has five tabs: "Capas", "Tokens", "Historias", "Flujo" and
-"Cambios". "Capas" shows the page of the selected element's frame, or of the
+The panel on the left has five tabs: "Layers", "Tokens", "Stories", "Flow" and
+"Changes". "Layers" shows the page of the selected element's frame, or of the
 first frame, as a tree. A row is one element that a source tag drew, with its
 tag and its `file:line`. Nodes that no tag of the project drew, such as a
 library component's own markup, are left out, and their children move up to the
@@ -170,7 +169,7 @@ source line is known for it.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
 - The dot at the end of a row hides every node of that element in the frame. The
-  source and the layout stay, and nothing reaches Cambios. The frame keeps the
+  source and the layout stay, and nothing reaches Changes. The frame keeps the
   element hidden while the canvas is open, across a reload of the page. A page
   with no stamped element has no dot.
 
@@ -190,7 +189,7 @@ Every element that uses the token changes in every frame.
 
 ## Stories
 
-In a project with stories, the "Historias" tab lists the args of each story a
+In a project with stories, the "Stories" tab lists the args of each story a
 frame draws: the literal values the story states in its own `args` object.
 
 - A string or number arg has a field. A new value is written when you leave the
@@ -203,15 +202,15 @@ commands are in [commands.md](commands.md#stories).
 
 ## Flows
 
-The "Flujo" tab records a flow and saves it as a frame with
+The "Flow" tab records a flow and saves it as a frame with
 [`steps`](configuration.md).
 
-1. Choose a frame and press "Grabar". The tab starts a new list.
+1. Choose a frame and press "Record". The tab starts a new list.
 2. Use the page. A click, the text you type into a field and the keys Enter,
    Escape and Tab each become a step. The page acts on them as it does for a
    visitor, and the canvas selects nothing.
-3. Press "Detener". Reorder a step with ↑ and ↓, or remove it with ×.
-4. Name the flow and press "Guardar como frame".
+3. Press "Stop". Reorder a step with ↑ and ↓, or remove it with ×.
+4. Name the flow and press "Save as frame".
 
 A step names its element by its `data-lz` stamp, with `nth` only when other
 elements share the stamp. Typing is one `fill` with the field's final value.
@@ -223,7 +222,7 @@ shows the reason, and the list stays for you to fix.
 
 ## Changes
 
-The "Cambios" tab lists each file this canvas's dev server changed since the
+The "Changes" tab lists each file this canvas's dev server changed since the
 last commit, with its diff. Type a message and press "Crear commit" to commit
 those files and no others. A file that also holds changes made outside lienzo
 shows why, and the button stays off until you commit that file by hand. The
@@ -239,7 +238,7 @@ selection you mean. The commands are in
 [commands.md](commands.md#the-open-canvas).
 
 An agent edit runs on the canvas, so it joins the same undo history and shows in
-"Cambios" beside yours. You can check it there, undo it, or refine it by hand.
+"Changes" beside yours. You can check it there, undo it, or refine it by hand.
 For a hosted session, point the agent at the session with `--canvas`
 ([commands.md](commands.md#mcp)).
 

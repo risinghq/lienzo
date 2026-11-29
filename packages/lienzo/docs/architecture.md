@@ -267,14 +267,17 @@ src/
 shell/src/
   api.ts        calls to the middleware
   state/        signals: project, frames, stories, selection, layers, view, edits
-  canvas/       the surface, a frame, the overlay boxes, the keys
+  canvas/       the surface, a frame, the overlay boxes
   inspector/    the panel for the selected element
   layers/       the panel for the tree of a frame's page
   tokens/       the panel for the design tokens
   stories/      the panel for the args of the stories on the canvas
+  flow/         the panel that records a flow and saves it as a frame
   changes/      the panel for the changes to commit
+  side/         the tabs that hold the panels above
+  notice/       the status toast and the hand-off to an agent
   toolbar/      the top bar
-  parts/        pieces more than one panel draws
+  parts/        Button, TextField, Hint, Field and ValueRow
 fixture/
   react/        a React app on Vite's server, which the tests edit
   solid/        a Solid app its own dev script renders on the server
@@ -292,8 +295,48 @@ Imports point one way: `sandbox` → `serve` → `commands` → `source`, with
 `project` beside them. `source` imports nothing from the other folders except
 the attribute name. The shell imports only `protocol.ts` from `src`.
 
-In the shell, a component reads signals from `state/` and never from another
-component.
+## The shell's layers
+
+A layer imports only the layers below it.
+
+| Layer      | Folders                                                                                    | Owns                                            |
+| ---------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Entry      | `App.tsx`, `main.tsx`                                                                      | The page layout. No state, no logic.            |
+| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `changes/`, `toolbar/`, `canvas/` | One view each. They draw and call commands.     |
+| Containers | `side/`, `notice/`                                                                         | Which panel shows, and the toast.               |
+| Parts      | `parts/`                                                                                   | Look and input behavior. No project knowledge.  |
+| State      | `state/`                                                                                   | One module per fact, below.                     |
+| Wire       | `api.ts`, `channel.ts`                                                                     | Calls to the middleware and to the page bridge. |
+
+A component reads signals from `state/` and never from another component.
+
+State modules and what each owns:
+
+| Module         | Owns                                                       |
+| -------------- | ---------------------------------------------------------- |
+| `bridge.ts`    | The connection to each page's bridge.                      |
+| `boxes.ts`     | The hover and selection boxes of each frame.               |
+| `tracking.ts`  | Telling each page which element to mark, and following it. |
+| `hearing.ts`   | What pages say: replies, notices, keys and wheel turns.    |
+| `source.ts`    | Whether frames are live pages or snapshots.                |
+| `tier.ts`      | Which frames are near enough to the view to stay loaded.   |
+| `selection.ts` | The selected and hovered target.                           |
+| `edits.ts`     | Applying a command, and the undo history.                  |
+| `notice.ts`    | The status line.                                           |
+| `keys.ts`      | The keyboard shortcuts.                                    |
+| `frames.ts`    | The frames on the canvas.                                  |
+| `view.ts`      | Pan and zoom.                                              |
+| `hidden.ts`    | The elements hidden on the canvas.                         |
+| `layers.ts`    | The tree of each page.                                     |
+| `recorder.ts`  | The steps of a recording.                                  |
+| `stories.ts`   | The stories of the project.                                |
+| `project.ts`   | The project's name and settings.                           |
+
+## The site
+
+`apps/site` is the landing page: one `index.html`, `src/` for its styles and
+tokens. It has no state and no script, so it has no layers to split. It has its
+own tokens and shares nothing with the shell.
 
 ## Rules the code keeps
 
@@ -309,6 +352,31 @@ component.
   [insert.ts](../src/source/insert.ts) writes a tag pair around one element's
   span, or one empty element at one offset. A wrap also indents the lines it
   encloses. Each leaves every other byte alone.
-- A command that cannot name one span refuses with a reason.
+- A command that cannot name one span refuses with a reason. An element the
+  source does not stamp has no source to edit.
+- After each edit the shell reads the source again (the `revision`), so a panel
+  never shows a class list the file does not hold. A rule's identity is its
+  file, selector and condition, and the shell keys rules by property, so a read
+  after an edit keeps the field being typed in. A CSS-module class rename
+  rebuilds the tree.
+- A page that loads again forgets what it was told. The canvas keeps the hidden
+  list and sends it again.
+- Boxes are placed every animation frame, because the canvas pans and zooms
+  without the pages knowing. The selection box keeps the frame and index it was
+  anchored to while the tree changes.
+- A frame's height is fixed, so a page with viewport-unit heights does not grow
+  without end.
+- A pointer on the canvas: the middle button pans from anywhere, and the primary
+  button pans only from the background. Keys from a page arrive without
+  `preventDefault`. Ctrl+D is intercepted, because the browser would bookmark
+  the page.
+- The clipboard needs a secure page. On an http address other than localhost,
+  "Copy for an agent" shows the text to select by hand.
+- A page on another origin carries its own bridge.
+- The class scales in the inspector (padding, gap, text, radius) are Tailwind's
+  only. The `args.set` value is JSON.
+- Storybook's preview page draws one story alone. A project without Storybook
+  has an empty story list.
+- Sass rules and rules without a source map are left out of the inspector.
 - A new action is a new command in the registry. The canvas, the CLI and the MCP
   server get it at once.

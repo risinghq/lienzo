@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
+import { TextField } from "../parts/TextField.tsx";
 import { apply } from "../state/edits.ts";
 import { info } from "../state/project.ts";
 import { scales, type Scale } from "./scales.ts";
@@ -16,6 +17,7 @@ function Steps(props: { scale: Scale; classes: string[]; set: Edit; remove: Edit
 
           return (
             <button
+              type="button"
               class="min-w-7 rounded border px-1.5 py-1 font-mono"
               classList={{
                 "border-accent bg-accent text-on-accent": active(),
@@ -47,8 +49,9 @@ function Chips(props: { classes: string[]; remove: Edit }) {
             {name}
 
             <button
+              type="button"
               class="text-muted hover:text-ink"
-              title={`Quitar ${name}`}
+              title={`Remove ${name}`}
               onClick={() => props.remove(name)}
             >
               ×
@@ -75,21 +78,17 @@ function AddClass(props: { set: Edit; example: string }) {
 
   return (
     <form onSubmit={submit}>
-      <input
+      <TextField
         ref={input}
+        mono
         name="class"
-        placeholder={`Añadir clase, por ejemplo ${props.example}`}
-        autocomplete="off"
-        spellcheck={false}
-        class="w-full rounded border border-line bg-raised px-2 py-1.5 font-mono outline-none focus:border-accent"
+        placeholder={`Add a class, for example ${props.example}`}
         style={{ "font-size": "12px" }}
       />
     </form>
   );
 }
 
-// The class list of the element at `at`: a row of steps for each scale, then
-// every class as a chip and a field to add one.
 export function Classes(props: { at: string; list: string }) {
   const classes = () => props.list.split(/\s+/).filter(Boolean);
 
@@ -98,7 +97,6 @@ export function Classes(props: { at: string; list: string }) {
 
   return (
     <>
-      {/* The scales are Tailwind's. Another project's classes follow no scale. */}
       <Show when={info()?.tailwind}>
         <For each={scales}>
           {(scale) => (
@@ -109,7 +107,7 @@ export function Classes(props: { at: string; list: string }) {
         </For>
       </Show>
 
-      <Field label="Clases">
+      <Field label="Classes">
         <Chips classes={classes()} remove={remove} />
         <AddClass set={set} example={info()?.tailwind ? "md:p-8" : "card"} />
       </Field>

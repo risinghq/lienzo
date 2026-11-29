@@ -1,6 +1,5 @@
 import { createStore } from "solid-js/store";
 
-// A page of the project, drawn at one device size.
 export type Frame = { id: string; path: string; width: number; height: number };
 
 const KEY = "lienzo.frames";
@@ -22,7 +21,6 @@ function saved(): Frame[] {
 
 export const [frames, setFrames] = createStore<Frame[]>(saved());
 
-// The iframe of each frame on the canvas, by frame id.
 export const documents = new Map<string, HTMLIFrameElement>();
 
 function persist() {
@@ -30,8 +28,6 @@ function persist() {
 }
 
 export function addFrame(path: string, width: number) {
-  // The height is fixed: a frame as tall as its page would grow without end
-  // on a page sized in viewport units.
   const height = width < 600 ? 844 : 800;
 
   setFrames(frames.length, { id: crypto.randomUUID(), path, width, height });

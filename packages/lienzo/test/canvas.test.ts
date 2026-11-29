@@ -90,7 +90,7 @@ test("an unstamped page lists its elements, and a click selects one read-only", 
     await page.locator("[data-page-only]").waitFor();
 
     expect(await page.locator("[data-page-only]").textContent()).toContain("<button>");
-    expect(await page.locator("[data-inspector] button", { hasText: "Eliminar" }).count()).toBe(0);
+    expect(await page.locator("[data-inspector] button", { hasText: "Delete" }).count()).toBe(0);
 
     // The panel reads nothing from source for an element the source lacks.
     await Bun.sleep(500);
@@ -196,8 +196,8 @@ test("a project without Storybook refuses story.list and shows no story picker o
     ok: false,
     reason: "the dev server serves no Storybook index.json; is the dev script storybook dev?",
   });
-  expect(await page.getByLabel("Historia").count()).toBe(0);
-  expect(await page.getByRole("tab", { name: "Historias" }).count()).toBe(0);
+  expect(await page.getByLabel("Story").count()).toBe(0);
+  expect(await page.getByRole("tab", { name: "Stories" }).count()).toBe(0);
 }, 30_000);
 
 test("an agent draws a frame to a PNG at the frame's size", async () => {
@@ -227,7 +227,7 @@ test("a control writes the class to source and the frame, and undo restores both
   expect(await source()).toContain(`className="rounded bg-slate-900 p-8 text-white md:p-3"`);
   await inspector().locator("[aria-pressed=true]", { hasText: "8" }).waitFor();
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await page.waitForFunction(
     () =>
       getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#save")!)
@@ -239,7 +239,7 @@ test("a control writes the class to source and the frame, and undo restores both
 
 test("a computed class shows as not editable", async () => {
   await phone().locator("h1").click();
-  await inspector().getByText("El código calcula las clases").waitFor();
+  await inspector().getByText("Code computes this element's classes").waitFor();
   expect(await inspector().locator("input[name=class]").count()).toBe(0);
 }, 30_000);
 
@@ -255,7 +255,7 @@ test("text typed in the inspector lands in source", async () => {
   await phone().getByText("Guardado").waitFor();
   expect(await source()).toContain(`<p id="plain">Guardado</p>`);
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
 }, 30_000);
 
@@ -272,8 +272,8 @@ test("a refused edit copies the exact edit and its reason for an agent", async (
   await field.fill("a {b}");
   await field.blur();
 
-  await page.getByRole("status").getByRole("button", { name: "Copiar para un agente" }).click();
-  await page.getByRole("button", { name: "Copiado" }).waitFor();
+  await page.getByRole("status").getByRole("button", { name: "Copy for an agent" }).click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
 
   expect(copied).toStartWith(`lienzo refused this edit to ${path.basename(root)}.`);
@@ -282,7 +282,7 @@ test("a refused edit copies the exact edit and its reason for an agent", async (
 }, 30_000);
 
 test("a layer row selects the parent of the element picked in the frame", async () => {
-  await page.getByRole("tab", { name: "Capas" }).click();
+  await page.getByRole("tab", { name: "Layers" }).click();
   await phone().locator("#save").click();
 
   const layers = page.locator("[data-layers]");
@@ -296,7 +296,7 @@ test("a layer row selects the parent of the element picked in the frame", async 
 }, 30_000);
 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
-  await page.getByRole("tab", { name: "Capas" }).click();
+  await page.getByRole("tab", { name: "Layers" }).click();
   const before = await source();
   const row = page.locator("[data-layers] [role=treeitem]", { hasText: "App.tsx:18" });
   const visibility = () =>
@@ -304,13 +304,13 @@ test("the eye of a layer hides its element in the frame and leaves the source al
       .locator("#plain")
       .evaluate((n) => getComputedStyle(n).visibility);
 
-  await row.getByRole("button", { name: "Ocultar" }).click();
-  await row.getByRole("button", { name: "Mostrar" }).waitFor();
+  await row.getByRole("button", { name: "Hide" }).click();
+  await row.getByRole("button", { name: "Show" }).waitFor();
   expect(await visibility()).toBe("hidden");
   expect(await source()).toBe(before);
 
-  await row.getByRole("button", { name: "Mostrar" }).click();
-  await row.getByRole("button", { name: "Ocultar" }).waitFor();
+  await row.getByRole("button", { name: "Show" }).click();
+  await row.getByRole("button", { name: "Hide" }).waitFor();
   expect(await visibility()).toBe("visible");
 }, 30_000);
 
@@ -335,7 +335,7 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
     "--color-brand: #ff0000;",
   );
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await page.waitForFunction(
     () =>
       document.querySelector<HTMLInputElement>(`[data-tokens] input[name="--color-brand"]`)
@@ -370,10 +370,10 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   expect(await stylesheet()).toBe(original.replace("color: #0f172a;", "color: #ff0000;"));
 
   // One undo returns the original value: typing wrote no partial value.
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await styled("color", "rgb(15, 23, 42)");
   expect(await stylesheet()).toBe(original);
-  await page.getByRole("button", { name: "Rehacer" }).click();
+  await page.getByRole("button", { name: "Redo" }).click();
   await styled("color", "rgb(255, 0, 0)");
 
   const add = inspector().locator("input[name=declaration]");
@@ -387,8 +387,8 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
   expect(await add.inputValue()).toBe("");
 
   // Two writes in quick succession: the frame shows the second.
-  await page.getByRole("button", { name: "Deshacer" }).click();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await styled("color", "rgb(15, 23, 42)");
   expect(await stylesheet()).toBe(original);
 }, 30_000);
@@ -467,7 +467,7 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await phone().locator("#narrow").click();
   await inspector().locator("[data-condition]", { hasText: "@media (max-width: 640px)" }).waitFor();
   const narrow = inspector().getByRole("radio", {
-    name: "Solo con @media (max-width: 640px)",
+    name: "Only with @media (max-width: 640px)",
   });
   expect(await narrow.getAttribute("aria-checked")).toBe("true");
 
@@ -479,7 +479,7 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await framesShow("6px", "4px");
   expect(await stylesheet()).toBe(original.replace("padding-top: 2px", "padding-top: 6px"));
 
-  await inspector().getByRole("radio", { name: "Todas las pantallas" }).click();
+  await inspector().getByRole("radio", { name: "All screens" }).click();
   await field.fill("10px");
   await field.blur();
 
@@ -490,8 +490,8 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
       .replace("padding-top: 4px", "padding-top: 10px"),
   );
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await framesShow("2px", "4px");
   expect(await stylesheet()).toBe(original);
 }, 30_000);
@@ -515,7 +515,7 @@ test("the inspector shows a rule whose stylesheet arrives after the selection", 
     .locator("head")
     .evaluate((head) => head.append((window as unknown as { held: Element }).held));
   await inspector().locator("[data-condition]", { hasText: "@media (max-width: 640px)" }).waitFor();
-  await inspector().getByRole("radio", { name: "Todas las pantallas" }).waitFor();
+  await inspector().getByRole("radio", { name: "All screens" }).waitFor();
 }, 30_000);
 
 test("a plain stylesheet's rule that no class names is found in the page and written", async () => {
@@ -539,7 +539,7 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
     "main > #plain {\n  letter-spacing: 1px;\n  margin-top: 6px;\n}\n",
   );
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await page.waitForFunction(
     () =>
       getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#plain")!)
@@ -551,7 +551,7 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
 test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
   const before = await source();
   await page.frameLocator("iframe").nth(1).locator("#save").click();
-  await inspector().getByRole("radio", { name: "Desde 1280 px (xl)" }).waitFor();
+  await inspector().getByRole("radio", { name: "From 1280 px (xl)" }).waitFor();
 
   const field = inspector().locator("input[name=style-padding-top]");
   expect(await field.inputValue()).toBe("12px");
@@ -577,7 +577,7 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
         ?.value === "20px",
   );
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
 }, 30_000);
 
@@ -597,15 +597,15 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
   expect(await inspector().getByText("src/App.tsx:19:7").count()).toBe(0);
 
-  await page.getByRole("status").getByRole("button", { name: "Recuperar" }).click();
+  await page.getByRole("status").getByRole("button", { name: "Restore" }).click();
   await inspector().getByText("src/App.tsx:19:7").waitFor();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
   expect(await source()).toBe(before);
 }, 30_000);
 
-test("Alt+↓ moves an element past its next sibling, and Subir moves it back", async () => {
+test("Alt+↓ moves an element past its next sibling, and Move up moves it back", async () => {
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   const before = await source();
@@ -617,7 +617,7 @@ test("Alt+↓ moves an element past its next sibling, and Subir moves it back", 
   await phone().locator("#brand + #plain").waitFor();
   expect(await source()).toBe(before.replace(plain + brand, brand + plain));
 
-  await inspector().getByRole("button", { name: "Subir" }).click();
+  await inspector().getByRole("button", { name: "Move up" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   await phone().locator("#plain + #brand").waitFor();
   expect(await source()).toBe(before);
@@ -631,19 +631,19 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   const tag = inspector().locator("input[name=tag]");
 
   await tag.fill("section");
-  await inspector().getByRole("button", { name: "Envolver" }).click();
+  await inspector().getByRole("button", { name: "Wrap" }).click();
   await phone().locator("section > #plain").waitFor();
   await inspector().getByText("<section>", { exact: true }).waitFor();
   expect(await source()).toBe(
     before.replace(plain, `<section>\n        ${plain}\n      </section>`),
   );
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await inspector().getByText("<p>", { exact: true }).waitFor();
   expect(await source()).toBe(before);
 
   await tag.fill("p");
-  await inspector().getByRole("button", { name: "Insertar después" }).click();
+  await inspector().getByRole("button", { name: "Insert after" }).click();
   await inspector().getByText("src/App.tsx:19:7").waitFor();
   const text = inspector().locator("textarea[name=text]");
   await text.fill("Nuevo");
@@ -651,13 +651,13 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   await phone().locator("#plain + p").getByText("Nuevo").waitFor();
   expect(await source()).toBe(before.replace(plain, `${plain}\n      <p>Nuevo</p>`));
 
-  await page.getByRole("button", { name: "Deshacer" }).click();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   expect(await source()).toBe(before);
 }, 30_000);
 
-test("the Cambios tab shows the edit's diff and commits it", async () => {
+test("the Changes tab shows the edit's diff and commits it", async () => {
   await phone().locator("#save").click();
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();
   await page.waitForFunction(
@@ -666,15 +666,15 @@ test("the Cambios tab shows the edit's diff and commits it", async () => {
         .paddingTop === "32px",
   );
 
-  await page.getByRole("tab", { name: "Cambios" }).click();
+  await page.getByRole("tab", { name: "Changes" }).click();
   const change = page.locator(`[data-change="src/App.tsx"]`);
   await change.getByText("p-8", { exact: false }).waitFor();
 
-  await page.getByRole("textbox", { name: "Mensaje del commit" }).fill("app: pad save");
-  await page.getByRole("button", { name: "Crear commit" }).click();
+  await page.getByRole("textbox", { name: "Commit message" }).fill("app: pad save");
+  await page.getByRole("button", { name: "Create commit" }).click();
   await page
     .locator("[data-changes]")
-    .getByText(/^Commit [0-9a-f]+: \d+ archivo\(s\)\.$/)
+    .getByText(/^Commit [0-9a-f]+: \d+ file\(s\)\.$/)
     .waitFor();
 
   expect(git("log", "-1", "--format=%s").trim()).toBe("app: pad save");

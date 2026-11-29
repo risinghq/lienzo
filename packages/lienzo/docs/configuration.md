@@ -54,7 +54,7 @@ the state they leave:
 the `data-lz` stamp of the element, `file:line:column`. A stamp that matches no
 element, or several, fails the frame. A component rendered in a list stamps all
 its elements alike, and `nth` picks one by its index among them in document
-order, counting from 0. The canvas's "Flujo" tab records these steps; see
+order, counting from 0. The canvas's "Flow" tab records these steps; see
 [Canvas](canvas.md#flows).
 
 Each `env` entry holds a `description` of the value and, optionally, a `docs`
