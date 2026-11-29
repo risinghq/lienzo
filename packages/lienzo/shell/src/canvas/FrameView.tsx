@@ -4,6 +4,8 @@ import { documents, removeFrame, type Frame } from "../state/frames.ts";
 import { forget } from "../state/pages.ts";
 import { loaded } from "../state/project.ts";
 import { selected, setSelected } from "../state/selection.ts";
+import { source } from "../state/source.ts";
+import { blankPage, mirrored } from "./mirrored.ts";
 
 const MARK = "data-lienzo-bridge";
 
@@ -35,6 +37,12 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 
 export function FrameView(props: { frame: Frame }) {
   let iframe!: HTMLIFrameElement;
+  let stopMirror: (() => void) | undefined;
+
+  function onFrameLoad() {
+    if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
+    else void loaded.then(({ client }) => equip(iframe, client));
+  }
 
   function remove() {
     if (selected()?.frame === props.frame.id) setSelected(undefined);
@@ -44,6 +52,7 @@ export function FrameView(props: { frame: Frame }) {
   onCleanup(() => {
     documents.delete(props.frame.id);
     forget(props.frame.id);
+    stopMirror?.();
   });
 
   return (
@@ -69,10 +78,15 @@ export function FrameView(props: { frame: Frame }) {
           documents.set(props.frame.id, element);
         }}
         title={`${props.frame.path} ${props.frame.width}`}
-        src={props.frame.path}
-        onLoad={() => void loaded.then(({ client }) => equip(iframe, client))}
+        src={source === "live" ? props.frame.path : undefined}
+        srcdoc={source === "snapshot" ? blankPage() : undefined}
+        onLoad={onFrameLoad}
         class="block bg-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_24px_rgb(0_0_0/0.06)]"
-        style={{ width: `${props.frame.width}px`, height: `${props.frame.height}px`, border: "0" }}
+        style={{
+          width: `${props.frame.width}px`,
+          height: `${props.frame.height}px`,
+          border: "0",
+        }}
       />
     </div>
   );

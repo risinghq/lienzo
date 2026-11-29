@@ -90,8 +90,30 @@ redirect to your server's own origin into a path.
 
 A dropped socket reconnects with backoff. While it is down, the host
 answers 502. The relay buffers each body, so it carries no streaming and no
-websockets. Hot reload does not reach the designer: a websocket upgrade
-gets 501. The designer's browser runs your page's JavaScript.
+websockets. Hot reload does not reach the designer: a websocket upgrade gets
+501, except at `/__lz/mirror`.
+
+An editor's browser runs your page's JavaScript. A viewer's browser does not.
+
+## Viewer frames
+
+A viewer's canvas draws each frame from a mirror of the page, not from the page.
+`GET /__lz/role` tells the canvas its role, and a viewer gets mirrors.
+
+For each frame a viewer has open, the edge tells the `lienzo dev --share 1`
+process to watch it. The process loads the frame's path at the frame's size in
+its own headless Chrome and sends the page as markup: one snapshot, then a batch
+of changes each time the page changes. The edge passes each packet to the
+viewers watching that frame. The viewer's canvas applies the packets to an
+`iframe` with `srcdoc`. A frame nobody watches costs nothing.
+
+The markup holds no script, no `on*` attribute, no frame and no `javascript:`
+URL, and the `iframe` allows scripts only from the canvas's own origin, so a
+viewer runs none of your page's code. Styles, images and fonts load through the
+relay as for any request. A canvas element travels as the image it shows when
+the snapshot is taken, and a pseudo-state such as `:hover` does not travel.
+
+A frame is named by `<width>x<height>:<path>`.
 
 ## Let an agent edit
 

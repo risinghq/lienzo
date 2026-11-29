@@ -39,11 +39,14 @@ export const [boxes, setBoxes] = createStore<
   Record<string, { hover: Box | null; selected: Box | null } | undefined>
 >({});
 
+const originOf = (iframe: HTMLIFrameElement) =>
+  iframe.src ? new URL(iframe.src).origin : location.origin;
+
 function post(frame: string, call: Call) {
   const iframe = documents.get(frame);
   if (!iframe?.contentWindow) return;
 
-  iframe.contentWindow.postMessage(call, new URL(iframe.src).origin);
+  iframe.contentWindow.postMessage(call, originOf(iframe));
 }
 
 // Asks the bridge of a frame. A page that is still loading has no bridge yet,
@@ -114,7 +117,7 @@ function frameOf(event: MessageEvent): string | undefined {
   for (const [id, iframe] of documents) {
     if (iframe.contentWindow !== event.source) continue;
 
-    return event.origin === new URL(iframe.src).origin ? id : undefined;
+    return event.origin === originOf(iframe) ? id : undefined;
   }
 
   return undefined;
