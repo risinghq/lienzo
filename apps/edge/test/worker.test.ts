@@ -16,6 +16,7 @@ const env: Env = {
   JOBS: undefined as unknown as DurableObjectNamespace,
   SESSIONS: undefined as unknown as DurableObjectNamespace,
   SHARES: undefined as unknown as DurableObjectNamespace,
+  SITE: { fetch: async () => new Response("<h1>lienzo</h1>") } as unknown as Fetcher,
   TOKEN: "secret",
 };
 const send = (path: string, init: RequestInit = {}, token = "secret") =>
@@ -28,6 +29,13 @@ const send = (path: string, init: RequestInit = {}, token = "secret") =>
   );
 
 const sha = "a".repeat(40);
+
+test("the landing page is served at the root with no token", async () => {
+  const page = await handle(new Request("https://edge.test/"), env);
+
+  expect(page.status).toBe(200);
+  expect(await page.text()).toBe("<h1>lienzo</h1>");
+});
 
 test("a runner stores a capture and a reader gets it back, and nobody without the token gets anything", async () => {
   const png = new Uint8Array([137, 80, 78, 71, 9]);

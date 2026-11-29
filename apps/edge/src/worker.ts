@@ -16,6 +16,8 @@ import { reviewPage } from "./review.ts";
 export type Env = AccountEnv & {
   CAPTURES: R2Bucket;
 
+  SITE: Fetcher;
+
   // One JobRunner container per distinct job.
   JOBS: DurableObjectNamespace;
 
@@ -114,7 +116,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const session = await sessionOfHost(env, new URL(request.url).hostname);
   if (session) return serveSession(request, env, session);
 
-  const [, kind, id, other] = new URL(request.url).pathname.split("/");
+  const { pathname } = new URL(request.url);
+  if (request.method === "GET" && (pathname === "/" || pathname.startsWith("/assets/"))) {
+    return env.SITE.fetch(request);
+  }
+
+  const [, kind, id, other] = pathname.split("/");
 
   // A page's <img> cannot carry a bearer token, so a blob is read by its hash
   // alone: the SHA-256 of the PNG cannot be guessed without holding the PNG.

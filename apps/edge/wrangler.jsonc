@@ -6,6 +6,7 @@
     { "pattern": "ui.rising.sh", "custom_domain": true },
     { "pattern": "*.rising.sh/*", "zone_name": "rising.sh" },
   ],
+  "assets": { "directory": "../site/dist", "binding": "SITE", "run_worker_first": true },
   "vars": { "UI_HOST": "ui.rising.sh" },
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "lienzo-captures" }],
   "d1_databases": [
