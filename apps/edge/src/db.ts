@@ -103,7 +103,13 @@ export async function findProject(db: D1Database, id: string): Promise<Project |
 // reached through the relay.
 export type Kind = "session" | "share";
 
-export type SessionRow = { label: string; id: string; owner: string | null; kind: Kind };
+export type SessionRow = {
+  label: string;
+  id: string;
+  owner: string | null;
+  kind: Kind;
+  epoch: number;
+};
 
 // No vowels, so a label spells no word.
 const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";
@@ -151,7 +157,7 @@ export async function recordSession(
 
 export function sessionByLabel(db: D1Database, label: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind FROM sessions WHERE label = ?")
+    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE label = ?")
     .bind(label)
     .first<SessionRow>();
 }
@@ -160,14 +166,25 @@ export function sessionByLabel(db: D1Database, label: string): Promise<SessionRo
 // container never starts one for a share's id.
 export function sessionById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind FROM sessions WHERE id = ? AND kind = 'session'")
+    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND kind = 'session'")
     .bind(id)
     .first<SessionRow>();
 }
 
 export function shareById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind FROM sessions WHERE id = ? AND kind = 'share'")
+    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND kind = 'share'")
     .bind(id)
     .first<SessionRow>();
+}
+
+// Ends every claim issued for the host of `id` so far, if `owner` owns it.
+// Returns the new epoch, or undefined when `owner` has no such host.
+export async function revokeHost(db: D1Database, id: string, owner: string) {
+  const row = await db
+    .prepare("UPDATE sessions SET epoch = epoch + 1 WHERE id = ? AND owner = ? RETURNING epoch")
+    .bind(id, owner)
+    .first<{ epoch: number }>();
+
+  return row?.epoch;
 }

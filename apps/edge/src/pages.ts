@@ -153,7 +153,8 @@ export async function sessionPage(
 
   const frame = await grantUrl(
     env.SESSION_SECRET,
-    session.label,
+    session,
+    "editor",
     hostname.split(".").slice(1).join("."),
     canvas,
   );

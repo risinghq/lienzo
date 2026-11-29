@@ -7,7 +7,7 @@ import { openProject, projectPage, sessionPage } from "./pages.ts";
 import { askSession, startSession } from "./sessions.ts";
 import { serveSession, sessionOfHost } from "./hosts.ts";
 import { sessionById } from "./db.ts";
-import { connectShare, startShare } from "./shares.ts";
+import { connectShare, revoke, shareLink, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
@@ -161,6 +161,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (kind === "shares" && other === "connect" && request.method === "GET") {
     return connectShare(env, request, id!);
+  }
+  if (kind === "shares" && other === "link" && request.method === "POST") {
+    return shareLink(env, request, id!);
+  }
+  if (kind === "hosts" && other === "revoke" && request.method === "POST") {
+    return revoke(env, request, id!);
   }
 
   const guest = !authorized(request, env.TOKEN);
