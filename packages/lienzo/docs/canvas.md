@@ -107,15 +107,15 @@ rule. Without either, it writes the last rule the inspector shows, which wins
 when the selectors are as specific.
 
 In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Style"
-row offers "From 1280 px (xl)", the default, and "All screens". The
-first writes `xl:pt-5`, so narrower frames keep their style. The second writes
-`pt-5`. See [`style.set`](commands.md#style).
+row offers "From 1280 px (xl)", the default, and "All screens". The first writes
+`xl:pt-5`, so narrower frames keep their style. The second writes `pt-5`. See
+[`style.set`](commands.md#style).
 
 With a CSS module class whose rule is repeated under an `@media` or `@supports`
 that holds in the selected frame, the row offers "Only with" and that condition,
-the default, and "All screens". The first writes the rule under the
-condition, and the second the rule outside any at-rule. lienzo does not add an
-`@media` block the stylesheet lacks.
+the default, and "All screens". The first writes the rule under the condition,
+and the second the rule outside any at-rule. lienzo does not add an `@media`
+block the stylesheet lacks.
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
 at the bottom of the window. "Copy for an agent" copies the edit for an agent to
@@ -142,10 +142,9 @@ animations.
   rules. The state ends when the selection changes, and a full reload of the
   page drops it.
 - Each animation, CSS animation, CSS transition or script, has a slider over its
-  duration. Moving it pauses that animation at that time. "Pause" and
-  "Resume" act on every animation of the frame. A script animation library
-  that writes styles on each frame has no entry; read its styles in the
-  inspector.
+  duration. Moving it pauses that animation at that time. "Pause" and "Resume"
+  act on every animation of the frame. A script animation library that writes
+  styles on each frame has no entry; read its styles in the inspector.
 
 Neither changes the source, so nothing reaches Changes.
 
