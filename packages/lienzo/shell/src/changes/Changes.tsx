@@ -11,8 +11,8 @@ async function read(): Promise<ChangeData[]> {
 
 function tone(line: string): string {
   if (line.startsWith("+++") || line.startsWith("---")) return "text-muted";
-  if (line.startsWith("+")) return "bg-green-50 text-green-900";
-  if (line.startsWith("-")) return "bg-red-50 text-red-900";
+  if (line.startsWith("+")) return "bg-added/10 text-added";
+  if (line.startsWith("-")) return "bg-removed/10 text-removed";
   if (line.startsWith("@@")) return "text-accent";
 
   return "";
@@ -32,7 +32,7 @@ function File(props: { change: ChangeData }) {
       <div class="font-mono break-all" style={{ "font-size": "11px" }}>
         {props.change.file}
       </div>
-      <Show when={props.change.foreign}>{(why) => <p class="mt-1 text-red-700">{why()}</p>}</Show>
+      <Show when={props.change.foreign}>{(why) => <p class="mt-1 text-removed">{why()}</p>}</Show>
       <pre class="mt-1 overflow-x-auto font-mono" style={{ "font-size": "11px" }}>
         <For each={bodyOf(props.change.diff)}>
           {(line) => <div class={tone(line)}>{line || " "}</div>}
@@ -102,7 +102,7 @@ export function Changes() {
             name="message"
             aria-label="Mensaje del commit"
             placeholder="Mensaje del commit"
-            class="w-full rounded border border-line bg-white px-2 py-1.5 outline-none focus:border-accent"
+            class="w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent"
             value={message()}
             onInput={(event) => setMessage(event.currentTarget.value)}
           />

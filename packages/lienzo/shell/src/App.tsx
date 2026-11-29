@@ -25,7 +25,7 @@ function Handoff(props: { text: string }) {
   return (
     <>
       <button
-        class="mt-2 block rounded bg-white/15 px-2 py-1 hover:bg-white/25"
+        class="mt-2 block rounded bg-ground/15 px-2 py-1 hover:bg-ground/25"
         onClick={() => void copy()}
       >
         {copied() === "yes" ? "Copiado" : "Copiar para un agente"}
@@ -45,12 +45,12 @@ function Notice() {
       {(shown) => (
         <div
           role="status"
-          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded bg-ink px-3 py-2 text-white"
+          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded bg-ink px-3 py-2 text-ground"
         >
           {shown().text}
           <Show when={shown().undoable}>
             <button
-              class="ml-3 rounded bg-white/15 px-2 py-0.5 hover:bg-white/25"
+              class="ml-3 rounded bg-ground/15 px-2 py-0.5 hover:bg-ground/25"
               onClick={() => void stepBack()}
             >
               Recuperar

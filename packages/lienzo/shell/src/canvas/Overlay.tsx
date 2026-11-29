@@ -73,7 +73,7 @@ export function Overlay() {
             style={place(box())}
           >
             <span
-              class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-white"
+              class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
               style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
             >
               {box().label}

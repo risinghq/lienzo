@@ -52,7 +52,7 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
         title={props.layer.target.at}
         class="flex cursor-default items-center gap-1 py-0.5 pr-2 font-mono whitespace-nowrap"
         classList={{
-          "bg-accent text-white": isSelected(),
+          "bg-accent text-on-accent": isSelected(),
           "bg-line": !isSelected() && sameTarget(hovered(), props.layer.target),
         }}
         style={{ "padding-left": `${8 + props.depth * 12}px`, "font-size": "12px" }}

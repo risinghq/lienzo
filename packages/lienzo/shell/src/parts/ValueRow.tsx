@@ -31,7 +31,7 @@ export function ValueRow(props: {
           <input
             type="color"
             aria-label={`Color de ${props.name}`}
-            class="h-6 w-6 shrink-0 cursor-pointer rounded border border-line bg-white"
+            class="h-6 w-6 shrink-0 cursor-pointer rounded border border-line bg-raised"
             value={hex()}
             onChange={(event) => props.set(event.currentTarget.value)}
           />
@@ -44,7 +44,7 @@ export function ValueRow(props: {
         title={props.value}
         autocomplete="off"
         spellcheck={false}
-        class="w-24 shrink-0 rounded border border-line bg-white px-1.5 py-1 font-mono outline-none focus:border-accent"
+        class="w-24 shrink-0 rounded border border-line bg-raised px-1.5 py-1 font-mono outline-none focus:border-accent"
         style={{ "font-size": "11px" }}
         value={props.value}
         onKeyDown={(event) => {

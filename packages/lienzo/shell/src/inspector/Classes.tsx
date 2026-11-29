@@ -18,7 +18,7 @@ function Steps(props: { scale: Scale; classes: string[]; set: Edit; remove: Edit
             <button
               class="min-w-7 rounded border px-1.5 py-1 font-mono"
               classList={{
-                "border-accent bg-accent text-white": active(),
+                "border-accent bg-accent text-on-accent": active(),
                 "border-line hover:border-muted": !active(),
               }}
               style={{ "font-size": "11px" }}
@@ -81,7 +81,7 @@ function AddClass(props: { set: Edit; example: string }) {
         placeholder={`Añadir clase, por ejemplo ${props.example}`}
         autocomplete="off"
         spellcheck={false}
-        class="w-full rounded border border-line bg-white px-2 py-1.5 font-mono outline-none focus:border-accent"
+        class="w-full rounded border border-line bg-raised px-2 py-1.5 font-mono outline-none focus:border-accent"
         style={{ "font-size": "12px" }}
       />
     </form>

@@ -41,7 +41,7 @@ function AddDeclaration(props: { set: Set }) {
         placeholder="Añadir, por ejemplo gap: 8px"
         autocomplete="off"
         spellcheck={false}
-        class="w-full rounded border border-line bg-white px-2 py-1.5 font-mono outline-none focus:border-accent"
+        class="w-full rounded border border-line bg-raised px-2 py-1.5 font-mono outline-none focus:border-accent"
         style={{ "font-size": "12px" }}
       />
     </form>

@@ -76,7 +76,7 @@ function Text(props: { at: string; text: string }) {
       <textarea
         name="text"
         rows={2}
-        class="w-full resize-none rounded border border-line bg-white px-2 py-1.5 outline-none focus:border-accent"
+        class="w-full resize-none rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent"
         value={props.text}
         onChange={(event) => apply("text.set", { at: props.at, text: event.currentTarget.value })}
       />
