@@ -198,7 +198,13 @@ test("a session's host reaches its dev server as localhost, and its control stay
 
   // A grant is for one host, and lasts a minute.
   const other = await recordSession(env.DB, "site", "f".repeat(32), "bob", Date.now());
-  const wrong = await grantUrl("edge-secret", { label: other, epoch: 0 }, "editor", "rising.sh", "/");
+  const wrong = await grantUrl(
+    "edge-secret",
+    { label: other, epoch: 0 },
+    "editor",
+    "rising.sh",
+    "/",
+  );
   expect((await handle(new Request(wrong.replace(other, label)), withSessions)).status).toBe(403);
   const stale = await grantUrl(
     "edge-secret",
@@ -218,7 +224,10 @@ test("a session's host reaches its dev server as localhost, and its control stay
     `__Host-lz-session=${await seal("edge-secret", `host:${label}:${role}:${epoch}`, 60)}`;
   const viewer = { cookie: await cookieFor("viewer", 0) };
   expect((await get("/", viewer)).status).toBe(200);
-  const sent = await handle(new Request(`${host}/x`, { method: "POST", headers: viewer }), withSessions);
+  const sent = await handle(
+    new Request(`${host}/x`, { method: "POST", headers: viewer }),
+    withSessions,
+  );
   expect(sent.status).toBe(403);
   expect((await get("/__lienzo/mcp", viewer)).status).toBe(403);
   expect((await get("/", { cookie: await cookieFor("editor", 0) })).status).toBe(200);

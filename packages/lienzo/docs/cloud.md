@@ -123,8 +123,8 @@ epoch. The role decides what the edge forwards:
 
 `POST /shares/<id>/link` takes `{role}`, `editor` by default, and returns a new
 link of that role for the share's owner. `POST /hosts/<id>/revoke` raises the
-host's epoch, so every link, cookie and token issued before it stops opening
-the host. The owner mints new links afterwards. Both calls need the owner's CLI
+host's epoch, so every link, cookie and token issued before it stops opening the
+host. The owner mints new links afterwards. Both calls need the owner's CLI
 token.
 
 ## Who may do what
