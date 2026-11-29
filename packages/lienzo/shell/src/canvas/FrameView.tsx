@@ -10,7 +10,12 @@ import { blankPage, mirrored } from "./mirrored.ts";
 
 const MARK = "data-lienzo-bridge";
 
-function addScript(page: Document, source: string, module: boolean, mark?: string) {
+function addScript(
+  page: Document,
+  source: string,
+  module: boolean,
+  mark?: string,
+) {
   const script = page.createElement("script");
   if (module) script.type = "module";
   if (mark) script.setAttribute(mark, "");
@@ -27,7 +32,8 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
     const page = iframe.contentDocument;
     if (!page?.head) return;
 
-    if (!page.querySelector(`script[${MARK}]`)) addScript(page, BRIDGE, false, MARK);
+    if (!page.querySelector(`script[${MARK}]`))
+      addScript(page, BRIDGE, false, MARK);
     if (client !== null && !page.querySelector(`script[src="${client}"]`)) {
       addScript(page, client, true);
     }
@@ -61,7 +67,10 @@ export function FrameView(props: { frame: Frame }) {
 
   return (
     <div class="shrink-0">
-      <div class="group mb-2 flex items-center gap-2 text-muted" style={{ "font-size": "12px" }}>
+      <div
+        class="group mb-2 flex items-center gap-2 text-muted"
+        style={{ "font-size": "12px" }}
+      >
         <span class="font-mono text-ink">{props.frame.path}</span>
         <span>
           {props.frame.width} × {props.frame.height}
