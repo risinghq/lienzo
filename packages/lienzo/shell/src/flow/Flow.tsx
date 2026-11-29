@@ -60,7 +60,7 @@ export function Flow() {
       <div class="border-b border-line px-3 py-2">
         <select
           aria-label="Frame"
-          class="w-full rounded border border-line bg-white px-2 py-1.5"
+          class="w-full rounded border border-line bg-raised px-2 py-1.5"
           disabled={recording() !== undefined}
           value={frame()?.id}
           onChange={(event) => setChosen(event.currentTarget.value)}
@@ -120,7 +120,7 @@ export function Flow() {
             name="id"
             aria-label="Nombre del frame"
             placeholder="Nombre del frame"
-            class="w-full rounded border border-line bg-white px-2 py-1.5 outline-none focus:border-accent"
+            class="w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent"
             value={name()}
             onInput={(event) => setName(event.currentTarget.value)}
           />
@@ -130,7 +130,7 @@ export function Flow() {
           >
             Guardar como frame
           </button>
-          <Show when={problem()}>{(reason) => <p class="mt-2 text-red-700">{reason()}</p>}</Show>
+          <Show when={problem()}>{(reason) => <p class="mt-2 text-removed">{reason()}</p>}</Show>
         </form>
       </Show>
     </div>

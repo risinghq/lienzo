@@ -86,7 +86,7 @@ export function FrameView(props: { frame: Frame }) {
         src={source === "live" ? props.frame.path : undefined}
         srcdoc={source === "snapshot" ? blankPage() : undefined}
         onLoad={onFrameLoad}
-        class="block bg-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_24px_rgb(0_0_0/0.06)]"
+        class="block bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
         style={{
           width: `${props.frame.width}px`,
           height: `${props.frame.height}px`,

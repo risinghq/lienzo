@@ -16,7 +16,7 @@ export function Structure(props: { at: string }) {
       <input
         name="tag"
         list="lienzo-tags"
-        class="w-full rounded border border-line bg-white px-2 py-1.5 font-mono outline-none focus:border-accent"
+        class="w-full rounded border border-line bg-raised px-2 py-1.5 font-mono outline-none focus:border-accent"
         value={tag()}
         onInput={(event) => setTag(event.currentTarget.value.trim())}
       />

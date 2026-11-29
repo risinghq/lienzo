@@ -34,7 +34,7 @@ function Reach(props: {
       aria-checked={props.everywhere === everywhere}
       class="rounded border px-2 py-1"
       classList={{
-        "border-accent bg-accent text-white": props.everywhere === everywhere,
+        "border-accent bg-accent text-on-accent": props.everywhere === everywhere,
         "border-line hover:border-muted": props.everywhere !== everywhere,
       }}
       onClick={() => props.setEverywhere(everywhere)}

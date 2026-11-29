@@ -28,7 +28,7 @@ function AddFrame() {
         value="/"
         aria-label="Ruta de la página"
         spellcheck={false}
-        class="w-40 rounded border border-line bg-white px-2 py-1 font-mono outline-none focus:border-accent"
+        class="w-40 rounded border border-line bg-raised px-2 py-1 font-mono outline-none focus:border-accent"
         style={{ "font-size": "12px" }}
       />
 
@@ -36,7 +36,7 @@ function AddFrame() {
         <select
           name="story"
           aria-label="Historia"
-          class="w-44 rounded border border-line bg-white px-1 py-1"
+          class="w-44 rounded border border-line bg-raised px-1 py-1"
           onChange={(event) => {
             const id = event.currentTarget.value;
             path.value = id === "" ? "/" : storyPath(id);
@@ -57,7 +57,7 @@ function AddFrame() {
         ref={width}
         name="width"
         aria-label="Ancho del marco"
-        class="rounded border border-line bg-white px-1 py-1"
+        class="rounded border border-line bg-raised px-1 py-1"
       >
         <For each={WIDTHS}>{(option) => <option value={option}>{option} px</option>}</For>
       </select>
