@@ -1,5 +1,6 @@
 import { MirrorHost } from "../mirror/host.ts";
 import type { Order } from "../mirror/transport.ts";
+import { declined, type Approve } from "./consent.ts";
 import { decode, encode, type Frame } from "./frame.ts";
 
 // What the dev server must not take from a viewer's request, or hand back as
@@ -67,6 +68,7 @@ type Options = {
   token: string;
   name: string;
   fetch?: typeof fetch;
+  approve?: Approve;
   // How long to wait before the nth reconnect, in milliseconds.
   backoff?: (attempt: number) => number;
 };
@@ -114,7 +116,10 @@ export async function share(options: Options): Promise<Shared> {
     };
     next.onmessage = async (event) => {
       if (typeof event.data === "string") return mirror.order(JSON.parse(event.data) as Order);
-      const response = await answer(options.site, decode(event.data as ArrayBuffer));
+      const request = decode(event.data as ArrayBuffer);
+      const response =
+        (await declined(request, options.approve ?? (async () => false))) ??
+        (await answer(options.site, request));
       if (next.readyState === WebSocket.OPEN) next.send(encode(response));
     };
     next.onclose = () => {
