@@ -54,6 +54,10 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 
 The percentage in the top bar fits every frame in the window.
 
+Around the selected element the canvas shades its margin in orange and its
+padding in green, from the values the browser computes. A band shows its value
+in pixels when it is large enough to hold the number at the current zoom.
+
 ## Inspector
 
 The panel on the right shows the selected element as the source states it: its

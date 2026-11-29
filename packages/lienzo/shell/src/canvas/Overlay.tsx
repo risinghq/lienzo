@@ -1,7 +1,9 @@
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { documents } from "../state/frames.ts";
 import { boxes } from "../state/boxes.ts";
 import { hovered, selected, type Target } from "../state/selection.ts";
+import { spacing } from "../state/spacing.ts";
+import { spacingBands, type Band } from "./spacing.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
@@ -27,6 +29,36 @@ function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | un
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
 
+type Bands = { frame: Box; bands: Band[] };
+
+function bandsOf(target: Target | undefined): Bands | undefined {
+  const sizes = spacing.latest;
+  if (!target || !sizes) return undefined;
+
+  const iframe = documents.get(target.frame);
+  const inner = boxes[target.frame]?.selected;
+  if (!iframe || !inner) return undefined;
+
+  const outer = iframe.getBoundingClientRect();
+  const scale = outer.width / iframe.offsetWidth;
+  const bands = spacingBands(inner, sizes.margin, sizes.border, sizes.padding).map((band) => ({
+    ...band,
+    x: band.x * scale,
+    y: band.y * scale,
+    width: band.width * scale,
+    height: band.height * scale,
+  }));
+
+  return {
+    frame: { x: outer.left, y: outer.top, width: outer.width, height: outer.height, label: "" },
+    bands,
+  };
+}
+
+function sameBands(a: Bands | undefined, b: Bands | undefined): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 function same(a: Box | undefined, b: Box | undefined): boolean {
   return a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height;
 }
@@ -44,9 +76,12 @@ export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
 
+  const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameBands });
+
   let handle = requestAnimationFrame(function measure() {
     setHoverBox(boxOf(hovered(), "hover"));
     setSelectBox(boxOf(selected(), "selected"));
+    setBands(bandsOf(selected()));
 
     handle = requestAnimationFrame(measure);
   });
@@ -55,6 +90,34 @@ export function Overlay() {
 
   return (
     <div class="pointer-events-none fixed inset-0 z-10" data-overlay>
+      <Show when={bands()}>
+        {(shown) => (
+          <div class="absolute overflow-hidden" style={place(shown().frame)} data-spacing>
+            <For each={shown().bands}>
+              {(band) => (
+                <div
+                  class="absolute flex items-center justify-center overflow-hidden font-mono"
+                  classList={{
+                    "bg-orange-400/40": band.kind === "margin",
+                    "bg-green-400/40": band.kind === "padding",
+                  }}
+                  data-band={`${band.kind}-${band.side}`}
+                  style={{
+                    left: `${band.x}px`,
+                    top: `${band.y}px`,
+                    width: `${band.width}px`,
+                    height: `${band.height}px`,
+                    "font-size": "10px",
+                  }}
+                >
+                  {band.height >= 12 && band.width >= 14 ? band.value : ""}
+                </div>
+              )}
+            </For>
+          </div>
+        )}
+      </Show>
+
       <Show when={hoverBox()}>
         {(box) => <div class="absolute outline outline-1 outline-accent/60" style={place(box())} />}
       </Show>
