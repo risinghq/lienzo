@@ -65,6 +65,8 @@ test("a browser without a session is sent to sign in, signs in through GitHub, a
 
   expect([back.status, back.headers.get("location")]).toEqual([302, page]);
   expect(back.headers.get("set-cookie")).toContain("HttpOnly");
+  const sealedToken = /__Host-lienzo-gh=([^;]+)/.exec(back.headers.get("set-cookie")!)![1]!;
+  expect(await open("session-secret", sealedToken)).toBe("gho_user");
 
   // Signed in, the review is read, here as a missing capture rather than a login.
   expect((await get(page, { cookie })).status).toBe(404);

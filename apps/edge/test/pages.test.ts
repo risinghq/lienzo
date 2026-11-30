@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import { handle, type Env } from "../src/worker.ts";
+import { seal } from "../src/session.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";
 
@@ -49,6 +50,12 @@ function github() {
       const login = access_token.replace("gho_", "");
 
       return Response.json({ user: { login, id: login.length } });
+    }
+    if (url.includes("/user/installations?")) return Response.json({ installations: [{ id: 7 }] });
+    if (url.includes("/user/installations/7/repositories")) {
+      return Response.json({
+        repositories: [{ full_name: "acme/site" }, { full_name: "acme/docs" }],
+      });
     }
     if (url.endsWith("/acme/site/installation")) return Response.json({ id: 7 });
     if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_read" });
@@ -111,6 +118,34 @@ test("the dashboard sends a visitor to sign in, imports a readable repo into the
   expect(refused.status).toBe(403);
   expect(await refused.text()).toContain("cannot read it");
   expect(await (await call("/app", eve)).text()).not.toContain("acme/site");
+});
+
+test("a browser signed in with GitHub is offered the repositories it can import, minus the ones it already has", async () => {
+  github();
+  await signIn("dora");
+  const cookie = async (name: string, value: string) =>
+    `${name}=${await seal("session-secret", value, 60)}`;
+  const headers = {
+    cookie: `${await cookie("__Host-lienzo", "dora")}; ${await cookie("__Host-lienzo-gh", "gho_dora")}`,
+  };
+  const page = async () =>
+    (await handle(new Request("https://ui.test/app", { headers }), env)).text();
+
+  const before = await page();
+  expect(before).toContain('<option value="acme/site"');
+  expect(before).toContain('<option value="acme/docs"');
+
+  await handle(
+    new Request("https://ui.test/app/import", {
+      method: "POST",
+      headers,
+      body: new URLSearchParams({ repo: "acme/site" }),
+    }),
+    env,
+  );
+  const after = await page();
+  expect(after).not.toContain('<option value="acme/site"');
+  expect(after).toContain('<option value="acme/docs"');
 });
 
 const open = (id: string, ref: string, token: string) =>

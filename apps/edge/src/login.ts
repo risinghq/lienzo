@@ -11,12 +11,22 @@ export type LoginEnv = {
 // any cookie of this name that names a Domain, so a sibling host cannot plant
 // a login for this one.
 const COOKIE = "__Host-lienzo";
+const TOKEN_COOKIE = "__Host-lienzo-gh";
 const SESSION_SECONDS = 8 * 60 * 60;
 const STATE_SECONDS = 10 * 60;
 
 // The GitHub login of the session this Worker issued, or undefined.
 export async function signedIn(request: Request, env: LoginEnv): Promise<string | undefined> {
   const sealed = cookieOf(request, COOKIE);
+
+  return env.SESSION_SECRET && sealed ? open(env.SESSION_SECRET, sealed) : undefined;
+}
+
+// The user's GitHub token from the sign-in, or undefined. It lets the
+// dashboard list the repositories the person can reach, and lasts as long as
+// the login.
+export async function githubToken(request: Request, env: LoginEnv): Promise<string | undefined> {
+  const sealed = cookieOf(request, TOKEN_COOKIE);
 
   return env.SESSION_SECRET && sealed ? open(env.SESSION_SECRET, sealed) : undefined;
 }
@@ -42,9 +52,12 @@ export async function startLogin(
   return Response.redirect(authorize.toString(), 302);
 }
 
-// The user's login when the App is installed where they can see it, so they
-// may read a review; undefined otherwise.
-async function reviewer(code: string, env: Required<LoginEnv>): Promise<string | undefined> {
+// The user's login and GitHub token when the App is installed where they can
+// see it, so they may read a review; undefined otherwise.
+async function reviewer(
+  code: string,
+  env: Required<LoginEnv>,
+): Promise<{ login: string; token: string } | undefined> {
   const exchanged = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
@@ -72,7 +85,9 @@ async function reviewer(code: string, env: Required<LoginEnv>): Promise<string |
 
   const user = await ask("/user");
 
-  return user.ok ? ((await user.json()) as { login: string }).login : undefined;
+  return user.ok
+    ? { login: ((await user.json()) as { login: string }).login, token: access_token }
+    : undefined;
 }
 
 export async function finishLogin(request: Request, env: LoginEnv): Promise<Response> {
@@ -84,16 +99,20 @@ export async function finishLogin(request: Request, env: LoginEnv): Promise<Resp
   const next = await open(env.SESSION_SECRET, params.get("state") ?? "");
   const code = params.get("code");
   if (next === undefined || !code) return new Response("login expired", { status: 400 });
-  const login = await reviewer(code, env as Required<LoginEnv>);
-  if (!login) return new Response("this GitHub account cannot see the App", { status: 403 });
+  const who = await reviewer(code, env as Required<LoginEnv>);
+  if (!who) return new Response("this GitHub account cannot see the App", { status: 403 });
 
-  const session = await seal(env.SESSION_SECRET, login, SESSION_SECONDS);
+  const headers = new Headers({ location: localPath(next) });
+  for (const [name, value] of [
+    [COOKIE, who.login],
+    [TOKEN_COOKIE, who.token],
+  ] as const) {
+    const sealed = await seal(env.SESSION_SECRET, value, SESSION_SECONDS);
+    headers.append(
+      "set-cookie",
+      `${name}=${sealed}; Max-Age=${SESSION_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    );
+  }
 
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: localPath(next),
-      "set-cookie": `${COOKIE}=${session}; Max-Age=${SESSION_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-    },
-  });
+  return new Response(null, { status: 302, headers });
 }
