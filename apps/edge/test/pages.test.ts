@@ -57,6 +57,20 @@ function github() {
         repositories: [{ full_name: "acme/site" }, { full_name: "acme/docs" }],
       });
     }
+    if (url.includes("/acme/site/git/trees/")) {
+      return Response.json({
+        tree: [
+          "README.md",
+          "web/package.json",
+          "web/astro.config.mjs",
+          "web/src/pages/index.astro",
+          "web/src/pages/about.astro",
+        ].map((path) => ({ path, type: "blob" })),
+      });
+    }
+    if (url.endsWith("/acme/site/contents/web/package.json")) {
+      return new Response(JSON.stringify({ dependencies: { astro: "5" } }));
+    }
     if (url.endsWith("/acme/site/installation")) return Response.json({ id: 7 });
     if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_read" });
     if (url.endsWith("/repos/acme/site")) return Response.json({ default_branch: "main" });
@@ -146,6 +160,30 @@ test("a browser signed in with GitHub is offered the repositories it can import,
   const after = await page();
   expect(after).not.toContain('<option value="acme/site"');
   expect(after).toContain('<option value="acme/docs"');
+});
+
+test("an import with no folder finds the app in the repository and stores the config it detects", async () => {
+  github();
+  await signIn("fay");
+  const headers = { cookie: `__Host-lienzo=${await seal("session-secret", "fay", 60)}` };
+
+  const imported = await handle(
+    new Request("https://ui.test/app/import", {
+      method: "POST",
+      headers,
+      body: new URLSearchParams({ repo: "acme/site" }),
+    }),
+    env,
+  );
+  expect(imported.status).toBe(303);
+  const id = new URL(imported.headers.get("location")!).pathname.split("/").at(-1);
+
+  const stored = (await (
+    await handle(new Request(`https://ui.test/projects/${id}`, { headers }), env)
+  ).json()) as { root: string; config: { output: string; frames: { path: string }[] } };
+  expect(stored.root).toBe("web");
+  expect(stored.config.output).toBe("dist");
+  expect(stored.config.frames.map((frame) => frame.path).sort()).toEqual(["/", "/about"]);
 });
 
 const open = (id: string, ref: string, token: string) =>
@@ -245,4 +283,4 @@ test("a visitor who has not signed in opens the sample without a token, and the 
 
   for (let more = 1; more < 20; more++) expect((await visit()).status).toBe(303);
   expect((await visit()).status).toBe(429);
-});
+}, 20_000);

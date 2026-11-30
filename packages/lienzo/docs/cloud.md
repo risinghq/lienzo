@@ -30,10 +30,13 @@ The page uses it to suggest the repositories the App is installed on and you can
 reach, up to 100 per installation, minus the ones you already imported.
 
 "Import a repository" takes `owner/name` and an optional folder, and registers
-them as `lienzo link` does, with no `lienzo.json` of its own: the repository's
-file applies at the commit. The service refuses a repository the Lienzo GitHub
-App is not installed on, or that you cannot read. Importing opens the project's
-page.
+them as `lienzo link` does. With no folder, the service reads the repository's
+default branch and picks the top when it is an app, else the shallowest folder
+that is, by the [same detection](#link-a-project) `lienzo link` uses. It stores
+the stack's build and output settings and a first list of frames. A
+`lienzo.json` in the repository still applies at the commit. The service refuses
+a repository the Lienzo GitHub App is not installed on, or that you cannot read.
+Importing opens the project's page.
 
 ## Sample
 

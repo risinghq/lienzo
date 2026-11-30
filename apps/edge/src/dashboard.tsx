@@ -55,7 +55,15 @@ export async function importRepository(
 
     return typeof value === "string" ? value.trim() : undefined;
   };
-  const made = await registerProject(env, author, field("repo"), field("root") ?? "", undefined);
+  const made = await registerProject(
+    env,
+    author,
+    field("repo"),
+    field("root") ?? "",
+    undefined,
+    Date.now(),
+    true,
+  );
   if (!made.ok) return show(env, author, request, made.status, made.reason);
 
   return Response.redirect(new URL(`/project/${made.id}`, request.url).toString(), 303);

@@ -1,6 +1,7 @@
 import { parseConfig } from "lienzo/config";
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { findProject, projectsOf, saveProject } from "./db.ts";
+import { inspect } from "./inspect.ts";
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 
@@ -47,10 +48,11 @@ export async function registerProject(
   rootInput: unknown,
   configInput: unknown,
   now = Date.now(),
+  detectStack = false,
 ): Promise<Registered> {
   const repo = typeof repoInput === "string" && REPO.test(repoInput) ? repoInput : undefined;
-  const root = rootInput === undefined ? "" : rootInput;
-  if (!repo || typeof root !== "string" || !insideRepo(root)) {
+  const asked = rootInput === undefined ? "" : rootInput;
+  if (!repo || typeof asked !== "string" || !insideRepo(asked)) {
     return { ok: false, status: 400, reason: "repo is OWNER/NAME, root is a folder inside it" };
   }
 
@@ -67,6 +69,15 @@ export async function registerProject(
       status: 403,
       reason: `the Lienzo App is not installed on ${repo}, or ${login} cannot read it`,
     };
+  }
+
+  let root = asked;
+  if (detectStack && configInput === undefined && env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
+    const found = await inspect({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, root);
+    if (found.detected) {
+      root = found.root;
+      config = parseConfig(JSON.stringify(found.detected.config));
+    }
   }
 
   return { ok: true, id: await saveProject(env.DB, { owner: login, repo, root, config }, now) };
