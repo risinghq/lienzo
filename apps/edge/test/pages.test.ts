@@ -83,6 +83,35 @@ async function signIn(login: string): Promise<string> {
   return ((await response.json()) as { token: string }).token;
 }
 
+test("the dashboard sends a visitor to sign in, imports a readable repo into the list, and refuses an unreadable one", async () => {
+  github();
+  const [ana, eve] = [await signIn("ana"), await signIn("eve")];
+
+  const visitor = await call("/app");
+  expect(visitor.status).toBe(302);
+  expect(visitor.headers.get("location")).toContain("/_cloud/login?next=");
+
+  const imported = await call("/app/import", ana, {
+    method: "POST",
+    body: new URLSearchParams({ repo: "acme/site", root: "web" }),
+  });
+  expect(imported.status).toBe(303);
+  const project = new URL(imported.headers.get("location")!).pathname;
+  expect(project).toMatch(/^\/project\/[0-9a-f-]{36}$/);
+
+  const listed = await (await call("/app", ana)).text();
+  expect(listed).toContain(`href="${project}"`);
+  expect(listed).toContain("acme/site/web");
+
+  const refused = await call("/app/import", eve, {
+    method: "POST",
+    body: new URLSearchParams({ repo: "acme/site" }),
+  });
+  expect(refused.status).toBe(403);
+  expect(await refused.text()).toContain("cannot read it");
+  expect(await (await call("/app", eve)).text()).not.toContain("acme/site");
+});
+
 const open = (id: string, ref: string, token: string) =>
   call(`/project/${id}/open`, token, { method: "POST", body: new URLSearchParams({ ref }) });
 

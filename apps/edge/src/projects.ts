@@ -26,26 +26,50 @@ export async function createProject(
   const body = (await request.json().catch(() => undefined)) as
     | { repo?: unknown; root?: unknown; config?: unknown }
     | undefined;
-  const repo = typeof body?.repo === "string" && REPO.test(body.repo) ? body.repo : undefined;
-  const root = body?.root === undefined ? "" : body.root;
+  const made = await registerProject(env, login, body?.repo, body?.root, body?.config, now);
+  if (!made.ok) return refuse(made.status, made.reason);
+
+  return Response.json({
+    ok: true,
+    id: made.id,
+    url: `${new URL(request.url).origin}/project/${made.id}`,
+  });
+}
+
+export type Registered = { ok: true; id: string } | { ok: false; status: number; reason: string };
+
+// The one place a project is validated and saved, for the JSON route and the
+// dashboard's form alike.
+export async function registerProject(
+  env: AccountEnv,
+  login: string,
+  repoInput: unknown,
+  rootInput: unknown,
+  configInput: unknown,
+  now = Date.now(),
+): Promise<Registered> {
+  const repo = typeof repoInput === "string" && REPO.test(repoInput) ? repoInput : undefined;
+  const root = rootInput === undefined ? "" : rootInput;
   if (!repo || typeof root !== "string" || !insideRepo(root)) {
-    return refuse(400, "repo is OWNER/NAME, root is a folder inside it");
+    return { ok: false, status: 400, reason: "repo is OWNER/NAME, root is a folder inside it" };
   }
 
   let config;
   try {
-    config = parseConfig(JSON.stringify(body?.config ?? {}));
+    config = parseConfig(JSON.stringify(configInput ?? {}));
   } catch (error) {
-    return refuse(400, (error as Error).message);
+    return { ok: false, status: 400, reason: (error as Error).message };
   }
 
   if (!(await canRead(env, login, repo))) {
-    return refuse(403, `the Lienzo App is not installed on ${repo}, or ${login} cannot read it`);
+    return {
+      ok: false,
+      status: 403,
+      reason: `the Lienzo App is not installed on ${repo}, or ${login} cannot read it`,
+    };
   }
 
-  const id = await saveProject(env.DB, { owner: login, repo, root, config }, now);
-
-  return Response.json({ ok: true, id, url: `${new URL(request.url).origin}/project/${id}` });
+  return { ok: true, id: await saveProject(env.DB, { owner: login, repo, root, config }, now) };
 }
 
 export async function listProjects(env: AccountEnv, login: string): Promise<Response> {

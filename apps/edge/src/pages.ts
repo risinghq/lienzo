@@ -3,21 +3,22 @@ import { findProject, sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
 import { readToken } from "./github.ts";
 import { startSession, type SessionEnv } from "./sessions.ts";
+import { STYLE } from "./style.ts";
 
 const REF = /^[\w./-]+$/;
 const FULL = /^[0-9a-f]{40}$/;
 const CANVAS = /^\/[\w./-]*$/;
 const SESSION = /^[0-9a-f]{32}$/;
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const html = (body: string, status = 200) =>
+export const html = (body: string, status = 200) =>
   new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;margin:2rem auto;max-width:42rem;padding:0 1rem}pre{background:#f4f4f4;padding:1rem;overflow:auto}</style>${body}`,
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${STYLE}</style>${body}`,
     { status, headers: { "content-type": "text/html; charset=utf-8" } },
   );
 
-const login = (request: Request) => {
+export const login = (request: Request) => {
   const here = new URL(request.url);
   const to = new URL("/_cloud/login", here);
   to.searchParams.set("next", here.pathname);
