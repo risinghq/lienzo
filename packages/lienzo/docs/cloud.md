@@ -33,11 +33,11 @@ Importing opens the project's page.
 ## Sample
 
 `POST /sample` needs no sign-in. It starts a session of the repository the
-Worker's `SAMPLE` variable names, as `owner/name@sha`, and redirects the
-visitor to its canvas through a grant link. The session starts without a GitHub
-token, so the repository must be public, and nothing a visitor does reaches
-GitHub. Edits stay in the session. The Worker starts at most 20 sample sessions
-an hour and answers 429 beyond that. Without `SAMPLE` the route answers 404.
+Worker's `SAMPLE` variable names, as `owner/name@sha`, and redirects the visitor
+to its canvas through a grant link. The session starts without a GitHub token,
+so the repository must be public, and nothing a visitor does reaches GitHub.
+Edits stay in the session. The Worker starts at most 20 sample sessions an hour
+and answers 429 beyond that. Without `SAMPLE` the route answers 404.
 
 ## Link a project
 
