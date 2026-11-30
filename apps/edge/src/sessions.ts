@@ -33,7 +33,8 @@ export function askSession(
 // Starts a container for `repo` at `sha` and gives it a readable host,
 // `<repo name>-<4 characters>`. The host is no secret: the edge opens it only
 // for `owner` (see hosts.ts). `root` and `config` open a project's folder with
-// its stored config.
+// its stored config. `withToken` false clones the repo without the App's read
+// token, so a public repo is all the session can reach.
 export async function startSession(
   env: SessionEnv,
   host: string,
@@ -41,13 +42,16 @@ export async function startSession(
   sha: string,
   owner: string | undefined,
   project: { root?: string; config?: unknown } = {},
+  withToken = true,
 ): Promise<Started> {
   if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) {
     return { ok: false, status: 501, reason: "no GitHub App" };
   }
 
   const id = randomHex(16);
-  const token = await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
+  const token = withToken
+    ? await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo)
+    : undefined;
   const started = await askSession(env, id, "/start", {
     repo: `https://github.com/${repo}`,
     sha,
