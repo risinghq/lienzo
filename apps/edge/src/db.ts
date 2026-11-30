@@ -1,3 +1,5 @@
+import type { Config } from "lienzo/config";
+
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -12,7 +14,7 @@ export type Project = {
   owner: string;
   repo: string;
   root: string;
-  config: unknown;
+  config: Config;
 };
 
 type Row = Omit<Project, "config"> & { config: string };

@@ -66,9 +66,10 @@ config is sent.
 
 ## Open a project
 
-`/project/<id>` is the owner's page. It takes a branch or a commit, and the
-default branch when left empty. "Open" starts a session at that commit and sends
-you to `/session/<id>`.
+`/project/<id>` is the owner's page. It lists the project's frames and its build
+and output settings, and holds the full config. It takes a branch or a commit,
+and the default branch when left empty. "Open canvas" starts a session at that
+commit and sends you to `/session/<id>`.
 
 `/session/<id>` shows the session's canvas, which runs in its own container at
 `<repo name>-<4 characters>.rising.sh`, such as `site-k3m9.rising.sh`. The
