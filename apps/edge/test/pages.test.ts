@@ -102,6 +102,7 @@ test("the dashboard sends a visitor to sign in, imports a readable repo into the
   const listed = await (await call("/app", ana)).text();
   expect(listed).toContain(`href="${project}"`);
   expect(listed).toContain("acme/site/web");
+  expect(listed).toMatch(/<style[^>]*>[^<]+<\/style>/);
 
   const refused = await call("/app/import", eve, {
     method: "POST",
