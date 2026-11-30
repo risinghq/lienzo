@@ -187,3 +187,27 @@ test("a login that cannot read the repo opens no session and no proposal on it",
     ).status,
   ).toBe(403);
 });
+
+test("a visitor who has not signed in opens the sample without a token, and the hour's cap stops more", async () => {
+  const sample = { ...env, SAMPLE: `acme/demo@${MAIN}` } as Env;
+  const visit = () => handle(new Request("https://ui.test/sample", { method: "POST" }), sample);
+  const before = started.length;
+
+  const opened = await visit();
+  expect(opened.status).toBe(303);
+  expect(started.length).toBe(before + 1);
+  expect(started.at(-1)).toMatchObject({ repo: "https://github.com/acme/demo", sha: MAIN });
+  expect(started.at(-1)?.token).toBeUndefined();
+
+  const grant = new URL(opened.headers.get("location")!);
+  expect(grant.hostname).toMatch(/^demo-[a-z0-9]{4}\.test$/);
+  const entered = await handle(new Request(grant), sample);
+  expect(entered.status).toBe(302);
+  expect(entered.headers.get("set-cookie")).toContain("__Host-lz-session=");
+
+  const off = await handle(new Request("https://ui.test/sample", { method: "POST" }), env);
+  expect(off.status).toBe(404);
+
+  for (let more = 1; more < 20; more++) expect((await visit()).status).toBe(303);
+  expect((await visit()).status).toBe(429);
+});

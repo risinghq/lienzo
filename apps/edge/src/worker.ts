@@ -10,6 +10,7 @@ import { sessionById } from "./db.ts";
 import { connectShare, revoke, shareLink, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { dashboard, importRepository } from "./dashboard.tsx";
+import { startSample } from "./sample.tsx";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
@@ -39,6 +40,10 @@ export type Env = AccountEnv & {
   // The host of the API. Any other host that reaches the Worker and is not a
   // session's goes on to its origin.
   UI_HOST?: string;
+
+  // `owner/name@sha`: the public repository "Try the sample" opens. Without it
+  // the sample is off.
+  SAMPLE?: string;
 };
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -148,6 +153,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   // `lienzo login` reaches these before it has a token.
   if (kind === "cli" && id === undefined && request.method === "GET") return cliConfig(env);
   if (kind === "cli" && id === "token" && request.method === "POST") return exchange(request, env);
+
+  if (kind === "sample" && id === undefined && request.method === "POST") {
+    return startSample(env, request);
+  }
 
   // The GitHub login a browser's cookie or a CLI token stands for; the
   // Worker's own TOKEN has none.
