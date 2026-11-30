@@ -206,7 +206,9 @@ test("a project opens at its branch as a session in its folder with its stored c
   );
   expect((await call(`/project/${id}`, bob)).status).toBe(404);
   const page = await call(`/project/${id}`, ana);
-  expect(await page.text()).toContain("acme/site/web");
+  const shown = await page.text();
+  expect(shown).toContain("acme/site/web");
+  expect(shown).toContain("1280×800");
 
   const defaulted = await open(id, "", ana);
   expect(defaulted.status).toBe(303);

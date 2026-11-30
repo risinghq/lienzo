@@ -1,6 +1,8 @@
 import type { Child, FC } from "hono/jsx";
 import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
+import type { Config } from "lienzo/config";
+import { propose } from "./propose.ts";
 import { color } from "./tokens.ts";
 
 export const INSTALL_URL = "https://github.com/apps/lienzo/installations/new";
@@ -198,7 +200,7 @@ export const Dashboard: FC<{
   </>
 );
 
-export const ProjectView: FC<{ id: string; repo: string; root: string; config: unknown }> = ({
+export const ProjectView: FC<{ id: string; repo: string; root: string; config: Config }> = ({
   id,
   repo,
   root,
@@ -206,39 +208,35 @@ export const ProjectView: FC<{ id: string; repo: string; root: string; config: u
 }) => (
   <>
     <h1 class={heading}>{label(repo, root)}</h1>
-    <form method="post" action={`/project/${id}/open`}>
-      <label>
-        Branch or commit{" "}
-        <input class={field} name="ref" placeholder="default branch" pattern="[\w./\-]+" />
-      </label>{" "}
-      <button class={action}>Open</button>
+    <form class={row} method="post" action={`/project/${id}/open`}>
+      <input
+        class={field}
+        name="ref"
+        placeholder="branch or commit (default branch)"
+        aria-label="Branch or commit"
+        pattern="[\w./\-]+"
+      />
+      <button class={action}>Open canvas</button>
     </form>
-    <h2 class={subheading}>Config</h2>
-    <pre class={code}>{JSON.stringify(config, null, 2)}</pre>
+    <h2 class={subheading}>Frames</h2>
+    <ul class={list}>
+      {config.frames.map((shown) => (
+        <li class={item}>
+          {shown.path} <span class={muted}>{`${shown.width}×${shown.height}`}</span>
+        </li>
+      ))}
+    </ul>
+    <p class={muted}>
+      Builds with <code>{config.build}</code> into <code>{config.output}</code>.
+    </p>
+    <details>
+      <summary class={muted}>Config</summary>
+      <pre class={code}>{JSON.stringify(config, null, 2)}</pre>
+    </details>
   </>
 );
 
-const PROPOSE = `const button = document.getElementById("propose");
-const said = document.getElementById("said");
-button.onclick = async () => {
-  const title = prompt("Title of the pull request");
-  if (!title) return;
-  const { id, base } = button.dataset;
-  const response = await fetch("/sessions/" + id + "/proposal", {
-    method: "POST",
-    body: JSON.stringify({ base, branch: "lienzo/" + id.slice(0, 8), title }),
-  });
-  const result = response.ok ? await response.json() : undefined;
-  said.textContent = "";
-  if (result) {
-    const link = document.createElement("a");
-    link.href = result.url;
-    link.textContent = "Pull request opened";
-    said.append(link);
-  } else {
-    said.textContent = await response.text();
-  }
-};`;
+const PROPOSE = `(${propose})(document.getElementById("propose"), document.getElementById("said"), prompt, fetch, () => document.createElement("a"))`;
 
 export const SessionShell: FC<{ id: string; login: string; base: string; frame: string }> = ({
   id,
