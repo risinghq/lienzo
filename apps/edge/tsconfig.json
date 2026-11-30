@@ -4,6 +4,8 @@
     "module": "Preserve",
     "moduleResolution": "bundler",
     "lib": ["ESNext"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,

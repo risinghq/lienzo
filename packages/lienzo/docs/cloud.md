@@ -22,6 +22,14 @@ readable by you alone. `--edge` names another service than
 A browser signs in at `/_cloud/login`. The service sets a cookie that lasts
 eight hours.
 
+## Dashboard
+
+`/app` lists your projects. "Import a repository" takes `owner/name` and an
+optional folder, and registers them as `lienzo link` does, with no `lienzo.json`
+of its own: the repository's file applies at the commit. The service refuses a
+repository the Lienzo GitHub App is not installed on, or that you cannot read.
+Importing opens the project's page.
+
 ## Link a project
 
 `lienzo link [--yes]` reads the `origin` remote of the current checkout, which

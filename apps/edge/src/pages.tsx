@@ -3,21 +3,16 @@ import { findProject, sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
 import { readToken } from "./github.ts";
 import { startSession, type SessionEnv } from "./sessions.ts";
+import { Notice, ProjectView, SessionShell, render } from "./views.tsx";
 
 const REF = /^[\w./-]+$/;
 const FULL = /^[0-9a-f]{40}$/;
 const CANVAS = /^\/[\w./-]*$/;
 const SESSION = /^[0-9a-f]{32}$/;
 
-const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const notice = (text: string, status: number) => render(<Notice text={text} />, status);
 
-const html = (body: string, status = 200) =>
-  new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;margin:2rem auto;max-width:42rem;padding:0 1rem}pre{background:#f4f4f4;padding:1rem;overflow:auto}</style>${body}`,
-    { status, headers: { "content-type": "text/html; charset=utf-8" } },
-  );
-
-const login = (request: Request) => {
+export const login = (request: Request) => {
   const here = new URL(request.url);
   const to = new URL("/_cloud/login", here);
   to.searchParams.set("next", here.pathname);
@@ -75,14 +70,11 @@ export async function projectPage(
 ): Promise<Response> {
   if (!author) return login(request);
   const project = await findProject(env.DB, id);
-  if (!project || project.owner !== author) return html("<p>No such project.</p>", 404);
+  if (!project || project.owner !== author) return notice("No such project.", 404);
 
-  return html(`<h1>${escape(project.repo)}${project.root ? `/${escape(project.root)}` : ""}</h1>
-<form method="post" action="/project/${escape(project.id)}/open">
-<label>Branch or commit <input name="ref" placeholder="default branch" pattern="[\\w./\\-]+"></label>
-<button>Open</button>
-</form>
-<h2>Config</h2><pre>${escape(JSON.stringify(project.config, null, 2))}</pre>`);
+  return render(
+    <ProjectView id={project.id} repo={project.repo} root={project.root} config={project.config} />,
+  );
 }
 
 // POST /project/<id>/open: starts a session of the project at a ref, and sends
@@ -95,9 +87,9 @@ export async function openProject(
 ): Promise<Response> {
   if (!author) return login(request);
   const project = await findProject(env.DB, id);
-  if (!project || project.owner !== author) return html("<p>No such project.</p>", 404);
+  if (!project || project.owner !== author) return notice("No such project.", 404);
   if (!(await canRead(env, author, project.repo))) {
-    return html(`<p>${escape(author)} cannot read ${escape(project.repo)}.</p>`, 403);
+    return notice(`${author} cannot read ${project.repo}.`, 403);
   }
 
   const form = await request.formData().catch(() => undefined);
@@ -107,7 +99,7 @@ export async function openProject(
     project.repo,
     typeof given === "string" ? given : undefined,
   );
-  if (typeof resolved === "string") return html(`<p>${escape(resolved)}</p>`, 422);
+  if (typeof resolved === "string") return notice(resolved, 422);
 
   const started = await startSession(
     env,
@@ -120,7 +112,7 @@ export async function openProject(
       config: project.config,
     },
   );
-  if (!started.ok) return html(`<p>${escape(started.reason)}</p>`, started.status);
+  if (!started.ok) return notice(started.reason, started.status);
 
   const to = new URL(`/session/${started.id}`, request.url);
   to.searchParams.set("canvas", started.canvas);
@@ -140,16 +132,16 @@ export async function sessionPage(
   id: string,
 ): Promise<Response> {
   if (!author) return login(request);
-  if (!SESSION.test(id)) return html("<p>Not a session.</p>", 400);
+  if (!SESSION.test(id)) return notice("Not a session.", 400);
 
   const { searchParams, hostname } = new URL(request.url);
   const canvas = searchParams.get("canvas") ?? "/";
   const base = searchParams.get("base") ?? "";
-  if (!CANVAS.test(canvas) || !REF.test(base)) return html("<p>Bad canvas or base.</p>", 400);
+  if (!CANVAS.test(canvas) || !REF.test(base)) return notice("Bad canvas or base.", 400);
 
   const session = await sessionById(env.DB, id);
-  if (!session || session.owner !== author) return html("<p>No such session.</p>", 404);
-  if (!env.SESSION_SECRET) return html("<p>No login.</p>", 501);
+  if (!session || session.owner !== author) return notice("No such session.", 404);
+  if (!env.SESSION_SECRET) return notice("No login.", 501);
 
   const frame = await grantUrl(
     env.SESSION_SECRET,
@@ -159,31 +151,5 @@ export async function sessionPage(
     canvas,
   );
 
-  return html(`<style>body{margin:0;max-width:none;padding:0;display:flex;flex-direction:column;height:100vh}
-header{padding:.5rem 1rem;display:flex;gap:1rem;align-items:center}iframe{flex:1;border:0}</style>
-<header><span>@${escape(author)}</span><button id="propose" data-id="${id}" data-base="${escape(base)}">Propose changes</button><span id="said"></span></header>
-<iframe src="${escape(frame)}"></iframe>
-<script>
-const button = document.getElementById("propose");
-const said = document.getElementById("said");
-button.onclick = async () => {
-  const title = prompt("Title of the pull request");
-  if (!title) return;
-  const { id, base } = button.dataset;
-  const response = await fetch("/sessions/" + id + "/proposal", {
-    method: "POST",
-    body: JSON.stringify({ base, branch: "lienzo/" + id.slice(0, 8), title }),
-  });
-  const result = response.ok ? await response.json() : undefined;
-  said.textContent = "";
-  if (result) {
-    const link = document.createElement("a");
-    link.href = result.url;
-    link.textContent = "Pull request opened";
-    said.append(link);
-  } else {
-    said.textContent = await response.text();
-  }
-};
-</script>`);
+  return render(<SessionShell id={id} login={author} base={base} frame={frame} />, 200, true);
 }

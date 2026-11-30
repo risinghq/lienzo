@@ -3,12 +3,13 @@ import type { Manifest } from "lienzo/capture/store";
 import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
 import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
 import { finishLogin, startLogin } from "./login.ts";
-import { openProject, projectPage, sessionPage } from "./pages.ts";
+import { openProject, projectPage, sessionPage } from "./pages.tsx";
 import { askSession, startSession } from "./sessions.ts";
 import { serveSession, sessionOfHost } from "./hosts.ts";
 import { sessionById } from "./db.ts";
 import { connectShare, revoke, shareLink, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
+import { dashboard, importRepository } from "./dashboard.tsx";
 import { r2Store } from "./r2store.ts";
 import { jobKey, parseJob, runJob } from "./runner.ts";
 import { reviewPage } from "./review.ts";
@@ -153,6 +154,12 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   const author = await identify(request, env);
 
   // The pages of a signed-in person; each sends a visitor to sign in.
+  if (kind === "app" && id === undefined && request.method === "GET") {
+    return dashboard(env, author, request);
+  }
+  if (kind === "app" && id === "import" && request.method === "POST") {
+    return importRepository(env, author, request);
+  }
   if (kind === "project" && id !== undefined && request.method === "GET" && other === undefined) {
     return projectPage(env, author, request, id);
   }
