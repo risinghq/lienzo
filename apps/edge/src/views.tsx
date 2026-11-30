@@ -142,11 +142,12 @@ export const Notice: FC<{ text: string }> = ({ text }) => <p>{text}</p>;
 
 type Listed = { id: string; repo: string; root: string };
 
-export const Dashboard: FC<{ login: string; projects: Listed[]; notice?: string }> = ({
-  login,
-  projects,
-  notice,
-}) => (
+export const Dashboard: FC<{
+  login: string;
+  projects: Listed[];
+  repos: string[];
+  notice?: string;
+}> = ({ login, projects, repos, notice }) => (
   <>
     <h1 class={heading}>Projects</h1>
     <p class={muted}>Signed in as @{login}.</p>
@@ -171,8 +172,14 @@ export const Dashboard: FC<{ login: string; projects: Listed[]; notice?: string 
         name="repo"
         placeholder="owner/name"
         pattern="[\w.\-]+/[\w.\-]+"
+        list="repos"
         required
       />
+      <datalist id="repos">
+        {repos.map((repo) => (
+          <option value={repo} />
+        ))}
+      </datalist>
       <input
         class={field}
         name="root"
