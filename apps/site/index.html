@@ -10,6 +10,7 @@
     />
     <meta name="color-scheme" content="dark" />
     <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <header class="header">
@@ -18,52 +19,45 @@
         <nav class="header-links" aria-label="Main">
           <a href="#loop">How it works</a>
           <a href="#ways">Ways in</a>
-          <a href="#agents">Agents</a>
-          <a href="/_cloud/login?next=/app">Sign in</a>
-          <a class="button button-small" href="#start">Install</a>
+          <a class="button button-small" href="/_cloud/login?next=/app">Sign in</a>
         </nav>
       </div>
     </header>
 
     <main>
       <section class="page hero" aria-labelledby="hero-title">
-        <h1 id="hero-title">Design in the code.</h1>
+        <h1 id="hero-title">Design in the code.<br />Ship the diff.</h1>
         <p class="lead">
           lienzo draws your real pages on a canvas. Move something, and the source file that made it
-          changes. There is no design file to keep in step.
+          changes.
         </p>
         <div class="actions">
           <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
-          <a class="link" href="#start">Run it locally</a>
+          <a class="button button-quiet" href="#ways">Run it locally</a>
         </div>
 
-        <figure class="window" aria-label="The lienzo canvas beside the patch it writes">
+        <figure
+          class="window"
+          aria-label="A canvas selecting a card, changing its padding, and the patch it writes"
+        >
           <div class="window-bar">
             <span class="window-dot"></span><span class="window-dot"></span
             ><span class="window-dot"></span>
-            <span class="window-title">pricing: 390, 768, 1280</span>
+            <span class="window-title">pricing</span>
           </div>
           <div class="window-body">
-            <div class="frames">
-              <div class="frame frame-phone">
-                <span class="frame-label">390</span>
-                <div class="mock">
+            <div class="stage" aria-hidden="true">
+              <div class="stage-page">
+                <span class="mock-line mock-title"></span>
+                <span class="mock-line"></span>
+                <span class="mock-line mock-short"></span>
+                <span class="mock-card">
+                  <span class="mock-tag"><i class="tag-old">p-4</i><i class="tag-new">p-8</i></span>
                   <span class="mock-line mock-title"></span>
-                  <span class="mock-line"></span>
                   <span class="mock-line mock-short"></span>
-                  <span class="mock-card selected"><i>p-8</i></span>
-                </div>
+                </span>
               </div>
-              <div class="frame frame-tablet">
-                <span class="frame-label">768</span>
-                <div class="mock">
-                  <span class="mock-line mock-title"></span>
-                  <span class="mock-line"></span>
-                  <span class="mock-row"
-                    ><span class="mock-card"></span><span class="mock-card"></span
-                  ></span>
-                </div>
-              </div>
+              <span class="cursor"></span>
             </div>
             <pre
               class="patch"
@@ -74,98 +68,74 @@
       </section>
 
       <section id="loop" class="page section" aria-labelledby="loop-title">
-        <h2 id="loop-title">One loop, four steps.</h2>
-        <ol class="steps">
-          <li>
-            <h3>Select</h3>
-            <p>Click an element in any frame. lienzo shows the file, the line and the classes.</p>
-          </li>
-          <li>
-            <h3>Change</h3>
-            <p>Pick a value from your scale, or edit the rule that styles it.</p>
-          </li>
-          <li>
-            <h3>Patch</h3>
-            <p>The span in the source changes. Nothing else in the file moves.</p>
-          </li>
-          <li>
-            <h3>Review</h3>
-            <p>Your dev server reloads the frame. When it looks right, open a pull request.</p>
-          </li>
-        </ol>
-        <p class="note">
-          When the code computes a value, lienzo says so and refuses. It never guesses at a line.
-        </p>
-      </section>
-
-      <section class="page section" aria-labelledby="real-title">
-        <h2 id="real-title">The pages you ship.</h2>
-        <div class="grid">
-          <article class="cell">
-            <h3>Your dev server</h3>
-            <p>Frames are your own pages, at the widths you choose. No copy, so nothing drifts.</p>
-          </article>
-          <article class="cell">
-            <h3>Your styles</h3>
-            <p>
-              Tailwind classes, CSS modules, scoped styles and design tokens. Each edit lands in the
-              right file.
+        <div class="split">
+          <div class="split-copy">
+            <h2 id="loop-title">One edit, one line.</h2>
+            <p class="lead lead-small">
+              Frames are your own pages from your own dev server. Select an element and lienzo knows
+              the file, the line and the classes. A change rewrites that span and nothing else in
+              the file.
             </p>
-          </article>
-          <article class="cell">
-            <h3>Your frameworks</h3>
-            <p>React, Solid, Svelte, Vue, Astro, Next and Nuxt.</p>
-          </article>
-          <article class="cell">
-            <h3>Your states</h3>
-            <p>Force hover, focus and active. Scrub an animation to the frame you mean.</p>
-          </article>
+            <p class="note">
+              When the code computes a value, lienzo says so and refuses. It never guesses at a
+              line.
+            </p>
+          </div>
+          <pre
+            class="diff"
+            data-reveal
+            aria-label="The change in the source file"
+          ><code><span class="file">src/Pricing.tsx</span><span class="ctx">  export function Plan() {</span><span class="ctx">    return (</span><span class="removed">-     &lt;div className="rounded-lg p-4"&gt;</span><span class="added">+     &lt;div className="rounded-lg p-8"&gt;</span><span class="ctx">        &lt;h3&gt;Team&lt;/h3&gt;</span><span class="ctx">      &lt;/div&gt;</span></code></pre>
         </div>
       </section>
 
-      <section id="ways" class="page section" aria-labelledby="ways-title">
-        <h2 id="ways-title">Three ways in.</h2>
-        <div class="grid grid-three">
+      <section id="ways" class="page section start" aria-labelledby="ways-title">
+        <h2 id="ways-title">Four ways in.</h2>
+        <div class="grid">
           <article class="cell">
             <h3>On your machine</h3>
-            <p><code>lienzo dev</code> runs against your checkout. No code leaves it.</p>
+            <p>Runs against your checkout. No code leaves it.</p>
+            <div class="command">
+              <code><span class="prompt">$</span> lienzo dev</code>
+              <button class="copy" type="button" data-copy="lienzo dev">Copy</button>
+            </div>
           </article>
           <article class="cell">
             <h3>Beside a designer</h3>
-            <p>
-              <code>lienzo dev --share</code> gives a designer a link to your running page. You
-              approve their commit at your terminal.
-            </p>
+            <p>A link to your running page. You approve their commit at your terminal.</p>
+            <div class="command">
+              <code><span class="prompt">$</span> lienzo dev --share</code>
+              <button class="copy" type="button" data-copy="lienzo dev --share">Copy</button>
+            </div>
           </article>
           <article class="cell">
             <h3>In the browser</h3>
             <p>
               Connect a repository. A session clones it, and your edits arrive as a pull request.
             </p>
+            <a class="button button-quiet" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+          </article>
+          <article class="cell">
+            <h3>From an agent</h3>
+            <p>
+              Every action is a command, so the canvas, the CLI and the MCP server share one undo
+              history.
+            </p>
+            <div class="command">
+              <code
+                ><span class="prompt">$</span> lienzo class.set --at src/Pricing.tsx:42:7 --class
+                p-8</code
+              >
+              <button
+                class="copy"
+                type="button"
+                data-copy="lienzo class.set --at src/Pricing.tsx:42:7 --class p-8"
+              >
+                Copy
+              </button>
+            </div>
           </article>
         </div>
-      </section>
-
-      <section id="agents" class="page section" aria-labelledby="agents-title">
-        <h2 id="agents-title">An agent can do what you do.</h2>
-        <p class="lead lead-small">
-          Every action is a command. The canvas, the command line and the MCP server call the same
-          ones, so a person and an agent share one undo history.
-        </p>
-        <pre
-          class="terminal"
-        ><code><span class="prompt">$</span> lienzo class.set --at src/Pricing.tsx:42:7 --class p-8
-{ "ok": true, "changed": ["src/Pricing.tsx"] }</code></pre>
-      </section>
-
-      <section id="start" class="page section start" aria-labelledby="start-title">
-        <h2 id="start-title">Run it on your project.</h2>
-        <pre class="terminal"><code><span class="prompt">$</span> mise run install
-<span class="prompt">$</span> bun src/cli.ts dev --root ../your-project</code></pre>
-        <p class="note">
-          It starts your own dev server and prints the address of the canvas. Your Vite config stays
-          as it is.
-        </p>
       </section>
     </main>
 
