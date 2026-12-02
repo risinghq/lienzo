@@ -81,3 +81,5 @@ because Tailwind does not let one override the other.
 
 - [Manual](docs/readme.md)
 - [Architecture](docs/architecture.md)
+
+lienzo is licensed under [Apache 2.0](LICENSE).
