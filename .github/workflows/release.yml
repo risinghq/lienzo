@@ -1,0 +1,49 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  npm:
+    needs: [verify]
+    runs-on: ubuntu-latest
+
+    # npm trusted publishing: the registry accepts this workflow's OIDC token
+    # in place of a stored npm token, and signs provenance for the tarball.
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+
+      - run: mise run install
+
+      - name: Tag matches package.json
+        run: |
+          version=$(jq -r .version packages/lienzo/package.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Publish to npm
+        working-directory: packages/lienzo
+        run: |
+          version=$(jq -r .version package.json)
+          if npm view "@risinghq/lienzo@$version" version > /dev/null 2>&1; then
+            echo "@risinghq/lienzo@$version is already on npm"
+          else
+            npm publish --access public
+          fi
