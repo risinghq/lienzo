@@ -18,17 +18,14 @@ async function styleOf(at: string): Promise<StyleData | undefined> {
 }
 
 export async function read(at: string): Promise<Read | undefined> {
-  const result = await run("element.get", { at });
+  const [result, style] = await Promise.all([run("element.get", { at }), styleOf(at)]);
   if (!result.ok) {
     setNotice(result.reason);
     return undefined;
   }
 
   const data = result.data as ElementData;
-  const [module, style] = await Promise.all([
-    data.classes === null ? moduleRuleOf(at) : [],
-    styleOf(at),
-  ]);
+  const module = data.classes === null ? await moduleRuleOf(at) : [];
 
   return { at, data, module, style };
 }
