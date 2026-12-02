@@ -19,14 +19,12 @@ MCP server.
 ## Run it
 
 ```sh
-mise run install
-cd packages/lienzo
-bun run build
-bun src/cli.ts dev --root ../your-project
+cd your-project
+bunx @risinghq/lienzo dev
 ```
 
-mise installs Bun and Node. Next runs under Node. `install` runs at the
-repository root; the other commands run in `packages/lienzo`.
+lienzo needs [Bun](https://bun.sh). A Next project also needs Node, because Next
+runs under it. To work on lienzo itself, see [Development](docs/development.md).
 
 `dev` starts your project's own dev server and prints two addresses: the site
 and the canvas. It does not change your Vite config. It serves the script named
@@ -47,7 +45,7 @@ after 60 seconds. Run the other commands first and give the project a plain
 ## Edit from a terminal
 
 ```sh
-bun src/cli.ts class.set --root ../your-project --at src/App.tsx:10:7 --class p-8
+bunx @risinghq/lienzo class.set --at src/App.tsx:10:7 --class p-8
 ```
 
 ```json

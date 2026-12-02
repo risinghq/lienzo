@@ -1,4 +1,4 @@
-import { parseConfig } from "lienzo/config";
+import { parseConfig } from "@risinghq/lienzo/config";
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { findProject, projectsOf, saveProject } from "./db.ts";
 import { inspect } from "./inspect.ts";

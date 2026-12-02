@@ -1,7 +1,7 @@
 import type { Child, FC } from "hono/jsx";
 import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
-import type { Config } from "lienzo/config";
+import type { Config } from "@risinghq/lienzo/config";
 import { propose } from "./propose.ts";
 import { color } from "./tokens.ts";
 

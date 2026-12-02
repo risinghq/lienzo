@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { MIRROR_PATH, type Delivery, type Order } from "lienzo/mirror/transport";
+import { MIRROR_PATH, type Delivery, type Order } from "@risinghq/lienzo/mirror/transport";
 import { Relay } from "./relay.ts";
 
 export const DEVELOPER = "x-lz-developer";

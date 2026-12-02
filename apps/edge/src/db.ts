@@ -1,4 +1,4 @@
-import type { Config } from "lienzo/config";
+import type { Config } from "@risinghq/lienzo/config";
 
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");

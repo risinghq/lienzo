@@ -1,5 +1,5 @@
-import { MIRROR_PATH } from "lienzo/mirror/transport";
-import { ACTOR, MCP } from "lienzo/protocol";
+import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
+import { ACTOR, MCP } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
 import { DEVELOPER } from "./relay.ts";

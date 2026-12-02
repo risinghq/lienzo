@@ -1,4 +1,4 @@
-import type { Manifest, Store } from "lienzo/capture/store";
+import type { Manifest, Store } from "@risinghq/lienzo/capture/store";
 
 export type Job = {
   repo: string;

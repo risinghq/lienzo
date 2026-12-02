@@ -1,5 +1,5 @@
-import { checkOf, compare } from "lienzo/capture/compare";
-import type { Manifest } from "lienzo/capture/store";
+import { checkOf, compare } from "@risinghq/lienzo/capture/compare";
+import type { Manifest } from "@risinghq/lienzo/capture/store";
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");

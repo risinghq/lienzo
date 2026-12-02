@@ -1,5 +1,5 @@
-import { checkOf, compare } from "lienzo/capture/compare";
-import type { Manifest } from "lienzo/capture/store";
+import { checkOf, compare } from "@risinghq/lienzo/capture/compare";
+import type { Manifest } from "@risinghq/lienzo/capture/store";
 import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts";
 import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
 import { finishLogin, startLogin } from "./login.ts";
