@@ -1,10 +1,20 @@
 {
-  "name": "lienzo",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@risinghq/lienzo",
+  "version": "0.1.0",
+  "description": "A design canvas over your real pages. Move an element and the source file that drew it changes.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/risinghq/lienzo.git",
+    "directory": "packages/lienzo"
+  },
   "bin": {
     "lienzo": "src/cli.ts"
   },
+  "files": [
+    "src",
+    "dist/shell"
+  ],
   "type": "module",
   "exports": {
     "./vite": "./src/serve/plugin.ts",
@@ -16,8 +26,12 @@
     "./mirror/transport": "./src/mirror/transport.ts",
     "./protocol": "./src/protocol.ts"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "vite build --config shell/vite.config.ts --logLevel warn",
+    "prepack": "bun run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p shell && tsc --noEmit -p fixture/solid",
     "test": "bun test"
   },

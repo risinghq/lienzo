@@ -1,4 +1,4 @@
-import { decode, encode } from "lienzo/share/frame";
+import { decode, encode } from "@risinghq/lienzo/share/frame";
 
 // What a viewer's browser sends that the developer's server must not see: the
 // edge's own credentials for the host.

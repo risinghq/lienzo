@@ -1,4 +1,4 @@
-import { detect, folders, type Detected, type Read } from "lienzo/detect";
+import { detect, folders, type Detected, type Read } from "@risinghq/lienzo/detect";
 import { readToken } from "./github.ts";
 
 type Credentials = { id: string; key: string };
