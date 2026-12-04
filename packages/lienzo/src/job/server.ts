@@ -1,5 +1,26 @@
 import type { Manifest, Store } from "../capture/store.ts";
-import type { Job, Runner } from "./job.ts";
+import { JOB_LIMIT_MS, type Done, type Job, type Runner } from "./job.ts";
+
+type Limits = {
+  limit?: number;
+  // Ends the server once a job overruns. The job's processes cannot be
+  // cancelled from here, and the container stops when its server exits.
+  exit?: () => void;
+};
+
+// Settles to a refusal once `limit` passes, and ends the server soon after,
+// late enough for the refusal to reach the caller.
+function bounded(work: Promise<Done>, limit: number, exit: () => void): Promise<Done> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const overrun = new Promise<Done>((resolve) => {
+    timer = setTimeout(() => {
+      resolve({ ok: false, reason: `the job ran past ${limit / 60_000} minutes` });
+      setTimeout(exit, 1000);
+    }, limit);
+  });
+
+  return Promise.race([work, overrun]).finally(() => clearTimeout(timer));
+}
 
 // A job runner behind HTTP, for a container that holds no credentials:
 //
@@ -9,7 +30,12 @@ import type { Job, Runner } from "./job.ts";
 //
 // The caller runs the job, then reads the capture out and files it where it
 // keeps captures. Jobs run one at a time.
-export function jobServer(runner: Runner, store: Store, port: number) {
+export function jobServer(
+  runner: Runner,
+  store: Store,
+  port: number,
+  { limit = JOB_LIMIT_MS, exit = () => process.exit(1) }: Limits = {},
+) {
   let running: Promise<unknown> = Promise.resolve();
 
   return Bun.serve({
@@ -23,7 +49,7 @@ export function jobServer(runner: Runner, store: Store, port: number) {
         const authed = token
           ? { ...job, repo: job.repo.replace("https://", `https://x-access-token:${token}@`) }
           : job;
-        const done = running.then(() => runner.run(authed, store));
+        const done = running.then(() => bounded(runner.run(authed, store), limit, exit));
         running = done.catch(() => {});
         // Git echoes the clone URL, so a reason must not carry the token out.
         const hide = (reason: string) => (token ? reason.replaceAll(token, "***") : reason);

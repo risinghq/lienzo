@@ -38,7 +38,12 @@ const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/container.t
 
 type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
 
-const page = () => new Request("http://localhost:8080/");
+const page = () =>
+  new Request("http://localhost:8080/", { headers: { "sec-fetch-mode": "navigate" } });
+const command = () => new Request("http://localhost:8080/__lienzo/api/edit", { method: "POST" });
+// The project's own fetch, or the dev client's liveness ping.
+const poll = () =>
+  new Request("http://localhost:8080/api/status", { headers: { "sec-fetch-mode": "cors" } });
 const stream = () =>
   new Request("http://localhost:8080/__lienzo/events", {
     headers: { accept: "text/event-stream" },
@@ -62,11 +67,12 @@ beforeEach(() => {
   runner = new (SessionRunner as unknown as new () => Runner)();
 });
 
-test("an open stream does not keep an idle session running", async () => {
+test("an open tab's streams and polling do not keep an idle session running", async () => {
   await runner.fetch(page());
   advance(SESSION_IDLE_SECONDS / 2);
   await runner.fetch(stream());
   await runner.fetch(socket());
+  await runner.fetch(poll());
 
   advance(SESSION_IDLE_SECONDS / 2 - 60);
   await runChecks(runner);
@@ -77,10 +83,10 @@ test("an open stream does not keep an idle session running", async () => {
   expect(runner.stopped).toBe(1);
 });
 
-test("a page request renews the session", async () => {
+test("a canvas command renews the session", async () => {
   await runner.fetch(page());
   advance(SESSION_IDLE_SECONDS - 60);
-  await runner.fetch(page());
+  await runner.fetch(command());
   advance(120);
   await runChecks(runner);
 
@@ -88,10 +94,11 @@ test("a page request renews the session", async () => {
   expect(runner.scheduled).toEqual(["stopWhenIdle"]);
 });
 
-test("a stream does not wake a stopped session, and a page request does", async () => {
+test("a stream or a poll does not wake a stopped session, and a page load does", async () => {
   const asleep = await runner.fetch(socket());
   expect(asleep.status).toBe(503);
   expect((await runner.fetch(stream())).status).toBe(503);
+  expect((await runner.fetch(poll())).status).toBe(503);
   expect(runner.started).toBe(0);
 
   expect(await (await runner.fetch(page())).text()).toBe("from the container");
