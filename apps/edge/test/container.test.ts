@@ -1,0 +1,99 @@
+import { beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+
+// Stands in for @cloudflare/containers: the runtime's container and the
+// library's scheduler, which bun cannot load.
+class FakeContainer {
+  ctx = { container: { running: false } };
+  started = 0;
+  stopped = 0;
+  scheduled: string[] = [];
+
+  async startAndWaitForPorts() {
+    if (!this.ctx.container.running) {
+      this.ctx.container.running = true;
+      this.started++;
+      await (this as unknown as { onStart(): Promise<void> }).onStart();
+    }
+  }
+
+  async containerFetch() {
+    return new Response("from the container");
+  }
+
+  async stop() {
+    this.ctx.container.running = false;
+    this.stopped++;
+  }
+
+  async schedule(_seconds: number, callback: string) {
+    this.scheduled.push(callback);
+  }
+
+  onStart() {}
+}
+
+mock.module("@cloudflare/containers", () => ({ Container: FakeContainer }));
+
+const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/container.ts");
+
+type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
+
+const page = () => new Request("http://localhost:8080/");
+const stream = () =>
+  new Request("http://localhost:8080/__lienzo/events", {
+    headers: { accept: "text/event-stream" },
+  });
+const socket = () =>
+  new Request("http://localhost:8080/__lienzo/mirror", { headers: { upgrade: "websocket" } });
+
+let now = Date.UTC(2026, 11, 4);
+const advance = (seconds: number) => setSystemTime((now += seconds * 1000));
+
+// Runs the scheduled idle checks, as the library's alarm would.
+async function runChecks(runner: Runner) {
+  const pending = runner.scheduled.splice(0);
+  for (const callback of pending)
+    await (runner as unknown as Record<string, () => Promise<void>>)[callback]!();
+}
+
+let runner: Runner;
+beforeEach(() => {
+  setSystemTime(now);
+  runner = new (SessionRunner as unknown as new () => Runner)();
+});
+
+test("an open stream does not keep an idle session running", async () => {
+  await runner.fetch(page());
+  advance(SESSION_IDLE_SECONDS / 2);
+  await runner.fetch(stream());
+  await runner.fetch(socket());
+
+  advance(SESSION_IDLE_SECONDS / 2 - 60);
+  await runChecks(runner);
+  expect(runner.stopped).toBe(0);
+
+  advance(60);
+  await runChecks(runner);
+  expect(runner.stopped).toBe(1);
+});
+
+test("a page request renews the session", async () => {
+  await runner.fetch(page());
+  advance(SESSION_IDLE_SECONDS - 60);
+  await runner.fetch(page());
+  advance(120);
+  await runChecks(runner);
+
+  expect(runner.stopped).toBe(0);
+  expect(runner.scheduled).toEqual(["stopWhenIdle"]);
+});
+
+test("a stream does not wake a stopped session, and a page request does", async () => {
+  const asleep = await runner.fetch(socket());
+  expect(asleep.status).toBe(503);
+  expect((await runner.fetch(stream())).status).toBe(503);
+  expect(runner.started).toBe(0);
+
+  expect(await (await runner.fetch(page())).text()).toBe("from the container");
+  expect(runner.started).toBe(1);
+});

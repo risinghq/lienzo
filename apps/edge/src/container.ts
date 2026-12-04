@@ -34,16 +34,51 @@ export class JobRunner extends Container {
   }
 }
 
+export const SESSION_IDLE_SECONDS = 30 * 60;
+const IDLE_CHECK_SECONDS = 60;
+
+// A request held open for its whole life: the canvas's event stream, the
+// mirror's socket, the dev server's hot-reload socket.
+export const isStream = (request: Request) =>
+  request.headers.get("upgrade") !== null ||
+  (request.headers.get("accept") ?? "").includes("text/event-stream");
+
 // One container per authoring session, under the same limits as a job.
+//
+// The library never lets a container sleep while a request is in flight, and
+// an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
+// container running overnight. A session is idle when no request other than a
+// stream has come in for SESSION_IDLE_SECONDS. A stream never wakes a stopped
+// container either, or a tab's reconnecting socket would restart it at once.
 export class SessionRunner extends Container {
   defaultPort = 8080;
-  sleepAfter = "30m";
+  sleepAfter = SESSION_IDLE_SECONDS;
   enableInternet = false;
   interceptHttps = true;
   allowedHosts = HOSTS;
   entrypoint = ["sh", "-c", trusting("lienzo session --work /work")];
+  lastUse = Date.now();
+
+  override async onStart(): Promise<void> {
+    await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
+  }
+
+  async stopWhenIdle(): Promise<void> {
+    if (!this.ctx.container?.running) return;
+    if (Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000) return this.stop();
+
+    await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
+  }
 
   override async fetch(request: Request): Promise<Response> {
+    if (isStream(request)) {
+      if (!this.ctx.container?.running) {
+        return new Response("the session is asleep: reload the page", { status: 503 });
+      }
+    } else {
+      this.lastUse = Date.now();
+    }
+
     await this.startAndWaitForPorts({
       ports: 8081,
       cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
