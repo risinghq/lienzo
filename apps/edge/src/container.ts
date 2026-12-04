@@ -1,4 +1,5 @@
 import { Container } from "@cloudflare/containers";
+import { BASE } from "@risinghq/lienzo/protocol";
 import { CONTROL } from "./control.ts";
 
 // Where the container finds Cloudflare's CA: egress to the registry is
@@ -39,17 +40,29 @@ const IDLE_CHECK_SECONDS = 60;
 
 // A request held open for its whole life: the canvas's event stream, the
 // mirror's socket, the dev server's hot-reload socket.
-export const isStream = (request: Request) =>
+const isStream = (request: Request) =>
   request.headers.get("upgrade") !== null ||
   (request.headers.get("accept") ?? "").includes("text/event-stream");
+
+// A request someone made: a page or frame loading, a canvas or agent command.
+// The rest come on their own from an open tab: the project's own polling,
+// assets, and the dev client's liveness ping.
+export const isUse = (request: Request) => {
+  if (isStream(request)) return false;
+  if (request.headers.get("sec-fetch-mode") === "navigate") return true;
+
+  const { pathname } = new URL(request.url);
+
+  return pathname.startsWith(BASE) || pathname.startsWith(CONTROL);
+};
 
 // One container per authoring session, under the same limits as a job.
 //
 // The library never lets a container sleep while a request is in flight, and
 // an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
-// container running overnight. A session is idle when no request other than a
-// stream has come in for SESSION_IDLE_SECONDS. A stream never wakes a stopped
-// container either, or a tab's reconnecting socket would restart it at once.
+// container running overnight. A session is idle when no use has come in for
+// SESSION_IDLE_SECONDS. Only a use wakes a stopped container, or a tab's
+// reconnecting socket or ping would restart it at once.
 export class SessionRunner extends Container {
   defaultPort = 8080;
   sleepAfter = SESSION_IDLE_SECONDS;
@@ -71,12 +84,10 @@ export class SessionRunner extends Container {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (isStream(request)) {
-      if (!this.ctx.container?.running) {
-        return new Response("the session is asleep: reload the page", { status: 503 });
-      }
-    } else {
+    if (isUse(request)) {
       this.lastUse = Date.now();
+    } else if (!this.ctx.container?.running) {
+      return new Response("the session is asleep: reload the page", { status: 503 });
     }
 
     await this.startAndWaitForPorts({
