@@ -3,7 +3,10 @@ import { KEEP, Mirror } from "../../../src/mirror/apply.ts";
 import { MIRROR_PATH, type Delivery } from "../../../src/mirror/transport.ts";
 import type { Frame } from "../state/frames.ts";
 
+// A closed socket retries after a second, then backs off, so a tab left on a
+// stopped session does not call the edge every second.
 const RECONNECT_MS = 1000;
+const RECONNECT_MAX_MS = 60_000;
 
 export const keyOf = ({ width, height, path }: Frame) => `${width}x${height}:${path}`;
 
@@ -41,11 +44,18 @@ export function mirrored(iframe: HTMLIFrameElement, frame: Frame): () => void {
 
   prepare(page, frame);
 
+  let delay = RECONNECT_MS;
+
   const open = () => {
     socket = new WebSocket(socketUrl(frame));
+    socket.onopen = () => {
+      delay = RECONNECT_MS;
+    };
     socket.onmessage = (event) => mirror.apply((JSON.parse(event.data) as Delivery).packet);
     socket.onclose = () => {
-      if (!stopped) setTimeout(open, RECONNECT_MS);
+      if (stopped) return;
+      setTimeout(open, delay);
+      delay = Math.min(delay * 2, RECONNECT_MAX_MS);
     };
   };
   open();
