@@ -29,6 +29,9 @@ export interface Runner {
   run(job: Job, store: Store): Promise<Done>;
 }
 
+// The longest a job may run before its runner kills it.
+export const JOB_LIMIT_MS = 15 * 60 * 1000;
+
 type Options = {
   // Where clones are made. Each job gets a fresh folder and removes it.
   work: string;

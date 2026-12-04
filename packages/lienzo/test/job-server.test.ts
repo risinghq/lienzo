@@ -84,3 +84,27 @@ test("a token clones a private repository, and no failure carries it out", async
     await server.stop(true);
   }
 });
+
+test("a job past its limit is refused, and then the server exits so its container stops", async () => {
+  const hung: Runner = { run: () => new Promise(() => {}) };
+  let exited = false;
+  const server = jobServer(hung, diskStore(root), 0, { limit: 60, exit: () => (exited = true) });
+
+  try {
+    const answer = await fetch(new URL("/run", server.url), {
+      method: "POST",
+      body: JSON.stringify({ repo: "fine", sha: "a".repeat(40) }),
+    });
+
+    expect(answer.status).toBe(422);
+    expect(await answer.json()).toEqual({
+      ok: false,
+      reason: expect.stringContaining("the job ran past"),
+    });
+    expect(exited).toBe(false);
+    await Bun.sleep(1100);
+    expect(exited).toBe(true);
+  } finally {
+    await server.stop(true);
+  }
+});

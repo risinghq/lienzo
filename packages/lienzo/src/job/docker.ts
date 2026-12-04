@@ -2,7 +2,7 @@ import { chmod, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { diskStore, type Store } from "../capture/manifest.ts";
-import type { Done, Job, Runner } from "./job.ts";
+import { JOB_LIMIT_MS, type Done, type Job, type Runner } from "./job.ts";
 
 type Options = {
   // The image `lienzo job` runs in: the Dockerfile's `job` target, its default.
@@ -84,7 +84,7 @@ async function copy(from: Store, to: Store, commit: string): Promise<Done> {
 // Runs each job in its own container. The repository must be one the
 // container can clone, such as an https URL.
 export function dockerRunner(options: Options): Runner {
-  const { timeout = 15 * 60 * 1000 } = options;
+  const { timeout = JOB_LIMIT_MS } = options;
 
   return {
     async run(job, store) {
