@@ -10,7 +10,7 @@
   "dependencies": {
     "@cloudflare/containers": "^0.3.7",
     "@risinghq/lienzo": "workspace:*",
-    "hono": "^4.13.23"
+    "hono": "^5.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260101.0",
