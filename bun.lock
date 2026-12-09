@@ -15,7 +15,7 @@
       "dependencies": {
         "@cloudflare/containers": "^0.3.7",
         "@risinghq/lienzo": "workspace:*",
-        "hono": "^4.13.23",
+        "hono": "^5.0.0",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20260101.0",
@@ -47,7 +47,7 @@
     },
     "packages/lienzo": {
       "name": "@risinghq/lienzo",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "lienzo": "src/cli.ts",
       },
@@ -1342,7 +1342,7 @@
 
     "hast-util-whitespace": ["hast-util-whitespace@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw=="],
 
-    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
+    "hono": ["hono@5.0.0", "", {}, "sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw=="],
 
     "hookable": ["hookable@6.1.2", "", {}, "sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg=="],
 
