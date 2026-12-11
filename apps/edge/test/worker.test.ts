@@ -314,12 +314,12 @@ test("a host the route catches by its wildcard goes on to its origin", async () 
   }) as unknown as typeof fetch;
 
   try {
-    const routed: Env = { ...env, UI_HOST: "ui.rising.sh" };
+    const routed: Env = { ...env, UI_HOST: "lienzo.rising.sh" };
     const get = (url: string) => worker.fetch!(new Request(url) as never, routed);
 
     expect(await (await get("https://cicat-db.rising.sh/x")).text()).toBe("origin");
     expect(origin).toEqual(["https://cicat-db.rising.sh/x"]);
-    expect((await get("https://ui.rising.sh/manifests/" + sha)).status).toBe(401);
+    expect((await get("https://lienzo.rising.sh/manifests/" + sha)).status).toBe(401);
   } finally {
     globalThis.fetch = real;
   }

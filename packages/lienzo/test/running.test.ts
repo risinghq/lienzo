@@ -51,7 +51,10 @@ test("a canvas whose process died is forgotten", async () => {
 
 test("a command run on a canvas beside the edge carries the login token, and no other canvas sees it", async () => {
   const home = path.join(runtime, "home");
-  await saveCredentials({ edge: "https://ui.rising.sh", token: "lz_secret", login: "ana" }, home);
+  await saveCredentials(
+    { edge: "https://lienzo.rising.sh", token: "lz_secret", login: "ana" },
+    home,
+  );
   const savedFetch = globalThis.fetch;
   const sent: Record<string, string | null> = {};
   globalThis.fetch = (async (url: URL, init: RequestInit) => {

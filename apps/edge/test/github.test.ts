@@ -107,7 +107,7 @@ test("a check run asks for checks:write only and links the review", async () => 
   const check = {
     title: "1 frame changed",
     summary: "home",
-    url: "https://ui.rising.sh/review/a/b",
+    url: "https://lienzo.rising.sh/review/a/b",
   };
 
   expect(await checkRun({ id: "42", key }, "acme/site", "a".repeat(40), check)).toBe(true);
