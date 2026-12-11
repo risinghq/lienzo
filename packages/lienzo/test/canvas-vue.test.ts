@@ -8,7 +8,7 @@ beforeAll(async () => {
   canvas = await openCanvas("vue");
 }, 60_000);
 
-afterAll(() => canvas?.close());
+afterAll(() => canvas?.close(), 20_000);
 
 // `#card` is the root element of a child component, which Vue updates in
 // place when its file changes.
