@@ -1,6 +1,6 @@
 {
   "name": "@risinghq/lienzo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A design canvas over your real pages. Move an element and the source file that drew it changes.",
   "license": "Apache-2.0",
   "repository": {
