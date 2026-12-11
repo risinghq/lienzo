@@ -8,7 +8,7 @@ beforeAll(async () => {
   canvas = await openCanvas("solid");
 }, 60_000);
 
-afterAll(() => canvas?.close());
+afterAll(() => canvas?.close(), 20_000);
 
 // The fixture renders on the server only, so the edit reaches the frame as a
 // reload. `#card` is the root element of a component.

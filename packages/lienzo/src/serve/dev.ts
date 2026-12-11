@@ -137,8 +137,14 @@ async function commandOf(
 
       return { command: ["node", cli, "dev", ...options, ...ported], cwd: root };
     }
-    case "script":
-      return { command: ["bun", "--bun", "run", "--no-orphans", script.name], cwd: root };
+    case "script": {
+      const command = ["bun", "--bun", "run", "--no-orphans", script.name];
+      // Astro detaches its dev server and exits when it detects an AI agent in
+      // the environment; `--ignore-lock` keeps it in the foreground lienzo owns.
+      if (/^astro\s+dev\b/.test((script.text ?? "").trim())) command.push("--ignore-lock");
+
+      return { command, cwd: root };
+    }
   }
 }
 
