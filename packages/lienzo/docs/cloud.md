@@ -1,6 +1,6 @@
 # Cloud
 
-`ui.rising.sh` runs lienzo for a project you registered, with no checkout on
+`lienzo.rising.sh` runs lienzo for a project you registered, with no checkout on
 your machine. You sign in with GitHub, link a repository, and open its canvas in
 a browser.
 
@@ -9,7 +9,8 @@ lienzo login
 lienzo link
 ```
 
-`lienzo link` prints the project's page, `https://ui.rising.sh/project/<id>`.
+`lienzo link` prints the project's page,
+`https://lienzo.rising.sh/project/<id>`.
 
 ## Sign in
 
@@ -17,7 +18,7 @@ lienzo link
 and a URL, and waits while you confirm. The GitHub token stays in the process.
 lienzo trades it for its own token and saves that to `~/.config/lienzo/token`,
 readable by you alone. `--edge` names another service than
-`https://ui.rising.sh`.
+`https://lienzo.rising.sh`.
 
 A browser signs in at `/_cloud/login`. The service sets a cookie that lasts
 eight hours.
@@ -89,8 +90,8 @@ The host name is not a secret. The edge opens a session host to two callers:
 A session host runs the project's own code, and it sits under `rising.sh`, so it
 can set a cookie for every sibling host. The login cookie is `__Host-lienzo`:
 the browser refuses that name when it carries a `Domain`, so a session cannot
-plant a login for `ui.rising.sh`. A session host can still read cookies other
-`rising.sh` sites set with a `Domain` attribute.
+plant a login for `lienzo.rising.sh`. A session host can still read cookies
+other `rising.sh` sites set with a `Domain` attribute.
 
 An agent reaches a session with `lienzo mcp --canvas` and the session's
 `https://<repo name>-<4 characters>.rising.sh/__lienzo/` address. The CLI sends

@@ -9,7 +9,7 @@
 4. [Sandbox](sandbox.md): `lienzo sandbox` and its image, which run a project in
    a container.
 5. [Cloud](cloud.md): `lienzo login`, `lienzo link` and the projects and
-   sessions on ui.rising.sh.
+   sessions on lienzo.rising.sh.
 6. [Architecture](architecture.md): the path from a click to a patched file, and
    where each part lives.
 7. [Development](development.md): set up, check and add to lienzo.

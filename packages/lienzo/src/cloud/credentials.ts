@@ -4,7 +4,7 @@ import path from "node:path";
 
 export type Credentials = { edge: string; token: string; login: string };
 
-export const DEFAULT_EDGE = "https://ui.rising.sh";
+export const DEFAULT_EDGE = "https://lienzo.rising.sh";
 
 const fileOf = (home: string) => path.join(home, ".config", "lienzo", "token");
 
