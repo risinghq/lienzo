@@ -5,7 +5,7 @@ import type { Config } from "@risinghq/lienzo/config";
 import { propose } from "./propose.ts";
 import { color } from "./tokens.ts";
 
-export const INSTALL_URL = "https://github.com/apps/lienzo/installations/new";
+export const INSTALL_URL = "https://github.com/apps/lienzo-rising/installations/new";
 
 export const label = (repo: string, root: string) => (root ? `${repo}/${root}` : repo);
 
