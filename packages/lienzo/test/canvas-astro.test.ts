@@ -8,7 +8,7 @@ beforeAll(async () => {
   canvas = await openCanvas("astro");
 }, 60_000);
 
-afterAll(() => canvas?.close());
+afterAll(() => canvas?.close(), 20_000);
 
 // `#card` is an Astro component's element, which renders on the server only:
 // Astro reloads the page when the file changes.

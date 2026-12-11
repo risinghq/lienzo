@@ -2,6 +2,7 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { loadProject } from "../src/project/project.ts";
+import { OVERRIDES } from "../src/protocol.ts";
 import { dev, type Running } from "../src/serve/dev.ts";
 
 export const repo = path.resolve(import.meta.dir, "..");
@@ -39,6 +40,16 @@ export async function openCanvas(
     // processes it spawned, the browser among them, and every later test in
     // the file fails on a closed page; a wait that fails first names its step.
     page.setDefaultTimeout(20_000);
+    // A frame's elements show before its bridge listens, under Next as soon as
+    // the server streams the HTML, and a click that lands first selects nothing.
+    // The bridge appends the overrides stylesheet once it has wired its events.
+    await page.waitForFunction((overrides) => {
+      const frames = [...document.querySelectorAll("iframe")];
+      return (
+        frames.length > 0 &&
+        frames.every((frame) => frame.contentDocument?.querySelector(`link[href="${overrides}"]`))
+      );
+    }, OVERRIDES);
 
     return { root, page, close };
   } catch (error) {

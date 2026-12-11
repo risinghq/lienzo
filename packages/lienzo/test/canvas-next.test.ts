@@ -8,7 +8,7 @@ beforeAll(async () => {
   canvas = await openCanvas("next");
 }, 60_000);
 
-afterAll(() => canvas?.close());
+afterAll(() => canvas?.close(), 20_000);
 
 // `#card` is a client component's element, which Fast Refresh updates in
 // place when its file changes, with no client the canvas adds.
