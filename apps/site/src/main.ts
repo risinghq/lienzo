@@ -28,7 +28,7 @@ function bindCopy(button: HTMLButtonElement): void {
   });
 }
 
-revealOnView([...document.querySelectorAll("[data-reveal]")]);
+revealOnView([...document.querySelectorAll("[data-lines]")]);
 for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
   bindCopy(button);
 }
