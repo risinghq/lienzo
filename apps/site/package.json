@@ -8,7 +8,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@risinghq/ui": "^0.0.5",
+    "@risinghq/ui": "^0.0.9",
     "lightningcss": "^1.33.0",
     "vite": "^8.3.8"
   }
