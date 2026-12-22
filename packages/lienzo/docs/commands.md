@@ -106,6 +106,42 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
 | `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |
 
+| Command         | Parameters                         | Does                                                               |
+| --------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| `component.get` | `at`, `version?`                   | Reads the props a component's tag states and the ones it takes.    |
+| `component.set` | `at`, `name`, `value?`, `version?` | Sets a prop of a component's tag, or takes it out without `value`. |
+
+## Component props
+
+`component.get` and `component.set` work on a component's tag in a JSX file,
+such as `<Button variant="ghost">`, and `at` is the tag's location. An element
+such as `<button>` takes `prop.set`.
+
+```sh
+bun src/cli.ts component.set --root DIR --at src/Page.tsx:12:7 --name variant --value '"ghost"'
+```
+
+`component.get` returns the component's `name`, the `file` that declares it, and
+its `props`. Each prop has:
+
+- `kind`: `string`, `number`, `boolean`, or the list of values it takes. It is
+  `null` for a computed prop whose type lienzo does not read.
+- `state`: `stated`, `computed` or `absent`, by what the tag writes.
+- `value`: what the tag states, or `null`.
+- `fallback`: what the component uses without the prop, from a default in its
+  parameters or from `defaultVariants`, or `null`.
+
+lienzo follows the project's imports, path aliases and re-exports to the
+component. It reads the props from their TypeScript types and from the variants
+of a `cva` call used through `VariantProps`. A component from a package has
+`file: null` and lists only the props its tag writes. A prop of another type,
+such as a function or an object, shows only when the tag writes it.
+
+`value` is JSON. `true` is written as the bare name and a new prop goes last, so
+it overrides a spread before it. `version` is what the canvas read from the
+page, and the command refuses when the file is a different one now. A caller
+that has just read the file leaves it out.
+
 ## Creating
 
 These commands add files or move code, on the same seam as the edits above. Undo
@@ -700,7 +736,10 @@ A command refuses instead of guessing. The reasons:
 | The file exports no such story as an object or a `meta.story({...})` call.                                                               | `args.get`, `args.set`                                                                  |
 | The story declares no `args`, or computes its `args` object.                                                                             | `args.get`, `args.set`                                                                  |
 | The source computes the arg.                                                                                                             | `args.set`                                                                              |
-| `value` is not a JSON string, number or boolean.                                                                                         | `args.set`                                                                              |
+| `value` is not a JSON string, number or boolean.                                                                                         | `args.set`, `component.set`                                                             |
+| `at` is an element, not a component, or its file is not JSX.                                                                             | `component.get`, `component.set`                                                        |
+| `version` is given and the file is not that version.                                                                                     | `component.get`, `component.set`                                                        |
+| The source computes the prop.                                                                                                            | `component.set`                                                                         |
 | No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
 | The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |

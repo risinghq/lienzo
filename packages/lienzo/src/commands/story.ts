@@ -1,5 +1,6 @@
 import type { Result, StoryData } from "../protocol.ts";
-import { patchArg, storyArgs, type Arg } from "../source/story.ts";
+import { parseLiteral } from "../source/literal.ts";
+import { patchArg, storyArgs } from "../source/story.ts";
 import { need, type Command } from "./command.ts";
 import { editFile, read } from "./file.ts";
 
@@ -63,22 +64,6 @@ const STORY = {
   export: "the export that declares the story, as story.list gives it",
 };
 
-// A JSON string, number or boolean: the only args lienzo writes as literals.
-function argOf(text: string): Arg {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error(`${text} is not JSON; a string arg needs its quotes`);
-  }
-
-  if (!["string", "number", "boolean"].includes(typeof value)) {
-    throw new Error(`${text} is not a JSON string, number or boolean`);
-  }
-
-  return value as Arg;
-}
-
 export const argsGet: Command = {
   name: "args.get",
   does: "Reads the args a story states in its own args object. A computed arg's value is null.",
@@ -105,7 +90,7 @@ export const argsSet: Command = {
     const file = need(params, "file");
     const story = need(params, "export");
     const arg = need(params, "arg");
-    const value = argOf(need(params, "value"));
+    const value = parseLiteral(need(params, "value"));
 
     return editFile(project, file, (source) => patchArg(source, file, story, arg, value));
   },

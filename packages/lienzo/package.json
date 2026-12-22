@@ -1,6 +1,6 @@
 {
   "name": "@risinghq/lienzo",
-  "version": "0.2.0",
+  "version": "0.1.3",
   "description": "A design canvas over your real pages. Move an element and the source file that drew it changes.",
   "license": "Apache-2.0",
   "repository": {
@@ -43,6 +43,7 @@
     "html-tag-names": "^2.1.0",
     "magic-string": "^1.4.5",
     "oxc-parser": "^0.160.0",
+    "oxc-resolver": "^11.25.0",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.1",
     "pngjs": "^7.0.0",

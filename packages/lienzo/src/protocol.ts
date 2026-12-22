@@ -5,6 +5,10 @@ export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
 export const ATTRIBUTE = "data-lz";
 
+// The symbol under which a React component's tag carries where it is, in the
+// props React holds.
+export const USAGE = "lienzo.usage";
+
 // What the source writes on an element and on each version of it an agent
 // offers: the name they share, and the version's own.
 export const VARIATION = "data-lienzo-variation";
@@ -142,6 +146,21 @@ export type StoryData = { id: string; title: string; name: string; file: string;
 // One row of `args.get`: an arg a story states in its own `args`. `value` is
 // null when the source computes it, so `args.set` refuses it.
 export type ArgData = { name: string; value: string | number | boolean | null };
+
+// A prop of a component where it is used. `kind` is what the prop takes, or the
+// list of the values it takes; null for one lienzo cannot write. `fallback` is
+// what the component's source uses when the tag leaves the prop out.
+export type PropData = {
+  name: string;
+  kind: "string" | "number" | "boolean" | (string | number | boolean)[] | null;
+  state: "stated" | "computed" | "absent";
+  value: string | number | boolean | null;
+  fallback: string | number | boolean | null;
+};
+
+// What `component.get` returns. `file` declares the component, or is null when
+// it comes from outside the project.
+export type ComponentData = { name: string; file: string | null; props: PropData[] };
 
 // One row of `change.list`: a file lienzo wrote that differs from the last
 // commit, and its diff. `foreign` says why the file holds changes lienzo did

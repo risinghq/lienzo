@@ -2,8 +2,9 @@ import { For, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { ruleKey } from "../state/matched.ts";
 import type { Detail } from "../state/read.ts";
-import type { Target } from "../state/selection.ts";
+import { selection, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
+import { Component } from "./Component.tsx";
 import { Heading } from "./Heading.tsx";
 import { Leave } from "./Leave.tsx";
 import { Rule } from "./Rule.tsx";
@@ -21,6 +22,9 @@ export function Details(props: { target: Target; detail: Detail }) {
       <Heading target={props.target} tag={data().tag} />
       <Leave />
       <Structure at={props.target.at} />
+      <Show when={selection().length === 1}>
+        <Component />
+      </Show>
       <Show when={data().text !== null}>
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>

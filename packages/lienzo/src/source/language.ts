@@ -79,7 +79,10 @@ export type Element = {
   nameEnd: number;
   end: number;
 
-  // The list of nodes the element stands in, shared by its siblings: an
+  // Offset after the last attribute of a JSX tag, where one more goes.
+  attributesEnd?: number;
+
+  // The list of nodes the element stands in,shared by its siblings: an
   // element's or a fragment's children, a block's, or the template's top
   // level. Absent where the code holds the element as one value, as in
   // `{ok && <b />}` or `return <main />`, where a sibling breaks the code.

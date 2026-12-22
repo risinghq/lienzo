@@ -27,7 +27,8 @@ Solid app in the browser that draws the canvas. They share one file,
 2. The plugin transforms each file a language reads before the framework does.
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
    element the language marks as drawn by the browser, so a node on the page
-   names the tag that made it.
+   names the tag that made it. In React it also marks each component's tag; see
+   [Component props](#component-props).
 3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
    `/__lienzo/`. It serves the built shell, an API and the bridge script
    ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
@@ -36,10 +37,10 @@ Solid app in the browser that draws the canvas. They share one file,
    ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)). It never reads a page's
    DOM. It and the bridge talk by `postMessage`, in the messages
    [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
-   `layers`, `computed`, `matched`, `track`, `pseudo`, `animations`, `scrub`,
-   `playback`, `show`) and the bridge tells (`ready`, `changed`, `variations`,
-   `hover`, `select`, `boxes`, `key`, `wheel`). A click in the page reads the
-   nearest `data-lz` and becomes the selection
+   `layers`, `computed`, `matched`, `components`, `track`, `pseudo`,
+   `animations`, `scrub`, `playback`, `show`) and the bridge tells (`ready`,
+   `changed`, `variations`, `hover`, `select`, `boxes`, `key`, `wheel`). A click
+   in the page reads the nearest `data-lz` and becomes the selection
    ([hearing.ts](../shell/src/state/hearing.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
@@ -202,6 +203,32 @@ A language whose files always write `class` names it as its `classAttribute`, as
 Svelte, Vue and Astro do. JSX leaves it to the project, which picks `class` for
 Solid and Vue and `className` otherwise.
 
+## Component props
+
+A component draws no node of its own, and an attribute on its tag could reach
+the page. So on a React project's dev server the stamp ends each component's tag
+with a spread of one symbol, which holds the tag's location and the version of
+its file. React 19 keeps a symbol in a component's props and never writes it to
+the page.
+
+[components.ts](../src/bridge/components.ts) reads the marks from the React
+fibers over the selected node, the nearest first.
+[component.ts](../src/source/component.ts) reads the props the component takes
+from its source, and [usage.ts](../src/source/jsx/usage.ts) reads and writes the
+tag.
+
+React skips a memoized component whose props are equal, and does not compare
+symbols. After an edit elsewhere in the file, such a component still carries the
+old location. The version tells the command, which refuses it, and the inspector
+asks for a reload.
+
+The gaps:
+
+- React 18 and Preact copy props without their symbols, so the inspector shows
+  no component there.
+- The Next loader does not mark components yet.
+- A component drawn only on the server has no fiber in the page.
+
 ## Nuxt
 
 `nuxt dev` forks the process that creates Vite's server, out of the preload's
@@ -315,7 +342,7 @@ shell/src/
   side/         the tabs that hold the panels above
   notice/       the status toast and the hand-off to an agent
   toolbar/      the top bar
-  parts/        Button, TextField, Hint, Field and ValueRow
+  parts/        Button, TextField, Hint, Field, ValueRow and LiteralRow
 fixture/
   react/        a React app on Vite's server, which the tests edit
   solid/        a Solid app its own dev script renders on the server

@@ -73,7 +73,10 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
         // A file lienzo cannot read goes to the framework as it is, and the
         // framework reports the error at its own line.
         try {
-          return stamp(found.language, relative, code);
+          // Solid has no component left in the page to carry a mark.
+          return stamp(found.language, relative, code, {
+            usages: server !== undefined && project?.classAttribute === "className",
+          });
         } catch (error) {
           this.warn(`left unmarked: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;

@@ -137,7 +137,7 @@ test("args.set takes only a JSON string, number or boolean", async () => {
 
   expect(await run(project, "args.set", { ...story, value: "Listo" })).toEqual({
     ok: false,
-    reason: "Listo is not JSON; a string arg needs its quotes",
+    reason: "Listo is not JSON; a string needs its quotes",
   });
   expect(await run(project, "args.set", { ...story, value: "null" })).toEqual({
     ok: false,
