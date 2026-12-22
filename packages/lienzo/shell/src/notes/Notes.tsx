@@ -3,7 +3,15 @@ import type { NoteData, NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { notes, reply, resolve, selectNote, shownNote, unresolved } from "../state/notes.ts";
+import {
+  flipChanges,
+  notes,
+  reply,
+  resolve,
+  selectNote,
+  shownNote,
+  unresolved,
+} from "../state/notes.ts";
 
 const STATES: Record<NoteData["state"], string> = {
   open: "Waits for an agent",
@@ -12,6 +20,8 @@ const STATES: Record<NoteData["state"], string> = {
 };
 
 const placeOf = ({ at, lost }: NoteElement) => (lost ? `${at} (gone)` : at);
+
+const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
 
 function Note(props: { note: NoteData }) {
   const [text, setText] = createSignal("");
@@ -64,6 +74,19 @@ function Note(props: { note: NoteData }) {
           </p>
         )}
       </For>
+
+      <Show when={props.note.changed}>
+        {(changed) => (
+          <div class="mt-2 flex items-center justify-between gap-2" data-note-changed>
+            <span class="text-muted" title={changed().files.join("\n")}>
+              {changed().undone ? "Undone in" : "Changed"} {countOf(changed().files)}
+            </span>
+            <Button onClick={() => void flipChanges(props.note)}>
+              {changed().undone ? "Redo changes" : "Undo changes"}
+            </Button>
+          </div>
+        )}
+      </Show>
 
       <form class="mt-2 flex gap-2" onSubmit={(event) => void answer(event)}>
         <TextField

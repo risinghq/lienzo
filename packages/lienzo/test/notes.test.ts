@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
-import { loadProject, type Project } from "../src/project/project.ts";
+import { history } from "../src/project/history.ts";
+import { loadProject, type Actor, type Project } from "../src/project/project.ts";
 import type { NoteData } from "../src/protocol.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "notes-"));
@@ -56,6 +57,78 @@ test("a note follows its element through edits made outside lienzo", async () =>
 
   await writeFile(file, moved);
   expect(await elements()).toEqual([{ at: "A.tsx:7:5", index: 0 }]);
+});
+
+const inRoot = (name: string) => path.join(project.root, name);
+const textIn = (name: string) => readFile(inRoot(name), "utf8").catch(() => null);
+
+// A site in a monorepo, whose ignore rules are in the folder above it.
+async function inRepository() {
+  const site = path.join(project.root, "sites", "a");
+  await mkdir(site, { recursive: true });
+  await writeFile(inRoot(".gitignore"), "cache\n");
+  await writeFile(path.join(site, "A.tsx"), source);
+  await writeFile(path.join(site, "old.css"), "a{}\r\n");
+  await Bun.$`git init -q && git add -A`.cwd(project.root);
+  project = await loadProject(site);
+  await call("note.add", { elements: `[{"at":"A.tsx:4:5"}]`, text: "one" });
+  await call("note.add", { elements: `[{"at":"A.tsx:3:5"}]`, text: "two" });
+}
+
+test("undo takes back the work of one note, and leaves what changed since", async () => {
+  await inRepository();
+  const index = await Bun.$`git ls-files --stage`.cwd(project.root).text();
+  await call("note.take", { id: "1" }, "agent");
+  await call("note.take", { id: "2" }, "agent");
+
+  await writeFile(inRoot("A.tsx"), source.replace("two", "TWO"));
+  await writeFile(inRoot("new file.css"), "b{}");
+  await writeFile(inRoot("cache"), "x");
+  await rm(inRoot("old.css"));
+  await call("note.resolve", { id: "1" }, "agent");
+  await writeFile(inRoot("second.css"), "c{}");
+  expect(await call("note.resolve", { id: "2" }, "agent")).toMatchObject({
+    changed: { files: ["second.css"], undone: false },
+  });
+
+  await call("note.undo", { id: "1" });
+  expect(await textIn("A.tsx")).toBe(source);
+  expect(await textIn("old.css")).toBe("a{}\r\n");
+  expect(await textIn("new file.css")).toBeNull();
+  expect([await textIn("second.css"), await textIn("cache")]).toEqual(["c{}", "x"]);
+  expect(await run(project, "note.undo", { id: "1" })).toMatchObject({ ok: false });
+
+  await call("note.redo", { id: "1" });
+  expect(await textIn("A.tsx")).toContain("TWO");
+  expect(await textIn("old.css")).toBeNull();
+
+  await writeFile(inRoot("A.tsx"), "mine");
+  expect(await call("note.undo", { id: "1" })).toMatchObject({ left: ["A.tsx"] });
+  expect([await textIn("A.tsx"), await textIn("old.css")]).toEqual(["mine", "a{}\r\n"]);
+  expect(await Bun.$`git ls-files --stage`.cwd(project.root).text()).toBe(index);
+});
+
+test("undo of a note keeps a person's edits and their undo", async () => {
+  await inRepository();
+  const past = history(project);
+  const by = (who: Actor): Project => ({
+    ...project,
+    by: who,
+    session: past.session,
+    record: (changes, moved) => past.record(changes, moved, who),
+  });
+  const set = (who: Actor, at: string, text: string) => run(by(who), "text.set", { at, text });
+
+  expect(await set("human", "A.tsx:3:5", "mine")).toMatchObject({ ok: true });
+  await run(by("agent"), "note.take", { id: "1" });
+  expect(await set("agent", "A.tsx:4:5", "theirs")).toMatchObject({ ok: true });
+  await run(by("agent"), "note.resolve", { id: "1" });
+
+  expect(await run(by("human"), "note.undo", { id: "1" })).toMatchObject({ ok: true });
+  expect(await textIn("A.tsx")).toBe(source.replace("one", "mine"));
+  expect(past.session.written()[0]?.wrote).toBe(source.replace("one", "mine"));
+  expect(await past.undo()).toMatchObject({ ok: true });
+  expect(await textIn("A.tsx")).toBe(source);
 });
 
 test("one agent takes a note, and a person's reply opens it again", async () => {

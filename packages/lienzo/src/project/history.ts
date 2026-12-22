@@ -3,7 +3,7 @@ import type { Followed, Moved, Placed, Result } from "../protocol.ts";
 import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session, Written } from "./project.ts";
 
-type Edit = { changes: Change[]; by: Actor; moved?: Moved[] };
+type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
 type Step = { file: string; expected: string; wanted: string };
 
 // What a run of changes comes to: one change per file, from its text before
@@ -40,12 +40,21 @@ export function history(project: Project, written: (file: string) => void = () =
   const done: Edit[] = [];
   const undone: Edit[] = [];
   const writes = new Map<string, Written>();
+  // The digests of every text lienzo gave a file, and when a person last did.
+  const texts = new Map<string, Set<number | bigint>>();
+  const people = new Map<string, number>();
+
+  async function textOf(file: string): Promise<string | undefined> {
+    const source = Bun.file(path.join(project.root, file));
+
+    return (await source.exists()) ? source.text() : undefined;
+  }
 
   // Every file is checked before any is written, so a refusal leaves the whole
   // edit in place.
   async function write(steps: Step[], select: Placed | Followed | undefined): Promise<Result> {
     for (const { file, expected } of steps) {
-      if ((await Bun.file(path.join(project.root, file)).text()) === expected) continue;
+      if ((await textOf(file)) === expected) continue;
 
       done.length = 0;
       undone.length = 0;
@@ -54,17 +63,30 @@ export function history(project: Project, written: (file: string) => void = () =
 
     for (const { file, expected, wanted } of steps) {
       await Bun.write(path.join(project.root, file), wanted);
-      wrote(file, expected, wanted);
+      wrote(file, expected, wanted, "human");
     }
 
     return { ok: true, changed: steps.map(({ file }) => file), data: select };
   }
 
-  function wrote(file: string, before: string, after: string) {
+  function wrote(file: string, before: string, after: string, by: Actor) {
     const known = writes.get(file);
+    const seen = texts.get(file) ?? new Set();
 
+    texts.set(file, seen.add(Bun.hash(before)).add(Bun.hash(after)));
+    if (by === "human") people.set(file, Date.now());
     writes.set(file, { file, base: known?.base ?? before, wrote: after });
     written(path.join(project.root, file));
+  }
+
+  // Forgets an agent's edits to these files, whose texts are no longer theirs.
+  function forget(files: string[], since: number) {
+    const kept = done.filter(
+      ({ by, time, changes }) =>
+        by === "human" || time < since || !changes.some(({ file }) => files.includes(file)),
+    );
+    done.splice(0, done.length, ...kept);
+    undone.length = 0;
   }
 
   const session: Session = {
@@ -79,6 +101,22 @@ export function history(project: Project, written: (file: string) => void = () =
         if (known) writes.set(file, { ...known, base: known.wrote });
       }
     },
+
+    byPeople: (since) => [...people].filter(([, time]) => time > since).map(([file]) => file),
+
+    async restored(files, since) {
+      forget(files, since);
+
+      for (const file of files) {
+        const now = await textOf(file);
+        if (now === undefined) continue;
+
+        const known = writes.get(file);
+        if (known && texts.get(file)?.has(Bun.hash(now)))
+          writes.set(file, { ...known, wrote: now });
+        written(path.join(project.root, file));
+      }
+    },
   };
 
   return {
@@ -87,9 +125,9 @@ export function history(project: Project, written: (file: string) => void = () =
     record(changes: Change[], moved?: Moved[], by: Actor = "human") {
       if (changes.length === 0) return;
 
-      done.push({ changes, by, moved });
+      done.push({ changes, by, moved, time: Date.now() });
       undone.length = 0;
-      for (const { file, before, after } of perFile(changes)) wrote(file, before, after);
+      for (const { file, before, after } of perFile(changes)) wrote(file, before, after, by);
     },
 
     async undo(): Promise<Result> {

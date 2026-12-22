@@ -1,0 +1,63 @@
+import type { Project } from "./project.ts";
+import { differing, restore, snapshot } from "./snapshot.ts";
+
+// What an agent did for one note: the project's tree before and after, and the
+// files between them that are the agent's.
+export type Turn = {
+  since: number;
+  before: string;
+  after?: string;
+  files: string[];
+  undone: boolean;
+};
+
+export async function startTurn(project: Project): Promise<Turn | undefined> {
+  const since = Date.now();
+  const before = await snapshot(project.root);
+
+  return before === undefined ? undefined : { since, before, files: [], undone: false };
+}
+
+// A file a person edited on the canvas meanwhile holds their work too, so it
+// is not the agent's to take back.
+export async function endTurn(project: Project, turn: Turn): Promise<Turn> {
+  const after = await snapshot(project.root);
+  if (after === undefined) return turn;
+
+  const people = new Set(project.session?.byPeople(turn.since));
+  const changed = await differing(project.root, turn.before, after);
+
+  return {
+    ...turn,
+    after,
+    files: changed.map(({ file }) => file).filter((file) => !people.has(file)),
+  };
+}
+
+// Takes the turn's files back to what they were, or forward again after an
+// undo. A file that is no longer as the turn left it stays, and is `left`.
+export async function flipTurn(
+  project: Project,
+  turn: Turn,
+): Promise<{ changed: string[]; left: string[] }> {
+  const { root } = project;
+  if (turn.after === undefined) throw new Error("the turn has not ended");
+
+  const [from, to] = turn.undone ? [turn.before, turn.after] : [turn.after, turn.before];
+  const now = await snapshot(root);
+  if (now === undefined) throw new Error("the project is not in a git repository");
+
+  const since = new Set((await differing(root, from, now)).map(({ file }) => file));
+  const own = new Set(turn.files);
+  const steps = (await differing(root, from, to)).filter(({ file }) => own.has(file));
+  const free = steps.filter(({ file }) => !since.has(file));
+  if (free.length === 0) {
+    throw new Error(`${turn.files.join(", ")} changed since; nothing was put back`);
+  }
+
+  await restore(root, to, free);
+  const changed = free.map(({ file }) => file);
+  await project.session?.restored(changed, turn.since);
+
+  return { changed, left: turn.files.filter((file) => since.has(file)) };
+}

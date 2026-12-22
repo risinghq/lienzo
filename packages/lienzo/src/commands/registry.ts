@@ -14,7 +14,16 @@ import {
   elementRemove,
   elementWrap,
 } from "./element.ts";
-import { noteAdd, noteList, noteReply, noteResolve, noteScreenshot, noteTake } from "./note.ts";
+import {
+  noteAdd,
+  noteList,
+  noteRedo,
+  noteReply,
+  noteResolve,
+  noteScreenshot,
+  noteTake,
+  noteUndo,
+} from "./note.ts";
 import { propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import type { Dispatch } from "./stage.ts";
@@ -58,6 +67,8 @@ export const commands: Command[] = [
   noteTake,
   noteReply,
   noteResolve,
+  noteUndo,
+  noteRedo,
   noteScreenshot,
   changeList,
   editsList,

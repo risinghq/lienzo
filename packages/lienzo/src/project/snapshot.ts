@@ -1,0 +1,128 @@
+// Snapshots of a project's files, as trees in a git store of lienzo's own. The
+// project's repository is only read, to learn which files are its.
+import { mkdir, rm } from "node:fs/promises";
+import path from "node:path";
+import { spawnIn } from "./spawn.ts";
+import { stateFolder } from "./state.ts";
+
+// A file between two trees. `gone` when the second tree lacks it.
+export type Differing = { file: string; gone: boolean };
+
+const GITLINK = "160000";
+
+const split = (out: string) => out.split("\0").filter(Boolean);
+const joined = (files: string[]) => files.map((file) => `${file}\0`).join("");
+
+// The user's git settings stay out, since a filter or a line-ending rule would
+// give back other bytes than it took.
+const ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+
+async function git(root: string, args: string[], input?: string): Promise<string> {
+  const store = path.join(stateFolder(root), "turns.git");
+  const argv = ["git", `--git-dir=${store}`, `--work-tree=${root}`, "--literal-pathspecs", ...args];
+  const run = await spawnIn(root, argv, { env: ALONE, input });
+  if (!run.ok) throw new Error(run.err || `git ${args[0]} failed`);
+
+  return run.out;
+}
+
+async function ensureStore(root: string) {
+  const store = path.join(stateFolder(root), "turns.git");
+  if (await Bun.file(path.join(store, "HEAD")).exists()) return;
+
+  // It holds the project's source, so other users of the machine cannot read it.
+  await mkdir(store, { recursive: true, mode: 0o700 });
+  const made = await spawnIn(root, ["git", "init", "--quiet", "--bare", "--template=", store], {
+    env: ALONE,
+  });
+  if (!made.ok) throw new Error(made.err || "git init failed");
+  await Bun.write(
+    path.join(store, "info", "attributes"),
+    "* -text -filter -ident -working-tree-encoding\n",
+  );
+
+  // What the project's repository holds is not stored a second time.
+  const objects = await spawnIn(root, [
+    "git",
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "objects",
+  ]);
+  await Bun.write(path.join(store, "objects", "info", "alternates"), objects.out);
+}
+
+async function treeOf(root: string, files: string[]): Promise<string> {
+  // A file the store knows and the project deleted is not among `files`.
+  const known = split(await git(root, ["ls-files", "-z"]));
+  await git(
+    root,
+    ["update-index", "--add", "--remove", "--replace", "-z", "--stdin"],
+    joined([...new Set([...files, ...known])]),
+  );
+
+  return (await git(root, ["write-tree"])).trim();
+}
+
+// The project's files that git does not ignore, or undefined outside a
+// repository.
+async function filesOf(root: string): Promise<string[] | undefined> {
+  const [tracked, others] = await Promise.all([
+    spawnIn(root, ["git", "ls-files", "-z", "--stage"]),
+    spawnIn(root, ["git", "ls-files", "-z", "--others", "--exclude-standard"]),
+  ]);
+  if (!tracked.ok || !others.ok) return undefined;
+
+  return [
+    ...split(tracked.out)
+      .filter((row) => !row.startsWith(GITLINK))
+      .map((row) => row.slice(row.indexOf("\t") + 1)),
+    // A repository inside the project is listed as a folder.
+    ...split(others.out).filter((file) => !file.endsWith("/")),
+  ];
+}
+
+// The tree of the project's files as they are now, or undefined when the
+// project is not in a git repository.
+export async function snapshot(root: string): Promise<string | undefined> {
+  const files = await filesOf(root);
+  if (!files) return undefined;
+
+  await ensureStore(root);
+  try {
+    return await treeOf(root, files);
+  } catch {
+    // The project's repository can prune an object the index counts on. An
+    // index made afresh stores the file here instead.
+    await rm(path.join(stateFolder(root), "turns.git", "index"), { force: true });
+
+    return treeOf(root, files);
+  }
+}
+
+export async function differing(root: string, from: string, to: string): Promise<Differing[]> {
+  const fields = split(
+    await git(root, ["diff-tree", "-r", "-z", "--no-renames", "--name-status", from, to]),
+  );
+
+  return Array.from({ length: fields.length / 2 }, (_, at) => ({
+    file: fields[at * 2 + 1]!,
+    gone: fields[at * 2] === "D",
+  }));
+}
+
+// Puts the files back as the tree has them, and deletes those it lacks.
+export async function restore(root: string, tree: string, files: Differing[]) {
+  const kept = files.filter(({ gone }) => !gone).map(({ file }) => file);
+  if (kept.length > 0) {
+    await git(
+      root,
+      ["checkout", "--quiet", tree, "--pathspec-from-file=-", "--pathspec-file-nul"],
+      joined(kept),
+    );
+  }
+
+  for (const { file, gone } of files) {
+    if (gone) await rm(path.join(root, file), { force: true });
+  }
+}
