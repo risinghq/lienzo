@@ -17,7 +17,9 @@ function callsOf(text: string): Call[] {
       throw new Error("each call is { name, params }");
     }
     if (name === "transaction") throw new Error("a transaction does not hold another");
-    if (COMMITTING.has(name)) throw new Error(`${name} runs on its own, not in a list of calls`);
+    // A note is saved at once, so a refused or trial list could not take it back.
+    if (COMMITTING.has(name) || name.startsWith("note."))
+      throw new Error(`${name} runs on its own, not in a list of calls`);
 
     return { name, params: params as Call["params"] };
   });

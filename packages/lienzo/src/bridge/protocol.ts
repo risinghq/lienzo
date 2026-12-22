@@ -27,11 +27,13 @@ export type Gap = {
 // A line that shows what a drag lines up. It has no width or no height.
 export type Guide = { x: number; y: number; width: number; height: number };
 
-// `others` are the boxes of the other selected nodes.
+// `others` are the boxes of the other selected nodes. `pins` are those of the
+// nodes with a note, of the ones this page draws.
 export type Boxes = {
   hover: Box | null;
   selected: Box | null;
   others: Box[];
+  pins: { ref: Ref; box: Box }[];
   gaps: Gap[];
   guides: Guide[];
 };
@@ -84,7 +86,10 @@ export type Methods = {
     result: Record<string, string> | null;
   };
   matched: { params: { ref: Ref }; result: Matched[] | null };
-  track: { params: { hover: Ref | null; selected: Ref | null; others: Ref[] }; result: null };
+  track: {
+    params: { hover: Ref | null; selected: Ref | null; others: Ref[]; pins: Ref[] };
+    result: null;
+  };
   // While on, the page acts on clicks and keys as it does for a visitor, and
   // tells each one as a `step` instead of selecting what was clicked.
   record: { params: { on: boolean }; result: null };

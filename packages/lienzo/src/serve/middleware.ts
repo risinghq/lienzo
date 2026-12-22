@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { isRead, run } from "../commands/registry.ts";
+import { isBeside, isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Actor, Project } from "../project/project.ts";
@@ -102,12 +102,8 @@ export function middleware(
   const past = history(project, written);
   const open = canvases();
   const files = sources(open.changed);
-  // Commands run one at a time, so the actor of the command running is the
-  // actor of each edit it records.
-  let actor: Actor = "human";
-  const recording: Project = {
+  const served: Project = {
     ...project,
-    record: (changes, moved) => past.record(changes, moved, actor),
     follow: files.follow,
     ask: open.ask,
     session: past.session,
@@ -119,11 +115,15 @@ export function middleware(
   const queue = serial();
 
   function runAs(by: Actor, site: string, name: string, params: unknown): Promise<Result> {
-    return queue(() => {
-      actor = by;
+    const recording: Project = {
+      ...served,
+      site,
+      by,
+      record: (changes, moved) => past.record(changes, moved, by),
+    };
+    const task = () => run(recording, name, (params ?? {}) as Record<string, string>);
 
-      return run({ ...recording, site }, name, (params ?? {}) as Record<string, string>);
-    });
+    return isBeside(name) ? task() : queue(task);
   }
 
   // A list never holds an edit: a share asks its developer about a commit by

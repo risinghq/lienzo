@@ -41,6 +41,9 @@ export type Project = {
   // Whether class names are Tailwind utilities, which override each other.
   tailwind: boolean;
 
+  // Who runs the command, a person when absent.
+  by?: Actor;
+
   // Called with what one edit wrote, one change per file. Undo takes them back
   // together. `moved` is where the edit left the elements its caller follows.
   record?: (changes: Change[], moved?: Moved[]) => void;

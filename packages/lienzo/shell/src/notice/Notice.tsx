@@ -20,7 +20,7 @@ export function Notice() {
             </button>
           </Show>
           <Show when={shown().handoff} keyed>
-            {(text) => <Handoff text={text} />}
+            {(text) => <Handoff text={text} at={shown().at} />}
           </Show>
         </div>
       )}

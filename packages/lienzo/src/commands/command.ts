@@ -16,6 +16,10 @@ export type Command = {
   // It writes nothing and asks nobody, so the canvas may send it in a list.
   reads?: true;
 
+  // It writes nothing and takes seconds, as a screenshot does, so the dev
+  // server runs it without holding up the commands after it.
+  beside?: true;
+
   run(project: Project, params: Params): Promise<Result>;
 };
 

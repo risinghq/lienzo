@@ -1,0 +1,67 @@
+import { createResource, createRoot, createSignal } from "solid-js";
+import type { Ref } from "../../../src/bridge/protocol.ts";
+import type { NoteData, Result } from "../../../src/protocol.ts";
+import { read } from "../api.ts";
+import { revision, send } from "./edits.ts";
+import { frames } from "./frames.ts";
+import { selection, setSelection, type Target } from "./selection.ts";
+
+async function listed(): Promise<NoteData[]> {
+  const result = await read("note.list", { resolved: "true" }).catch(() => undefined);
+
+  return result?.ok ? (result.data as NoteData[]) : [];
+}
+
+const [answer] = createRoot(() => createResource(revision, listed));
+
+export const notes = () => answer.latest ?? [];
+export const unresolved = () => notes().filter(({ state }) => state !== "resolved");
+
+// The nodes to pin, each once however many notes are on it.
+export function pins(): Ref[] {
+  const refs = unresolved().flatMap(({ elements }) =>
+    elements.filter(({ lost }) => !lost).map(({ at, index }) => ({ at, index })),
+  );
+
+  return [...new Map(refs.map((ref) => [`${ref.at}#${ref.index}`, ref])).values()];
+}
+
+export const notesOn = (ref: Ref) =>
+  unresolved().filter(({ elements }) =>
+    elements.some(({ at, index, lost }) => !lost && at === ref.at && index === ref.index),
+  );
+
+// The note the panel brings into view.
+export const [shownNote, setShownNote] = createSignal<number>();
+
+export const noted = () => selection().filter(({ at }) => at !== "");
+
+export function addNote(targets: Target[], text: string): Promise<Result> {
+  const frame = frames.find(({ id }) => id === targets[0]?.frame);
+  const page = frame && {
+    page: frame.path,
+    width: `${frame.width}`,
+    height: `${frame.height}`,
+  };
+
+  return send("note.add", {
+    elements: JSON.stringify(targets.map(({ at, index }) => ({ at, index }))),
+    text,
+    ...page,
+  });
+}
+
+export const reply = (id: number, text: string) => send("note.reply", { id: `${id}`, text });
+
+export const resolve = (id: number) => send("note.resolve", { id: `${id}` });
+
+// Selects the note's elements in the frame it was left in, or else in the one
+// that holds the selection, or the first.
+export function selectNote({ elements, page }: NoteData) {
+  const seen = frames.find(({ path, width }) => path === page?.path && width === page.width);
+  const frame = seen?.id ?? selection().at(-1)?.frame ?? frames[0]?.id;
+  if (frame === undefined) return;
+
+  const targets = elements.flatMap(({ at, index, lost }) => (lost ? [] : [{ frame, at, index }]));
+  if (targets.length > 0) setSelection(targets);
+}

@@ -1,0 +1,113 @@
+import { createEffect, createSignal, For, Show } from "solid-js";
+import type { NoteData, NoteElement } from "../../../src/protocol.ts";
+import { Button } from "../parts/Button.tsx";
+import { Hint } from "../parts/Hint.tsx";
+import { TextField } from "../parts/TextField.tsx";
+import { notes, reply, resolve, selectNote, shownNote, unresolved } from "../state/notes.ts";
+
+const STATES: Record<NoteData["state"], string> = {
+  open: "Waits for an agent",
+  taken: "An agent has it",
+  resolved: "Done",
+};
+
+const placeOf = ({ at, lost }: NoteElement) => (lost ? `${at} (gone)` : at);
+
+function Note(props: { note: NoteData }) {
+  const [text, setText] = createSignal("");
+  let row!: HTMLElement;
+
+  createEffect(() => {
+    if (shownNote() === props.note.id) row.scrollIntoView({ block: "nearest" });
+  });
+
+  async function answer(event: SubmitEvent) {
+    event.preventDefault();
+    if (text().trim() === "") return;
+
+    const result = await reply(props.note.id, text());
+    if (result.ok) setText("");
+  }
+
+  return (
+    <section
+      ref={row}
+      class="border-b border-line px-3 py-3"
+      classList={{ "bg-raised": shownNote() === props.note.id }}
+      data-note={props.note.id}
+      data-note-state={props.note.state}
+    >
+      <button
+        type="button"
+        class="block w-full text-left"
+        title="Select its elements"
+        onClick={() => selectNote(props.note)}
+      >
+        <span class="font-semibold">{props.note.id}</span>{" "}
+        <span class="text-muted">{STATES[props.note.state]}</span>
+        <For each={props.note.elements}>
+          {(element) => (
+            <span class="mt-1 block font-mono break-all text-muted" style={{ "font-size": "11px" }}>
+              {placeOf(element)}
+            </span>
+          )}
+        </For>
+      </button>
+
+      <For each={props.note.thread}>
+        {(message) => (
+          <p class="mt-2 break-words whitespace-pre-wrap select-text">
+            <Show when={message.by === "agent"}>
+              <span class="text-accent">Agent: </span>
+            </Show>
+            {message.text}
+          </p>
+        )}
+      </For>
+
+      <form class="mt-2 flex gap-2" onSubmit={(event) => void answer(event)}>
+        <TextField
+          name="reply"
+          aria-label={`Reply to note ${props.note.id}`}
+          placeholder={props.note.state === "resolved" ? "Reply to reopen" : "Reply"}
+          class="min-w-0"
+          value={text()}
+          onInput={(event) => setText(event.currentTarget.value)}
+        />
+        <Show when={props.note.state !== "resolved"}>
+          <Button onClick={() => void resolve(props.note.id)}>Done</Button>
+        </Show>
+      </form>
+    </section>
+  );
+}
+
+export function Notes() {
+  const [all, setAll] = createSignal(false);
+  const ids = () => (all() ? notes() : unresolved()).map(({ id }) => id);
+  const resolved = () => notes().length - unresolved().length;
+
+  return (
+    <div data-notes>
+      <Show
+        when={ids().length > 0}
+        fallback={
+          <Hint>
+            No open notes. Select an element, write what should change, then tell your agent to do
+            the notes.
+          </Hint>
+        }
+      >
+        <For each={ids()}>{(id) => <Note note={notes().find((note) => note.id === id)!} />}</For>
+      </Show>
+
+      <Show when={resolved() > 0}>
+        <div class="px-3 py-3">
+          <Button onClick={() => setAll((on) => !on)}>
+            {all() ? "Hide" : "Show"} done ({resolved()})
+          </Button>
+        </div>
+      </Show>
+    </div>
+  );
+}

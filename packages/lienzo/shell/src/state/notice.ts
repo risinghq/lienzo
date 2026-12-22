@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import { info } from "./project.ts";
 
-export type Notice = { text: string; handoff?: string; undoable?: true };
+// `at` is the element a refused edit was to, when it named one.
+export type Notice = { text: string; handoff?: string; at?: string; undoable?: true };
 
 export type Edit = { name: string; params: Record<string, string> };
 
@@ -22,7 +23,7 @@ export function offerRestore(text: string) {
 }
 
 export function showRefusal(reason: string, edit?: Edit) {
-  setShown({ text: reason, handoff: edit && handoffOf(edit, reason) });
+  setShown({ text: reason, handoff: edit && handoffOf(edit, reason), at: edit?.params.at });
 }
 
 function handoffOf(edit: Edit, reason: string): string {

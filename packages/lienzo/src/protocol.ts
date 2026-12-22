@@ -134,6 +134,32 @@ export type ProposeData = {
   opened: boolean;
 };
 
+// An element a note is on: its location in the source now, and which of the
+// nodes it draws. `lost` when an edit removed or rewrote its tag, and then `at`
+// is the last place it was.
+export type NoteElement = { at: string; index: number; lost?: true };
+
+// The page a note's elements were seen on, and its size in px.
+export type NotePage = { path: string; width: number; height: number };
+
+export type NoteMessage = { by: "human" | "agent"; text: string; time: number };
+
+// One row of `note.list`. An open note waits for an agent, and a taken one has
+// an agent at work. The first message of the thread is the note's own text.
+export type NoteData = {
+  id: number;
+  state: "open" | "taken" | "resolved";
+  elements: NoteElement[];
+  page: NotePage | null;
+  thread: NoteMessage[];
+};
+
+// What `note.take` returns: the note, and what the source says of each of its
+// elements it can find. null marks what no command can read.
+export type TakenData = NoteData & {
+  details: { at: string; element: ElementData | null; style: StyleData | null }[];
+};
+
 // `client` is the script that reloads a page when its source changes, which
 // the canvas adds to a page that lacks it, as Vite's client under the dev
 // server's base. It is null for a framework whose pages always carry theirs.
