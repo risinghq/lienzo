@@ -1,11 +1,11 @@
-// A constructed sheet, because the page's observer does not see it: the canvas
-// is not told to read the page again at every step of a drag.
-const sheet = new CSSStyleSheet();
-
 const LANDING_MS = 2000;
 const CHECK_MS = 16;
 
-let shown: { style: CSSStyleDeclaration; styles: Record<string, string> } | undefined;
+// A constructed sheet, because the page's observer does not see it: the canvas
+// is not told to read the page again at every step of a drag. Each preview has
+// its own, so that one can land while a later one still waits for its edit.
+type Shown = { sheet: CSSStyleSheet; style: CSSStyleDeclaration; styles: Record<string, string> };
+const previews = new Map<number, Shown>();
 
 function force(style: CSSStyleDeclaration, styles: Record<string, string>) {
   for (const [property, value] of Object.entries(styles)) {
@@ -13,20 +13,21 @@ function force(style: CSSStyleDeclaration, styles: Record<string, string>) {
   }
 }
 
-export function preview(selector: string, styles: Record<string, string>) {
+export function preview(id: number, selector: string, styles: Record<string, string>) {
+  const sheet = previews.get(id)?.sheet ?? new CSSStyleSheet();
   // A transition would trail the pointer, and would report the previewed value
   // as the page's own while `landed` looks under the preview.
   sheet.replaceSync(`${selector}{transition:none!important}`);
   const { style } = sheet.cssRules[0] as CSSStyleRule;
   force(style, styles);
-  shown = { style, styles };
+  previews.set(id, { sheet, style, styles });
 
   if (!document.adoptedStyleSheets.includes(sheet)) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }
 }
 
-export const isPreviewing = () => shown !== undefined;
+export const isPreviewing = () => previews.size > 0;
 
 // What `read` tells at each of the values. Nothing paints in between, and the
 // first value is read again at the end, so that no transition starts from
@@ -58,10 +59,7 @@ export function tryValues<T>(
 
 // Whether the page itself already looks as the preview does. Nothing paints
 // between the writes.
-function landed(node: Element): boolean {
-  if (!shown) return true;
-
-  const { style, styles } = shown;
+function landed(node: Element, { style, styles }: Shown): boolean {
   const properties = Object.keys(styles);
   const look = () => {
     const computed = getComputedStyle(node);
@@ -76,15 +74,17 @@ function landed(node: Element): boolean {
   return own === previewed;
 }
 
-export async function endPreview(node: () => Element | undefined, landing: boolean) {
-  const deadline = performance.now() + LANDING_MS;
+export async function endPreview(id: number, node: () => Element | undefined, landing: boolean) {
+  const shown = previews.get(id);
+  if (!shown) return;
 
+  const deadline = performance.now() + LANDING_MS;
   while (landing && performance.now() < deadline) {
     const current = node();
-    if (current && landed(current)) break;
+    if (current && landed(current, shown)) break;
     await new Promise((resolve) => setTimeout(resolve, CHECK_MS));
   }
 
-  shown = undefined;
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet);
+  previews.delete(id);
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== shown.sheet);
 }

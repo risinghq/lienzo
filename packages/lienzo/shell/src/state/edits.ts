@@ -6,8 +6,19 @@ import { follow, followMoved, isFollowed, isPlaced, locations } from "./selectio
 
 export const [revision, setRevision] = createSignal(0);
 
-async function settle(pending: Promise<Result>, edit?: Edit): Promise<Result> {
-  const result = await pending;
+let lastSent: Promise<unknown> = Promise.resolve();
+
+// Requests in flight together can reach the server in any order, and the older
+// of two values would then be the one that stays.
+function inOrder(send: () => Promise<Result>): Promise<Result> {
+  const answered = lastSent.then(send);
+  lastSent = answered.catch(() => null);
+
+  return answered;
+}
+
+async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result> {
+  const result = await inOrder(send);
 
   if (result.ok && isPlaced(result.data)) follow(result.data);
   if (result.ok && isFollowed(result.data)) followMoved(result.data);
@@ -22,7 +33,7 @@ async function settle(pending: Promise<Result>, edit?: Edit): Promise<Result> {
 }
 
 export function apply(name: string, params: Record<string, string>) {
-  return settle(run(name, params), { name, params });
+  return settle(() => run(name, params), { name, params });
 }
 
 // Several calls as one undo step, which the selected elements outlive.
@@ -57,9 +68,9 @@ export async function removeSelected() {
 }
 
 export function stepBack() {
-  return settle(undo());
+  return settle(undo);
 }
 
 export function stepForward() {
-  return settle(redo());
+  return settle(redo);
 }

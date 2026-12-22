@@ -45,7 +45,8 @@ Solid app in the browser that draws the canvas. They share one file,
    the bridge gets it from the shell.
 5. An inspector control calls `apply("class.set", …)`
    ([edits.ts](../shell/src/state/edits.ts)), which posts to
-   `/__lienzo/api/run`.
+   `/__lienzo/api/run`. Edits, undo and redo are sent one at a time, each after
+   the answer to the one before.
 6. The middleware runs the command from the registry
    ([registry.ts](../src/commands/registry.ts)). The command reads the file,
    asks [patch.ts](../src/source/patch.ts) for the new text, writes it and
@@ -331,7 +332,8 @@ State modules and what each owns:
 | `read.ts`      | What the source says of the selected element.              |
 | `writing.ts`   | Where a style edit of the selected elements goes.          |
 | `spacing.ts`   | The spacing, size and position of the selected element.    |
-| `drag.ts`      | The values being dragged, and their preview in the page.   |
+| `drag.ts`      | The values being dragged.                                  |
+| `preview.ts`   | Styles the page shows until the edit that writes them.     |
 | `edits.ts`     | Applying a command, and the undo history.                  |
 | `notice.ts`    | The status line.                                           |
 | `keys.ts`      | The keyboard shortcuts.                                    |

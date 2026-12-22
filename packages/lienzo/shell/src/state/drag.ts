@@ -1,6 +1,8 @@
 import { createSignal } from "solid-js";
-import { ask, tell } from "./bridge.ts";
-import { isFollowed, locations, placeIn, selection, type Target } from "./selection.ts";
+import type { Result } from "../../../src/protocol.ts";
+import { ask } from "./bridge.ts";
+import { endPreview, newPreview, show, type Preview } from "./preview.ts";
+import { locations, selection, type Target } from "./selection.ts";
 import { readSpacing } from "./spacing.ts";
 import { setStyles } from "./writing.ts";
 
@@ -14,6 +16,7 @@ const [drag, setDrag] = createSignal<Drag>();
 export { drag };
 
 let from: Values | undefined;
+let preview = 0;
 
 export const isDragging = () => from !== undefined;
 
@@ -36,6 +39,7 @@ export function startDrag(start: Drag): boolean {
   if (drag()) return false;
 
   from = start.values;
+  preview = newPreview();
   setDrag(start);
   void findSnaps(start);
 
@@ -48,9 +52,11 @@ const changed = (values: Values, since: Values) =>
 const inPixels = (values: [string, number][]) =>
   Object.fromEntries(values.map(([property, value]) => [property, `${value}px`]));
 
-function show({ target, values }: Drag, at: string[]) {
-  tell(target.frame, "preview", { at, styles: inPixels(Object.entries(values)) });
-}
+const previewOf = ({ target, values }: Drag): Preview => ({
+  id: preview,
+  target,
+  styles: inPixels(Object.entries(values)),
+});
 
 export function dragTo(values: Values) {
   const now = drag();
@@ -58,7 +64,7 @@ export function dragTo(values: Values) {
 
   const next = { ...now, values };
   setDrag(next);
-  show(next, locations());
+  show(previewOf(next), locations());
 }
 
 export function letGo() {
@@ -68,8 +74,8 @@ export function letGo() {
   setDrag(undefined);
 }
 
-async function finish({ target }: Drag, landing: boolean) {
-  await ask(target.frame, "endPreview", { ref: target, landing }).catch(() => null);
+async function finish(now: Drag, before: string[], result?: Result) {
+  await endPreview(previewOf(now), before, result);
   await readSpacing();
   setDrag(undefined);
 }
@@ -84,19 +90,7 @@ export async function drop() {
   const result =
     moved.length > 0 ? await setStyles(inPixels(moved)).catch(() => undefined) : undefined;
 
-  await finish(result?.ok ? landingOf(now, before, result.data) : now, result?.ok ?? false);
-}
-
-// The page names the elements by their new locations once it shows the edit, so
-// the preview has to hold on both.
-function landingOf(dropped: Drag, before: string[], data: unknown): Drag {
-  if (!isFollowed(data)) return dropped;
-
-  const { target } = dropped;
-  const after = before.flatMap((at) => placeIn(data.moved, at) ?? []);
-  if (after.some((at) => !before.includes(at))) show(dropped, [...new Set([...before, ...after])]);
-
-  return { ...dropped, target: { ...target, at: placeIn(data.moved, target.at) ?? target.at } };
+  await finish(now, before, result);
 }
 
 export async function cancelDrag() {
@@ -104,5 +98,5 @@ export async function cancelDrag() {
   if (!now || !isDragging()) return;
 
   from = undefined;
-  await finish(now, false);
+  await finish(now, locations());
 }

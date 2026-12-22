@@ -100,10 +100,10 @@ export type Methods = {
     result: Record<string, number[]>;
   };
   // Shows the styles on every node of the stamped elements before the source has
-  // them.
-  preview: { params: { at: string[]; styles: Record<string, string> }; result: null };
+  // them. The same `id` replaces what it showed; others stay, the latest on top.
+  preview: { params: { id: number; at: string[]; styles: Record<string, string> }; result: null };
   // Ends it at once, or, landing, when the page shows the value by itself.
-  endPreview: { params: { ref: Ref; landing: boolean }; result: null };
+  endPreview: { params: { id: number; ref: Ref; landing: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
   animations: { params: Record<string, never>; result: AnimationInfo[] };
   scrub: { params: { index: number; time: number }; result: null };

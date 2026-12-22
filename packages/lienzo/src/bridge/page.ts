@@ -285,9 +285,9 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   matched: ({ ref }) => matched(ref),
   track,
   hide,
-  preview: ({ at, styles }) => {
+  preview: ({ id, at, styles }) => {
     if (at.includes(UNSTAMPED)) throw new Error("only a stamped element can be previewed");
-    preview(at.map(slot).join(), styles);
+    preview(id, at.map(slot).join(), styles);
 
     return null;
   },
@@ -302,8 +302,8 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return node ? snapsOf(node, slot(ref.at), values) : {};
   },
-  endPreview: async ({ ref, landing }) => {
-    await endPreview(() => nodeOf(ref), landing);
+  endPreview: async ({ id, ref, landing }) => {
+    await endPreview(id, () => nodeOf(ref), landing);
     tell("changed", null);
 
     return null;
