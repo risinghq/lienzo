@@ -6,11 +6,12 @@ import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
 import { stateFolder } from "./state.ts";
+import { endTurn, flipTurn, startTurn, type Turn } from "./turn.ts";
 
 // An element as a note keeps it: its location in the text whose digest is
 // `source`, the last one that held it.
 type Anchor = { at: string; index: number; source: string };
-type Stored = Omit<NoteData, "elements"> & { elements: Anchor[] };
+type Stored = Omit<NoteData, "elements" | "changed"> & { elements: Anchor[]; turn?: Turn };
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -69,15 +70,22 @@ async function placed(project: Project, book: Book, anchor: Anchor): Promise<Not
 }
 
 async function shown(project: Project, book: Book, note: Stored): Promise<NoteData> {
+  const { turn, ...rest } = note;
+  const changed = turn?.files.length ? { files: turn.files, undone: turn.undone } : null;
+
   // What a resolved note was about can be gone, and nothing acts on it.
   if (note.state === "resolved") {
-    return { ...note, elements: note.elements.map(({ at, index }) => ({ at, index })) };
+    return {
+      ...rest,
+      elements: note.elements.map(({ at, index }) => ({ at, index })),
+      changed,
+    };
   }
 
   const elements: NoteElement[] = [];
   for (const anchor of note.elements) elements.push(await placed(project, book, anchor));
 
-  return { ...note, elements };
+  return { ...rest, elements, changed };
 }
 
 // The notes on a project's elements, oldest first, each element where it is
@@ -139,17 +147,82 @@ export async function addNote(
 }
 
 // Changes one note, and returns it as it is after. `change` throws to refuse.
-export async function changeNote(
+async function changeNote(
   project: Project,
   id: number,
-  change: (note: Pick<Stored, "state" | "thread">) => void,
+  change: (note: Stored, book: Book) => void | Promise<void>,
 ): Promise<NoteData> {
   const book = await load(project);
   const note = noteOf(book, id);
 
-  change(note);
+  await change(note, book);
   const data = await shown(project, book, note);
   await save(project, book);
 
   return data;
+}
+
+export function takeNote(project: Project, id: number): Promise<NoteData> {
+  return changeNote(project, id, async (note) => {
+    if (note.state === "resolved") throw new Error("the note is resolved; a reply opens it again");
+    if (note.state === "taken") {
+      throw new Error("the note is taken; a person's reply opens it again");
+    }
+
+    note.state = "taken";
+    // A note opened again before it was resolved goes on with the same turn.
+    if (!note.turn || note.turn.after !== undefined) note.turn = await startTurn(project);
+  });
+}
+
+export function replyTo(project: Project, id: number, text: string): Promise<NoteData> {
+  const by = project.by ?? "human";
+
+  return changeNote(project, id, (note) => {
+    note.thread.push({ by, text, time: Date.now() });
+    if (by === "human") note.state = "open";
+  });
+}
+
+export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
+  const by = project.by ?? "human";
+
+  return changeNote(project, id, async (note, { notes }) => {
+    if (text) note.thread.push({ by, text, time: Date.now() });
+    note.state = "resolved";
+    if (!note.turn || note.turn.after !== undefined) return;
+
+    note.turn = await endTurn(project, note.turn);
+    if (note.turn.after === undefined) return;
+
+    // An agent that took several notes at once does them one after another, so
+    // the work on the next one starts here.
+    for (const { turn } of notes) {
+      if (!turn || turn.after !== undefined) continue;
+      turn.before = note.turn.after;
+      turn.since = Date.now();
+    }
+  });
+}
+
+// Takes back what the agent changed for a note, or puts it back after that.
+// `left` names the files that changed since and stay as they are.
+export async function flipNote(
+  project: Project,
+  id: number,
+  undone: boolean,
+): Promise<{ note: NoteData; changed: string[]; left: string[] }> {
+  let flipped = { changed: [] as string[], left: [] as string[] };
+
+  const note = await changeNote(project, id, async ({ turn }) => {
+    if (!turn?.files.length) throw new Error(`note ${id} has no changes to undo`);
+    if (turn.undone === undone) {
+      throw new Error(`the changes of note ${id} are ${undone ? "already undone" : "in place"}`);
+    }
+
+    flipped = await flipTurn(project, turn);
+    turn.undone = undone;
+  });
+
+  return { note, ...flipped };
 }

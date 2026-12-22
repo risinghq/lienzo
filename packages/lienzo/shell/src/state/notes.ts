@@ -1,9 +1,10 @@
 import { createResource, createRoot, createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import type { NoteData, Result } from "../../../src/protocol.ts";
+import type { FlippedData, NoteData, Result } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
+import { setNotice } from "./notice.ts";
 import { selection, setSelection, type Target } from "./selection.ts";
 
 async function listed(): Promise<NoteData[]> {
@@ -54,6 +55,14 @@ export function addNote(targets: Target[], text: string): Promise<Result> {
 export const reply = (id: number, text: string) => send("note.reply", { id: `${id}`, text });
 
 export const resolve = (id: number) => send("note.resolve", { id: `${id}` });
+
+export async function flipChanges({ id, changed }: NoteData) {
+  const result = await send(changed?.undone ? "note.redo" : "note.undo", { id: `${id}` });
+  if (!result.ok) return;
+
+  const { left } = result.data as FlippedData;
+  if (left.length > 0) setNotice(`Left as they are, changed since: ${left.join(", ")}`);
+}
 
 // Selects the note's elements in the frame it was left in, or else in the one
 // that holds the selection, or the first.

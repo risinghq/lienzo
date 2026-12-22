@@ -18,7 +18,11 @@ import { need, type Command } from "./command.ts";
 type Listed = { ok: true; changes: ChangeData[] } | { ok: false; reason: string };
 
 // Why the file holds more than lienzo wrote, or null when it holds only that.
-function foreignOf(entry: Written, head: string | undefined, now: string): string | null {
+function foreignOf(
+  entry: Written,
+  head: string | undefined,
+  now: string | undefined,
+): string | null {
   if (head === undefined) return `${entry.file} is not in the last commit`;
   if (head !== entry.base) return `${entry.file} held other changes before lienzo edited it`;
   if (now !== entry.wrote) return `${entry.file} changed outside lienzo since lienzo wrote it`;
@@ -27,7 +31,8 @@ function foreignOf(entry: Written, head: string | undefined, now: string): strin
 }
 
 async function changeOf(root: string, entry: Written): Promise<ChangeData | undefined> {
-  const now = await Bun.file(path.join(root, entry.file)).text();
+  const source = Bun.file(path.join(root, entry.file));
+  const now = (await source.exists()) ? await source.text() : undefined;
   const head = await headText(root, entry.file);
   if (now === head) return undefined;
 

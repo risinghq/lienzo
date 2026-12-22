@@ -146,13 +146,20 @@ export type NoteMessage = { by: "human" | "agent"; text: string; time: number };
 
 // One row of `note.list`. An open note waits for an agent, and a taken one has
 // an agent at work. The first message of the thread is the note's own text.
+// `changed` is what the source files went through between the last `note.take`
+// and `note.resolve`, or null when no file did.
 export type NoteData = {
   id: number;
   state: "open" | "taken" | "resolved";
   elements: NoteElement[];
   page: NotePage | null;
   thread: NoteMessage[];
+  changed: { files: string[]; undone: boolean } | null;
 };
+
+// What `note.undo` and `note.redo` return. `left` names the files that changed
+// since and stay as they are.
+export type FlippedData = { note: NoteData; left: string[] };
 
 // What `note.take` returns: the note, and what the source says of each of its
 // elements it can find. null marks what no command can read.

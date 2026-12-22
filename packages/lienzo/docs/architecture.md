@@ -106,6 +106,13 @@ While the tag cannot be found the old text stays, so undoing the edit finds it.
 A screenshot takes seconds and writes no source, so its command is marked
 `beside` and runs outside the queue that holds the edits in order.
 
+An agent often edits files itself, which the undo history never sees. So taking
+and resolving a note each write a tree of the project's files
+([snapshot.ts](../src/project/snapshot.ts)), and undoing the note restores the
+files that differ between the two ([turn.ts](../src/project/turn.ts)). The trees
+are in a git store in lienzo's state folder, which borrows the objects of the
+project's repository and leaves its index, refs and stash alone.
+
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
 asks the language for the element's `{styles.card}` and the import of `styles`,

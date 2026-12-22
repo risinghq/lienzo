@@ -31,6 +31,13 @@ export type Session = {
 
   // The files a commit took, whose text is now the base.
   committed(files: string[]): void;
+
+  // The files a person's edits wrote since a time in ms, undone or not.
+  byPeople(since: number): string[];
+
+  // An agent's work since a time was taken out of these files, or put back,
+  // without a command.
+  restored(files: string[], since: number): Promise<void>;
 };
 
 export type Project = {

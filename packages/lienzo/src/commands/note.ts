@@ -1,4 +1,12 @@
-import { addNote, changeNote, listNotes, readNote } from "../project/notes.ts";
+import {
+  addNote,
+  flipNote,
+  listNotes,
+  readNote,
+  replyTo,
+  resolveNote,
+  takeNote,
+} from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import type {
   ElementData,
@@ -122,13 +130,7 @@ export const noteTake: Command = {
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
-    const note = await changeNote(project, idOf(params), (one) => {
-      if (one.state === "resolved") throw new Error("the note is resolved; a reply opens it again");
-      if (one.state === "taken") {
-        throw new Error("the note is taken; a person's reply opens it again");
-      }
-      one.state = "taken";
-    });
+    const note = await takeNote(project, idOf(params));
     const data: TakenData = { ...note, details: await detailsOf(project, note) };
 
     return { ok: true, changed: [], data };
@@ -141,12 +143,7 @@ export const noteReply: Command = {
   params: { id: ID, text: "the message" },
 
   async run(project, params): Promise<Result> {
-    const text = textOf(params);
-    const by = project.by ?? "human";
-    const data = await changeNote(project, idOf(params), (note) => {
-      note.thread.push({ by, text, time: Date.now() });
-      if (by === "human") note.state = "open";
-    });
+    const data = await replyTo(project, idOf(params), textOf(params));
 
     return { ok: true, changed: [], data };
   },
@@ -159,14 +156,33 @@ export const noteResolve: Command = {
   optional: { text: "a last message, such as what changed" },
 
   async run(project, params): Promise<Result> {
-    const text = params.text?.trim();
-    const by = project.by ?? "human";
-    const data = await changeNote(project, idOf(params), (note) => {
-      if (text) note.thread.push({ by, text, time: Date.now() });
-      note.state = "resolved";
-    });
+    const data = await resolveNote(project, idOf(params), params.text?.trim());
 
     return { ok: true, changed: [], data };
+  },
+};
+
+export const noteUndo: Command = {
+  name: "note.undo",
+  does: "Takes back what changed in the source between note.take and note.resolve. A file that changed since stays as it is, and data.left names it.",
+  params: { id: ID },
+
+  async run(project, params): Promise<Result> {
+    const { changed, ...data } = await flipNote(project, idOf(params), true);
+
+    return { ok: true, changed, data };
+  },
+};
+
+export const noteRedo: Command = {
+  name: "note.redo",
+  does: "Puts back the changes that note.undo took back. A file that changed since stays as it is, and data.left names it.",
+  params: { id: ID },
+
+  async run(project, params): Promise<Result> {
+    const { changed, ...data } = await flipNote(project, idOf(params), false);
+
+    return { ok: true, changed, data };
   },
 };
 

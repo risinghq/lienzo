@@ -300,6 +300,8 @@ canvas, and an agent does it.
 | `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.    |
 | `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.            |
 | `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                       |
+| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                           |
+| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                   |
 
 ```json
 {
@@ -309,7 +311,8 @@ canvas, and an agent does it.
   "page": { "path": "/", "width": 390, "height": 844 },
   "thread": [
     { "by": "human", "text": "Say who it is for", "time": 1797967223074 }
-  ]
+  ],
+  "changed": null
 }
 ```
 
@@ -318,12 +321,19 @@ in lienzo or outside it. When an edit removes the tag, or rewrites it past
 recognition, the element has `"lost": true` and `at` is its last place. Undoing
 that edit finds it again.
 
+`changed` is `{ "files", "undone" }` once a resolved note has changed files
+under the root. `note.undo` and `note.redo` return `data.left`, the files that
+changed since and stay as they are. When an agent takes several notes at once,
+the work on each one starts where the last one was resolved. Without a git
+repository, `changed` stays `null`. Files that git ignores are not counted.
+
 `note.screenshot` needs `lienzo dev` serving the root, and a note with a `page`.
 The other note commands need neither.
 
 Notes stay out of the project. They are in `lienzo/<folder>-<hash>/notes.json`
 under `$XDG_STATE_HOME`, or `~/.local/state`, on the machine that holds the
-source.
+source. The `turns.git` beside it holds what undo needs. Deleting it loses only
+that.
 
 ## Changes
 
@@ -679,6 +689,7 @@ A command refuses instead of guessing. The reasons:
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
 | There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
 | The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
+| The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |
 | The note names no page, or no `lienzo dev` serves the root.                                                                              | `note.screenshot`                                                                       |
 | The list of calls holds a note command.                                                                                                  | `transaction`, `touches`                                                                |
 | The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                     |

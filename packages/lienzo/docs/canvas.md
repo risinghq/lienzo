@@ -289,6 +289,13 @@ A note waits for an agent, then shows that an agent has it, and leaves the list
 when it is done. The agent can ask you something in the thread. Your reply opens
 the note again, for the next time you send an agent.
 
+A finished note says how many files changed while the agent had it. Press "Show
+done", then "Undo changes" to take that work back in one step, however the agent
+edited the files. "Redo changes" puts it back. A file that changed after the
+agent finished stays as it is, and so does one you edited on the canvas while
+the agent worked. A file you edited elsewhere in that time counts as the
+agent's. This needs the project to be in a git repository.
+
 On a shared canvas, everyone with an editor link can leave notes, and your agent
 reads them. Read a guest's notes before you send an agent to do them.
 
