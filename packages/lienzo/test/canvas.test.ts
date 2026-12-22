@@ -681,6 +681,52 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
   await sourceBecomes(before);
 }, 30_000);
 
+test("a typed value shows in the frame before its edit is answered, and goes if it is refused", async () => {
+  const before = await source();
+  const runs = "**/__lienzo/api/run";
+  await phone().locator("#save").click();
+  const field = inspector().locator("input[name=style-padding-top]");
+  const type = async (value: string) => {
+    await field.fill(value);
+    await field.press("Enter");
+  };
+  await field.waitFor();
+
+  const answer = Promise.withResolvers<void>();
+  await page.route(runs, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await type("20px");
+  await framesShow("#save", "paddingTop", "20px");
+  await type("28px");
+  await framesShow("#save", "paddingTop", "28px");
+  expect(await source()).toBe(before);
+
+  answer.resolve();
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-7"));
+  await page.unroute(runs);
+  expect(await padding()).toBe("28px");
+
+  const refusal = Promise.withResolvers<void>();
+  await page.route(runs, async (route) => {
+    await refusal.promise;
+    await route.fulfill({ json: { ok: false, reason: "not now" } });
+  });
+  await type("40px");
+  await framesShow("#save", "paddingTop", "40px");
+  refusal.resolve();
+  await framesShow("#save", "paddingTop", "28px");
+  await page.unroute(runs);
+
+  const undo = page.getByRole("button", { name: "Undo" });
+  await undo.click();
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-5"));
+  await undo.click();
+  await sourceBecomes(before);
+  await framesShow("#save", "paddingTop", "8px");
+}, 30_000);
+
 test("a dragged padding handle shows in the frame at once and writes source on release", async () => {
   const before = await source();
   const frame = page.locator("iframe").first();

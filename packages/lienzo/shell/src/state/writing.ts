@@ -2,6 +2,7 @@ import type { Breakpoint, Result } from "../../../src/protocol.ts";
 import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice, type Edit } from "./notice.ts";
+import { endPreview, newPreview, show } from "./preview.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
 import { chosenReach, locations, selected, selection, setChosenReach } from "./selection.ts";
 
@@ -112,4 +113,20 @@ export async function setStyles(styles: Record<string, string>): Promise<Result 
   return applyTogether(together(edits));
 }
 
-export const setStyle = (property: string, value: string) => setStyles({ [property]: value });
+// The page shows the value at once: on a shared canvas the edit takes a second
+// or more to come back.
+export async function setStyle(property: string, value: string) {
+  const target = selected();
+  if (!target || !writable()) return;
+
+  const preview = { id: newPreview(), target, styles: { [property]: value } };
+  const before = locations();
+  show(preview, before);
+
+  let result: Result | undefined;
+  try {
+    result = await setStyles(preview.styles);
+  } finally {
+    await endPreview(preview, before, result);
+  }
+}
