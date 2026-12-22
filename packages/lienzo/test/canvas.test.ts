@@ -325,6 +325,26 @@ test("a refused edit copies the exact edit and its reason for an agent", async (
   expect(await source()).toBe(before);
 }, 30_000);
 
+test("a refused edit left for an agent becomes a note pinned to the element", async () => {
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  const field = inspector().locator("textarea[name=text]");
+  await field.fill("a {b}");
+  await field.blur();
+  await page.getByRole("status").getByRole("button", { name: "Leave for an agent" }).click();
+
+  await page.getByRole("button", { name: "Note 1", exact: true }).first().click();
+  const note = page.locator("[data-note='1']");
+  await note.getByText("src/App.tsx:18:7", { exact: true }).waitFor();
+  await note.getByText("text: a {b}").waitFor();
+
+  await note.getByRole("button", { name: "Done" }).click();
+  await note.waitFor({ state: "detached" });
+  await page.locator("[data-pin]").first().waitFor({ state: "detached" });
+}, 30_000);
+
 test("a layer row selects the parent of the element picked in the frame", async () => {
   await page.getByRole("tab", { name: "Layers" }).click();
   await phone().locator("#save").click();

@@ -1,22 +1,61 @@
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { FrameData } from "../protocol.ts";
+import { ATTRIBUTE, type FrameData, type NoteElement } from "../protocol.ts";
 
-// Draws a frame's page in headless Chrome at the frame's size and writes it as
-// a PNG in the system's temporary directory. The page is drawn as it loads, at
-// the top, not as the canvas has scrolled it.
-export async function screenshot(frame: FrameData): Promise<string> {
-  const folder = path.join(os.tmpdir(), "lienzo", "screenshots");
-  const file = path.join(folder, `${frame.id}-${Date.now()}.png`);
-  await mkdir(folder, { recursive: true });
+// Every screenshot goes here. An MCP reply attaches no image from elsewhere.
+export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
+
+type Refs = Pick<NoteElement, "at" | "index">[];
+
+// Runs in the page.
+function outline({ attribute, refs }: { attribute: string; refs: Refs }) {
+  const nodes = refs.flatMap(
+    ({ at, index }) =>
+      document.querySelectorAll<HTMLElement>(`[${attribute}="${CSS.escape(at)}"]`)[index] ?? [],
+  );
+
+  nodes[0]?.scrollIntoView({ block: "center", behavior: "instant" });
+  for (const node of nodes) node.style.setProperty("outline", "3px solid #ff2d8d", "important");
+}
+
+// Runs in the page. Waits until no animation that ends has run for a moment, so
+// that what fades in as the page opens is there. A page can start them without
+// end, so the wait has one.
+async function settle() {
+  const QUIET = 200;
+  const LONGEST = 3000;
+  const ends = (animation: Animation) =>
+    animation.playState === "running" &&
+    Number.isFinite(Number(animation.effect?.getComputedTiming().endTime));
+
+  await document.fonts.ready;
+  const start = performance.now();
+  let busy = start;
+  for (let now = start; now - busy < QUIET && now - start < LONGEST; now = performance.now()) {
+    if (document.getAnimations().some(ends)) busy = now;
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+// Draws a page in headless Chrome at a size and writes it as a PNG in the
+// system's temporary directory. The page is drawn at the top, or around the
+// first of the marked elements.
+export async function screenshot(
+  { id, url, width, height }: Pick<FrameData, "id" | "url" | "width" | "height">,
+  marked: Refs = [],
+): Promise<string> {
+  const file = path.join(SCREENSHOTS, `${id}-${Date.now()}.png`);
+  await mkdir(SCREENSHOTS, { recursive: true });
 
   // Loaded here, since every command that does not draw would pay for it.
   const { chromium } = await import("playwright-core");
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await browser.newPage({ viewport: { width: frame.width, height: frame.height } });
-    await page.goto(frame.url, { waitUntil: "load" });
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(url, { waitUntil: "load" });
+    if (marked.length > 0) await page.evaluate(outline, { attribute: ATTRIBUTE, refs: marked });
+    await page.evaluate(settle);
     await page.screenshot({ path: file });
   } finally {
     await browser.close();

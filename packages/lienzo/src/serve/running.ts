@@ -110,6 +110,6 @@ export async function runCommand(
   const canvas = await canvasOf(project.root);
 
   return canvas === undefined
-    ? run(project, name, params)
+    ? run({ ...project, by }, name, params)
     : runOn(canvas, name, params, undefined, by);
 }

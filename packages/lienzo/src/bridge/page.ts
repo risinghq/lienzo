@@ -214,7 +214,7 @@ function boxOf(node: Element | null | undefined): Box | null {
 // reflow and hot reload on their own, so they are measured every animation
 // frame while a node is tracked, instead of on a list of events that could
 // miss one.
-let tracked: Methods["track"]["params"] = { hover: null, selected: null, others: [] };
+let tracked: Methods["track"]["params"] = { hover: null, selected: null, others: [], pins: [] };
 let last: string | null = null;
 let measuring = false;
 
@@ -224,6 +224,10 @@ function measure() {
     hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
     selected: boxOf(selected),
     others: tracked.others.flatMap((ref) => boxOf(nodeOf(ref)) ?? []),
+    pins: tracked.pins.flatMap((ref) => {
+      const box = boxOf(nodeOf(ref));
+      return box ? { ref, box } : [];
+    }),
     gaps: selected ? gapsOf(selected) : [],
     guides: selected && isPreviewing() ? guidesOf() : [],
   };
@@ -234,7 +238,7 @@ function measure() {
     tell("boxes", now);
   }
 
-  measuring = Boolean(tracked.hover || tracked.selected);
+  measuring = Boolean(tracked.hover || tracked.selected || tracked.pins.length > 0);
   if (measuring) requestAnimationFrame(measure);
 }
 

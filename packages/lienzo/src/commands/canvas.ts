@@ -33,6 +33,7 @@ export const frameScreenshot: Command = {
   name: "frame.screenshot",
   does: "Draws a frame's page in headless Chrome at the frame's size and writes a PNG; returns its path.",
   params: { frame: "the frame's id, as frame.list or selection.get gives it" },
+  beside: true,
   async run(project, params) {
     const id = need(params, "frame");
     const listed = await asked(project, "frames");

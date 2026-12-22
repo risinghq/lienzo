@@ -14,6 +14,7 @@ import {
   elementRemove,
   elementWrap,
 } from "./element.ts";
+import { noteAdd, noteList, noteReply, noteResolve, noteScreenshot, noteTake } from "./note.ts";
 import { propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import type { Dispatch } from "./stage.ts";
@@ -52,6 +53,12 @@ export const commands: Command[] = [
   frameList,
   frameAdd,
   frameScreenshot,
+  noteAdd,
+  noteList,
+  noteTake,
+  noteReply,
+  noteResolve,
+  noteScreenshot,
   changeList,
   editsList,
   changeCommit,
@@ -67,6 +74,9 @@ const named = (name: string) => commands.find((candidate) => candidate.name === 
 
 // Whether the command only reads, so a list of calls may hold it.
 export const isRead = (name: string) => named(name)?.reads === true;
+
+// Whether the command may run while others do.
+export const isBeside = (name: string) => named(name)?.beside === true;
 
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
 export async function run(project: Project, name: string, params: Params): Promise<Result> {

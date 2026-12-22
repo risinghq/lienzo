@@ -9,6 +9,7 @@ import { hovered, isSame, selected, selection, type Target } from "../state/sele
 import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
 import { Grip, Handles } from "./Handles.tsx";
+import { Pins, type Pin } from "./Pins.tsx";
 import {
   gapBands,
   gapHandles,
@@ -55,6 +56,18 @@ function clipped(frame: string, inner: Measured | null | undefined): Box | undef
   const label = `${inner.tag} ${size}`;
 
   return { x: left, y: top, width: right - left, height: bottom - top, label };
+}
+
+// A frame that records takes every click.
+function pinsShown(): Pin[] {
+  return [...documents.keys()].flatMap((frame) => {
+    if (recording() === frame) return [];
+
+    return (boxes[frame]?.pins ?? []).flatMap(({ ref, box }) => {
+      const shown = clipped(frame, box);
+      return shown ? { ref, x: shown.x, y: shown.y } : [];
+    });
+  });
 }
 
 type Bands = {
@@ -136,7 +149,7 @@ function besideHandle(band: Band) {
   return { transform: `translate(${x}px, ${y}px)` };
 }
 
-function sameBands(a: Bands | undefined, b: Bands | undefined): boolean {
+function sameValue<Value extends Bands | Pin[] | undefined>(a: Value, b: Value): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -168,7 +181,8 @@ export function Overlay() {
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [others, setOthers] = createSignal<Box[]>([], { equals: sameAll });
 
-  const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameBands });
+  const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameValue });
+  const [pins, setPins] = createSignal<Pin[]>([], { equals: sameValue });
 
   let root!: HTMLDivElement;
   let handle = requestAnimationFrame(function measure() {
@@ -176,6 +190,7 @@ export function Overlay() {
     setSelectBox(boxOf(selected(), "selected"));
     setOthers(otherBoxes());
     setBands(bandsOf(selected()));
+    setPins(pinsShown());
 
     handle = requestAnimationFrame(measure);
   });
@@ -283,6 +298,8 @@ export function Overlay() {
           </div>
         )}
       </Show>
+
+      <Pins pins={pins()} />
     </div>
   );
 }

@@ -36,6 +36,11 @@ export function apply(name: string, params: Record<string, string>) {
   return settle(() => run(name, params), { name, params });
 }
 
+// A command that edits no source, so a refusal is not one to hand to an agent.
+export function send(name: string, params: Record<string, string>) {
+  return settle(() => run(name, params));
+}
+
 // Several calls as one undo step, which the selected elements outlive.
 export function applyTogether(calls: Edit[]) {
   return apply("transaction", {

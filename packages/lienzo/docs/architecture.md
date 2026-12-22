@@ -99,6 +99,13 @@ the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
 
+A note keeps, for each element, its location and the text of the file that held
+it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
+file now ([anchor.ts](../src/project/anchor.ts)) and moves the location along.
+While the tag cannot be found the old text stays, so undoing the edit finds it.
+A screenshot takes seconds and writes no source, so its command is marked
+`beside` and runs outside the queue that holds the edits in order.
+
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
 asks the language for the element's `{styles.card}` and the import of `styles`,
@@ -280,6 +287,7 @@ shell/src/
   tokens/       the panel for the design tokens
   stories/      the panel for the args of the stories on the canvas
   flow/         the panel that records a flow and saves it as a frame
+  notes/        the panel for the notes left for an agent
   changes/      the panel for the changes to commit
   side/         the tabs that hold the panels above
   notice/       the status toast and the hand-off to an agent
@@ -306,14 +314,14 @@ the attribute name. The shell imports only `protocol.ts` from `src`.
 
 A layer imports only the layers below it.
 
-| Layer      | Folders                                                                                    | Owns                                            |
-| ---------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| Entry      | `App.tsx`, `main.tsx`                                                                      | The page layout. No state, no logic.            |
-| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `changes/`, `toolbar/`, `canvas/` | One view each. They draw and call commands.     |
-| Containers | `side/`, `notice/`                                                                         | Which panel shows, and the toast.               |
-| Parts      | `parts/`                                                                                   | Look and input behavior. No project knowledge.  |
-| State      | `state/`                                                                                   | One module per fact, below.                     |
-| Wire       | `api.ts`, `channel.ts`                                                                     | Calls to the middleware and to the page bridge. |
+| Layer      | Folders                                                                                              | Owns                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Entry      | `App.tsx`, `main.tsx`                                                                                | The page layout. No state, no logic.            |
+| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `notes/`, `changes/`, `toolbar/`, `canvas/` | One view each. They draw and call commands.     |
+| Containers | `side/`, `notice/`                                                                                   | Which panel shows, and the toast.               |
+| Parts      | `parts/`                                                                                             | Look and input behavior. No project knowledge.  |
+| State      | `state/`                                                                                             | One module per fact, below.                     |
+| Wire       | `api.ts`, `channel.ts`                                                                               | Calls to the middleware and to the page bridge. |
 
 A component reads signals from `state/` and never from another component.
 
@@ -335,6 +343,8 @@ State modules and what each owns:
 | `drag.ts`      | The values being dragged.                                  |
 | `preview.ts`   | Styles the page shows until the edit that writes them.     |
 | `edits.ts`     | Applying a command, and the undo history.                  |
+| `notes.ts`     | The notes, and the one the panel shows.                    |
+| `panel.ts`     | Which tab of the side panel is open.                       |
 | `notice.ts`    | The status line.                                           |
 | `keys.ts`      | The keyboard shortcuts.                                    |
 | `frames.ts`    | The frames on the canvas.                                  |
