@@ -40,7 +40,7 @@ Solid app in the browser that draws the canvas. They share one file,
    `playback`, `show`) and the bridge tells (`ready`, `changed`, `variations`,
    `hover`, `select`, `boxes`, `key`, `wheel`). A click in the page reads the
    nearest `data-lz` and becomes the selection
-   ([pages.ts](../shell/src/state/pages.ts),
+   ([hearing.ts](../shell/src/state/hearing.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.

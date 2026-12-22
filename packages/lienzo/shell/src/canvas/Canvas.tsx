@@ -1,6 +1,6 @@
 import { For, onCleanup, onMount, Show } from "solid-js";
 import { frames } from "../state/frames.ts";
-import { holding, onWindowKeyDown, onWindowKeyUp } from "../state/keys.ts";
+import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
 import { setSelected } from "../state/selection.ts";
 import { fit, onCanvasWheel, pan, stage, view } from "../state/view.ts";
 import { FrameView } from "./FrameView.tsx";
@@ -38,6 +38,7 @@ export function Canvas() {
 
     window.addEventListener("keydown", onWindowKeyDown);
     window.addEventListener("keyup", onWindowKeyUp);
+    window.addEventListener("blur", releaseKeys);
     surface.addEventListener("wheel", onCanvasWheel, { passive: false });
 
     fit();
@@ -46,6 +47,7 @@ export function Canvas() {
   onCleanup(() => {
     window.removeEventListener("keydown", onWindowKeyDown);
     window.removeEventListener("keyup", onWindowKeyUp);
+    window.removeEventListener("blur", releaseKeys);
   });
 
   return (

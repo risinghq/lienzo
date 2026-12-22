@@ -688,7 +688,7 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
   expect(await field.inputValue()).toBe("12px");
   // Not 24px: the fixture's `--spacing-gutter` also names 1.5rem, and an
   // ambiguous value stays arbitrary.
-  await field.fill("20px");
+  await field.fill("10*2");
   await field.blur();
 
   // The phone frame keeps 8px. Each frame is read once it has taken the update.
@@ -924,6 +924,48 @@ test("the gap of a flex container drags as one value and writes source on releas
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await framesShow("main", "rowGap", "8px");
+}, 30_000);
+
+test("holding Alt measures from the selection to the element under the pointer", async () => {
+  const distances = page.locator("[data-distance]");
+  const shown = () =>
+    distances.evaluateAll((lines) =>
+      lines.map((line) => `${line.getAttribute("data-distance")} ${line.textContent}`).toSorted(),
+    );
+  const band = page.locator("[data-band=padding-top]");
+  await phone().locator("#save").click();
+  await band.waitFor();
+
+  // The column's gap, and nothing across: the two overlap on that axis.
+  await phone().locator("h1").hover();
+  expect(await distances.count()).toBe(0);
+  await page.keyboard.down("Alt");
+  await distances.first().waitFor();
+  expect(await shown()).toEqual(["y 8"]);
+
+  // Inside its parent, from each edge to the same edge.
+  const insets = await phone()
+    .locator("#save")
+    .evaluate((node) => {
+      const own = node.getBoundingClientRect();
+      const parent = node.parentElement!.getBoundingClientRect();
+      const text = (axis: string, value: number) => `${axis} ${Math.round(value * 10) / 10}`;
+      return [
+        text("x", own.left - parent.left),
+        text("x", parent.right - own.right),
+        text("y", own.top - parent.top),
+        text("y", parent.bottom - own.bottom),
+      ].toSorted();
+    });
+  await phone()
+    .locator("main")
+    .hover({ position: { x: 4, y: 4 } });
+  await page.waitForFunction(() => document.querySelectorAll("[data-distance]").length === 4);
+  expect(await shown()).toEqual(insets);
+
+  await page.keyboard.up("Alt");
+  await band.waitFor();
+  expect(await distances.count()).toBe(0);
 }, 30_000);
 
 test("the bottom edge drags the height and writes source on release", async () => {

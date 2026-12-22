@@ -3,19 +3,23 @@ import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
-import { holding } from "../state/keys.ts";
+import { holding, measuring } from "../state/keys.ts";
 import { recording } from "../state/recorder.ts";
 import { hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
+import { distancesBetween, type Distances } from "./distances.ts";
 import { Grip, Handles } from "./Handles.tsx";
 import { Pins, type Pin } from "./Pins.tsx";
+import { Ruler } from "./Ruler.tsx";
 import {
   gapBands,
   gapHandles,
   HANDLES,
   isVertical,
+  place,
   propertyOf,
+  scaled,
   sizeHandles,
   spacingBands,
   spacingHandles,
@@ -79,10 +83,6 @@ type Bands = {
   scale: number;
 };
 
-function scaled({ x, y, width, height }: Rect, scale: number): Rect {
-  return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
-}
-
 // None while the element itself is moved.
 function draggedSpot(): Spot | undefined {
   const values = drag()?.values;
@@ -135,6 +135,27 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   };
 }
 
+type Measurement = { frame: Rect; scale: number; found: Distances };
+
+// From the selection to the element under the pointer, in the page's own px.
+function measurement(): Measurement | undefined {
+  const target = selected();
+  const pointed = hovered();
+  if (!measuring() || isDragging() || !target || !pointed) return undefined;
+  if (target.frame !== pointed.frame || isSame(target, pointed)) return undefined;
+
+  const iframe = documents.get(target.frame);
+  const { selected: from, hover: to } = boxes[target.frame] ?? {};
+  if (!iframe || !from || !to) return undefined;
+
+  const { x, y, width, height } = iframe.getBoundingClientRect();
+  return {
+    frame: { x, y, width, height },
+    scale: width / iframe.offsetWidth,
+    found: distancesBetween(from, to),
+  };
+}
+
 const BESIDE = 18;
 
 function hasRoom(band: Band, handled: boolean): boolean {
@@ -149,7 +170,10 @@ function besideHandle(band: Band) {
   return { transform: `translate(${x}px, ${y}px)` };
 }
 
-function sameValue<Value extends Bands | Pin[] | undefined>(a: Value, b: Value): boolean {
+function sameValue<Value extends Bands | Measurement | Pin[] | undefined>(
+  a: Value,
+  b: Value,
+): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -159,15 +183,6 @@ function same(a: Box | undefined, b: Box | undefined): boolean {
 
 function sameAll(a: Box[], b: Box[]): boolean {
   return a.length === b.length && a.every((box, at) => same(box, b[at]));
-}
-
-function place(box: Rect) {
-  return {
-    left: `${box.x}px`,
-    top: `${box.y}px`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-  };
 }
 
 function placed(insets: Insets): string {
@@ -182,6 +197,9 @@ export function Overlay() {
   const [others, setOthers] = createSignal<Box[]>([], { equals: sameAll });
 
   const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameValue });
+  const [measured, setMeasured] = createSignal<Measurement | undefined>(undefined, {
+    equals: sameValue,
+  });
   const [pins, setPins] = createSignal<Pin[]>([], { equals: sameValue });
 
   let root!: HTMLDivElement;
@@ -189,7 +207,10 @@ export function Overlay() {
     setHoverBox(boxOf(hovered(), "hover"));
     setSelectBox(boxOf(selected(), "selected"));
     setOthers(otherBoxes());
-    setBands(bandsOf(selected()));
+    const distances = measurement();
+    setMeasured(distances);
+    // The bands and their numbers would lie under the distances.
+    setBands(distances ? undefined : bandsOf(selected()));
     setPins(pinsShown());
 
     handle = requestAnimationFrame(measure);
@@ -297,6 +318,10 @@ export function Overlay() {
             <Handles handles={shown().handles} scale={shown().scale} surface={root} />
           </div>
         )}
+      </Show>
+
+      <Show when={measured()}>
+        {(shown) => <Ruler frame={shown().frame} scale={shown().scale} found={shown().found} />}
       </Show>
 
       <Pins pins={pins()} />

@@ -1,4 +1,5 @@
 import { Show, type JSX } from "solid-js";
+import { worked } from "./sum.ts";
 import { TextField } from "./TextField.tsx";
 
 function hexOf(value: string): string | undefined {
@@ -13,6 +14,8 @@ export function ValueRow(props: {
   label: string;
   value: string;
   title?: string;
+  // The value is text, where `10-20` is not a sum.
+  verbatim?: boolean;
   set: (value: string) => void;
   children?: JSX.Element;
 }) {
@@ -52,8 +55,10 @@ export function ValueRow(props: {
           }
         }}
         onBlur={(event) => {
-          const draft = event.currentTarget.value;
-          if (draft !== props.value) props.set(draft);
+          const typed = event.currentTarget.value;
+          const value = props.verbatim ? typed : worked(typed, props.value);
+          event.currentTarget.value = value;
+          if (value !== props.value) props.set(value);
         }}
       />
     </div>

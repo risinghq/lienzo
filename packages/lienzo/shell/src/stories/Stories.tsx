@@ -55,6 +55,7 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
           label={props.arg.name}
           value={String(props.arg.value)}
           title={label}
+          verbatim={typeof props.arg.value === "string"}
           set={(draft) => set(typeof props.arg.value === "string" ? JSON.stringify(draft) : draft)}
         />
       </Match>

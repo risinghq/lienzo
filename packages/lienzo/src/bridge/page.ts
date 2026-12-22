@@ -393,16 +393,26 @@ function swallow(event: Event) {
   event.stopPropagation();
 }
 
+// The keys the canvas acts on for as long as they are down.
+const HELD = [" ", "Alt"];
+
 // A key in a framed page belongs to the canvas, so the canvas hears it and the
 // page does not act on the keys the canvas uses: space scrolls, ctrl+d
-// bookmarks.
+// bookmarks, alt opens the browser's menu.
 function key(event: KeyboardEvent) {
   const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
   tell("key", { type: event.type as "keydown" | "keyup", key, shiftKey, ctrlKey, metaKey, altKey });
 
   const command = ctrlKey || metaKey;
   const lower = key.toLowerCase();
-  if (key === " " || (command && (lower === "z" || lower === "d"))) event.preventDefault();
+  const held = HELD.includes(key);
+  if (held || (command && (lower === "z" || lower === "d"))) event.preventDefault();
+}
+
+// A page that loses the focus never hears a held key come up.
+function releaseKeys() {
+  const none = { shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
+  for (const key of HELD) tell("key", { type: "keyup", key, ...none });
 }
 
 function wire() {
@@ -442,6 +452,7 @@ function wire() {
 
   document.addEventListener("keydown", key);
   document.addEventListener("keyup", key);
+  addEventListener("blur", releaseKeys);
 
   panWithMiddle();
 

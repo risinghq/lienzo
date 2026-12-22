@@ -5,6 +5,7 @@ import { setNotice } from "./notice.ts";
 import { selected, selection, setSelected } from "./selection.ts";
 
 export const [holding, setHolding] = createSignal(false);
+export const [measuring, setMeasuring] = createSignal(false);
 
 type Shortcut = Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey"> & {
   preventDefault?: () => void;
@@ -33,6 +34,12 @@ export function onKeyDown(event: Shortcut) {
   if (event.key === " ") {
     stop();
     setHolding(true);
+  }
+
+  // Alone, Alt would move the focus to the browser's menu.
+  if (event.key === "Alt") {
+    stop();
+    setMeasuring(true);
   }
 
   const command = event.ctrlKey || event.metaKey;
@@ -66,4 +73,11 @@ export function onKeyDown(event: Shortcut) {
 
 export function onKeyUp(event: Pick<KeyboardEvent, "key">) {
   if (event.key === " ") setHolding(false);
+  if (event.key === "Alt") setMeasuring(false);
+}
+
+// A window that loses the focus, as to Alt+Tab, never hears the key come up.
+export function releaseKeys() {
+  setHolding(false);
+  setMeasuring(false);
 }
