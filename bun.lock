@@ -20,6 +20,7 @@
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20260101.0",
         "@types/bun": "^1.4.5",
+        "miniflare": "5.20261127.0-beta",
         "typescript": "^7.0.2",
         "wrangler": "^4.0.0",
       },

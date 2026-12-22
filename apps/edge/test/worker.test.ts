@@ -255,7 +255,27 @@ test("a session's host reaches its dev server as localhost, and its control stay
   );
   expect(sent.status).toBe(403);
   expect((await get("/__lienzo/mcp", viewer)).status).toBe(403);
-  expect((await get("/", { cookie: await cookieFor("editor", 0) })).status).toBe(200);
+  const editor = { cookie: await cookieFor("editor", 0) };
+  expect((await get("/", editor)).status).toBe(200);
+
+  // A viewer opens the socket of its mirrors, and none of the page's own.
+  const upgrade = { upgrade: "websocket" };
+  expect((await get("/", { ...viewer, ...upgrade })).status).toBe(403);
+  expect((await get("/__lz/mirror", { ...viewer, ...upgrade })).status).toBe(200);
+  expect((await get("/", { ...editor, ...upgrade })).status).toBe(200);
+
+  // Another session's page carries this host's cookie. It neither writes nor
+  // opens a socket here.
+  const write = (origin: string) =>
+    handle(
+      new Request(`${host}/x`, { method: "POST", headers: { ...editor, origin } }),
+      withSessions,
+    );
+  const elsewhere = `https://${other}.rising.sh`;
+  expect((await write(elsewhere)).status).toBe(403);
+  expect((await write(host)).status).toBe(200);
+  expect((await get("/", { ...editor, ...upgrade, origin: elsewhere })).status).toBe(403);
+  expect((await get("/", { ...editor, ...upgrade, origin: host })).status).toBe(200);
 
   // The owner's CLI token opens the host, as an agent's does; another login's does not.
   const issue = (login: string) => issueToken(env.DB, login, "test", Date.now());

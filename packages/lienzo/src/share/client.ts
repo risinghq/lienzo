@@ -1,60 +1,8 @@
 import { MirrorHost } from "../mirror/host.ts";
 import type { Order } from "../mirror/transport.ts";
-import { declined, type Approve } from "./consent.ts";
-import { decode, encode, type Frame } from "./frame.ts";
-
-// What the dev server must not take from a viewer's request, or hand back as
-// the relay carries it: the host and the body's framing belong to the hop.
-const REQUEST_DROPPED = new Set(["host", "connection", "content-length", "origin", "referer"]);
-const RESPONSE_DROPPED = new Set(["content-encoding", "content-length", "transfer-encoding"]);
-
-// A redirect to the dev server's own origin becomes a path, which the viewer's
-// browser resolves on the host it is on. Other origins stay as they are.
-function viewerLocation(site: string, location: string): string {
-  const target = new URL(location, site);
-
-  return target.origin === new URL(site).origin
-    ? `${target.pathname}${target.search}${target.hash}`
-    : location;
-}
-
-// The dev server's answer to a request the edge relayed. A redirect goes back
-// to the viewer's browser, which follows it on its own host.
-export async function answer(site: string, request: Frame): Promise<Frame> {
-  const head = request.head;
-  if (!("method" in head)) throw new Error("not a request");
-
-  const headers = head.headers.filter(([name]) => !REQUEST_DROPPED.has(name.toLowerCase()));
-  const hasBody = head.method !== "GET" && head.method !== "HEAD";
-
-  try {
-    const response = await fetch(new URL(head.path, site), {
-      method: head.method,
-      headers,
-      body: hasBody ? request.body : undefined,
-      redirect: "manual",
-    });
-
-    return {
-      head: {
-        id: head.id,
-        status: response.status,
-        headers: [...response.headers]
-          .filter(([name]) => !RESPONSE_DROPPED.has(name))
-          .map(([name, value]) => [
-            name,
-            name === "location" ? viewerLocation(site, value) : value,
-          ]),
-      },
-      body: new Uint8Array(await response.arrayBuffer()),
-    };
-  } catch (error) {
-    return {
-      head: { id: head.id, status: 502, headers: [["content-type", "text/plain"]] },
-      body: new TextEncoder().encode(`the dev server did not answer: ${(error as Error).message}`),
-    };
-  }
-}
+import type { Approve } from "./consent.ts";
+import { exchange } from "./exchange.ts";
+import { CARRIES_SOCKETS, decode, encode } from "./frame.ts";
 
 export type Shared = {
   id: string;
@@ -106,23 +54,27 @@ export async function share(options: Options): Promise<Shared> {
   const open = (attempt: number) => {
     if (closed) return;
     const next = new WebSocket(connect, {
-      headers: { authorization: `Bearer ${options.token}` },
+      headers: { authorization: `Bearer ${options.token}`, [CARRIES_SOCKETS]: "1" },
     } as unknown as string[]);
     next.binaryType = "arraybuffer";
     socket = next;
+    const relayed = exchange({
+      site: options.site,
+      approve: options.approve ?? (async () => false),
+      send: (frame) => {
+        if (next.readyState === WebSocket.OPEN) next.send(encode(frame));
+      },
+    });
 
     next.onopen = () => {
       attempt = 0;
     };
-    next.onmessage = async (event) => {
-      if (typeof event.data === "string") return mirror.order(JSON.parse(event.data) as Order);
-      const request = decode(event.data as ArrayBuffer);
-      const response =
-        (await declined(request, options.approve ?? (async () => false))) ??
-        (await answer(options.site, request));
-      if (next.readyState === WebSocket.OPEN) next.send(encode(response));
+    next.onmessage = (event) => {
+      if (typeof event.data === "string") mirror.order(JSON.parse(event.data) as Order);
+      else void relayed.receive(decode(event.data as ArrayBuffer));
     };
     next.onclose = () => {
+      relayed.close();
       if (!closed) setTimeout(() => open(attempt + 1), backoff(attempt));
     };
   };

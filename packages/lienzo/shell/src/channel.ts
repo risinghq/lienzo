@@ -10,6 +10,9 @@ import { setRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
 import { selected } from "./state/selection.ts";
+import { source } from "./state/source.ts";
+
+const RECONNECT_MS = 2_000;
 
 async function selection(): Promise<Result> {
   const target = selected();
@@ -39,10 +42,21 @@ const ANSWERS: Record<Question["name"], () => Result | Promise<Result>> = {
   frames: frameList,
 };
 
+// A canvas that shows mirrors stays off the channel: the server would count it
+// as open and ask it what is selected.
 export function listen() {
+  if (source === "live") connect();
+}
+
+function connect() {
   const events = new EventSource(`${API}events`);
 
   events.addEventListener(FILES_CHANGED, () => setRevision((count) => count + 1));
+
+  // The browser reconnects a stream that broke, and gives up on one refused.
+  events.onerror = () => {
+    if (events.readyState === EventSource.CLOSED) setTimeout(connect, RECONNECT_MS);
+  };
 
   events.onmessage = async (event: MessageEvent<string>) => {
     const { id, name } = JSON.parse(event.data) as Question;
