@@ -82,12 +82,15 @@ const framesShow = (
 // Waits for an edit to reach the source. When it does not, the failure shows
 // the canvas's notice beside the source, which tells a refused edit from one
 // that never ran.
-async function sourceBecomes(expected: string) {
+//
+// A frame that shows a typed value does not prove the write: it shows the value
+// before the edit is answered.
+async function sourceBecomes(expected: string, read = source) {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
-    if ((await source()) === expected) return;
+    if ((await read()) === expected) return;
   }
   const notice = await page.getByRole("status").allTextContents();
-  expect({ source: await source(), notice }).toEqual({
+  expect({ source: await read(), notice }).toEqual({
     source: expected,
     notice: [],
   });
@@ -557,17 +560,18 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await field.blur();
 
   await padded("6px", "4px");
-  expect(await stylesheet()).toBe(original.replace("padding-top: 2px", "padding-top: 6px"));
+  await sourceBecomes(original.replace("padding-top: 2px", "padding-top: 6px"), stylesheet);
 
   await inspector().getByRole("radio", { name: "All screens" }).click();
   await field.fill("10px");
   await field.blur();
 
   await padded("6px", "10px");
-  expect(await stylesheet()).toBe(
+  await sourceBecomes(
     original
       .replace("padding-top: 2px", "padding-top: 6px")
       .replace("padding-top: 4px", "padding-top: 10px"),
+    stylesheet,
   );
 
   await page.getByRole("button", { name: "Undo" }).click();
@@ -597,11 +601,12 @@ test("in the wide frame, a style field opens an @media block for a rule that has
   await field.blur();
 
   await padded("4px", "14px");
-  expect(await stylesheet()).toBe(
+  await sourceBecomes(
     original.replace(
       "\n}\n\n.narrow",
       "\n}\n\n@media (min-width: 1280px) {\n  .card {\n    padding-top: 14px;\n  }\n}\n\n.narrow",
     ),
+    stylesheet,
   );
 
   await page.getByRole("button", { name: "Undo" }).click();
@@ -668,9 +673,7 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
 
   // The phone frame keeps 8px. Each frame is read once it has taken the update.
   await framesShow("#save", "paddingTop", "8px", "20px");
-  expect(await source()).toContain(
-    `className="rounded bg-slate-900 p-2 text-white md:p-3 xl:pt-5"`,
-  );
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 xl:pt-5"));
   await page.waitForFunction(
     () =>
       document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
@@ -822,7 +825,7 @@ test("a style reaches a class and a stylesheet rule together, or neither", async
   await field.blur();
   await framesShow("#brand", "marginTop", "20px");
   await framesShow("#module", "marginTop", "20px");
-  expect(await source()).toBe(before.replace(`"text-brand"`, `"text-brand mt-5"`));
+  await sourceBecomes(before.replace(`"text-brand"`, `"text-brand mt-5"`));
 
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
