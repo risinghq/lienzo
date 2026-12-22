@@ -57,7 +57,7 @@ const padding = () =>
 // that reloads lacks the element for a moment.
 const framesShow = (
   selector: string,
-  property: "color" | "marginTop" | "paddingTop",
+  property: "color" | "marginTop" | "paddingTop" | "rowGap",
   ...values: string[]
 ) =>
   page.waitForFunction(
@@ -150,6 +150,18 @@ test.each([
 async function centreOf(locator: ReturnType<Page["locator"]>) {
   const box = (await locator.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+// Drags a handle down by pixels of the page, and keeps the button held.
+async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
+  const scale = await page
+    .locator("iframe")
+    .first()
+    .evaluate((node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth);
+  await handle.hover();
+  const from = await centreOf(handle);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + pixels * scale, { steps: 5 });
 }
 
 // A point between the first two frames.
@@ -637,15 +649,6 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await phone().locator("#save").click();
   await handle.waitFor();
 
-  const dragDown = async (pixels: number) => {
-    const scale = await frame.evaluate(
-      (node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth,
-    );
-    await handle.hover();
-    const from = await centreOf(handle);
-    await page.mouse.down();
-    await page.mouse.move(from.x, from.y + pixels * scale, { steps: 5 });
-  };
   const paddingBecomes = async (expected: string) => {
     for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(20)) {
       if ((await padding()) === expected) return;
@@ -653,7 +656,7 @@ test("a dragged padding handle shows in the frame at once and writes source on r
     expect(await padding()).toBe(expected);
   };
 
-  await dragDown(8);
+  await dragDown(handle, 8);
   await paddingBecomes("16px");
   expect(await source()).toBe(before);
 
@@ -662,7 +665,7 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await page.mouse.up();
   expect(await source()).toBe(before);
 
-  await dragDown(8);
+  await dragDown(handle, 8);
   await paddingBecomes("16px");
   await page.mouse.up();
   await sourceBecomes(before.replace("p-2 text-white md:p-3", "p-2 text-white md:p-3 pt-4"));
@@ -674,6 +677,30 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await paddingBecomes("8px");
   await page.reload();
   await frame.waitFor();
+}, 30_000);
+
+test("the gap of a flex container drags as one value and writes source on release", async () => {
+  const before = await source();
+  await phone()
+    .locator("main")
+    .click({ position: { x: 4, y: 4 } });
+  await page.locator("[data-selection]", { hasText: /^main/ }).waitFor();
+  const handle = page.locator("[data-handle=row-gap]");
+  await handle.waitFor();
+
+  const items = await phone().locator("main > *").count();
+  expect(await page.locator("[data-band=row-gap]").count()).toBe(items - 1);
+  expect(await page.locator("[data-handle=column-gap]").count()).toBe(0);
+
+  await dragDown(handle, 8);
+  await framesShow("main", "rowGap", "16px");
+  expect(await source()).toBe(before);
+  await page.mouse.up();
+  await sourceBecomes(before.replace("gap-2 p-6", "gap-2 p-6 gap-y-4"));
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await framesShow("main", "rowGap", "8px");
 }, 30_000);
 
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {

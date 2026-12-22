@@ -1,11 +1,11 @@
 import { createSignal } from "solid-js";
-import type { Side } from "../canvas/spacing.ts";
+import { propertyOf, type Spot } from "../canvas/spacing.ts";
 import { ask, tell } from "./bridge.ts";
 import type { Target } from "./selection.ts";
 import { readSpacing } from "./spacing.ts";
 import { setStyle } from "./writing.ts";
 
-export type Drag = { target: Target; kind: "margin" | "padding"; side: Side; value: number };
+export type Drag = Spot & { target: Target; value: number };
 
 // Set from the press until the page shows the written value, so the canvas
 // draws the dragged value for the whole of that time.
@@ -32,7 +32,7 @@ export function dragTo(value: number) {
   setDrag({ ...now, value });
   tell(now.target.frame, "preview", {
     at: now.target.at,
-    property: `${now.kind}-${now.side}`,
+    property: propertyOf(now),
     value: `${value}px`,
   });
 }
@@ -57,7 +57,7 @@ export async function drop() {
   const moved = now.value !== from;
   from = undefined;
   const result = moved
-    ? await setStyle(`${now.kind}-${now.side}`, `${now.value}px`).catch(() => undefined)
+    ? await setStyle(propertyOf(now), `${now.value}px`).catch(() => undefined)
     : undefined;
 
   await finish(now, result?.ok ?? false);

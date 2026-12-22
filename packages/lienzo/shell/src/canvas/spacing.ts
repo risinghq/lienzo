@@ -1,9 +1,19 @@
+import type { Gap } from "../../../src/bridge/protocol.ts";
+
 export const SIDES = ["top", "right", "bottom", "left"] as const;
 export type Side = (typeof SIDES)[number];
 
 export type Sides = Record<Side, number>;
 export type Rect = { x: number; y: number; width: number; height: number };
-export type Band = Rect & { kind: "margin" | "padding"; side: Side; value: number };
+
+// One spacing value of an element, named by where it is.
+export type Spot =
+  | { kind: "margin" | "padding"; side: Side }
+  | { kind: "gap"; side: "row" | "column" };
+export type Band = Rect & Spot & { value: number };
+
+export const propertyOf = ({ kind, side }: Spot) =>
+  kind === "gap" ? `${side}-gap` : `${kind}-${side}`;
 
 function around(box: Rect, sides: Sides): Record<Side, Rect> {
   const { x, y, width, height } = box;
@@ -17,7 +27,7 @@ function around(box: Rect, sides: Sides): Record<Side, Rect> {
   };
 }
 
-function bandsOf(kind: Band["kind"], box: Rect, sides: Sides): Band[] {
+function bandsOf(kind: "margin" | "padding", box: Rect, sides: Sides): Band[] {
   const rects = around(box, sides);
 
   return SIDES.map((side) => ({ kind, side, value: sides[side], ...rects[side] })).filter(
@@ -42,26 +52,45 @@ export function spacingBands(box: Rect, margin: Sides, border: Sides, padding: S
   return [...bandsOf("margin", outer, margin), ...bandsOf("padding", inner, padding)];
 }
 
-export type Sizes = { margin: Sides; border: Sides; padding: Sides };
-export type Handle = {
-  kind: Band["kind"];
-  side: Side;
-  value: number;
-  x: number;
-  y: number;
-  length: number;
-};
+// The gap itself, in the middle of the space it is in: spread items leave more.
+export function gapBands(gaps: Gap[], sizes: Sizes["gap"]): Band[] {
+  return gaps.map(({ side, x, y, width, height }) => {
+    const value = sizes[side];
+    const thick = Math.min(value, side === "row" ? height : width);
 
-export const HANDLES = (["margin", "padding"] as const).flatMap((kind) =>
+    return side === "row"
+      ? { kind: "gap", side, value, x, y: y + (height - thick) / 2, width, height: thick }
+      : { kind: "gap", side, value, x: x + (width - thick) / 2, y, width: thick, height };
+  });
+}
+
+export type Sizes = {
+  margin: Sides;
+  border: Sides;
+  padding: Sides;
+  gap: Record<"row" | "column", number>;
+};
+export type Handle = Spot & { value: number; x: number; y: number; length: number };
+
+const SIDE_HANDLES = (["margin", "padding"] as const).flatMap((kind) =>
   SIDES.map((side) => ({ kind, side })),
 );
 
-export const isVertical = (side: Side) => side === "top" || side === "bottom";
+export const HANDLES: Spot[] = [
+  ...SIDE_HANDLES,
+  { kind: "gap", side: "row" },
+  { kind: "gap", side: "column" },
+];
+
+export const isVertical = (side: Spot["side"]) =>
+  side === "top" || side === "bottom" || side === "row";
 
 const FROM_EDGE = 6;
 const LONGEST = 16;
 const SHORTEST = 6;
 const SMALLEST_BOX = 36;
+
+const lengthOn = (along: number) => Math.min(LONGEST, Math.max(along / 3, SHORTEST));
 
 // In screen pixels: a handle keeps its size and its distance from the edge at
 // any zoom, so a side of 0 can still be taken.
@@ -80,7 +109,7 @@ export function spacingHandles(box: Rect, sizes: Sizes, scale: number): Handle[]
     height: outer.height - (border.top + border.bottom) * scale,
   };
 
-  return HANDLES.flatMap(({ kind, side }) => {
+  return SIDE_HANDLES.flatMap(({ kind, side }) => {
     const rect = kind === "margin" ? outer : inner;
     const across = isVertical(side) ? rect.height : rect.width;
     const along = isVertical(side) ? rect.width : rect.height;
@@ -97,16 +126,29 @@ export function spacingHandles(box: Rect, sizes: Sizes, scale: number): Handle[]
       bottom: { ...middle, y: rect.y + rect.height - inward },
       left: { ...middle, x: rect.x + inward },
     }[side];
-    const length = Math.min(LONGEST, Math.max(along / 3, SHORTEST));
 
-    return [{ kind, side, value: sizes[kind][side], ...place, length }];
+    return [{ kind, side, value: sizes[kind][side], ...place, length: lengthOn(along) }];
+  });
+}
+
+// One value sets every gap of a side, so the first gap carries the handle: it
+// moves the least while the value changes. `bands` are in screen pixels.
+export function gapHandles(bands: Band[]): Handle[] {
+  return (["row", "column"] as const).flatMap((side) => {
+    const first = bands.find((one) => one.kind === "gap" && one.side === side);
+    if (!first) return [];
+
+    const { x, y, width, height, value } = first;
+    const length = lengthOn(side === "row" ? width : height);
+
+    return [{ kind: "gap", side, value, x: x + width / 2, y: y + height / 2, length }];
   });
 }
 
 // Padding grows into the box from its edge. Margin grows the way it pushes:
-// down for top and bottom, right for left and right.
+// down for top and bottom, right for left and right. A gap does the same.
 export function draggedValue(
-  { kind, side, value }: Pick<Handle, "kind" | "side" | "value">,
+  { kind, side, value }: Spot & { value: number },
   by: number,
   step: number,
 ): number {

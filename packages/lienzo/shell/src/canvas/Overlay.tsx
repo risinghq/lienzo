@@ -9,7 +9,10 @@ import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
 import { Handles } from "./Handles.tsx";
 import {
+  gapBands,
+  gapHandles,
   isVertical,
+  propertyOf,
   spacingBands,
   spacingHandles,
   type Band,
@@ -57,12 +60,15 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   if (!target || !sizes) return undefined;
 
   const iframe = documents.get(target.frame);
-  const inner = boxes[target.frame]?.selected;
+  const { selected: inner, gaps = [] } = boxes[target.frame] ?? {};
   if (!iframe || !inner) return undefined;
 
   const outer = iframe.getBoundingClientRect();
   const scale = outer.width / iframe.offsetWidth;
-  const bands = spacingBands(inner, sizes.margin, sizes.border, sizes.padding).map((band) => ({
+  const bands = [
+    ...spacingBands(inner, sizes.margin, sizes.border, sizes.padding),
+    ...gapBands(gaps, sizes.gap),
+  ].map((band) => ({
     ...band,
     x: band.x * scale,
     y: band.y * scale,
@@ -75,7 +81,7 @@ function bandsOf(target: Target | undefined): Bands | undefined {
     bands,
     handles:
       writable() && !holding() && recording() !== target.frame
-        ? spacingHandles(inner, sizes, scale)
+        ? [...spacingHandles(inner, sizes, scale), ...gapHandles(bands)]
         : [],
     scale,
   };
@@ -172,8 +178,9 @@ export function Overlay() {
                   classList={{
                     "bg-orange-400/40": band.kind === "margin",
                     "bg-green-400/40": band.kind === "padding",
+                    "bg-fuchsia-400/40": band.kind === "gap",
                   }}
-                  data-band={`${band.kind}-${band.side}`}
+                  data-band={propertyOf(band)}
                   style={{
                     left: `${band.x}px`,
                     top: `${band.y}px`,

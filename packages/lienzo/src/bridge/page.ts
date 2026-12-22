@@ -1,4 +1,5 @@
 import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
+import { gapsOf } from "./gaps.ts";
 import { endPreview, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
@@ -6,6 +7,7 @@ import {
   CHANNEL,
   isCall,
   type Box,
+  type Boxes,
   type Call,
   type Events,
   type Matched,
@@ -202,8 +204,7 @@ async function matched(ref: Ref): Promise<Matched[] | null> {
   return found.flat();
 }
 
-function boxOf(ref: Ref | null): Box | null {
-  const node = ref && nodeOf(ref);
+function boxOf(node: Element | null | undefined): Box | null {
   if (!node) return null;
 
   const { x, y, width, height } = node.getBoundingClientRect();
@@ -211,29 +212,25 @@ function boxOf(ref: Ref | null): Box | null {
   return { x, y, width, height, tag: node.localName };
 }
 
-const same = (a: Box | null, b: Box | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    a.x === b.x &&
-    a.y === b.y &&
-    a.width === b.width &&
-    a.height === b.height &&
-    a.tag === b.tag);
-
 // The boxes of the tracked nodes, told whenever one changes. Pages scroll,
 // reflow and hot reload on their own, so they are measured every animation
 // frame while a node is tracked, instead of on a list of events that could
 // miss one.
 let tracked: { hover: Ref | null; selected: Ref | null } = { hover: null, selected: null };
-let last: { hover: Box | null; selected: Box | null } | null = null;
+let last: string | null = null;
 let measuring = false;
 
 function measure() {
-  const now = { hover: boxOf(tracked.hover), selected: boxOf(tracked.selected) };
+  const selected = tracked.selected && nodeOf(tracked.selected);
+  const now: Boxes = {
+    hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
+    selected: boxOf(selected),
+    gaps: selected ? gapsOf(selected) : [],
+  };
 
-  if (!last || !same(now.hover, last.hover) || !same(now.selected, last.selected)) {
-    last = now;
+  const key = JSON.stringify(now);
+  if (key !== last) {
+    last = key;
     tell("boxes", now);
   }
 

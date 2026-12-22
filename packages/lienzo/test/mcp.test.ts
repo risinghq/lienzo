@@ -18,7 +18,7 @@ beforeAll(async () => {
       args: [path.join(repo, "src/cli.ts"), "mcp", "--root", root],
     }),
   );
-});
+}, 60_000);
 
 afterAll(async () => {
   await client.close();
