@@ -1,8 +1,10 @@
 import { ask } from "./bridge.ts";
 import { documents } from "./frames.ts";
-import { setSelected } from "./selection.ts";
+import { select } from "./selection.ts";
 
-export async function selectAt(frame: string, clientX: number, clientY: number) {
+type Click = Pick<MouseEvent, "clientX" | "clientY" | "shiftKey">;
+
+export async function selectAt(frame: string, { clientX, clientY, shiftKey }: Click) {
   const iframe = documents.get(frame);
   if (!iframe) return;
 
@@ -11,5 +13,5 @@ export async function selectAt(frame: string, clientX: number, clientY: number) 
   const point = { x: (clientX - outer.x) / scale, y: (clientY - outer.y) / scale };
   const ref = await ask(frame, "nodeAt", point).catch(() => null);
 
-  setSelected(ref ? { frame, ...ref } : undefined);
+  select(ref ? { frame, ...ref } : undefined, shiftKey);
 }

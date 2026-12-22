@@ -7,7 +7,7 @@ import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
-import { setHovered, setSelected } from "./selection.ts";
+import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
@@ -60,8 +60,8 @@ function heard(frame: string, notice: Notice) {
   }
 
   if (event === "select") {
-    const ref = data as Events["select"];
-    setSelected(ref ? { frame, ...ref } : undefined);
+    const { ref, add } = data as Events["select"];
+    select(ref ? { frame, ...ref } : undefined, add);
   }
 
   if (event === "boxes") setBoxes(frame, data as Events["boxes"]);

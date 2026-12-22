@@ -5,7 +5,7 @@ import { frames } from "../state/frames.ts";
 import { isHidden, remember } from "../state/hidden.ts";
 import { keyOf, layerFrame, layersOf, pathTo, sameTarget, type Layer } from "../state/layers.ts";
 import { setNotice } from "../state/notice.ts";
-import { hovered, selected, setHovered, setSelected } from "../state/selection.ts";
+import { hovered, select, selected, selection, setHovered } from "../state/selection.ts";
 
 function placeOf(at: string): string {
   if (at === "") return "";
@@ -22,7 +22,7 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
 
   const key = () => keyOf(props.layer.target);
   const open = () => props.folding.isOpen(key());
-  const isSelected = () => sameTarget(selected(), props.layer.target);
+  const isSelected = () => selection().some((target) => sameTarget(target, props.layer.target));
 
   const off = () => isHidden(props.layer.target.frame, props.layer.target.at);
 
@@ -39,7 +39,7 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
   }
 
   createEffect(() => {
-    if (isSelected()) row.scrollIntoView({ block: "nearest" });
+    if (sameTarget(selected(), props.layer.target)) row.scrollIntoView({ block: "nearest" });
   });
 
   return (
@@ -50,13 +50,13 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
         aria-selected={isSelected()}
         aria-expanded={props.layer.children.length > 0 ? open() : undefined}
         title={props.layer.target.at}
-        class="flex cursor-default items-center gap-1 py-0.5 pr-2 font-mono whitespace-nowrap"
+        class="flex cursor-default items-center gap-1 py-0.5 pr-2 font-mono whitespace-nowrap select-none"
         classList={{
           "bg-accent text-on-accent": isSelected(),
           "bg-line": !isSelected() && sameTarget(hovered(), props.layer.target),
         }}
         style={{ "padding-left": `${8 + props.depth * 12}px`, "font-size": "12px" }}
-        onClick={() => setSelected(props.layer.target)}
+        onClick={(event) => select(props.layer.target, event.shiftKey)}
         onMouseEnter={() => setHovered(props.layer.target)}
         onMouseLeave={() => setHovered(undefined)}
       >
@@ -157,7 +157,7 @@ export function Layers() {
         when={layers().length > 0}
         fallback={<Hint class="py-2">This page has no marked elements.</Hint>}
       >
-        <div role="tree" aria-label="Layers" class="pb-3">
+        <div role="tree" aria-label="Layers" aria-multiselectable="true" class="pb-3">
           <For each={layers()}>{(layer) => <Row layer={layer} depth={0} folding={folding} />}</For>
         </div>
       </Show>

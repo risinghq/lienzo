@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import { cancelDrag, isDragging } from "./drag.ts";
-import { apply, stepBack, stepForward } from "./edits.ts";
-import { selected, setSelected } from "./selection.ts";
+import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
+import { setNotice } from "./notice.ts";
+import { selected, selection, setSelected } from "./selection.ts";
 
 export const [holding, setHolding] = createSignal(false);
 
@@ -47,18 +48,19 @@ export function onKeyDown(event: Shortcut) {
 
   if (event.key === "Delete" || event.key === "Backspace") {
     stop();
-    void apply("element.remove", { at: target.at });
+    void removeSelected();
   }
 
   if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
     stop();
     const place = event.key === "ArrowUp" ? "earlier" : "later";
-    void apply("element.move", { at: target.at, place });
+    if (selection().length > 1) setNotice("Select one element to move it.");
+    else void apply("element.move", { at: target.at, place });
   }
 
   if (command && key === "d") {
     stop();
-    void apply("element.duplicate", { at: target.at });
+    void duplicateSelected();
   }
 }
 

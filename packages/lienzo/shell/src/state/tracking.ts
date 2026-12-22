@@ -3,7 +3,7 @@ import type { Ref } from "../../../src/bridge/protocol.ts";
 import { tell } from "./bridge.ts";
 import { boxes, setBoxes } from "./boxes.ts";
 import { documents } from "./frames.ts";
-import { hovered, selected, type Target } from "./selection.ts";
+import { hovered, selected, selection, type Target } from "./selection.ts";
 
 const told = new Map<string, string>();
 
@@ -11,16 +11,19 @@ const refOf = (target: Target | undefined, frame: string): Ref | null =>
   target?.frame === frame ? { at: target.at, index: target.index } : null;
 
 export function track(frame: string, again = false) {
-  const { hover, selected: chosen } = untrack(() => ({
+  const marked = untrack(() => ({
     hover: refOf(hovered(), frame),
     selected: refOf(selected(), frame),
+    others: selection()
+      .slice(0, -1)
+      .flatMap((target) => refOf(target, frame) ?? []),
   }));
 
-  const key = JSON.stringify([hover, chosen]);
+  const key = JSON.stringify(marked);
   if (!again && told.get(frame) === key) return;
   told.set(frame, key);
 
-  tell(frame, "track", { hover, selected: chosen });
+  tell(frame, "track", marked);
 }
 
 export function untrackFrame(frame: string) {
@@ -31,9 +34,9 @@ export function untrackFrame(frame: string) {
 export function followSelection() {
   createEffect(
     on(
-      selected,
+      selection,
       () => {
-        for (const frame of Object.keys(boxes)) setBoxes(frame, "selected", null);
+        for (const frame of Object.keys(boxes)) setBoxes(frame, { selected: null, others: [] });
       },
       { defer: true },
     ),
@@ -41,7 +44,7 @@ export function followSelection() {
 
   createEffect(() => {
     hovered();
-    selected();
+    selection();
 
     for (const frame of documents.keys()) track(frame);
   });

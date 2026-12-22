@@ -1,4 +1,5 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import type { Box as Measured } from "../../../src/bridge/protocol.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
@@ -25,10 +26,18 @@ import {
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
 function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | undefined {
-  if (!target) return undefined;
+  return target && clipped(target.frame, boxes[target.frame]?.[kind]);
+}
 
-  const iframe = documents.get(target.frame);
-  const inner = boxes[target.frame]?.[kind];
+function otherBoxes(): Box[] {
+  const frame = selected()?.frame;
+  if (frame === undefined) return [];
+
+  return (boxes[frame]?.others ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
+}
+
+function clipped(frame: string, inner: Measured | null | undefined): Box | undefined {
+  const iframe = documents.get(frame);
   if (!iframe || !inner) return undefined;
 
   const outer = iframe.getBoundingClientRect();
@@ -114,6 +123,10 @@ function same(a: Box | undefined, b: Box | undefined): boolean {
   return a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height;
 }
 
+function sameAll(a: Box[], b: Box[]): boolean {
+  return a.length === b.length && a.every((box, at) => same(box, b[at]));
+}
+
 function place(box: Rect) {
   return {
     left: `${box.x}px`,
@@ -126,6 +139,7 @@ function place(box: Rect) {
 export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
+  const [others, setOthers] = createSignal<Box[]>([], { equals: sameAll });
 
   const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameBands });
 
@@ -133,6 +147,7 @@ export function Overlay() {
   let handle = requestAnimationFrame(function measure() {
     setHoverBox(boxOf(hovered(), "hover"));
     setSelectBox(boxOf(selected(), "selected"));
+    setOthers(otherBoxes());
     setBands(bandsOf(selected()));
 
     handle = requestAnimationFrame(measure);
@@ -155,6 +170,16 @@ export function Overlay() {
       <Show when={hoverBox()}>
         {(box) => <div class="absolute outline outline-1 outline-accent/60" style={place(box())} />}
       </Show>
+
+      <For each={others()}>
+        {(box) => (
+          <div
+            class="absolute outline outline-2 outline-accent"
+            data-also-selected
+            style={place(box)}
+          />
+        )}
+      </For>
 
       <Show when={selectBox()}>
         {(box) => (

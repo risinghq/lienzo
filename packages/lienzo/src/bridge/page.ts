@@ -217,7 +217,7 @@ function boxOf(node: Element | null | undefined): Box | null {
 // reflow and hot reload on their own, so they are measured every animation
 // frame while a node is tracked, instead of on a list of events that could
 // miss one.
-let tracked: { hover: Ref | null; selected: Ref | null } = { hover: null, selected: null };
+let tracked: Methods["track"]["params"] = { hover: null, selected: null, others: [] };
 let last: string | null = null;
 let measuring = false;
 
@@ -226,6 +226,7 @@ function measure() {
   const now: Boxes = {
     hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
     selected: boxOf(selected),
+    others: tracked.others.flatMap((ref) => boxOf(nodeOf(ref)) ?? []),
     gaps: selected ? gapsOf(selected) : [],
     guides: selected && isPreviewing() ? guidesOf() : [],
   };
@@ -240,8 +241,8 @@ function measure() {
   if (measuring) requestAnimationFrame(measure);
 }
 
-function track({ hover, selected }: Methods["track"]["params"]): null {
-  tracked = { hover, selected };
+function track(refs: Methods["track"]["params"]): null {
+  tracked = refs;
   // The canvas drops what it knew when it names other nodes, so the first
   // measure of them is always told.
   last = null;
@@ -288,8 +289,8 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   track,
   hide,
   preview: ({ at, property, value }) => {
-    if (at === UNSTAMPED) throw new Error("only a stamped element can be previewed");
-    preview(slot(at), property, value);
+    if (at.includes(UNSTAMPED)) throw new Error("only a stamped element can be previewed");
+    preview(at.map(slot).join(), property, value);
 
     return null;
   },
@@ -413,7 +414,8 @@ function wire() {
     (event) => {
       if (recording.on) return;
       swallow(event);
-      tell("select", event.target instanceof Element ? refOf(event.target) : null);
+      const ref = event.target instanceof Element ? refOf(event.target) : null;
+      tell("select", { ref, add: event.shiftKey });
     },
     true,
   );

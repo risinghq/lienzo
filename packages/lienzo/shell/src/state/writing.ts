@@ -1,11 +1,9 @@
-import { createSignal } from "solid-js";
 import type { Breakpoint, Result } from "../../../src/protocol.ts";
-import { apply } from "./edits.ts";
+import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
-import { detail } from "./read.ts";
-import { selected } from "./selection.ts";
-
-const [widened, setWidened] = createSignal<string>();
+import { setNotice, type Edit } from "./notice.ts";
+import { detail, detailOf, type Detail } from "./read.ts";
+import { locations, selected, selection, setWidened, widened, type Target } from "./selection.ts";
 
 export const everywhere = () => widened() !== undefined && widened() === selected()?.at;
 
@@ -17,17 +15,18 @@ function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | un
   return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
 }
 
-function breakpoint(): Breakpoint | undefined {
+// Every selected element is in one frame, so one width holds for all of them.
+function breakpointOf(known: Detail | undefined): Breakpoint | undefined {
   const frame = frames.find((candidate) => candidate.id === selected()?.frame);
-  const style = detail()?.style;
+  const style = known?.style;
 
   return style?.source === "tailwind" && frame
     ? breakpointAt(style.breakpoints, frame.width)
     : undefined;
 }
 
-function heldCondition(): string | undefined {
-  const { style, rules = [] } = detail() ?? {};
+function heldCondition(known: Detail | undefined): string | undefined {
+  const { style, rules = [] } = known ?? {};
   if (style?.source !== "rule") return undefined;
 
   return rules
@@ -39,27 +38,59 @@ function heldCondition(): string | undefined {
 }
 
 export function narrowReach(): string | undefined {
-  const reached = breakpoint();
+  const reached = breakpointOf(detail());
   if (reached) return `From ${reached.width} px (${reached.name})`;
 
-  const condition = heldCondition();
+  const condition = heldCondition(detail());
   return condition && `Only with ${condition}`;
 }
 
 export const writable = () => detail()?.style !== undefined;
 
-export async function setStyle(property: string, value: string): Promise<Result | undefined> {
-  const known = detail();
+function styleEdit(known: Detail | undefined, property: string, value: string): Edit | undefined {
   if (!known?.style) return undefined;
 
   const { at, style } = known;
   if (style.source === "rule") {
-    const condition = everywhere() ? "" : (heldCondition() ?? "");
+    const condition = everywhere() ? "" : (heldCondition(known) ?? "");
     const { file, selector } = style;
 
-    return apply("rule.set", { file, selector, condition, property, value });
+    return { name: "rule.set", params: { file, selector, condition, property, value } };
   }
 
-  const variant = everywhere() ? "" : (breakpoint()?.name ?? "");
-  return apply("style.set", { at, property, value, variant });
+  const variant = everywhere() ? "" : (breakpointOf(known)?.name ?? "");
+  return { name: "style.set", params: { at, property, value, variant } };
+}
+
+const isEdit = (edit: Edit | undefined): edit is Edit => edit !== undefined;
+
+// One edit per element, or one for the elements that share a rule. A rule can
+// sit above the elements in their own file, so rules are written last.
+function together(edits: Edit[]): Edit[] {
+  const once = [...new Map(edits.map((edit) => [JSON.stringify(edit), edit])).values()];
+
+  return [
+    ...once.filter(({ name }) => name === "style.set"),
+    ...once.filter(({ name }) => name !== "style.set"),
+  ];
+}
+
+async function setStyles(targets: Target[], property: string, value: string) {
+  const known = await Promise.all(targets.map(detailOf));
+  const edits = known.map((one) => styleEdit(one, property, value));
+
+  if (!edits.every(isEdit)) {
+    setNotice("One of the selected elements has no style to write, so nothing changed.");
+    return undefined;
+  }
+
+  return applyTogether(together(edits));
+}
+
+export async function setStyle(property: string, value: string): Promise<Result | undefined> {
+  const targets = locations().flatMap((at) => selection().find((one) => one.at === at) ?? []);
+  if (targets.length > 1) return setStyles(targets, property, value);
+
+  const edit = styleEdit(detail(), property, value);
+  return edit && apply(edit.name, edit.params);
 }

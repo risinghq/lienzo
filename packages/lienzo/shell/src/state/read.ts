@@ -6,7 +6,7 @@ import { revision } from "./edits.ts";
 import { pageChanges } from "./layers.ts";
 import { rulesOf, sameRule } from "./matched.ts";
 import { setNotice } from "./notice.ts";
-import { selected } from "./selection.ts";
+import { selected, type Target } from "./selection.ts";
 
 type Read = { at: string; data: ElementData; module: RuleData[]; style?: StyleData };
 
@@ -49,6 +49,25 @@ function current<T extends { at: string }>(answer: { latest: T | undefined }): T
   return last && last.at === selected()?.at ? last : undefined;
 }
 
+async function pageRulesOf(target: Target): Promise<RuleData[]> {
+  const applied = await ask(target.frame, "matched", { ref: target }).catch(() => null);
+
+  return applied ? await rulesOf(applied) : [];
+}
+
+function detailFrom({ at, data, module, style }: Read, page: RuleData[]): Detail {
+  const rules = [...page, ...module.filter((rule) => !page.some((one) => sameRule(one, rule)))];
+
+  return { at, data, rules, style: style ?? lastPlainRule(rules) };
+}
+
+// What the source says of an element now, selected or not.
+export async function detailOf(target: Target): Promise<Detail | undefined> {
+  const [known, page] = await Promise.all([read(target.at), pageRulesOf(target)]);
+
+  return known && detailFrom(known, page);
+}
+
 const [answer] = createResource(
   () => {
     const target = selected();
@@ -62,20 +81,12 @@ const [found] = createResource(
     const target = selected();
     return target?.at ? { target, revision: revision(), page: pageChanges() } : undefined;
   },
-  async ({ target }) => {
-    const applied = await ask(target.frame, "matched", { ref: target }).catch(() => null);
-
-    return { at: target.at, rules: applied ? await rulesOf(applied) : [] };
-  },
+  async ({ target }) => ({ at: target.at, rules: await pageRulesOf(target) }),
 );
 
 export const detail = createMemo((): Detail | undefined => {
   const read = current(answer);
   const page = current(found)?.rules;
-  if (!read || !page) return undefined;
 
-  const { at, data, module, style } = read;
-  const rules = [...page, ...module.filter((rule) => !page.some((one) => sameRule(one, rule)))];
-
-  return { at, data, rules, style: style ?? lastPlainRule(rules) };
+  return read && page && detailFrom(read, page);
 });

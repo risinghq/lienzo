@@ -48,8 +48,9 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Space and drag                | Pans, over a frame too.                                                    |
 | Escape                        | Clears the selection.                                                      |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
-| Ctrl D                        | Duplicates the selected element and selects the copy.                      |
-| Delete, Backspace             | Removes the selected element.                                              |
+| Shift and click               | Adds the element to the selection, or takes it out.                        |
+| Ctrl D                        | Duplicates the selected elements and selects the copies.                   |
+| Delete, Backspace             | Removes the selected elements.                                             |
 | Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
 
 The percentage in the top bar fits every frame in the window.
@@ -69,6 +70,16 @@ sides of it, the drag snaps to that value and red lines show what lines up. Hold
 Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a handle
 selects what is under it. A box too small for the handles shows them when you
 zoom in.
+
+### Several elements
+
+Shift-click selects several elements of one frame, in the page or in the layers.
+In another frame it starts a new selection. The handles and the inspector show
+the element added last. A style edit reaches every selected element, each where
+its own style lives: its class at the frame's breakpoint, or its rule. The whole
+edit is one undo step. If one of the elements has no style lienzo can write,
+none of them changes. A drag shows on all of them and does not snap. Moving with
+Alt ↑ and Alt ↓ takes one selected element.
 
 ## Inspector
 
@@ -186,7 +197,7 @@ computed `display`, size, colours and font size, and offers no edit, because no
 source line is known for it.
 
 - A click on a row selects its element, so a parent or a child that the pointer
-  cannot reach in the frame is one click away.
+  cannot reach in the frame is one click away. Shift-click adds it.
 - Pointing at a row outlines its element in the frame.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
@@ -269,4 +280,5 @@ For a hosted session, point the agent at the session with `--canvas`
 Undo steps back through the edits made from this canvas since the dev server
 started. If a file changed outside lienzo since the edit, undo refuses and
 clears its history, so it never overwrites that change. Undo and redo of a
-duplicate or a removal select the element that edit started from or left.
+duplicate or a removal select the element that edit started from or left. After
+an edit of several elements they stay selected, except the ones it removed.

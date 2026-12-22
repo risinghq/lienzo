@@ -26,7 +26,14 @@ export type Gap = {
 // A line that shows what a drag lines up. It has no width or no height.
 export type Guide = { x: number; y: number; width: number; height: number };
 
-export type Boxes = { hover: Box | null; selected: Box | null; gaps: Gap[]; guides: Guide[] };
+// `others` are the boxes of the other selected nodes.
+export type Boxes = {
+  hover: Box | null;
+  selected: Box | null;
+  others: Box[];
+  gaps: Gap[];
+  guides: Guide[];
+};
 
 // A stamped node and the stamped nodes nearest below it.
 export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
@@ -74,7 +81,7 @@ export type Methods = {
     result: Record<string, string> | null;
   };
   matched: { params: { ref: Ref }; result: Matched[] | null };
-  track: { params: { hover: Ref | null; selected: Ref | null }; result: null };
+  track: { params: { hover: Ref | null; selected: Ref | null; others: Ref[] }; result: null };
   // While on, the page acts on clicks and keys as it does for a visitor, and
   // tells each one as a `step` instead of selecting what was clicked.
   record: { params: { on: boolean }; result: null };
@@ -84,8 +91,8 @@ export type Methods = {
   // The values in px, of a property that is `value` now, that line the node up
   // with its siblings or its parent.
   snaps: { params: { ref: Ref; property: string; value: number }; result: number[] };
-  // Shows a value on every node of a stamped element before the source has it.
-  preview: { params: { at: string; property: string; value: string }; result: null };
+  // Shows a value on every node of the stamped elements before the source has it.
+  preview: { params: { at: string[]; property: string; value: string }; result: null };
   // Ends it at once, or, landing, when the page shows the value by itself.
   endPreview: { params: { ref: Ref; landing: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
@@ -99,7 +106,8 @@ export type Events = {
   ready: null;
   changed: null;
   hover: Ref | null;
-  select: Ref | null;
+  // `add` when Shift was held.
+  select: { ref: Ref | null; add: boolean };
   step: Step;
   boxes: Boxes;
   key: Key;
