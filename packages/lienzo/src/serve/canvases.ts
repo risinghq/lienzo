@@ -24,7 +24,7 @@ export function canvases() {
 
   // One canvas answers. Two would hold two selections, and the question would
   // have no single answer.
-  function ask(name: Question["name"]): Promise<Result> {
+  function ask(name: Question["name"], about?: string): Promise<Result> {
     const [canvas, ...others] = open;
     if (!canvas) return Promise.resolve({ ok: false, reason: "no canvas is open" });
     if (others.length) {
@@ -44,7 +44,7 @@ export function canvases() {
     }, PATIENCE);
 
     waiting.set(id, answered.resolve);
-    canvas.write(`data: ${JSON.stringify({ id, name } satisfies Question)}\n\n`);
+    canvas.write(`data: ${JSON.stringify({ id, name, about } satisfies Question)}\n\n`);
 
     return answered.promise.finally(() => {
       clearTimeout(late);

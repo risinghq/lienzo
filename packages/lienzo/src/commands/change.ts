@@ -12,7 +12,13 @@ import {
 } from "../project/git.ts";
 import { createPull, defaultBranch, openPull, type Pull } from "../project/github.ts";
 import type { Project, Session, Written } from "../project/project.ts";
-import type { ChangeData, CommitData, ProposeData, Result } from "../protocol.ts";
+import {
+  VARIATION,
+  type ChangeData,
+  type CommitData,
+  type ProposeData,
+  type Result,
+} from "../protocol.ts";
 import { need, type Command } from "./command.ts";
 
 type Listed = { ok: true; changes: ChangeData[] } | { ok: false; reason: string };
@@ -83,11 +89,25 @@ export const editsList: Command = {
 
 const NOTHING = "lienzo changed nothing since the last commit";
 
+async function holdsVersions(root: string, { file }: ChangeData): Promise<boolean> {
+  const source = Bun.file(path.join(root, file));
+
+  return (await source.exists()) && (await source.text()).includes(VARIATION);
+}
+
 // The changes a commit may take, or why it may not: a file that holds work
-// lienzo did not make is committed by hand.
+// lienzo did not make is committed by hand, and one that holds versions of an
+// element waits until a person keeps one.
 async function committable(project: Project): Promise<Listed> {
   const found = await listed(project);
   if (!found.ok) return found;
+
+  for (const change of found.changes) {
+    if (!(await holdsVersions(project.root, change))) continue;
+
+    const reason = `${change.file} still holds versions to choose from; keep one and have the others removed`;
+    return { ok: false, reason };
+  }
 
   const foreign = found.changes.find((change) => change.foreign !== null);
   if (foreign) return { ok: false, reason: `${foreign.foreign}; commit it by hand` };

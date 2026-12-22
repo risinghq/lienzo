@@ -1,12 +1,12 @@
 import { onCleanup } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
-import { documents, removeFrame, type Frame } from "../state/frames.ts";
+import { documents, removeFrames, type Frame } from "../state/frames.ts";
 import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
-import { selected, setSelected } from "../state/selection.ts";
 import { source } from "../state/source.ts";
 import { tierOf } from "../state/tier.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
+import { Versions } from "./Versions.tsx";
 
 const MARK = "data-lienzo-bridge";
 
@@ -43,11 +43,6 @@ export function FrameView(props: { frame: Frame }) {
     else void loaded.then(({ client }) => equip(iframe, client));
   }
 
-  function remove() {
-    if (selected()?.frame === props.frame.id) setSelected(undefined);
-    removeFrame(props.frame.id);
-  }
-
   onCleanup(() => {
     stopWatching?.();
     documents.delete(props.frame.id);
@@ -56,7 +51,8 @@ export function FrameView(props: { frame: Frame }) {
   });
 
   return (
-    <div class="shrink-0">
+    <div class="relative shrink-0" data-frame={props.frame.id}>
+      <Versions frame={props.frame} />
       <div class="group mb-2 flex items-center gap-2 text-muted" style={{ "font-size": "12px" }}>
         <span class="font-mono text-ink">{props.frame.path}</span>
         <span>
@@ -68,7 +64,7 @@ export function FrameView(props: { frame: Frame }) {
           class="ml-auto rounded px-1 opacity-0 hover:bg-line group-hover:opacity-100"
           title="Remove frame"
           aria-label="Remove frame"
-          onClick={remove}
+          onClick={() => removeFrames([props.frame.id])}
         >
           ×
         </button>

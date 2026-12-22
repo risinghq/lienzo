@@ -4,7 +4,7 @@ import { screenshot } from "../serve/screenshot.ts";
 import { need, type Command } from "./command.ts";
 
 // What only the open canvas knows, asked of it through the dev server.
-function asked(project: Project, name: Question["name"]): Promise<Result> {
+export function asked(project: Project, name: Question["name"], about?: string): Promise<Result> {
   if (!project.ask) {
     return Promise.resolve({
       ok: false,
@@ -12,7 +12,7 @@ function asked(project: Project, name: Question["name"]): Promise<Result> {
     });
   }
 
-  return project.ask(name);
+  return project.ask(name, about);
 }
 
 export const selectionGet: Command = {
@@ -24,7 +24,7 @@ export const selectionGet: Command = {
 
 export const frameList: Command = {
   name: "frame.list",
-  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height.",
+  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height, and the version it shows when variation.open opened it.",
   params: {},
   run: (project) => asked(project, "frames"),
 };

@@ -32,6 +32,7 @@ import { argsGet, argsSet, storyList } from "./story.ts";
 import { styleGet, styleSet } from "./style.ts";
 import { textSet } from "./text.ts";
 import { tokenList, tokenSet } from "./token.ts";
+import { variationOpen } from "./variation.ts";
 
 const dispatch: Dispatch = (project, name, params) => run(project, name, params);
 
@@ -62,6 +63,7 @@ export const commands: Command[] = [
   frameList,
   frameAdd,
   frameScreenshot,
+  variationOpen,
   noteAdd,
   noteList,
   noteTake,

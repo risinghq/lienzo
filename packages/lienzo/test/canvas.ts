@@ -40,6 +40,18 @@ export async function openCanvas(
     running = await dev(await loadProject(root), 0);
     browser = await chromium.launch({ channel: "chrome" });
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    // Marks each document once Vite's client in it is connected.
+    await page.addInitScript(() => {
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (protocols !== "vite-hmr") return;
+          this.addEventListener("message", () => (document.documentElement.dataset.hot = ""), {
+            once: true,
+          });
+        }
+      };
+    });
     await page.goto(running.canvas);
     // Under every test's own timeout. When a test times out, Bun kills the
     // processes it spawned, the browser among them, and every later test in
@@ -55,6 +67,16 @@ export async function openCanvas(
         frames.every((frame) => frame.contentDocument?.querySelector(`link[href="${overrides}"]`))
       );
     }, OVERRIDES);
+
+    // Vite sends an update only to the pages connected by then, so one that
+    // loads during a write keeps the old source.
+    if (fixture !== "next") {
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("iframe")].every(
+          (frame) => frame.contentDocument?.documentElement.dataset.hot === "",
+        ),
+      );
+    }
 
     return { root, page, close };
   } catch (error) {

@@ -1,6 +1,16 @@
 import { createStore } from "solid-js/store";
+import type { ShownVersion } from "../../../src/protocol.ts";
+import { selected, setSelected } from "./selection.ts";
 
-export type Frame = { id: string; path: string; width: number; height: number };
+// `of` is the frame this one was opened from, to compare a version with it.
+export type Frame = {
+  id: string;
+  path: string;
+  width: number;
+  height: number;
+  shows?: ShownVersion;
+  of?: string;
+};
 
 const KEY = "lienzo.frames";
 
@@ -34,7 +44,28 @@ export function addFrame(path: string, width: number) {
   persist();
 }
 
-export function removeFrame(id: string) {
-  setFrames((list) => list.filter((frame) => frame.id !== id));
+export const openedFrom = (origin: string) => frames.filter(({ of }) => of === origin);
+
+// Adds a frame beside its origin, after the ones already opened from it, on the
+// same page at the same size.
+export function openBeside(origin: Frame, shows: ShownVersion) {
+  const { id: of, path, width, height } = origin;
+  const last = frames.findLastIndex((frame) => frame.id === of || frame.of === of);
+  const opened: Frame = { id: crypto.randomUUID(), path, width, height, shows, of };
+
+  setFrames((list) => list.toSpliced(last + 1, 0, opened));
+  persist();
+}
+
+export function setShows(id: string, shows: ShownVersion | undefined) {
+  setFrames((frame) => frame.id === id, "shows", shows);
+  persist();
+}
+
+export function removeFrames(ids: string[]) {
+  const target = selected();
+  if (target && ids.includes(target.frame)) setSelected(undefined);
+
+  setFrames((list) => list.filter((frame) => !ids.includes(frame.id)));
   persist();
 }

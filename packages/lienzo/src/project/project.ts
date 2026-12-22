@@ -64,7 +64,7 @@ export type Project = {
   follow?: (file: string) => void;
 
   // Asks the open canvas what only it knows. Absent outside a dev server.
-  ask?: (name: Question["name"]) => Promise<Result>;
+  ask?: (name: Question["name"], about?: string) => Promise<Result>;
 
   // Absent outside a dev server.
   session?: Session;

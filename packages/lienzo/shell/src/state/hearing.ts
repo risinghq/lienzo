@@ -1,19 +1,21 @@
 import { createEffect, createRoot } from "solid-js";
 import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge/protocol.ts";
-import { abandon, answer, ask, askAgain, originOf } from "./bridge.ts";
+import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
 import { setBoxes } from "./boxes.ts";
-import { documents } from "./frames.ts";
+import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
+import { forgetDrawn, setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
 export function forget(frame: string) {
   abandon(frame);
   untrackFrame(frame);
+  forgetDrawn(frame);
 }
 
 async function refreshLayers(frame: string) {
@@ -45,7 +47,12 @@ function heard(frame: string, notice: Notice) {
     track(frame, true);
     for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
     if (recording() === frame) void ask(frame, "record", { on: true });
+
+    const shows = frames.find(({ id }) => id === frame)?.shows;
+    if (shows) tell(frame, "show", { version: { ...shows }, reveal: true });
   }
+
+  if (event === "variations") setDrawn(frame, data as Events["variations"]);
 
   if (event === "step") addStep(data as Events["step"]);
 

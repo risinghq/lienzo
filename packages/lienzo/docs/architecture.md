@@ -37,9 +37,10 @@ Solid app in the browser that draws the canvas. They share one file,
    DOM. It and the bridge talk by `postMessage`, in the messages
    [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
    `layers`, `computed`, `matched`, `track`, `pseudo`, `animations`, `scrub`,
-   `playback`) and the bridge tells (`ready`, `changed`, `hover`, `select`,
-   `boxes`, `key`, `wheel`). A click in the page reads the nearest `data-lz` and
-   becomes the selection ([pages.ts](../shell/src/state/pages.ts),
+   `playback`, `show`) and the bridge tells (`ready`, `changed`, `variations`,
+   `hover`, `select`, `boxes`, `key`, `wheel`). A click in the page reads the
+   nearest `data-lz` and becomes the selection
+   ([pages.ts](../shell/src/state/pages.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.
@@ -98,6 +99,14 @@ one is refused, not guessed. `frame.screenshot` asks for the frames and draws
 the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
+
+The versions of an element are all in the source, marked by attributes, and all
+in the DOM of every frame. So no framework needs a switch, a page the server
+renders works too, and the source itself says that a choice is open. Each
+frame's bridge moves the `hidden` attribute to show the version the shell names
+([variations.ts](../src/bridge/variations.ts)). It does so inside the mutation
+callback, before the browser paints, because a hot update puts back what the
+source says.
 
 A note keeps, for each element, its location and the text of the file that held
 it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
@@ -334,33 +343,34 @@ A component reads signals from `state/` and never from another component.
 
 State modules and what each owns:
 
-| Module         | Owns                                                       |
-| -------------- | ---------------------------------------------------------- |
-| `bridge.ts`    | The connection to each page's bridge.                      |
-| `boxes.ts`     | The hover and selection boxes of each frame.               |
-| `tracking.ts`  | Telling each page which element to mark, and following it. |
-| `hearing.ts`   | What pages say: replies, notices, keys and wheel turns.    |
-| `source.ts`    | Whether frames are live pages or snapshots.                |
-| `tier.ts`      | Which frames are near enough to the view to stay loaded.   |
-| `selection.ts` | The selected targets and the hovered one.                  |
-| `pick.ts`      | Selecting what a page draws at a point of the canvas.      |
-| `read.ts`      | What the source says of the selected element.              |
-| `writing.ts`   | Where a style edit of the selected elements goes.          |
-| `spacing.ts`   | The spacing, size and position of the selected element.    |
-| `drag.ts`      | The values being dragged.                                  |
-| `preview.ts`   | Styles the page shows until the edit that writes them.     |
-| `edits.ts`     | Applying a command, and the undo history.                  |
-| `notes.ts`     | The notes, and the one the panel shows.                    |
-| `panel.ts`     | Which tab of the side panel is open.                       |
-| `notice.ts`    | The status line.                                           |
-| `keys.ts`      | The keyboard shortcuts.                                    |
-| `frames.ts`    | The frames on the canvas.                                  |
-| `view.ts`      | Pan and zoom.                                              |
-| `hidden.ts`    | The elements hidden on the canvas.                         |
-| `layers.ts`    | The tree of each page.                                     |
-| `recorder.ts`  | The steps of a recording.                                  |
-| `stories.ts`   | The stories of the project.                                |
-| `project.ts`   | The project's name and settings.                           |
+| Module          | Owns                                                       |
+| --------------- | ---------------------------------------------------------- |
+| `bridge.ts`     | The connection to each page's bridge.                      |
+| `boxes.ts`      | The hover and selection boxes of each frame.               |
+| `tracking.ts`   | Telling each page which element to mark, and following it. |
+| `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.    |
+| `source.ts`     | Whether frames are live pages or snapshots.                |
+| `tier.ts`       | Which frames are near enough to the view to stay loaded.   |
+| `selection.ts`  | The selected targets and the hovered one.                  |
+| `pick.ts`       | Selecting what a page draws at a point of the canvas.      |
+| `read.ts`       | What the source says of the selected element.              |
+| `writing.ts`    | Where a style edit of the selected elements goes.          |
+| `spacing.ts`    | The spacing, size and position of the selected element.    |
+| `drag.ts`       | The values being dragged.                                  |
+| `preview.ts`    | Styles the page shows until the edit that writes them.     |
+| `edits.ts`      | Applying a command, and the undo history.                  |
+| `notes.ts`      | The notes, and the one the panel shows.                    |
+| `panel.ts`      | Which tab of the side panel is open.                       |
+| `notice.ts`     | The status line.                                           |
+| `keys.ts`       | The keyboard shortcuts.                                    |
+| `frames.ts`     | The frames on the canvas.                                  |
+| `variations.ts` | The versions each page holds, and comparing them.          |
+| `view.ts`       | Pan and zoom.                                              |
+| `hidden.ts`     | The elements hidden on the canvas.                         |
+| `layers.ts`     | The tree of each page.                                     |
+| `recorder.ts`   | The steps of a recording.                                  |
+| `stories.ts`    | The stories of the project.                                |
+| `project.ts`    | The project's name and settings.                           |
 
 ## The site
 
