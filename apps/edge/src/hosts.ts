@@ -1,6 +1,7 @@
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { ACTOR, MCP } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
+import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
 import { EPOCH } from "./epoch.ts";
 import { DEVELOPER } from "./relay.ts";
@@ -129,6 +130,9 @@ export async function serveSession(
   if (!secret) return refuse(501, "no login");
 
   const url = new URL(request.url);
+  // Only the edge calls a session's control server, through `askSession`.
+  if (url.pathname.startsWith(CONTROL)) return refuse(403, "the control server is not public");
+
   if (url.pathname === ENTER) {
     const role = await roleOf(secret, url.searchParams.get("grant") ?? "", "enter", session);
     if (role !== "editor" && role !== "viewer") return refuse(403, "this link expired");

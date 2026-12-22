@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
 
 // Stands in for @cloudflare/containers: the runtime's container and the
 // library's scheduler, which bun cannot load.
@@ -66,6 +66,8 @@ beforeEach(() => {
   setSystemTime(now);
   runner = new (SessionRunner as unknown as new () => Runner)();
 });
+// Every test file runs in one process, so the clock would stay set for the next.
+afterAll(() => void setSystemTime());
 
 test("an open tab's streams and polling do not keep an idle session running", async () => {
   await runner.fetch(page());
