@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { changeCommit, changeList, changePropose } from "../src/commands/change.ts";
 import { editFile } from "../src/commands/file.ts";
+import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import type { Project } from "../src/project/project.ts";
 
@@ -58,6 +59,21 @@ test("a commit takes only the files lienzo changed, and leaves the rest alone", 
   );
   expect(git(top, "status", "--porcelain")).toBe("M  notes.md\n");
   expect(await changeList.run(session, {})).toMatchObject({ ok: true, data: [] });
+});
+
+test("a list of calls does not commit", async () => {
+  const { top, session, swap } = await repository();
+  await swap("A.tsx", `"a"`, `"a p-4"`);
+  const head = git(top, "rev-parse", "HEAD");
+  const calls = JSON.stringify([{ name: "change.commit", params: { message: "unasked" } }]);
+
+  for (const name of ["transaction", "touches"]) {
+    expect(await run(session, name, { calls })).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("change.commit"),
+    });
+  }
+  expect(git(top, "rev-parse", "HEAD")).toBe(head);
 });
 
 test("an edit undone back to the last commit is no change", async () => {

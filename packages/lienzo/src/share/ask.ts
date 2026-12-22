@@ -9,7 +9,8 @@ export function askOnTerminal(input: NodeJS.ReadStream, output: NodeJS.WriteStre
 
     const answered = turn.then(async () => {
       const terminal = readline.createInterface({ input, output });
-      const subject = message.split("\n")[0] || command;
+      // A control character could rewrite the question on the terminal.
+      const subject = message.split("\n")[0]!.replace(/\p{Cc}/gu, "") || command;
       const answer = await terminal.question(
         `designer asks for ${command}: "${subject}". Accept? [y/N] `,
       );

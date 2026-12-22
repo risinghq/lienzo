@@ -1,7 +1,7 @@
 import { perFile } from "../project/history.ts";
 import { movedBy } from "../project/moved.ts";
 import type { Change } from "../project/project.ts";
-import type { Result } from "../protocol.ts";
+import { COMMITTING, type Result } from "../protocol.ts";
 import { need, type Command } from "./command.ts";
 import { commitStaged, digest, stage, type Call, type Dispatch } from "./stage.ts";
 
@@ -17,6 +17,7 @@ function callsOf(text: string): Call[] {
       throw new Error("each call is { name, params }");
     }
     if (name === "transaction") throw new Error("a transaction does not hold another");
+    if (COMMITTING.has(name)) throw new Error(`${name} runs on its own, not in a list of calls`);
 
     return { name, params: params as Call["params"] };
   });

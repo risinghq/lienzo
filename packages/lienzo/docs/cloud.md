@@ -135,7 +135,8 @@ designer asks for change.propose: "Wider button". Accept? [y/N]
 
 `y` runs it, and the designer's panel shows the pull request. Anything else, or
 a terminal that is not interactive, answers the designer that you did not accept
-it. Edits to your files need no question.
+it. An agent on the MCP endpoint gets the same question. Edits to your files
+need no question.
 
 An editor's browser runs your page's JavaScript. A viewer's browser does not.
 
