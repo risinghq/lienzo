@@ -1,9 +1,14 @@
 import { identify, type AccountEnv } from "./accounts.ts";
 import { randomHex, recordSession, revokeHost, shareById } from "./db.ts";
+import type { EpochHolder } from "./epoch.ts";
 import { grantUrl } from "./hosts.ts";
 import { DEVELOPER } from "./relay.ts";
 
-export type ShareEnv = AccountEnv & { SHARES: DurableObjectNamespace; UI_HOST?: string };
+export type ShareEnv = AccountEnv & {
+  SHARES: DurableObjectNamespace<EpochHolder>;
+  SESSIONS: DurableObjectNamespace<EpochHolder>;
+  UI_HOST?: string;
+};
 
 const refuse = (status: number, message: string) => new Response(message, { status });
 
@@ -47,9 +52,13 @@ export async function revoke(env: ShareEnv, request: Request, id: string): Promi
   const owner = await identify(request, env);
   if (!owner) return refuse(401, "sign in with `lienzo login`");
 
-  const epoch = await revokeHost(env.DB, id, owner);
+  const host = await revokeHost(env.DB, id, owner);
+  if (!host) return refuse(404, "no such host of yours");
 
-  return epoch === undefined ? refuse(404, "no such host of yours") : Response.json({ ok: true });
+  const holders = host.kind === "share" ? env.SHARES : env.SESSIONS;
+  await holders.get(holders.idFromName(id)).raiseEpoch(host.epoch);
+
+  return Response.json({ ok: true });
 }
 
 // POST /shares/<id>/link  body: {role}: a fresh link to the share, for a

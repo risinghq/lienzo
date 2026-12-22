@@ -1,6 +1,7 @@
 import { Container } from "@cloudflare/containers";
 import { BASE } from "@risinghq/lienzo/protocol";
 import { CONTROL } from "./control.ts";
+import { raise, refusal } from "./epoch.ts";
 
 // Where the container finds Cloudflare's CA: egress to the registry is
 // filtered by host, which needs HTTPS intercepted. Node, git and Bun each trust
@@ -83,7 +84,14 @@ export class SessionRunner extends Container {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
   }
 
+  raiseEpoch(epoch: number): Promise<void> {
+    return raise(this.ctx.storage, epoch);
+  }
+
   override async fetch(request: Request): Promise<Response> {
+    const refused = await refusal(this.ctx.storage, request);
+    if (refused) return refused;
+
     if (isUse(request)) {
       this.lastUse = Date.now();
     } else if (!this.ctx.container?.running) {

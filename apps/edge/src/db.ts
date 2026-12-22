@@ -181,12 +181,12 @@ export function shareById(db: D1Database, id: string): Promise<SessionRow | null
 }
 
 // Ends every claim issued for the host of `id` so far, if `owner` owns it.
-// Returns the new epoch, or undefined when `owner` has no such host.
-export async function revokeHost(db: D1Database, id: string, owner: string) {
-  const row = await db
-    .prepare("UPDATE sessions SET epoch = epoch + 1 WHERE id = ? AND owner = ? RETURNING epoch")
+// Returns the host's kind and new epoch, or null when `owner` has no such host.
+export function revokeHost(db: D1Database, id: string, owner: string) {
+  return db
+    .prepare(
+      "UPDATE sessions SET epoch = epoch + 1 WHERE id = ? AND owner = ? RETURNING epoch, kind",
+    )
     .bind(id, owner)
-    .first<{ epoch: number }>();
-
-  return row?.epoch;
+    .first<Pick<SessionRow, "epoch" | "kind">>();
 }

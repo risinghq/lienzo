@@ -2,6 +2,7 @@ import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { ACTOR, MCP } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
+import { EPOCH } from "./epoch.ts";
 import { DEVELOPER } from "./relay.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
 
@@ -27,8 +28,15 @@ const ROLES: readonly string[] = ["editor", "viewer", "agent"];
 
 type Host = { label: string; epoch: number };
 
+type Session = Host & { id: string; kind: Kind; owner: string | null };
+
 const claim = (kind: string, host: Host, role: Role) =>
   `${kind}:${host.label}:${role}:${host.epoch}`;
+
+// A claim used on many requests also names the object behind the host, so none
+// of them has to ask the registry for it.
+const lastingClaim = (kind: string, session: Session, role: Role) =>
+  `${claim(kind, session, role)}:${session.kind}:${session.id}`;
 
 // The role a sealed claim of `kind` grants on `host`. A claim for another
 // host, or issued before the host's last revocation, grants none.
@@ -50,12 +58,38 @@ export type HostEnv = AccountEnv & {
   UI_HOST?: string;
 };
 
-// The label of the session a hostname names, if the registry has it.
-export async function sessionOfHost(env: HostEnv, hostname: string) {
+// The edge answers these itself, so no object behind the host checks their epoch.
+const ANSWERED_HERE = [ENTER, ROLE_PATH, AGENT_PATH];
+
+// The session a request's host names: from the claim the request carries, or
+// from the registry when it carries none. The object behind the host refuses a
+// claim that was revoked.
+export async function sessionOf(env: HostEnv, request: Request): Promise<Session | undefined> {
+  const { hostname, pathname } = new URL(request.url);
   const [label] = hostname.split(".");
   if (hostname === env.UI_HOST || !label || !LABEL.test(label)) return undefined;
 
-  return (await sessionByLabel(env.DB, label)) ?? undefined;
+  const claimed = ANSWERED_HERE.includes(pathname)
+    ? undefined
+    : await claimedSession(env, request, label);
+
+  return claimed ?? (await sessionByLabel(env.DB, label)) ?? undefined;
+}
+
+async function claimedSession(
+  env: HostEnv,
+  request: Request,
+  host: string,
+): Promise<Session | undefined> {
+  const token = agentToken(request);
+  const sealed = token ?? cookieOf(request, COOKIE);
+  if (!env.SESSION_SECRET || sealed === undefined) return undefined;
+
+  const opened = (await open(env.SESSION_SECRET, sealed)) ?? "";
+  const [use, label, , epoch, kind, id] = opened.split(":");
+  if (use !== (token === undefined ? "host" : "agent") || label !== host || !id) return undefined;
+
+  return { label, epoch: Number(epoch), kind: kind as Kind, id, owner: null };
 }
 
 // A link that opens `label` once for whoever follows it, for a minute. The
@@ -89,7 +123,7 @@ const refuse = (status: number, message: string) => new Response(message, { stat
 export async function serveSession(
   request: Request,
   env: HostEnv,
-  session: { label: string; id: string; owner: string | null; kind: Kind; epoch: number },
+  session: Session,
 ): Promise<Response> {
   const secret = env.SESSION_SECRET;
   if (!secret) return refuse(501, "no login");
@@ -99,7 +133,7 @@ export async function serveSession(
     const role = await roleOf(secret, url.searchParams.get("grant") ?? "", "enter", session);
     if (role !== "editor" && role !== "viewer") return refuse(403, "this link expired");
 
-    const cookie = await seal(secret, claim("host", session, role), COOKIE_SECONDS);
+    const cookie = await seal(secret, lastingClaim("host", session, role), COOKIE_SECONDS);
 
     return new Response(null, {
       status: 302,
@@ -112,6 +146,7 @@ export async function serveSession(
 
   const headers = new Headers(request.headers);
   headers.delete(DEVELOPER);
+  headers.set(EPOCH, String(session.epoch));
 
   const sealed = cookieOf(request, COOKIE);
   const held = sealed === undefined ? undefined : await roleOf(secret, sealed, "host", session);
@@ -176,16 +211,19 @@ export async function serveSession(
   );
 }
 
-async function holdsAgentToken(secret: string, request: Request, host: Host) {
-  const bearer = request.headers.get("authorization")?.match(/^Bearer (lza_.+)$/)?.[1];
+const agentToken = (request: Request) =>
+  request.headers.get("authorization")?.match(/^Bearer lza_(.+)$/)?.[1];
 
-  return bearer !== undefined && (await roleOf(secret, bearer.slice(4), "agent", host)) === "agent";
+async function holdsAgentToken(secret: string, request: Request, host: Host) {
+  const token = agentToken(request);
+
+  return token !== undefined && (await roleOf(secret, token, "agent", host)) === "agent";
 }
 
 // What an agent needs to work on a host: the MCP address and a token that opens
 // that address alone, for hours and for this host only.
-export async function agentAccess(secret: string, address: URL, host: Host, now = Date.now()) {
-  const token = await seal(secret, claim("agent", host, "agent"), AGENT_SECONDS, now);
+async function agentAccess(secret: string, address: URL, session: Session) {
+  const token = await seal(secret, lastingClaim("agent", session, "agent"), AGENT_SECONDS);
 
   return { mcp: `https://${address.host}${MCP}`, token: `lza_${token}` };
 }

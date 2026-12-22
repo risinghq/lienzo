@@ -5,7 +5,8 @@ import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accou
 import { finishLogin, startLogin } from "./login.ts";
 import { openProject, projectPage, sessionPage } from "./pages.tsx";
 import { askSession, startSession } from "./sessions.ts";
-import { serveSession, sessionOfHost } from "./hosts.ts";
+import type { EpochHolder } from "./epoch.ts";
+import { serveSession, sessionOf } from "./hosts.ts";
 import { sessionById } from "./db.ts";
 import { connectShare, revoke, shareLink, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
@@ -24,10 +25,10 @@ export type Env = AccountEnv & {
   JOBS: DurableObjectNamespace;
 
   // One SessionRunner container per authoring session.
-  SESSIONS: DurableObjectNamespace;
+  SESSIONS: DurableObjectNamespace<EpochHolder>;
 
   // One ShareRoom per shared dev server.
-  SHARES: DurableObjectNamespace;
+  SHARES: DurableObjectNamespace<EpochHolder>;
 
   // The GitHub App that reads private repositories. Both are Worker secrets;
   // without them only public repositories are cloned.
@@ -119,7 +120,7 @@ async function propose(
 export async function handle(request: Request, env: Env): Promise<Response> {
   const store = r2Store(env.CAPTURES);
 
-  const session = await sessionOfHost(env, new URL(request.url).hostname);
+  const session = await sessionOf(env, request);
   if (session) return serveSession(request, env, session);
 
   const { pathname } = new URL(request.url);
@@ -363,9 +364,10 @@ export async function handle(request: Request, env: Env): Promise<Response> {
 // a route may only wildcard the start of a hostname. Those go on to their origin.
 export default {
   async fetch(request, env) {
-    const host = new URL(request.url).hostname;
-    const ours = host === env.UI_HOST || (await sessionOfHost(env, host)) !== undefined;
+    if (!env.UI_HOST || new URL(request.url).hostname === env.UI_HOST) return handle(request, env);
 
-    return env.UI_HOST && !ours ? fetch(request) : handle(request, env);
+    const session = await sessionOf(env, request);
+
+    return session ? serveSession(request, env, session) : fetch(request);
   },
 } satisfies ExportedHandler<Env>;

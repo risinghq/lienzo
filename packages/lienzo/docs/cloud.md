@@ -198,6 +198,11 @@ host's epoch, so every link, cookie and token issued before it stops opening the
 host. The owner mints new links afterwards. Both calls need the owner's CLI
 token.
 
+The object behind a host, a `ShareRoom` or a `SessionRunner`, keeps the epoch
+and refuses a request whose cookie or token has an older one. The cookie and the
+token name that object, so the edge forwards their requests without a registry
+lookup.
+
 ## Who may do what
 
 | Caller              | May                                                           |

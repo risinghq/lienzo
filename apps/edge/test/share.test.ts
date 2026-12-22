@@ -202,6 +202,42 @@ test("a viewer's mirror socket cannot answer another person's request", async ()
   developer.close();
 });
 
+test("revoking a share ends its cookies and agent tokens, and a new link opens it again", async () => {
+  const opened = await shared();
+  const { hostname, origin } = new URL(opened.link);
+  const [label] = hostname.split(".");
+  const owner = { authorization: `Bearer ${token}` };
+  const { id } = (await db
+    .prepare("SELECT id FROM sessions WHERE label = ?")
+    .bind(label)
+    .first<{ id: string }>())!;
+  const visitor = await visit(opened.link);
+  const minted = await call(new URL("/__lz/agent", origin), { headers: owner });
+  const agent = { authorization: `Bearer ${((await minted.json()) as { token: string }).token}` };
+  const asAgent = () => call(new URL("/__lienzo/mcp", origin), { headers: agent });
+  expect((await visitor.get("/")).status).toBe(200);
+  expect((await asAgent()).status).toBe(200);
+
+  const revoked = await call(new URL(`https://${UI}/hosts/${id}/revoke`), {
+    method: "POST",
+    headers: owner,
+  });
+
+  expect(revoked.status).toBe(200);
+  expect((await visitor.get("/")).status).toBe(403);
+  expect((await visitor.get("/", { headers: { "x-lz-epoch": "9" } })).status).toBe(403);
+  expect((await visitor.get("/__lz/role")).status).toBe(403);
+  expect((await asAgent()).status).toBe(403);
+
+  const fresh = await call(new URL(`https://${UI}/shares/${id}/link`), {
+    method: "POST",
+    headers: owner,
+  });
+  const again = await visit(((await fresh.json()) as { link: string }).link);
+  expect((await again.get("/")).status).toBe(200);
+  opened.close();
+});
+
 test("a developer's client that carries no sockets leaves the page's upgrade refused", async () => {
   const { link, socket: developer } = await silentDeveloper({});
   const page = await visit(link);
