@@ -45,7 +45,8 @@ Solid app in the browser that draws the canvas. They share one file,
    the bridge gets it from the shell.
 5. An inspector control calls `apply("class.set", …)`
    ([edits.ts](../shell/src/state/edits.ts)), which posts to
-   `/__lienzo/api/run`.
+   `/__lienzo/api/run`. Edits, undo and redo are sent one at a time, each after
+   the answer to the one before.
 6. The middleware runs the command from the registry
    ([registry.ts](../src/commands/registry.ts)). The command reads the file,
    asks [patch.ts](../src/source/patch.ts) for the new text, writes it and

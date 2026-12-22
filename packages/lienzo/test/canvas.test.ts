@@ -693,11 +693,21 @@ test("a typed value shows in the frame before its edit is answered, and goes if 
     await field.fill(value);
     await field.press("Enter");
   };
-  await field.waitFor();
+  // The page reports the click by message; the field shows the wide frame's 12px
+  // until then.
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
+        ?.value === "8px",
+  );
 
+  // The first edit travels slower than the second, which must still land last.
   const answer = Promise.withResolvers<void>();
+  let held = 0;
   await page.route(runs, async (route) => {
+    const isFirst = held++ === 0;
     await answer.promise;
+    if (isFirst) await Bun.sleep(300);
     await route.continue();
   });
   await type("20px");
