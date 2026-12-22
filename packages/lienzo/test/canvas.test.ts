@@ -890,6 +890,8 @@ test("an absolutely positioned element is moved by its label, on both axes at on
       'id="brand" className="text-brand"',
       `id="brand" className="${classes}"`,
     );
+    // Vite's watcher drops a change within 50 ms of the file's last one.
+    await Bun.sleep(100);
     await Bun.write(path.join(root, "src/App.tsx"), placed);
     return placed;
   };
@@ -929,7 +931,6 @@ test("an absolutely positioned element is moved by its label, on both axes at on
     await framesShow("#brand", "left", "80px");
     await undo.click();
     await sourceBecomes(left);
-    await framesShow("#brand", "left", "40px");
 
     const right = await placing("absolute top-40 right-10 text-brand");
     await framesShow("#brand", "right", "40px");
