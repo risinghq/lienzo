@@ -3,7 +3,7 @@ import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
-import { locations, selected, selection, setWidened, widened, type Target } from "./selection.ts";
+import { locations, selected, selection, setWidened, widened } from "./selection.ts";
 
 export const everywhere = () => widened() !== undefined && widened() === selected()?.at;
 
@@ -75,22 +75,27 @@ function together(edits: Edit[]): Edit[] {
   ];
 }
 
-async function setStyles(targets: Target[], property: string, value: string) {
-  const known = await Promise.all(targets.map(detailOf));
-  const edits = known.map((one) => styleEdit(one, property, value));
+// By property. However many elements and properties there are, one undo takes
+// them all back.
+export async function setStyles(styles: Record<string, string>): Promise<Result | undefined> {
+  const targets = locations().flatMap((at) => selection().find((one) => one.at === at) ?? []);
+  const several = targets.length > 1;
+  const known = several ? await Promise.all(targets.map(detailOf)) : [detail()];
+  const edits = known.flatMap((one) =>
+    Object.entries(styles).map(([property, value]) => styleEdit(one, property, value)),
+  );
 
   if (!edits.every(isEdit)) {
-    setNotice("One of the selected elements has no style to write, so nothing changed.");
+    if (several) {
+      setNotice("One of the selected elements has no style to write, so nothing changed.");
+    }
     return undefined;
   }
+
+  const [only, ...more] = edits;
+  if (only && more.length === 0) return apply(only.name, only.params);
 
   return applyTogether(together(edits));
 }
 
-export async function setStyle(property: string, value: string): Promise<Result | undefined> {
-  const targets = locations().flatMap((at) => selection().find((one) => one.at === at) ?? []);
-  if (targets.length > 1) return setStyles(targets, property, value);
-
-  const edit = styleEdit(detail(), property, value);
-  return edit && apply(edit.name, edit.params);
-}
+export const setStyle = (property: string, value: string) => setStyles({ [property]: value });

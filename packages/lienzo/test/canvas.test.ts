@@ -57,7 +57,16 @@ const padding = () =>
 // that reloads lacks the element for a moment.
 const framesShow = (
   selector: string,
-  property: "color" | "height" | "marginTop" | "paddingTop" | "rowGap" | "width",
+  property:
+    | "color"
+    | "height"
+    | "left"
+    | "marginTop"
+    | "paddingTop"
+    | "right"
+    | "rowGap"
+    | "top"
+    | "width",
   ...values: string[]
 ) =>
   page.waitForFunction(
@@ -870,6 +879,70 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await framesShow("#save", "width", `${natural}px`);
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
+test("an absolutely positioned element is moved by its label, on both axes at once", async () => {
+  const original = await source();
+  const placing = async (classes: string) => {
+    const placed = original.replace(
+      'id="brand" className="text-brand"',
+      `id="brand" className="${classes}"`,
+    );
+    // Vite's watcher drops a change within 50 ms of the file's last one.
+    await Bun.sleep(100);
+    await Bun.write(path.join(root, "src/App.tsx"), placed);
+    return placed;
+  };
+  const grip = page.locator("[data-handle=position]");
+  const dragBy = async (x: number, y: number) => {
+    const scale = await scaleOf();
+    await grip.hover();
+    const from = await centreOf(grip);
+    await page.mouse.down();
+    await page.keyboard.down("Control");
+    await page.mouse.move(from.x + x * scale, from.y + y * scale, { steps: 5 });
+    await page.keyboard.up("Control");
+  };
+  const undo = page.getByRole("button", { name: "Undo" });
+
+  try {
+    await phone().locator("#plain").click();
+    await page.locator("[data-selection]").waitFor();
+    expect(await grip.count()).toBe(0);
+
+    const left = await placing("absolute top-40 left-10 text-brand");
+    await framesShow("#brand", "top", "160px");
+    await phone().locator("#brand").click();
+    await dragBy(40, 60);
+    await framesShow("#brand", "left", "80px");
+    await framesShow("#brand", "top", "220px");
+    expect(await source()).toBe(left);
+
+    await page.keyboard.press("Escape");
+    await framesShow("#brand", "left", "40px");
+    await page.mouse.up();
+    expect(await source()).toBe(left);
+
+    await dragBy(40, 60);
+    await page.mouse.up();
+    await sourceBecomes(left.replace("top-40 left-10", "top-55 left-20"));
+    await framesShow("#brand", "left", "80px");
+    await undo.click();
+    await sourceBecomes(left);
+
+    const right = await placing("absolute top-40 right-10 text-brand");
+    await framesShow("#brand", "right", "40px");
+    await phone().locator("#brand").click();
+    await dragBy(-40, 0);
+    await page.mouse.up();
+    await sourceBecomes(right.replace("right-10", "right-20"));
+    await undo.click();
+    await sourceBecomes(right);
+  } finally {
+    await Bun.write(path.join(root, "src/App.tsx"), original);
+  }
   await page.reload();
   await page.locator("iframe").first().waitFor();
 }, 30_000);

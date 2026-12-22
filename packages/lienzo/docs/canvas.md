@@ -71,6 +71,12 @@ Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a hand
 selects what is under it. A box too small for the handles shows them when you
 zoom in.
 
+An absolutely positioned element also moves freely: drag its label, which then
+shows a move icon. The drag snaps and cancels as the handles do, and releasing
+writes both axes as one undo step. Each axis changes the side that already
+places the element, so one held by `right` stays held by `right`. An axis with
+both sides set and no size of its own does not move, because it would stretch.
+
 ### Several elements
 
 Shift-click selects several elements of one frame, in the page or in the layers.
@@ -78,8 +84,8 @@ In another frame it starts a new selection. The handles and the inspector show
 the element added last. A style edit reaches every selected element, each where
 its own style lives: its class at the frame's breakpoint, or its rule. The whole
 edit is one undo step. If one of the elements has no style lienzo can write,
-none of them changes. A drag shows on all of them and does not snap. Moving with
-Alt ↑ and Alt ↓ takes one selected element.
+none of them changes. A drag shows on all of them and does not snap. Moving, by
+the label or with Alt ↑ and Alt ↓, takes one selected element.
 
 ## Inspector
 

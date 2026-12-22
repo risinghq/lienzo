@@ -5,15 +5,21 @@ const sheet = new CSSStyleSheet();
 const LANDING_MS = 2000;
 const CHECK_MS = 16;
 
-let shown: { style: CSSStyleDeclaration; property: string; value: string } | undefined;
+let shown: { style: CSSStyleDeclaration; styles: Record<string, string> } | undefined;
 
-export function preview(selector: string, property: string, value: string) {
+function force(style: CSSStyleDeclaration, styles: Record<string, string>) {
+  for (const [property, value] of Object.entries(styles)) {
+    style.setProperty(property, value, "important");
+  }
+}
+
+export function preview(selector: string, styles: Record<string, string>) {
   // A transition would trail the pointer, and would report the previewed value
   // as the page's own while `landed` looks under the preview.
   sheet.replaceSync(`${selector}{transition:none!important}`);
   const { style } = sheet.cssRules[0] as CSSStyleRule;
-  style.setProperty(property, value, "important");
-  shown = { style, property, value };
+  force(style, styles);
+  shown = { style, styles };
 
   if (!document.adoptedStyleSheets.includes(sheet)) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
@@ -51,15 +57,21 @@ export function tryValues<T>(
 }
 
 // Whether the page itself already looks as the preview does. Nothing paints
-// between the two writes.
+// between the writes.
 function landed(node: Element): boolean {
   if (!shown) return true;
 
-  const { style, property, value } = shown;
-  const previewed = getComputedStyle(node).getPropertyValue(property);
-  style.removeProperty(property);
-  const own = getComputedStyle(node).getPropertyValue(property);
-  style.setProperty(property, value, "important");
+  const { style, styles } = shown;
+  const properties = Object.keys(styles);
+  const look = () => {
+    const computed = getComputedStyle(node);
+    return properties.map((property) => computed.getPropertyValue(property)).join();
+  };
+
+  const previewed = look();
+  for (const property of properties) style.removeProperty(property);
+  const own = look();
+  force(style, styles);
 
   return own === previewed;
 }

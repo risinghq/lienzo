@@ -36,10 +36,10 @@ const [answer, { refetch }] = createResource(
     return target ? { target, page: pageChanges() } : undefined;
   },
   async ({ target }): Promise<{ target: Target; sizes: Sizes } | undefined> => {
-    const computed = await ask(target.frame, "computed", {
-      ref: target,
-      properties: PROPERTIES,
-    }).catch(() => null);
+    const [computed, insets] = await Promise.all([
+      ask(target.frame, "computed", { ref: target, properties: PROPERTIES }).catch(() => null),
+      ask(target.frame, "insets", { ref: target }).catch(() => ({})),
+    ]);
     if (!computed) return undefined;
 
     const sizes = {
@@ -48,6 +48,7 @@ const [answer, { refetch }] = createResource(
       padding: sidesOf(computed, (side) => `padding-${side}`),
       gap: { row: read(computed, "row-gap"), column: read(computed, "column-gap") },
       size: { width: lengthOf(computed, "width"), height: lengthOf(computed, "height") },
+      insets,
     };
     return { target, sizes };
   },
