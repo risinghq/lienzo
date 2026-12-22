@@ -1,7 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ATTRIBUTE, type FrameData, type NoteElement } from "../protocol.ts";
+import { revealVariation, showVersion, showing } from "../bridge/version.ts";
+import { ATTRIBUTE, VARIATION, type FrameData, type NoteElement } from "../protocol.ts";
 
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
 export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
@@ -39,10 +40,10 @@ async function settle() {
 }
 
 // Draws a page in headless Chrome at a size and writes it as a PNG in the
-// system's temporary directory. The page is drawn at the top, or around the
-// first of the marked elements.
+// system's temporary directory. The page is drawn at the top, around the version
+// the frame shows, or around the first of the marked elements.
 export async function screenshot(
-  { id, url, width, height }: Pick<FrameData, "id" | "url" | "width" | "height">,
+  { id, url, width, height, shows }: Omit<FrameData, "path">,
   marked: Refs = [],
 ): Promise<string> {
   const file = path.join(SCREENSHOTS, `${id}-${Date.now()}.png`);
@@ -54,6 +55,12 @@ export async function screenshot(
   try {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.goto(url, { waitUntil: "load" });
+    if (shows) {
+      const name = shows.variation;
+      await page.waitForSelector(`[${VARIATION}="${name}"]`, { state: "attached", timeout: 5_000 });
+      await page.evaluate(showVersion, showing(shows));
+      await page.evaluate(revealVariation, { variation: VARIATION, name });
+    }
     if (marked.length > 0) await page.evaluate(outline, { attribute: ATTRIBUTE, refs: marked });
     await page.evaluate(settle);
     await page.screenshot({ path: file });

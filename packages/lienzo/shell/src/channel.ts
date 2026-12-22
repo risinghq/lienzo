@@ -11,6 +11,7 @@ import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
+import { openVariation } from "./state/variations.ts";
 
 const RECONNECT_MS = 2_000;
 
@@ -26,20 +27,22 @@ async function selection(): Promise<Result> {
 }
 
 function frameList(): Result {
-  const data: FrameData[] = frames.map(({ id, path, width, height }) => ({
+  const data: FrameData[] = frames.map(({ id, path, width, height, shows }) => ({
     id,
     path,
     url: new URL(path, location.origin).href,
     width,
     height,
+    shows,
   }));
 
   return { ok: true, changed: [], data };
 }
 
-const ANSWERS: Record<Question["name"], () => Result | Promise<Result>> = {
+const ANSWERS: Record<Question["name"], (about: string) => Result | Promise<Result>> = {
   selection,
   frames: frameList,
+  variation: openVariation,
 };
 
 // A canvas that shows mirrors stays off the channel: the server would count it
@@ -59,8 +62,8 @@ function connect() {
   };
 
   events.onmessage = async (event: MessageEvent<string>) => {
-    const { id, name } = JSON.parse(event.data) as Question;
-    const result = await ANSWERS[name]();
+    const { id, name, about = "" } = JSON.parse(event.data) as Question;
+    const result = await ANSWERS[name](about);
 
     await fetch(`${API}answer`, { method: "POST", body: JSON.stringify({ id, result }) });
   };

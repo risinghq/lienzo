@@ -5,6 +5,15 @@ export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
 export const ATTRIBUTE = "data-lz";
 
+// What the source writes on an element and on each version of it an agent
+// offers: the name they share, and the version's own.
+export const VARIATION = "data-lienzo-variation";
+export const VERSION = "data-lienzo-version";
+export const ORIGINAL = "original";
+
+// The version a frame shows in place of the original.
+export type ShownVersion = { variation: string; version: string };
+
 // The MCP endpoint of a dev server, for an agent that cannot run a process
 // beside it.
 export const MCP = `${BASE}mcp`;
@@ -92,8 +101,8 @@ export type StyleData =
     };
 
 // What the dev server asks the open canvas, on its event stream. The canvas
-// posts its answer, a Result, with the id.
-export type Question = { id: string; name: "selection" | "frames" };
+// posts its answer, a Result, with the id. `about` is the variation's name.
+export type Question = { id: string; name: "selection" | "frames" | "variation"; about?: string };
 
 // The event the dev server sends a canvas when a file a command read changes.
 export const FILES_CHANGED = "files";
@@ -104,7 +113,18 @@ export type SelectionData = { frame: string; at: string; index: number; count: n
 
 // One row of `frame.list`: a page of the site, drawn at a device size, in px.
 // `url` is the page on the origin the canvas serves it from.
-export type FrameData = { id: string; path: string; url: string; width: number; height: number };
+export type FrameData = {
+  id: string;
+  path: string;
+  url: string;
+  width: number;
+  height: number;
+  shows?: ShownVersion;
+};
+
+// One row of what `variation.open` returns: a version, and the id of the frame
+// that shows it.
+export type VersionData = { version: string; frame: string };
 
 // One row of `story.list`: a story in the project's Storybook index. `file`
 // holds its stories file, relative to the project root, and `export` the

@@ -299,6 +299,22 @@ agent's. This needs the project to be in a git repository.
 On a shared canvas, everyone with an editor link can leave notes, and your agent
 reads them. Read a guest's notes before you send an agent to do them.
 
+## Versions
+
+To choose between looks, ask for them in a note, such as "Show me three versions
+of this". The agent writes each version in the source beside the element, and
+each opens in its own frame, scrolled to it. The frame you started from shows
+the original.
+
+- "Keep" leaves a note for the agent to make that version the only one. The
+  other frames close, and the first frame shows your choice until the agent has
+  done it. "Keep" on the original turns the others down.
+- "Close versions" closes the frames and leaves the source as it is.
+- "Compare", above any frame whose page holds versions, opens them again.
+
+Outside the canvas, the site shows the original. "Create commit" refuses a file
+that still holds versions.
+
 ## Agents
 
 An agent that runs lienzo's CLI or MCP server on the same project reads the

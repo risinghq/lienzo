@@ -1136,6 +1136,45 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   expect(await source()).toBe(before);
 }, 30_000);
 
+// The agent writes the versions by hand, as it would in its own editor.
+test("an agent's versions open side by side, and keeping one leaves a note", async () => {
+  const before = await source();
+  const heading = "<h1 className={tone}>Fixture</h1>";
+  const version = (name: string, rest = "") =>
+    `<h1 data-lienzo-variation="title" data-lienzo-version="${name}" className="flex"${rest}>${name}</h1>`;
+  const all = [version("original"), version("tighter", " hidden"), version("wide", " hidden")];
+  const shown = (frame: string) =>
+    page.frameLocator(`[data-frame="${frame}"] iframe`).locator("h1:visible");
+
+  try {
+    await Bun.write(path.join(root, "src/App.tsx"), before.replace(heading, all.join("")));
+    const opened = cli("variation.open", "--name", "title") as {
+      data: { version: string; frame: string }[];
+    };
+    expect(opened.data.map(({ version }) => version)).toEqual(["original", "tighter", "wide"]);
+    expect(await page.locator("iframe").count()).toBe(4);
+    for (const { version, frame } of opened.data) {
+      await shown(frame).getByText(version, { exact: true }).waitFor();
+      expect(await shown(frame).count()).toBe(1);
+    }
+
+    // Asked again, it opens nothing twice.
+    expect(cli("variation.open", "--name", "title")).toEqual(opened);
+
+    const { frame } = opened.data[1]!;
+    await page.locator(`[data-frame="${frame}"]`).getByRole("button", { name: "Keep" }).click();
+    await page.locator("[data-note]").getByText('Keep the version "tighter" of "title"').waitFor();
+    expect(await page.locator("iframe").count()).toBe(2);
+    await shown(opened.data[0]!.frame).getByText("tighter", { exact: true }).waitFor();
+  } finally {
+    await Bun.write(path.join(root, "src/App.tsx"), before);
+  }
+
+  await phone().locator("h1").getByText("Fixture").waitFor();
+  await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
+  await page.locator("[data-note]").waitFor({ state: "detached" });
+}, 60_000);
+
 test("the Changes tab shows the edit's diff and commits it", async () => {
   await phone().locator("#save").click();
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();

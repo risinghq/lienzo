@@ -3,7 +3,7 @@
 // canvas never reads the page's document: it asks the bridge.
 
 import type { Step } from "../project/step.ts";
-import type { HeldRule } from "../protocol.ts";
+import type { HeldRule, ShownVersion } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";
 
@@ -63,6 +63,14 @@ export type AnimationInfo = {
   paused: boolean;
 };
 
+// An element with versions to choose from, as the page holds it, and the one it
+// shows now.
+export type PageVariation = {
+  name: string;
+  versions: { name: string; ref: Ref }[];
+  shown: string;
+};
+
 // A key the page heard, as much of it as a shortcut reads.
 export type Key = {
   type: "keydown" | "keyup";
@@ -96,6 +104,9 @@ export type Methods = {
   // Hides or shows every node a stamped element draws. Only the page's look
   // changes: the source and the layout stay.
   hide: { params: { at: string; hidden: boolean }; result: null };
+  // Shows this version of its variation, and the original of every other one.
+  // `reveal` scrolls to it once the page holds it.
+  show: { params: { version: ShownVersion | null; reveal: boolean }; result: null };
   // The sides to change to move the node. Empty when it cannot move freely.
   insets: { params: { ref: Ref }; result: Insets };
   // For each property, given what it is now in px, the values that line the node
@@ -119,6 +130,8 @@ export type Methods = {
 export type Events = {
   ready: null;
   changed: null;
+  // Told once the page is ready, and each time they change.
+  variations: PageVariation[];
   hover: Ref | null;
   // `add` when Shift was held.
   select: { ref: Ref | null; add: boolean };

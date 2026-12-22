@@ -76,6 +76,17 @@ test("a list of calls does not commit", async () => {
   expect(git(top, "rev-parse", "HEAD")).toBe(head);
 });
 
+test("a commit waits while a file holds versions to choose from", async () => {
+  const { top, session, swap } = await repository();
+  await swap("A.tsx", `"a"`, `"a" data-lienzo-variation="intro" data-lienzo-version="original"`);
+
+  expect(await changeCommit.run(session, { message: "site: intro" })).toEqual({
+    ok: false,
+    reason: "A.tsx still holds versions to choose from; keep one and have the others removed",
+  });
+  expect(git(top, "log", "--format=%s").trim()).toBe("start");
+});
+
 test("an edit undone back to the last commit is no change", async () => {
   const { past, session, swap } = await repository();
   await swap("A.tsx", `"a"`, `"a p-4"`);

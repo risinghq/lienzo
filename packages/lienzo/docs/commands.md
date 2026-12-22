@@ -238,6 +238,7 @@ it. The dev server asks the canvas and waits up to 5 seconds for its answer.
 | `selection.get`    | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes. |
 | `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px.              |
 | `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and writes a PNG. `data.file` is its path.                   |
+| `variation.open`   | `name`     | Opens each version of an element in its own frame. `data` lists each `version` and its `frame`.         |
 
 ```sh
 bun src/cli.ts selection.get --root ../your-project
@@ -258,7 +259,21 @@ all.
 `frame.screenshot` loads the page in a headless Google Chrome, which must be
 installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
 directory. It draws the page once its opening animations end, or after 3
-seconds, at the top and not as the canvas has scrolled it.
+seconds, at the top and not as the canvas has scrolled it. A frame that shows a
+version, which `frame.list` names in `shows`, is drawn around that version.
+
+`variation.open` reads the versions from the page, so write them in the source
+first, as siblings after the element:
+
+```tsx
+<h1 data-lienzo-variation="title" data-lienzo-version="original">Ship faster</h1>
+<h1 data-lienzo-variation="title" data-lienzo-version="short" hidden>Ship</h1>
+```
+
+Names are lowercase letters, digits and dashes. Every version but the original
+is `hidden`, so the site shows the original outside the canvas. The canvas waits
+up to 4 seconds for the page to draw them. Call it again after you add or remove
+a version: it opens the new ones and closes the frames of the ones that went.
 
 ```json
 { "ok": true, "changed": ["src/style.css"] }
@@ -687,6 +702,7 @@ A command refuses instead of guessing. The reasons:
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
+| No frame draws two versions of the name, or none of them is `original`.                                                                  | `variation.open`                                                                        |
 | There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
 | The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
 | The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |
@@ -696,6 +712,7 @@ A command refuses instead of guessing. The reasons:
 | The message is empty.                                                                                                                    | `change.commit`, `change.propose`                                                       |
 | lienzo changed nothing since the last commit.                                                                                            | `change.commit`, and `change.propose` on the default branch                             |
 | A listed file holds changes lienzo did not make.                                                                                         | `change.commit`, `change.propose`                                                       |
+| A listed file still holds versions of an element.                                                                                        | `change.commit`, `change.propose`                                                       |
 | The repository has no `origin` remote.                                                                                                   | `change.propose`                                                                        |
 | gh is not installed, is logged out, or cannot read the repository.                                                                       | `change.propose`                                                                        |
 | git cannot push the branch.                                                                                                              | `change.propose`                                                                        |

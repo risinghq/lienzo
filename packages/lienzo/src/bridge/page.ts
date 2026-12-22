@@ -1,10 +1,11 @@
-import { ATTRIBUTE, OVERRIDES, type HeldRule } from "../protocol.ts";
+import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
+import { variationsIn } from "./variations.ts";
 import {
   CHANNEL,
   isCall,
@@ -202,8 +203,9 @@ async function matched(ref: Ref): Promise<Matched[] | null> {
   return found.flat();
 }
 
+// A node the page does not lay out, such as a hidden version, has no box.
 function boxOf(node: Element | null | undefined): Box | null {
-  if (!node) return null;
+  if (!node || node.getClientRects().length === 0) return null;
 
   const { x, y, width, height } = node.getBoundingClientRect();
 
@@ -271,6 +273,7 @@ function hide({ at, hidden }: Methods["hide"]["params"]): null {
 }
 
 const recording = record((step) => tell("step", step));
+const variations = variationsIn(refOf, (held) => tell("variations", held));
 
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
   record: ({ on }) => {
@@ -289,6 +292,11 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   matched: ({ ref }) => matched(ref),
   track,
   hide,
+  show: ({ version, reveal }) => {
+    variations.show(version, reveal);
+
+    return null;
+  },
   preview: ({ id, at, styles }) => {
     if (at.includes(UNSTAMPED)) throw new Error("only a stamped element can be previewed");
     preview(id, at.map(slot).join(), styles);
@@ -400,13 +408,18 @@ function key(event: KeyboardEvent) {
 function wire() {
   addEventListener("message", (event) => void answer(event));
 
-  const watch = new MutationObserver(() => notify());
+  // The versions are set before the browser paints, so no frame flashes the
+  // original.
+  const watch = new MutationObserver(() => {
+    variations.refresh();
+    notify();
+  });
   // The nodes and their classes, and the stylesheets a hot update swaps.
   watch.observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: [ATTRIBUTE, "class", "style"],
+    attributeFilter: [ATTRIBUTE, VARIATION, VERSION, "class", "style", "hidden"],
   });
   watch.observe(document.head ?? document.documentElement, { characterData: true, subtree: true });
 
@@ -470,5 +483,6 @@ if (parent !== window) {
   wire();
   loadOverrides();
   tell("ready", null);
+  variations.refresh();
   notify();
 }
