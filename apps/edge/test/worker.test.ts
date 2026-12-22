@@ -14,8 +14,8 @@ const env: Env = {
   CAPTURES: platform.env.CAPTURES,
   DB: platform.env.DB,
   JOBS: undefined as unknown as DurableObjectNamespace,
-  SESSIONS: undefined as unknown as DurableObjectNamespace,
-  SHARES: undefined as unknown as DurableObjectNamespace,
+  SESSIONS: undefined as unknown as Env["SESSIONS"],
+  SHARES: undefined as unknown as Env["SHARES"],
   SITE: { fetch: async () => new Response("<h1>lienzo</h1>") } as unknown as Fetcher,
   TOKEN: "secret",
 };
@@ -181,8 +181,9 @@ test("a session's host reaches its dev server as localhost, and its control stay
 
         return Response.json({ ok: true, repo: "https://github.com/acme/site", changed: [] });
       },
+      raiseEpoch: async () => {},
     }),
-  } as unknown as DurableObjectNamespace;
+  } as unknown as Env["SESSIONS"];
   const withSessions: Env = { ...env, SESSIONS: sessions, SESSION_SECRET: "edge-secret" };
   const id = "e".repeat(32);
   const label = await recordSession(env.DB, "site", id, "ana", Date.now());

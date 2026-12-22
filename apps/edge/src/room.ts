@@ -10,6 +10,7 @@ import {
   type Frame,
   type SocketHead,
 } from "@risinghq/lienzo/share/frame";
+import { raise, refusal } from "./epoch.ts";
 import { DEVELOPER, Relay } from "./relay.ts";
 
 const VIEWER = "viewer:";
@@ -35,10 +36,17 @@ export class ShareRoom extends DurableObject {
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get(DEVELOPER) === "1") return this.join(request);
+
+    const refused = await refusal(this.ctx.storage, request);
+    if (refused) return refused;
     if (new URL(request.url).pathname === MIRROR_PATH) return this.watch(request);
     if (request.headers.get("upgrade") !== null) return this.openSocket(request);
 
     return this.relay.request(request);
+  }
+
+  raiseEpoch(epoch: number): Promise<void> {
+    return raise(this.ctx.storage, epoch);
   }
 
   private join(request: Request): Response {
