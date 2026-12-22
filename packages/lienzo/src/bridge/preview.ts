@@ -20,6 +20,36 @@ export function preview(selector: string, property: string, value: string) {
   }
 }
 
+export const isPreviewing = () => shown !== undefined;
+
+// What `read` tells at each of the values. Nothing paints in between, and the
+// first value is read again at the end, so that no transition starts from
+// another one when the sheet goes.
+export function tryValues<T>(
+  selector: string,
+  property: string,
+  values: string[],
+  read: () => T,
+): T[] {
+  const trial = new CSSStyleSheet();
+  trial.replaceSync(`${selector}{transition:none!important}`);
+  const { style } = trial.cssRules[0] as CSSStyleRule;
+  const adopted = [...document.adoptedStyleSheets];
+  const at = (value: string) => {
+    style.setProperty(property, value, "important");
+    return read();
+  };
+
+  document.adoptedStyleSheets = [...adopted, trial];
+  try {
+    const results = values.map(at);
+    at(values[0]!);
+    return results;
+  } finally {
+    document.adoptedStyleSheets = adopted;
+  }
+}
+
 // Whether the page itself already looks as the preview does. Nothing paints
 // between the two writes.
 function landed(node: Element): boolean {

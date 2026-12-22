@@ -16,11 +16,29 @@ let from: number | undefined;
 
 export const isDragging = () => from !== undefined;
 
+// The values that line the dragged element up with others. Empty until the page
+// has answered.
+let snaps: { of: Target; values: number[] } | undefined;
+
+export const snapValues = () => snaps?.values ?? [];
+
+async function findSnaps(start: Drag) {
+  const { target, value } = start;
+  const asked = { of: target, values: [] as number[] };
+  snaps = asked;
+  asked.values = await ask(target.frame, "snaps", {
+    ref: target,
+    property: propertyOf(start),
+    value,
+  }).catch(() => []);
+}
+
 export function startDrag(start: Drag): boolean {
   if (drag()) return false;
 
   from = start.value;
   setDrag(start);
+  void findSnaps(start);
 
   return true;
 }

@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { cancelDrag, drag, dragTo, drop, letGo, startDrag } from "../state/drag.ts";
+import { cancelDrag, drag, dragTo, drop, letGo, snapValues, startDrag } from "../state/drag.ts";
 import { selectAt } from "../state/pick.ts";
 import { selected } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
@@ -8,6 +8,7 @@ import { draggedValue, HANDLES, isVertical, propertyOf, type Handle } from "./sp
 const HIT = 10;
 const BAR = 4;
 const SLACK = 3;
+const REACH = 5;
 
 export function Handles(props: { handles: Handle[]; scale: number; surface: HTMLElement }) {
   function press(event: PointerEvent, handle: Handle) {
@@ -27,7 +28,9 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
       if (!moving) return;
 
       const by = (isVertical(handle.side) ? y : x) / scale;
-      dragTo(draggedValue(handle, by, moved.ctrlKey || moved.metaKey ? 1 : 4));
+      const freely = moved.ctrlKey || moved.metaKey;
+      const pull = freely ? { step: 1 } : { step: 4, snaps: snapValues(), reach: REACH / scale };
+      dragTo(draggedValue(handle, by, pull));
     };
     const end = (finish: () => Promise<void>) => () => {
       listening.abort();
@@ -68,7 +71,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 class="pointer-events-auto absolute flex touch-none items-center justify-center"
                 classList={{ "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical }}
                 data-handle={property}
-                title={`Drag to set ${property}. Hold Ctrl or ⌘ for steps of 1 px.`}
+                title={`Drag to set ${property}. Hold Ctrl or ⌘ for steps of 1 px and no snapping.`}
                 style={{
                   left: `${handle().x}px`,
                   top: `${handle().y}px`,

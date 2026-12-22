@@ -63,9 +63,12 @@ Each side has a handle, and so do the row gap and the column gap. Two more, near
 the bottom right corner, set the width and the height; inline text has neither,
 because those properties do nothing there. Drag a handle to change its value:
 the page shows it as you drag, and releasing writes it once, where the style
-panel would write it. The value moves in steps of 4 px, or 1 px with Ctrl or ⌘.
-Escape cancels. A click on a handle selects what is under it. A box too small
-for the handles shows them when you zoom in.
+panel would write it. The value moves in steps of 4 px. Near a value that lines
+the element up with a sibling or its parent, or that leaves equal space on both
+sides of it, the drag snaps to that value and red lines show what lines up. Hold
+Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a handle
+selects what is under it. A box too small for the handles shows them when you
+zoom in.
 
 ## Inspector
 

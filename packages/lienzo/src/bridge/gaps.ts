@@ -1,19 +1,9 @@
 import type { Gap } from "./protocol.ts";
-
-type Span = { left: number; right: number; top: number; bottom: number };
-type Direction = "x" | "y";
-
-const EDGES = { x: ["left", "right"], y: ["top", "bottom"] } as const;
+import { EDGES, isOutOfFlow, union, type Direction, type Span } from "./span.ts";
 
 // The gaps are measured every animation frame, and one value sets them all, so
 // the start of a long list is enough.
 const MOST_ITEMS = 100;
-
-function isOutOfFlow(node: Element): boolean {
-  const { position } = getComputedStyle(node);
-
-  return position === "absolute" || position === "fixed";
-}
 
 // A run of text between two elements is an item of its own in a flex or grid
 // container, however many text nodes it is made of.
@@ -41,15 +31,6 @@ function itemsOf(node: Element): Span[] {
   endText();
 
   return items.filter((one) => one.right > one.left || one.bottom > one.top);
-}
-
-function union(spans: Span[]): Span {
-  return {
-    left: Math.min(...spans.map((one) => one.left)),
-    right: Math.max(...spans.map((one) => one.right)),
-    top: Math.min(...spans.map((one) => one.top)),
-    bottom: Math.max(...spans.map((one) => one.bottom)),
-  };
 }
 
 // Items that overlap in one direction share a line across it.
