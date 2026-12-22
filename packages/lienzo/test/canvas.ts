@@ -22,6 +22,10 @@ export async function openCanvas(
   await mkdir(root, { recursive: true });
   await cp(path.join(repo, "fixture", fixture), root, { recursive: true });
 
+  // The copy's notes go beside it, not in the user's own state folder.
+  const state = `${root}-state`;
+  process.env.XDG_STATE_HOME = state;
+
   let running: Running | undefined;
   let browser: Browser | undefined;
 
@@ -29,6 +33,7 @@ export async function openCanvas(
     await browser?.close();
     await running?.close();
     await rm(root, { recursive: true, force: true });
+    await rm(state, { recursive: true, force: true });
   };
 
   try {
