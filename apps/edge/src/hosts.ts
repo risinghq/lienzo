@@ -116,8 +116,10 @@ export async function serveSession(
   const sealed = cookieOf(request, COOKIE);
   const held = sealed === undefined ? undefined : await roleOf(secret, sealed, "host", session);
   const agent = await holdsAgentToken(secret, request, session);
+  const isUpgrade = request.headers.get("upgrade") !== null;
 
   if (agent) {
+    if (isUpgrade) return refuse(403, "an agent opens no socket");
     // A token for agents opens the MCP endpoint and nothing else on the host.
     if (url.pathname !== MCP) return refuse(403, "an agent token opens only the MCP endpoint");
     headers.set(ACTOR, "agent");
@@ -131,6 +133,17 @@ export async function serveSession(
       return refuse(403, "a viewer cannot change anything");
     }
     if (held === "viewer" && url.pathname === MCP) return refuse(403, "a viewer has no agent");
+    if (held === "viewer" && isUpgrade && url.pathname !== MIRROR_PATH) {
+      return refuse(403, "a viewer opens no socket of the page");
+    }
+
+    // Every session is a subdomain of one site, so the browser sends this
+    // host's cookie with what another session's page asks of it.
+    const origin = request.headers.get("origin");
+    const isRead = READS.includes(request.method) && !isUpgrade;
+    if (held && !isRead && origin !== null && origin !== url.origin) {
+      return refuse(403, "another site cannot use this session");
+    }
 
     // A browser is a person. The owner's CLI says for itself, since `lienzo
     // mcp` sends its commands as an agent's.
@@ -146,10 +159,6 @@ export async function serveSession(
   }
 
   if (session.kind === "share") {
-    if (request.headers.get("upgrade") !== null && url.pathname !== MIRROR_PATH) {
-      return refuse(501, "not relayed");
-    }
-
     return env.SHARES.get(env.SHARES.idFromName(session.id)).fetch(
       new Request(request.url, { method: request.method, headers, body: request.body }),
     );

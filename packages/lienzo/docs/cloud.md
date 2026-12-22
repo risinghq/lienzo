@@ -112,15 +112,17 @@ a `viewer` link of the same shape, for a reviewer who only looks
 
 No container runs. The command keeps a websocket open to the edge, and the edge
 relays each request the designer's browser makes to your dev server, then
-returns the answer. Your edits write to your own checkout, and the designer sees
-them on reload. The edge drops the designer's `Cookie` and `Authorization`
-headers before the request reaches your server, and the command rewrites a
-redirect to your server's own origin into a path.
+returns the answer. Event streams and the page's own websockets travel on the
+same connection, so hot reload reaches the designer: an edit writes to your
+checkout and shows in the designer's frames at once. The edge drops the
+designer's `Cookie` and `Authorization` headers before the request reaches your
+server, and the command rewrites a redirect to your server's own origin into a
+path.
 
 A dropped socket reconnects with backoff. While it is down, the host
-answers 502. The relay buffers each body, so it carries no streaming and no
-websockets. Hot reload does not reach the designer: a websocket upgrade gets
-501, except at `/__lz/mirror`.
+answers 502. The relay buffers every body that is not an event stream. A
+`lienzo` too old to carry the page's websockets gets 501 for them, and its
+designer sees an edit on reload.
 
 A designer with an editor link sends a change for review from the canvas's
 Changes panel. The command is `change.commit` or `change.propose`, which writes
@@ -184,6 +186,10 @@ epoch. The role decides what the edge forwards:
 | `editor` | Everything on the host.                                     |
 | `viewer` | `GET` and `HEAD` only. No commands, no MCP, no agent token. |
 | `agent`  | `/__lienzo/mcp` only.                                       |
+
+A viewer opens one websocket, `/__lz/mirror`, and an agent opens none. A page of
+another site, another session included, cannot write to the host or open a
+websocket on it with the designer's cookie.
 
 `POST /shares/<id>/link` takes `{role}`, `editor` by default, and returns a new
 link of that role for the share's owner. `POST /hosts/<id>/revoke` raises the

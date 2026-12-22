@@ -1,4 +1,4 @@
-import { decode, encode } from "@risinghq/lienzo/share/frame";
+import { EMPTY, encode, type Frame, type ResponseHead } from "@risinghq/lienzo/share/frame";
 
 // What a viewer's browser sends that the developer's server must not see: the
 // edge's own credentials for the host.
@@ -19,10 +19,11 @@ type Waiting = {
 };
 
 // Carries each request of a viewer to the developer's socket and the answer
-// back. It keeps the requests still waiting and nothing else, so the room that
-// holds it may be rebuilt whenever it wakes.
+// back. It keeps the requests still waiting and the bodies still open. An open
+// response keeps the room that holds it awake, so neither is lost to its sleep.
 export class Relay {
   #waiting = new Map<number, Waiting>();
+  #bodies = new Map<number, ReadableStreamDefaultController<Uint8Array>>();
   #next = 1;
 
   constructor(
@@ -58,23 +59,60 @@ export class Relay {
     return answered;
   }
 
-  // An answer from the developer, matched to its request by id.
-  receive(data: ArrayBuffer | Uint8Array): void {
-    const { head, body } = decode(data);
-    if (!("status" in head)) return;
+  // An answer from the developer, or a part of one, matched to its request by id.
+  receive({ head, body }: Frame): void {
+    if ("status" in head) this.answer(head, body);
+    else if ("part" in head && head.part === "chunk") this.extend(head.id, body);
+    else if ("part" in head) this.finish(head.id);
+  }
 
-    const response = new Response(BODILESS.has(head.status) ? null : body, {
+  private answer(head: ResponseHead, body: Uint8Array<ArrayBuffer>): void {
+    if (!this.#waiting.has(head.id)) {
+      if (head.open) this.cancel(head.id);
+
+      return;
+    }
+
+    const content = head.open ? this.stream(head.id) : body;
+    const response = new Response(BODILESS.has(head.status) ? null : content, {
       status: head.status,
       headers: head.headers,
     });
     this.settle(head.id, response);
   }
 
-  // The developer left: each request still waiting fails now, not at its timeout.
+  private stream(id: number): ReadableStream<Uint8Array> {
+    return new ReadableStream<Uint8Array>({
+      start: (body) => {
+        this.#bodies.set(id, body);
+      },
+      cancel: () => this.cancel(id),
+    });
+  }
+
+  private extend(id: number, chunk: Uint8Array): void {
+    const body = this.#bodies.get(id);
+    if (body) body.enqueue(chunk);
+    else this.cancel(id);
+  }
+
+  private finish(id: number): void {
+    this.#bodies.get(id)?.close();
+    this.#bodies.delete(id);
+  }
+
+  private cancel(id: number): void {
+    this.#bodies.delete(id);
+    this.send(encode({ head: { id, part: "cancel" }, body: EMPTY }));
+  }
+
+  // The developer left: each request still waiting fails now, not at its
+  // timeout, and each open body ends.
   abandon(): void {
     for (const id of [...this.#waiting.keys()]) {
       this.settle(id, new Response("the developer went offline", { status: 502 }));
     }
+    for (const id of [...this.#bodies.keys()]) this.finish(id);
   }
 
   private settle(id: number, response: Response): void {
