@@ -41,8 +41,9 @@ export type Project = {
   // Whether class names are Tailwind utilities, which override each other.
   tailwind: boolean;
 
-  // Called with each file a command writes.
-  record?: (change: Change) => void;
+  // Called with what one edit wrote, one change per file. Undo takes them back
+  // together.
+  record?: (changes: Change[]) => void;
 
   // Text a command wrote that is not on disk yet. A read sees it, a write
   // replaces it. Present only inside `stage`.

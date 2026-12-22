@@ -1,3 +1,5 @@
+import { perFile } from "../project/history.ts";
+import type { Change } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
 import { need, type Command } from "./command.ts";
 import { commitStaged, digest, stage, type Call, type Dispatch } from "./stage.ts";
@@ -21,19 +23,12 @@ function callsOf(text: string): Call[] {
 
 // What the edit log keeps of a staged call list: per file, the digest of its
 // text before the first call and after the last.
-function filesOf(changes: { file: string; before: string; after: string }[]) {
-  const files = new Map<string, { file: string; before: string; after: string }>();
-  for (const change of changes) {
-    const known = files.get(change.file);
-    files.set(change.file, {
-      file: change.file,
-      before: known?.before ?? digest(change.before),
-      after: digest(change.after),
-    });
-  }
-
-  return [...files.values()];
-}
+const filesOf = (changes: Change[]) =>
+  perFile(changes).map(({ file, before, after }) => ({
+    file,
+    before: digest(before),
+    after: digest(after),
+  }));
 
 const CALLS = "a JSON array of { name, params }, run in order";
 
@@ -54,7 +49,7 @@ export function touchesOf(dispatch: Dispatch): Command {
 export function transactionOf(dispatch: Dispatch): Command {
   return {
     name: "transaction",
-    does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written and undo steps back over each call.",
+    does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written, and one undo takes the whole edit back.",
     params: { calls: CALLS },
     async run(project, params): Promise<Result> {
       const staged = await stage(project, callsOf(need(params, "calls")), dispatch);

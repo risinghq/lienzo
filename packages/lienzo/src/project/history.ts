@@ -2,37 +2,49 @@ import path from "node:path";
 import type { Placed, Result } from "../protocol.ts";
 import type { Actor, Change, Project, Session, Written } from "./project.ts";
 
-type Made = { change: Change; by: Actor };
+type Edit = { changes: Change[]; by: Actor };
+type Step = { file: string; expected: string; wanted: string };
+
+// What a run of changes comes to: one change per file, from its text before
+// the first to its text after the last.
+export function perFile(changes: Change[]): Change[] {
+  const files = new Map<string, Change>();
+
+  for (const { file, before, after } of changes) {
+    files.set(file, { file, before: files.get(file)?.before ?? before, after });
+  }
+
+  return [...files.values()];
+}
 
 // Undo and redo for one dev server. It refuses to step over a file that
 // changed since, because someone else's edit would be lost. It also keeps
 // what it wrote to each file, which is the session a commit takes. `written`
 // hears the absolute path of each file once it is on disk.
 export function history(project: Project, written: (file: string) => void = () => {}) {
-  const done: Made[] = [];
-  const undone: Made[] = [];
+  const done: Edit[] = [];
+  const undone: Edit[] = [];
   const writes = new Map<string, Written>();
 
-  async function write(
-    change: Change,
-    expected: string,
-    wanted: string,
-    at: string | null | undefined,
-  ): Promise<Result> {
-    const file = Bun.file(path.join(project.root, change.file));
+  // Every file is checked before any is written, so a refusal leaves the whole
+  // edit in place.
+  async function write(steps: Step[], at: string | null | undefined): Promise<Result> {
+    for (const { file, expected } of steps) {
+      if ((await Bun.file(path.join(project.root, file)).text()) === expected) continue;
 
-    if ((await file.text()) !== expected) {
       done.length = 0;
       undone.length = 0;
-      return { ok: false, reason: `${change.file} changed outside lienzo; history cleared` };
+      return { ok: false, reason: `${file} changed outside lienzo; history cleared` };
     }
 
-    await Bun.write(file, wanted);
-    wrote(change.file, expected, wanted);
+    for (const { file, expected, wanted } of steps) {
+      await Bun.write(path.join(project.root, file), wanted);
+      wrote(file, expected, wanted);
+    }
 
     const placed: Placed | undefined = at === undefined ? undefined : { at };
 
-    return { ok: true, changed: [change.file], data: placed };
+    return { ok: true, changed: steps.map(({ file }) => file), data: placed };
   }
 
   function wrote(file: string, before: string, after: string) {
@@ -45,7 +57,8 @@ export function history(project: Project, written: (file: string) => void = () =
   const session: Session = {
     written: () => [...writes.values()],
 
-    edits: () => done.map(({ change, by }) => ({ file: change.file, by })),
+    edits: () =>
+      done.flatMap(({ changes, by }) => perFile(changes).map(({ file }) => ({ file, by }))),
 
     committed(files) {
       for (const file of files) {
@@ -58,29 +71,39 @@ export function history(project: Project, written: (file: string) => void = () =
   return {
     session,
 
-    record(change: Change, by: Actor = "human") {
-      done.push({ change, by });
+    record(changes: Change[], by: Actor = "human") {
+      if (changes.length === 0) return;
+
+      done.push({ changes, by });
       undone.length = 0;
-      wrote(change.file, change.before, change.after);
+      for (const { file, before, after } of perFile(changes)) wrote(file, before, after);
     },
 
     async undo(): Promise<Result> {
-      const made = done.at(-1);
-      if (!made) return { ok: false, reason: "nothing to undo" };
+      const edit = done.at(-1);
+      if (!edit) return { ok: false, reason: "nothing to undo" };
 
-      const { change } = made;
-      const result = await write(change, change.after, change.before, change.at?.before);
+      const steps = perFile(edit.changes).map(({ file, before, after }) => ({
+        file,
+        expected: after,
+        wanted: before,
+      }));
+      const result = await write(steps, edit.changes.find(({ at }) => at)?.at?.before);
       if (result.ok) undone.push(done.pop()!);
 
       return result;
     },
 
     async redo(): Promise<Result> {
-      const made = undone.at(-1);
-      if (!made) return { ok: false, reason: "nothing to redo" };
+      const edit = undone.at(-1);
+      if (!edit) return { ok: false, reason: "nothing to redo" };
 
-      const { change } = made;
-      const result = await write(change, change.before, change.after, change.at?.after);
+      const steps = perFile(edit.changes).map(({ file, before, after }) => ({
+        file,
+        expected: before,
+        wanted: after,
+      }));
+      const result = await write(steps, edit.changes.findLast(({ at }) => at)?.at?.after);
       if (result.ok) done.push(undone.pop()!);
 
       return result;
