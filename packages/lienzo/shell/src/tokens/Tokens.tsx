@@ -1,10 +1,10 @@
-import { createResource, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
-import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
-import { apply, revision } from "../state/edits.ts";
+import { apply } from "../state/edits.ts";
+import { readingTokens, tokens } from "../state/tokens.ts";
 import { groupsOf, labelOf } from "./names.ts";
 
 function Row(props: { token: TokenData }) {
@@ -22,22 +22,15 @@ function Row(props: { token: TokenData }) {
   );
 }
 
-async function read(): Promise<TokenData[]> {
-  const result = await run("token.list", {});
-
-  return result.ok ? (result.data as TokenData[]) : [];
-}
-
 export function Tokens() {
-  const [tokens] = createResource(revision, read);
-  const groups = () => groupsOf(tokens.latest ?? []);
+  const groups = () => groupsOf(tokens());
 
   return (
     <div data-tokens>
       <Show
         when={groups().length > 0}
         fallback={
-          <Show when={!tokens.loading}>
+          <Show when={!readingTokens()}>
             <Hint>This project declares no variables in @theme or :root.</Hint>
           </Show>
         }

@@ -24,7 +24,7 @@ export function Side() {
 
   return (
     <aside class="z-20 flex w-64 shrink-0 flex-col border-r border-line bg-panel">
-      <div role="tablist" class="flex gap-1 border-b border-line px-2 py-1.5">
+      <div role="tablist" class="flex flex-wrap border-b border-line px-1 py-1.5">
         <For each={tabs()}>
           {(id) => (
             <button

@@ -19,7 +19,7 @@ export const Page = () => (
   </main>
 );
 `;
-const css = `@import "tailwindcss";\n\n@theme {\n  --color-brand: #0f172a;\n}\n`;
+const css = `@import "tailwindcss";\n\n@theme {\n  --color-brand: #0f172a;\n  --spacing-gutter: 1.5rem;\n}\n`;
 const card = ".card {\n  padding: 4px;\n}\n";
 
 const main = "src/Page.tsx:4:3";
@@ -82,6 +82,25 @@ test("what a utility sets on some screens only is left out", async () => {
     { property: "width", value: "100%", variant: "", class: "container" },
     { property: "width", value: "100%", variant: "md", class: "md:container" },
   ]);
+});
+
+test("a theme variable becomes its utility, and either replaces the other", async () => {
+  const before = await file("Page.tsx");
+  const set = async (property: string, value: string) => {
+    const result = await run(project, "style.set", { at: main, property, value });
+    return result.ok && result.data;
+  };
+
+  expect(await set("margin-top", "4px")).toEqual({ class: "mt-1" });
+  expect(await set("margin-top", "var(--spacing-gutter)")).toEqual({ class: "mt-gutter" });
+  expect(await file("Page.tsx")).toContain(`[scroll-snap-type:x_mandatory] mt-gutter"`);
+  await set("margin-top", "8px");
+  expect(await file("Page.tsx")).toContain(`[scroll-snap-type:x_mandatory] mt-2"`);
+
+  expect(await set("color", "var(--color-brand)")).toEqual({ class: "text-brand" });
+  await set("color", "#fff");
+  await set("margin-top", "");
+  expect(await file("Page.tsx")).toBe(before);
 });
 
 test("an empty value removes the classes that set the property under that variant", async () => {

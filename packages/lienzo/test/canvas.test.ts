@@ -53,6 +53,23 @@ const padding = () =>
     .locator("#save")
     .evaluate((node) => getComputedStyle(node).paddingTop);
 
+// Waits for a computed value in the first frames, one value per frame. A frame
+// that reloads lacks the element for a moment.
+const framesShow = (
+  selector: string,
+  property: "color" | "marginTop" | "paddingTop",
+  ...values: string[]
+) =>
+  page.waitForFunction(
+    ({ selector, property, values }) =>
+      values.every((value, at) => {
+        const frame = document.querySelectorAll("iframe")[at];
+        const node = frame?.contentDocument?.querySelector(selector);
+        return !!node && getComputedStyle(node)[property] === value;
+      }),
+    { selector, property, values },
+  );
+
 // Waits for an edit to reach the source. When it does not, the failure shows
 // the canvas's notice beside the source, which tells a refused edit from one
 // that never ran.
@@ -219,20 +236,12 @@ test("a control writes the class to source and the frame, and undo restores both
   await phone().locator("#save").click();
   await inspector().getByText("src/App.tsx:11:7").waitFor();
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#save")!)
-        .paddingTop === "32px",
-  );
+  await framesShow("#save", "paddingTop", "32px");
   expect(await source()).toContain(`className="rounded bg-slate-900 p-8 text-white md:p-3"`);
   await inspector().locator("[aria-pressed=true]", { hasText: "8" }).waitFor();
 
   await page.getByRole("button", { name: "Undo" }).click();
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#save")!)
-        .paddingTop === "8px",
-  );
+  await framesShow("#save", "paddingTop", "8px");
   expect(await padding()).toBe("8px");
   expect(await source()).toBe(await Bun.file(path.join(repo, "fixture/react/src/App.tsx")).text());
 }, 30_000);
@@ -326,11 +335,7 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
   await field.fill("#ff0000");
   await field.press("Enter");
 
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#brand")!)
-        .color === "rgb(255, 0, 0)",
-  );
+  await framesShow("#brand", "color", "rgb(255, 0, 0)");
   expect(await Bun.file(path.join(root, "src/style.css")).text()).toContain(
     "--color-brand: #ff0000;",
   );
@@ -343,16 +348,73 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
   );
 }, 30_000);
 
+test("a token picked for a property is written by name, in a class and in a rule", async () => {
+  const before = await source();
+  const undo = page.getByRole("button", { name: "Undo" });
+  const menu = (property: string) =>
+    inspector().getByRole("menu", { name: `Tokens for ${property}`, exact: true });
+  const open = async (property: string) => {
+    await inspector()
+      .getByRole("button", { name: `Tokens for ${property}`, exact: true })
+      .first()
+      .click();
+    await menu(property).getByRole("menuitemradio").first().waitFor();
+  };
+
+  await phone().locator("#save").click();
+  await open("padding-top");
+  const label = (await inspector().getByText("padding-top", { exact: true }).boundingBox())!;
+  expect(label.width).toBeGreaterThan(40);
+  expect(await inspector().evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
+  expect(await menu("padding-top").getByRole("menuitemradio", { name: "brand" }).count()).toBe(0);
+
+  await page.keyboard.press("Escape");
+  await menu("padding-top").waitFor({ state: "hidden" });
+  expect(await inspector().locator("input[name=style-padding-top]").count()).toBe(1);
+
+  await open("padding-top");
+  await menu("padding-top").getByRole("menuitemradio", { name: "gutter" }).click();
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-gutter"));
+  await framesShow("#save", "paddingTop", "24px");
+
+  await open("padding-top");
+  expect(
+    await menu("padding-top").getByRole("menuitemradio", { checked: true }).textContent(),
+  ).toContain("gutter");
+  await page.keyboard.press("Escape");
+  await undo.click();
+  await sourceBecomes(before);
+
+  const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const original = await stylesheet();
+  const colorShows = (value: string) =>
+    page.waitForFunction(
+      (wanted) =>
+        document.querySelector<HTMLInputElement>("[data-inspector] input[name=color]")?.value ===
+        wanted,
+      value,
+    );
+
+  await phone().locator("#module").click();
+  await inspector().locator("input[name=color]").waitFor();
+  await open("color");
+  await menu("color").first().getByRole("menuitemradio", { name: "brand" }).click();
+  await colorShows("var(--color-brand)");
+  expect(await stylesheet()).toBe(original.replace("#0f172a", "var(--color-brand)"));
+  expect(
+    await phone()
+      .locator("#module")
+      .evaluate((node) => getComputedStyle(node).color),
+  ).toBe("rgb(15, 23, 42)");
+  await undo.click();
+  await colorShows("#0f172a");
+  expect(await stylesheet()).toBe(original);
+}, 30_000);
+
 test("a CSS module rule edited in the inspector lands in the stylesheet and in the frame", async () => {
   const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
   const styled = (property: "color" | "marginTop", value: string) =>
-    page.waitForFunction(
-      ([name, wanted]) => {
-        const frame = document.querySelector("iframe")!.contentDocument!;
-        return getComputedStyle(frame.querySelector("#module")!)[name] === wanted;
-      },
-      [property, value] as const,
-    );
+    framesShow("#module", property, value);
 
   await phone().locator("#module").click();
   await inspector().getByText("src/card.module.css").waitFor();
@@ -451,17 +513,7 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
   // Every frame swaps the module's stylesheet on an update, and reads 0px in
   // between, so a frame is read only once each shows its padding.
-  const framesShow = (phone: string, wide: string) =>
-    page.waitForFunction(
-      ([phone, wide]) => {
-        const padding = (at: number) =>
-          getComputedStyle(
-            document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#narrow")!,
-          ).paddingTop;
-        return padding(0) === phone && padding(1) === wide;
-      },
-      [phone, wide],
-    );
+  const padded = (phone: string, wide: string) => framesShow("#narrow", "paddingTop", phone, wide);
   const original = await stylesheet();
 
   await phone().locator("#narrow").click();
@@ -476,14 +528,14 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   await field.fill("6px");
   await field.blur();
 
-  await framesShow("6px", "4px");
+  await padded("6px", "4px");
   expect(await stylesheet()).toBe(original.replace("padding-top: 2px", "padding-top: 6px"));
 
   await inspector().getByRole("radio", { name: "All screens" }).click();
   await field.fill("10px");
   await field.blur();
 
-  await framesShow("6px", "10px");
+  await padded("6px", "10px");
   expect(await stylesheet()).toBe(
     original
       .replace("padding-top: 2px", "padding-top: 6px")
@@ -492,7 +544,7 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
 
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
-  await framesShow("2px", "4px");
+  await padded("2px", "4px");
   expect(await stylesheet()).toBe(original);
 }, 30_000);
 
@@ -530,21 +582,13 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
   await add.fill("margin-top: 6px;");
   await add.press("Enter");
 
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#plain")!)
-        .marginTop === "6px",
-  );
+  await framesShow("#plain", "marginTop", "6px");
   expect(await stylesheet()).toBe(
     "main > #plain {\n  letter-spacing: 1px;\n  margin-top: 6px;\n}\n",
   );
 
   await page.getByRole("button", { name: "Undo" }).click();
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#plain")!)
-        .marginTop === "0px",
-  );
+  await framesShow("#plain", "marginTop", "0px");
   expect(await stylesheet()).toBe("main > #plain {\n  letter-spacing: 1px;\n}\n");
 }, 30_000);
 
@@ -561,13 +605,7 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
   await field.blur();
 
   // The phone frame keeps 8px. Each frame is read once it has taken the update.
-  await page.waitForFunction(() => {
-    const padding = (at: number) =>
-      getComputedStyle(
-        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
-      ).paddingTop;
-    return padding(0) === "8px" && padding(1) === "20px";
-  });
+  await framesShow("#save", "paddingTop", "8px", "20px");
   expect(await source()).toContain(
     `className="rounded bg-slate-900 p-2 text-white md:p-3 xl:pt-5"`,
   );
@@ -721,11 +759,7 @@ test("a wrapper and a new element are selected as they land, and undo takes them
 test("the Changes tab shows the edit's diff and commits it", async () => {
   await phone().locator("#save").click();
   await inspector().getByRole("button", { name: "8", exact: true }).first().click();
-  await page.waitForFunction(
-    () =>
-      getComputedStyle(document.querySelector("iframe")!.contentDocument!.querySelector("#save")!)
-        .paddingTop === "32px",
-  );
+  await framesShow("#save", "paddingTop", "32px");
 
   await page.getByRole("tab", { name: "Changes" }).click();
   const change = page.locator(`[data-change="src/App.tsx"]`);
@@ -744,11 +778,5 @@ test("the Changes tab shows the edit's diff and commits it", async () => {
   await change.waitFor({ state: "detached" });
 
   git("reset", "--quiet", "--hard", start);
-  await page.waitForFunction(() => {
-    const padding = (at: number) =>
-      getComputedStyle(
-        document.querySelectorAll("iframe")[at]!.contentDocument!.querySelector("#save")!,
-      ).paddingTop;
-    return padding(0) === "8px" && padding(1) === "12px";
-  });
+  await framesShow("#save", "paddingTop", "8px", "12px");
 }, 30_000);

@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { TextField } from "./TextField.tsx";
 
 function hexOf(value: string): string | undefined {
@@ -14,12 +14,15 @@ export function ValueRow(props: {
   value: string;
   title?: string;
   set: (value: string) => void;
+  children?: JSX.Element;
 }) {
   return (
     <div class="flex items-center gap-2 py-1" title={props.title ?? props.name}>
       <span class="min-w-0 flex-1 truncate font-mono" style={{ "font-size": "11px" }}>
         {props.label}
       </span>
+
+      {props.children}
 
       <Show when={hexOf(props.value)}>
         {(hex) => (
