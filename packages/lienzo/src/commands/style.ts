@@ -95,6 +95,7 @@ export const styleGet: Command = {
   name: "style.get",
   does: "Reads the CSS properties an element's Tailwind classes or CSS module rule set, with the variant each holds under.",
   params: { at: AT },
+  reads: true,
 
   async run(project, params) {
     const styled = await styledBy(project, need(params, "at"));

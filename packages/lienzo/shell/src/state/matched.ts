@@ -1,10 +1,16 @@
 import type { Matched } from "../../../src/bridge/protocol.ts";
-import type { RuleData } from "../../../src/protocol.ts";
-import { run } from "../api.ts";
+import type { Result, RuleData } from "../../../src/protocol.ts";
+import { read } from "../api.ts";
+
+const dataOf = <T>(results: Result[]) =>
+  results.flatMap((result) => (result.ok ? [result.data as T] : []));
+
+const find = ({ css, from, rules }: Matched) =>
+  read("rule.find", { css, rules: JSON.stringify(rules), ...(from && { from }) });
 
 export async function rulesOf(applied: Matched[]): Promise<RuleData[]> {
-  const results = await Promise.all(applied.map((matched) => run("rule.find", matched)));
-  const rules = results.flatMap((result) => (result.ok ? [result.data as RuleData] : []));
+  const sheets = dataOf<Result[]>(await Promise.all(applied.map(find)));
+  const rules = dataOf<RuleData>(sheets.flat());
 
   return rules.filter((rule, at) => rules.findIndex((other) => sameRule(other, rule)) === at);
 }

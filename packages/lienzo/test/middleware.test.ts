@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -48,6 +48,46 @@ test("edits and undos sent at once apply one after another", async () => {
     { ok: true, changed: ["A.tsx"] },
   ]);
   expect(await readFile(path.join(root, "A.tsx"), "utf8")).toBe(original);
+});
+
+test("a list of reads answers each in its place, and refuses an edit without running it", async () => {
+  const params = { at: "A.tsx:1:1", class: "p-4" };
+  const answers = await post("read", [
+    { name: "element.get", params },
+    { name: "class.set", params },
+    { name: "transaction", params: { calls: JSON.stringify([{ name: "class.set", params }]) } },
+    { name: "change.commit", params: { message: "m" } },
+    { name: "token.list" },
+  ]);
+
+  expect(answers).toMatchObject([
+    { ok: true, data: { tag: "p" } },
+    { ok: false },
+    { ok: false },
+    { ok: false },
+    { ok: true, data: [] },
+  ]);
+  expect(await readFile(path.join(root, "A.tsx"), "utf8")).toBe(original);
+});
+
+test("a character split between two chunks of a request arrives whole", async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify([{ name: "é", params: {} }]));
+  const middle = bytes.indexOf(0xc3) + 1;
+  const { hostname, port, pathname } = new URL(`${base}read`);
+
+  const reply = await new Promise<string>((resolve, reject) => {
+    const sent = request({ hostname, port, path: pathname, method: "POST" }, async (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      for await (const chunk of response) text += chunk;
+      resolve(text);
+    });
+    sent.on("error", reject);
+    sent.write(bytes.slice(0, middle));
+    setTimeout(() => sent.end(bytes.slice(middle)), 50);
+  });
+
+  expect(reply).toContain("é");
 });
 
 test("an agent's edit through --canvas joins the canvas's undo history", async () => {

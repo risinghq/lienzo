@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { run } from "../commands/registry.ts";
+import { isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Actor, Project } from "../project/project.ts";
@@ -22,12 +22,18 @@ import { sources } from "./sources.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
-async function bodyOf(request: IncomingMessage): Promise<Record<string, unknown>> {
-  let text = "";
-  for await (const chunk of request) text += chunk;
+type Called = { name?: unknown; params?: unknown };
 
-  return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+async function jsonOf(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString();
+
+  return text ? JSON.parse(text) : {};
 }
+
+const bodyOf = async (request: IncomingMessage) =>
+  (await jsonOf(request)) as Record<string, unknown>;
 
 function sendJson(response: ServerResponse, value: unknown) {
   response.setHeader("content-type", "application/json");
@@ -120,6 +126,18 @@ export function middleware(
     });
   }
 
+  // A list never holds an edit: a share asks its developer about a commit by
+  // the name in the body of `run`, and does not look in here.
+  function readAll(site: string, calls: Called[]): Promise<Result[]> {
+    return Promise.all(
+      calls.map(({ name, params }) =>
+        isRead(String(name))
+          ? runAs("human", site, String(name), params)
+          : { ok: false as const, reason: `${name} is not a command that only reads` },
+      ),
+    );
+  }
+
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
       const { name, classAttribute, tailwind } = project;
@@ -151,6 +169,13 @@ export function middleware(
       const by = request.headers[ACTOR] === "agent" ? "agent" : "human";
 
       return sendJson(response, await runAs(by, siteOf(request), String(name), params));
+    }
+
+    if (route === "read") {
+      const calls = await jsonOf(request);
+      if (!Array.isArray(calls)) return sendStatus(response, 400, "the body is a list of calls");
+
+      return sendJson(response, await readAll(siteOf(request), calls as Called[]));
     }
 
     return sendStatus(response, 404);

@@ -61,6 +61,10 @@ export type RuleData = {
   declarations: { property: string; value: string }[];
 };
 
+// A rule as the browser holds it: its dotted index in its stylesheet, counted
+// as `cssRules` counts, and its selector as the CSSOM states it.
+export type HeldRule = { index: string; selector: string };
+
 // One property an element's style sets. `variant` is the Tailwind variant it
 // holds under, such as `md` or `md:hover`, or "" for every screen; `class` is
 // the utility that sets it.

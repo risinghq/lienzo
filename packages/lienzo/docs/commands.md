@@ -434,17 +434,19 @@ A rule is named in one of two ways:
 | ----------- | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `rule.get`  | `at`, or `file`, `selector` and `condition` | Reads the stylesheet, the selector, the condition and each declaration. |
 | `rule.set`  | the same, `property`, `value`               | Replaces the property's value, or adds the property last.               |
-| `rule.find` | `css`, `index`, `selector`, `from`          | Names the source rule of a rule the browser holds.                      |
+| `rule.find` | `css`, `rules`, `from`                      | Names the source of rules the browser holds from one stylesheet.        |
 
-`rule.find` takes a stylesheet as the dev server serves it, the index of a rule
-in it, and that rule's selector as served. The index counts rules as `cssRules`
-does, comments left out: `3` is the fourth top-level rule, and `3.0` the first
-rule inside it, when the fourth is a group such as `@media`. It reads the
-stylesheet's inline source map, finds the rule that starts where the map points,
-and reads it as `rule.get` does. The canvas turns on Vite's `css.devSourcemap`
-for this. Its answer names the selector as the source states it, so a CSS module
-class comes back as `.card`, not `._card_eoez1_1`, and a Svelte component's
-`h1.svelte-1n46o8q` as `h1`.
+`rule.find` takes a stylesheet as the dev server serves it, and `rules`, a JSON
+array of `{ index, selector }`: the index of a rule in it, and that rule's
+selector as served. The index counts rules as `cssRules` does, comments left
+out: `3` is the fourth top-level rule, and `3.0` the first rule inside it, when
+the fourth is a group such as `@media`. For each rule it reads the stylesheet's
+inline source map, finds the rule that starts where the map points, and reads it
+as `rule.get` does. The canvas turns on Vite's `css.devSourcemap` for this. Its
+`data` is a list with an answer for each rule, in order: what `rule.get`
+returns, or a refusal, which leaves the others standing. An answer names the
+selector as the source states it, so a CSS module class comes back as `.card`,
+not `._card_eoez1_1`, and a Svelte component's `h1.svelte-1n46o8q` as `h1`.
 
 `from` is the absolute path of the file the stylesheet was served from. A map
 may name its source relative to that file, as Svelte's does, and `rule.find`
@@ -610,7 +612,7 @@ A command refuses instead of guessing. The reasons:
 | The served stylesheet has no source map.                                                                                                 | `rule.find`                                                                             |
 | The map names a relative source and `from` is not given.                                                                                 | `rule.find`                                                                             |
 | `from` is not an absolute path.                                                                                                          | `rule.find`                                                                             |
-| No top-level rule starts where the map points, as for a rule in `@media`.                                                                | `rule.find`                                                                             |
+| No rule starts where the map points.                                                                                                     | `rule.find`                                                                             |
 | The rule declares the property more than once.                                                                                           | `rule.set`                                                                              |
 | The property is not a property name.                                                                                                     | `rule.set`                                                                              |
 | No stylesheet declares the token.                                                                                                        | `token.set`                                                                             |

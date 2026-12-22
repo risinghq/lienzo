@@ -98,6 +98,7 @@ export const elementGet: Command = {
   name: "element.get",
   does: "Reads an element from source: its tag, its class list and its text.",
   params: { at: AT },
+  reads: true,
 
   async run(project, params) {
     const { location, source } = await open(project, need(params, "at"));

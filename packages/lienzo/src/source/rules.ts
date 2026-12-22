@@ -153,7 +153,7 @@ function nodeAt(root: Root, index: number[]): ChildNode | undefined {
 const PARSED_SHEETS = 8;
 const parsedSheets = new Map<string, Root | null>();
 
-// An inspector read asks once per matched rule, and most of them name the same
+// An inspector read asks for each matched rule, and most of them name the same
 // stylesheet text. Parsing it and decoding its source map is the cost, so a
 // parse is kept for the next ask. originOf only reads the tree.
 function parsedSheet(file: string, css: string): Root | null {
