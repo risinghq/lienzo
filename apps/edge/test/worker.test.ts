@@ -259,6 +259,12 @@ test("a session's host reaches its dev server as localhost, and its control stay
   const editor = { cookie: await cookieFor("editor", 0) };
   expect((await get("/", editor)).status).toBe(200);
 
+  // Nobody reaches the control server through the host.
+  const reached = seen.length;
+  expect((await get("/_lienzo_control/changed", viewer)).status).toBe(403);
+  expect((await get("/_lienzo_control/changed", editor)).status).toBe(403);
+  expect(seen).toHaveLength(reached);
+
   // A viewer opens the socket of its mirrors, and none of the page's own.
   const upgrade = { upgrade: "websocket" };
   expect((await get("/", { ...viewer, ...upgrade })).status).toBe(403);
