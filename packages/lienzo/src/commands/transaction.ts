@@ -1,4 +1,5 @@
 import { perFile } from "../project/history.ts";
+import { movedBy } from "../project/moved.ts";
 import type { Change } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
 import { need, type Command } from "./command.ts";
@@ -19,6 +20,15 @@ function callsOf(text: string): Call[] {
 
     return { name, params: params as Call["params"] };
   });
+}
+
+function followedOf(text: string): string[] {
+  const parsed: unknown = JSON.parse(text);
+  if (!Array.isArray(parsed) || parsed.some((at) => typeof at !== "string")) {
+    throw new Error("follow is a JSON array of locations");
+  }
+
+  return parsed as string[];
 }
 
 // What the edit log keeps of a staged call list: per file, the digest of its
@@ -51,11 +61,17 @@ export function transactionOf(dispatch: Dispatch): Command {
     name: "transaction",
     does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written, and one undo takes the whole edit back.",
     params: { calls: CALLS },
+    optional: { follow: "a JSON array of locations, whose places after the edit it returns" },
     async run(project, params): Promise<Result> {
+      const followed = params.follow === undefined ? undefined : followedOf(params.follow);
       const staged = await stage(project, callsOf(need(params, "calls")), dispatch);
       if (!staged.ok) return staged;
 
-      return await commitStaged(project, staged.changes);
+      return await commitStaged(
+        project,
+        staged.changes,
+        followed && movedBy(staged.changes, followed),
+      );
     },
   };
 }

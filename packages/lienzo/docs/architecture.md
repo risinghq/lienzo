@@ -320,10 +320,10 @@ State modules and what each owns:
 | `hearing.ts`   | What pages say: replies, notices, keys and wheel turns.    |
 | `source.ts`    | Whether frames are live pages or snapshots.                |
 | `tier.ts`      | Which frames are near enough to the view to stay loaded.   |
-| `selection.ts` | The selected and hovered target.                           |
+| `selection.ts` | The selected targets and the hovered one.                  |
 | `pick.ts`      | Selecting what a page draws at a point of the canvas.      |
 | `read.ts`      | What the source says of the selected element.              |
-| `writing.ts`   | Where a style edit of the selected element goes.           |
+| `writing.ts`   | Where a style edit of the selected elements goes.          |
 | `spacing.ts`   | The margin, border and padding of the selected element.    |
 | `drag.ts`      | The spacing being dragged, and its preview in the page.    |
 | `edits.ts`     | Applying a command, and the undo history.                  |

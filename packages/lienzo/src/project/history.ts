@@ -1,8 +1,9 @@
 import path from "node:path";
-import type { Placed, Result } from "../protocol.ts";
+import type { Followed, Moved, Placed, Result } from "../protocol.ts";
+import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session, Written } from "./project.ts";
 
-type Edit = { changes: Change[]; by: Actor };
+type Edit = { changes: Change[]; by: Actor; moved?: Moved[] };
 type Step = { file: string; expected: string; wanted: string };
 
 // What a run of changes comes to: one change per file, from its text before
@@ -17,6 +18,20 @@ export function perFile(changes: Change[]): Change[] {
   return [...files.values()];
 }
 
+function selectedBefore({ changes, moved }: Edit): Placed | Followed | undefined {
+  if (moved) return { moved: movedBack(moved) };
+
+  const at = changes.find((change) => change.at)?.at;
+  return at && { at: at.before };
+}
+
+function selectedAfter({ changes, moved }: Edit): Placed | Followed | undefined {
+  if (moved) return { moved };
+
+  const at = changes.findLast((change) => change.at)?.at;
+  return at && { at: at.after };
+}
+
 // Undo and redo for one dev server. It refuses to step over a file that
 // changed since, because someone else's edit would be lost. It also keeps
 // what it wrote to each file, which is the session a commit takes. `written`
@@ -28,7 +43,7 @@ export function history(project: Project, written: (file: string) => void = () =
 
   // Every file is checked before any is written, so a refusal leaves the whole
   // edit in place.
-  async function write(steps: Step[], at: string | null | undefined): Promise<Result> {
+  async function write(steps: Step[], select: Placed | Followed | undefined): Promise<Result> {
     for (const { file, expected } of steps) {
       if ((await Bun.file(path.join(project.root, file)).text()) === expected) continue;
 
@@ -42,9 +57,7 @@ export function history(project: Project, written: (file: string) => void = () =
       wrote(file, expected, wanted);
     }
 
-    const placed: Placed | undefined = at === undefined ? undefined : { at };
-
-    return { ok: true, changed: steps.map(({ file }) => file), data: placed };
+    return { ok: true, changed: steps.map(({ file }) => file), data: select };
   }
 
   function wrote(file: string, before: string, after: string) {
@@ -71,10 +84,10 @@ export function history(project: Project, written: (file: string) => void = () =
   return {
     session,
 
-    record(changes: Change[], by: Actor = "human") {
+    record(changes: Change[], moved?: Moved[], by: Actor = "human") {
       if (changes.length === 0) return;
 
-      done.push({ changes, by });
+      done.push({ changes, by, moved });
       undone.length = 0;
       for (const { file, before, after } of perFile(changes)) wrote(file, before, after);
     },
@@ -88,7 +101,7 @@ export function history(project: Project, written: (file: string) => void = () =
         expected: after,
         wanted: before,
       }));
-      const result = await write(steps, edit.changes.find(({ at }) => at)?.at?.before);
+      const result = await write(steps, selectedBefore(edit));
       if (result.ok) undone.push(done.pop()!);
 
       return result;
@@ -103,7 +116,7 @@ export function history(project: Project, written: (file: string) => void = () =
         expected: before,
         wanted: after,
       }));
-      const result = await write(steps, edit.changes.findLast(({ at }) => at)?.at?.after);
+      const result = await write(steps, selectedAfter(edit));
       if (result.ok) done.push(undone.pop()!);
 
       return result;

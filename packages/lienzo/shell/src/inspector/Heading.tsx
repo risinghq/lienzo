@@ -1,9 +1,9 @@
 import { createResource, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { ask } from "../state/bridge.ts";
-import { apply } from "../state/edits.ts";
+import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
-import type { Target } from "../state/selection.ts";
+import { selection, type Target } from "../state/selection.ts";
 
 export function Heading(props: { target: Target; tag: string }) {
   const [count] = createResource(
@@ -12,6 +12,7 @@ export function Heading(props: { target: Target; tag: string }) {
   );
   const repeats = () => count.latest ?? 0;
   const at = () => props.target.at;
+  const several = () => selection().length > 1;
 
   return (
     <section class="border-b border-line px-3 py-3">
@@ -29,25 +30,33 @@ export function Heading(props: { target: Target; tag: string }) {
         </p>
       </Show>
 
+      <Show when={several()}>
+        <p class="mt-2 text-muted" data-selected-count>
+          {selection().length} elements selected. A style change reaches all of them.
+        </p>
+      </Show>
+
       <div class="mt-2 flex flex-wrap gap-2">
-        <Button title="Ctrl+D" onClick={() => void apply("element.duplicate", { at: at() })}>
+        <Button title="Ctrl+D" onClick={() => void duplicateSelected()}>
           Duplicate
         </Button>
-        <Button title="Del" onClick={() => void apply("element.remove", { at: at() })}>
+        <Button title="Del" onClick={() => void removeSelected()}>
           Delete
         </Button>
-        <Button
-          title="Alt+↑"
-          onClick={() => void apply("element.move", { at: at(), place: "earlier" })}
-        >
-          Move up
-        </Button>
-        <Button
-          title="Alt+↓"
-          onClick={() => void apply("element.move", { at: at(), place: "later" })}
-        >
-          Move down
-        </Button>
+        <Show when={!several()}>
+          <Button
+            title="Alt+↑"
+            onClick={() => void apply("element.move", { at: at(), place: "earlier" })}
+          >
+            Move up
+          </Button>
+          <Button
+            title="Alt+↓"
+            onClick={() => void apply("element.move", { at: at(), place: "later" })}
+          >
+            Move down
+          </Button>
+        </Show>
       </div>
     </section>
   );

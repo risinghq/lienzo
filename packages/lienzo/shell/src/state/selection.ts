@@ -1,17 +1,57 @@
-import { createSignal } from "solid-js";
-import type { Placed } from "../../../src/protocol.ts";
+import { batch, createMemo, createSignal } from "solid-js";
+import type { Followed, Moved, Placed } from "../../../src/protocol.ts";
+import { parseLocation } from "../../../src/source/location.ts";
 
 export type Target = { frame: string; at: string; index: number };
 
-export const [selected, setSelected] = createSignal<Target | undefined>(undefined, {
-  equals: isSame,
+export function isSame(one: Target | undefined, other: Target | undefined): boolean {
+  return one?.frame === other?.frame && one?.at === other?.at && one?.index === other?.index;
+}
+
+// More than one target only when all of them are stamped and in one frame.
+export const [selection, setSelection] = createSignal<Target[]>([], {
+  equals: (one, other) =>
+    one.length === other.length && one.every((target, at) => isSame(target, other[at])),
 });
+
+// The one the panels read, which is the last one added.
+export const selected = createMemo(() => selection().at(-1), undefined, { equals: isSame });
+
 export const [hovered, setHovered] = createSignal<Target | undefined>(undefined, {
   equals: isSame,
 });
 
-export function isSame(one: Target | undefined, other: Target | undefined): boolean {
-  return one?.frame === other?.frame && one?.at === other?.at && one?.index === other?.index;
+// The element whose style edits skip the breakpoint, by location.
+export const [widened, setWidened] = createSignal<string>();
+
+export function setSelected(target: Target | undefined) {
+  setSelection(target ? [target] : []);
+}
+
+function joins(target: Target): boolean {
+  const current = selected();
+
+  return target.at !== "" && current?.frame === target.frame && current.at !== "";
+}
+
+export function select(target: Target | undefined, add: boolean) {
+  if (!add) return setSelected(target);
+  if (!target) return;
+  if (!joins(target)) return setSelected(target);
+
+  const others = selection().filter((one) => !isSame(one, target));
+  setSelection(others.length < selection().length ? others : [...others, target]);
+}
+
+// Each selected location once, the last of a file first: an edit shifts the
+// locations after it.
+export function locations(): string[] {
+  const places = [...new Set(selection().map(({ at }) => at))].map((at) => ({
+    at,
+    ...parseLocation(at),
+  }));
+
+  return places.sort((a, b) => b.line - a.line || b.column - a.column).map(({ at }) => at);
 }
 
 let anchor: Omit<Target, "at"> | undefined;
@@ -20,9 +60,31 @@ export function isPlaced(data: unknown): data is Placed {
   return typeof data === "object" && data !== null && "at" in data;
 }
 
+export function isFollowed(data: unknown): data is Followed {
+  return typeof data === "object" && data !== null && "moved" in data;
+}
+
 export function follow({ at }: Placed) {
   const current = selected();
   if (current) anchor = { frame: current.frame, index: current.index };
 
   setSelected(at === null || !anchor ? undefined : { ...anchor, at });
+}
+
+export function placeIn(moved: Moved[], at: string): string | null {
+  const move = moved.find(({ from }) => from === at);
+
+  return move ? move.to : at;
+}
+
+export function followMoved({ moved }: Followed) {
+  batch(() => {
+    setSelection((targets) =>
+      targets.flatMap((target) => {
+        const at = placeIn(moved, target.at);
+        return at === null ? [] : [{ ...target, at }];
+      }),
+    );
+    setWidened((at) => (at === undefined ? at : (placeIn(moved, at) ?? undefined)));
+  });
 }

@@ -145,6 +145,11 @@ one is refused, it names the call and writes nothing. Otherwise it writes every
 file, and one undo takes the whole edit back. It is refused if a file changed on
 disk while the calls ran. A transaction does not hold another.
 
+A call can move the elements after it to another line or column, so order the
+calls of one file from its last location to its first. `--follow` takes a JSON
+array of locations and returns `moved`, with where each one is after the calls:
+`{ "from", "to" }`, where `to` is `null` for an element they removed.
+
 `touches` runs the same calls and writes nothing. It returns each file the calls
 would change, with the SHA-256 of its text before and after.
 

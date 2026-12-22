@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { propertyOf, type Spot } from "../canvas/spacing.ts";
 import { ask, tell } from "./bridge.ts";
-import type { Target } from "./selection.ts";
+import { isFollowed, locations, placeIn, selection, type Target } from "./selection.ts";
 import { readSpacing } from "./spacing.ts";
 import { setStyle } from "./writing.ts";
 
@@ -26,6 +26,9 @@ async function findSnaps(start: Drag) {
   const { target, value } = start;
   const asked = { of: target, values: [] as number[] };
   snaps = asked;
+  // The others change with it, so where they are now lines nothing up.
+  if (selection().length > 1) return;
+
   asked.values = await ask(target.frame, "snaps", {
     ref: target,
     property: propertyOf(start),
@@ -43,16 +46,21 @@ export function startDrag(start: Drag): boolean {
   return true;
 }
 
+function show(shown: Drag, at: string[]) {
+  tell(shown.target.frame, "preview", {
+    at,
+    property: propertyOf(shown),
+    value: `${shown.value}px`,
+  });
+}
+
 export function dragTo(value: number) {
   const now = drag();
   if (!now || !isDragging() || now.value === value) return;
 
-  setDrag({ ...now, value });
-  tell(now.target.frame, "preview", {
-    at: now.target.at,
-    property: propertyOf(now),
-    value: `${value}px`,
-  });
+  const next = { ...now, value };
+  setDrag(next);
+  show(next, locations());
 }
 
 export function letGo() {
@@ -74,11 +82,24 @@ export async function drop() {
 
   const moved = now.value !== from;
   from = undefined;
+  const before = locations();
   const result = moved
     ? await setStyle(propertyOf(now), `${now.value}px`).catch(() => undefined)
     : undefined;
 
-  await finish(now, result?.ok ?? false);
+  await finish(result?.ok ? landingOf(now, before, result.data) : now, result?.ok ?? false);
+}
+
+// The page names the elements by their new locations once it shows the edit, so
+// the preview has to hold on both.
+function landingOf(dropped: Drag, before: string[], data: unknown): Drag {
+  if (!isFollowed(data)) return dropped;
+
+  const { target } = dropped;
+  const after = before.flatMap((at) => placeIn(data.moved, at) ?? []);
+  if (after.some((at) => !before.includes(at))) show(dropped, [...new Set([...before, ...after])]);
+
+  return { ...dropped, target: { ...target, at: placeIn(data.moved, target.at) ?? target.at } };
 }
 
 export async function cancelDrag() {

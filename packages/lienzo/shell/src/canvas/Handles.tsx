@@ -41,7 +41,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
       if (moving) return drop();
 
       letGo();
-      await selectAt(target.frame, event.clientX, event.clientY);
+      await selectAt(target.frame, event);
     };
 
     // The surface holds the pointer: a handle goes away when its box gets small.

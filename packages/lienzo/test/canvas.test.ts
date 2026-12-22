@@ -686,6 +686,100 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await frame.waitFor();
 }, 30_000);
 
+const alsoSelected = () => page.locator("[data-also-selected]");
+
+test("a drag shows on every selected element and writes them as one undo step", async () => {
+  const before = await source();
+  await phone().locator("#brand").click();
+  await phone()
+    .locator("#save")
+    .click({ modifiers: ["Shift"] });
+  await page.locator("[data-selection]", { hasText: /^button/ }).waitFor();
+  await alsoSelected().waitFor();
+
+  await zoomInOn(phone().locator("#save"), 4);
+  await dragDown(page.locator("[data-handle=padding-top]"), 8);
+  await framesShow("#save", "paddingTop", "16px");
+  await framesShow("#brand", "paddingTop", "16px");
+  expect(await source()).toBe(before);
+
+  await page.mouse.up();
+  await sourceBecomes(
+    before.replace("md:p-3", "md:p-3 pt-4").replace(`"text-brand"`, `"text-brand pt-4"`),
+  );
+  await alsoSelected().waitFor();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await framesShow("#brand", "paddingTop", "0px");
+  await alsoSelected().waitFor();
+
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
+test("a style reaches a class and a stylesheet rule together, or neither", async () => {
+  const before = await source();
+  const sheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const sheetBefore = await sheet();
+  const shift = { modifiers: ["Shift" as const] };
+
+  await phone().locator("#module").click();
+  await phone().locator("#brand").click(shift);
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+
+  const field = inspector().locator("input[name=style-margin-top]");
+  await field.fill("20px");
+  await field.blur();
+  await framesShow("#brand", "marginTop", "20px");
+  await framesShow("#module", "marginTop", "20px");
+  expect(await source()).toBe(before.replace(`"text-brand"`, `"text-brand mt-5"`));
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await framesShow("#module", "marginTop", "0px");
+  expect(await sheet()).toBe(sheetBefore);
+
+  // The heading's class is a value in code, which no edit writes.
+  await phone().locator("h1").click();
+  await phone().locator("#brand").click(shift);
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await field.fill("20px");
+  await field.blur();
+  await page.getByRole("status").waitFor();
+  expect(await source()).toBe(before);
+
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
+test("Shift-click removes a selected element, and Delete takes all of them", async () => {
+  const before = await source();
+  const shift = { modifiers: ["Shift" as const] };
+
+  await phone().locator("#plain").click();
+  await phone().locator("#brand").click(shift);
+  await phone().locator("#save").click(shift);
+  await alsoSelected().nth(1).waitFor();
+  await phone().locator("#save").click(shift);
+  await alsoSelected().nth(1).waitFor({ state: "detached" });
+
+  await page.keyboard.press("Control+d");
+  await phone().locator("#plain").nth(1).waitFor();
+  await phone().locator("#brand").nth(1).waitFor();
+  await alsoSelected().waitFor();
+
+  await page.keyboard.press("Delete");
+  await sourceBecomes(before);
+  await page.locator("[data-selection]").waitFor({ state: "detached" });
+
+  await page.getByRole("status").getByRole("button", { name: "Restore" }).click();
+  await phone().locator("#brand").nth(1).waitFor();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await phone().locator("#brand").nth(1).waitFor({ state: "detached" });
+}, 30_000);
+
 test("the gap of a flex container drags as one value and writes source on release", async () => {
   const before = await source();
   await phone()

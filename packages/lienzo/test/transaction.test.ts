@@ -70,6 +70,28 @@ test("a transaction is one step of undo and redo over all its files", async () =
   expect(await texts()).toEqual(edited);
 });
 
+test("a transaction follows elements through its edits, its undo and its redo", async () => {
+  const { project, past } = await projectWith();
+  const remove = { name: "element.remove", params: { at: first } };
+  const edits = JSON.stringify([...JSON.parse(calls("1", "2")).reverse(), remove]);
+  const moved = [
+    { from: "A.tsx:2:3", to: "A.tsx:2:3" },
+    { from: second, to: first },
+    { from: "B.tsx:9:1", to: "B.tsx:9:1" },
+  ];
+
+  const result = await run(project, "transaction", {
+    calls: edits,
+    follow: JSON.stringify(moved.map(({ from }) => from)),
+  });
+
+  expect(result).toMatchObject({ ok: true, data: { moved } });
+  expect(await past.undo()).toMatchObject({
+    data: { moved: moved.map(({ from, to }) => ({ from: to, to: from })) },
+  });
+  expect(await past.redo()).toMatchObject({ data: { moved } });
+});
+
 test("undo of a transaction writes no file when one of them changed since", async () => {
   const { past, file, texts } = await editBoth();
   const other = path.join(path.dirname(file), "B.tsx");
