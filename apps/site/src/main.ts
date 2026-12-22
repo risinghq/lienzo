@@ -1,19 +1,12 @@
-const REVEALED = "revealed";
-const COPIED_MS = 1600;
+import { find } from "./find.ts";
+import { mountAgent } from "./scenes/agent.ts";
+import { mountHero } from "./scenes/hero.ts";
+import { mountMove } from "./scenes/move.ts";
+import { mountRefuse } from "./scenes/refuse.ts";
+import { mountReview } from "./scenes/review.ts";
+import { mountWidth } from "./scenes/width.ts";
 
-function revealOnView(elements: Element[]): void {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add(REVEALED);
-        observer.unobserve(entry.target);
-      }
-    },
-    { threshold: 0.4 },
-  );
-  for (const element of elements) observer.observe(element);
-}
+const COPIED_MS = 1600;
 
 function bindCopy(button: HTMLButtonElement): void {
   const label = button.textContent;
@@ -28,7 +21,16 @@ function bindCopy(button: HTMLButtonElement): void {
   });
 }
 
-revealOnView([...document.querySelectorAll("[data-lines]")]);
 for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
   bindCopy(button);
 }
+
+const scenes = {
+  hero: mountHero,
+  width: mountWidth,
+  move: mountMove,
+  refuse: mountRefuse,
+  agent: mountAgent,
+  review: mountReview,
+};
+for (const [name, mount] of Object.entries(scenes)) mount(find(document, `[data-scene=${name}]`));
