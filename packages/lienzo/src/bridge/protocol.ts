@@ -23,7 +23,10 @@ export type Gap = {
   height: number;
 };
 
-export type Boxes = { hover: Box | null; selected: Box | null; gaps: Gap[] };
+// A line that shows what a drag lines up. It has no width or no height.
+export type Guide = { x: number; y: number; width: number; height: number };
+
+export type Boxes = { hover: Box | null; selected: Box | null; gaps: Gap[]; guides: Guide[] };
 
 // A stamped node and the stamped nodes nearest below it.
 export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
@@ -78,6 +81,9 @@ export type Methods = {
   // Hides or shows every node a stamped element draws. Only the page's look
   // changes: the source and the layout stay.
   hide: { params: { at: string; hidden: boolean }; result: null };
+  // The values in px, of a property that is `value` now, that line the node up
+  // with its siblings or its parent.
+  snaps: { params: { ref: Ref; property: string; value: number }; result: number[] };
   // Shows a value on every node of a stamped element before the source has it.
   preview: { params: { at: string; property: string; value: string }; result: null };
   // Ends it at once, or, landing, when the page shows the value by itself.

@@ -1,7 +1,8 @@
 import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
 import { gapsOf } from "./gaps.ts";
-import { endPreview, preview } from "./preview.ts";
+import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
+import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import {
   CHANNEL,
@@ -226,6 +227,7 @@ function measure() {
     hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
     selected: boxOf(selected),
     gaps: selected ? gapsOf(selected) : [],
+    guides: selected && isPreviewing() ? guidesOf() : [],
   };
 
   const key = JSON.stringify(now);
@@ -290,6 +292,12 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     preview(slot(at), property, value);
 
     return null;
+  },
+  snaps: ({ ref, property, value }) => {
+    if (ref.at === UNSTAMPED) throw new Error("only a stamped element can be lined up");
+    const node = nodeOf(ref);
+
+    return node ? snapsOf(node, { selector: slot(ref.at), property, value }) : [];
   },
   endPreview: async ({ ref, landing }) => {
     await endPreview(() => nodeOf(ref), landing);

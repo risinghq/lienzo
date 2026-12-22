@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { boxes } from "../state/boxes.ts";
-import { drag } from "../state/drag.ts";
+import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding } from "../state/keys.ts";
 import { recording } from "../state/recorder.ts";
@@ -18,6 +18,7 @@ import {
   spacingHandles,
   type Band,
   type Handle,
+  type Rect,
   type Sizes,
 } from "./spacing.ts";
 
@@ -45,7 +46,11 @@ function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | un
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
 
-type Bands = { frame: Box; bands: Band[]; handles: Handle[]; scale: number };
+type Bands = { frame: Box; bands: Band[]; handles: Handle[]; guides: Rect[]; scale: number };
+
+function scaled({ x, y, width, height }: Rect, scale: number): Rect {
+  return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
+}
 
 function shownSizes(target: Target): Sizes | undefined {
   const sizes = spacing();
@@ -61,7 +66,7 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   if (!target || !sizes) return undefined;
 
   const iframe = documents.get(target.frame);
-  const { selected: inner, gaps = [] } = boxes[target.frame] ?? {};
+  const { selected: inner, gaps = [], guides = [] } = boxes[target.frame] ?? {};
   if (!iframe || !inner) return undefined;
 
   const outer = iframe.getBoundingClientRect();
@@ -69,13 +74,7 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   const bands = [
     ...spacingBands(inner, sizes.margin, sizes.border, sizes.padding),
     ...gapBands(gaps, sizes.gap),
-  ].map((band) => ({
-    ...band,
-    x: band.x * scale,
-    y: band.y * scale,
-    width: band.width * scale,
-    height: band.height * scale,
-  }));
+  ].map((band) => ({ ...band, ...scaled(band, scale) }));
 
   return {
     frame: { x: outer.left, y: outer.top, width: outer.width, height: outer.height, label: "" },
@@ -88,6 +87,7 @@ function bandsOf(target: Target | undefined): Bands | undefined {
             ...sizeHandles(inner, sizes.size, scale),
           ]
         : [],
+    guides: isDragging() ? guides.map((one) => scaled(one, scale)) : [],
     scale,
   };
 }
@@ -114,7 +114,7 @@ function same(a: Box | undefined, b: Box | undefined): boolean {
   return a?.x === b?.x && a?.y === b?.y && a?.width === b?.width && a?.height === b?.height;
 }
 
-function place(box: Box) {
+function place(box: Rect) {
   return {
     left: `${box.x}px`,
     top: `${box.y}px`,
@@ -200,6 +200,16 @@ export function Overlay() {
                     </span>
                   </Show>
                 </div>
+              )}
+            </For>
+
+            <For each={shown().guides}>
+              {(guide) => (
+                <div
+                  class="absolute min-h-px min-w-px bg-red-500"
+                  data-guide
+                  style={place(guide)}
+                />
               )}
             </For>
 

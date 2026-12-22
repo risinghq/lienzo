@@ -183,13 +183,22 @@ export function sizeHandles(box: Rect, { width, height }: Sizes["size"], scale: 
 
 // Padding grows into the box from its edge. Margin grows the way it pushes:
 // down for top and bottom, right for left and right. A gap does the same.
-export function draggedValue(
-  { kind, side, value }: Spot & { value: number },
-  by: number,
-  step: number,
-): number {
+function wantedValue({ kind, side, value }: Spot & { value: number }, by: number): number {
   const against = kind === "padding" && (side === "bottom" || side === "right");
-  const wanted = value + (against ? -by : by);
 
-  return Math.max(Math.min(0, value), Math.round(wanted / step) * step);
+  return value + (against ? -by : by);
+}
+
+export function draggedValue(
+  spot: Spot & { value: number },
+  by: number,
+  { step, snaps = [], reach = 0 }: { step: number; snaps?: number[]; reach?: number },
+): number {
+  const lowest = Math.min(0, spot.value);
+  const wanted = wantedValue(spot, by);
+  const far = (value: number) => Math.abs(value - wanted);
+  const [nearest] = snaps.filter((one) => one >= lowest).toSorted((a, b) => far(a) - far(b));
+  if (nearest !== undefined && far(nearest) <= reach) return nearest;
+
+  return Math.max(lowest, Math.round(wanted / step) * step);
 }

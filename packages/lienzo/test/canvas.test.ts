@@ -57,7 +57,7 @@ const padding = () =>
 // that reloads lacks the element for a moment.
 const framesShow = (
   selector: string,
-  property: "color" | "height" | "marginTop" | "paddingTop" | "rowGap",
+  property: "color" | "height" | "marginTop" | "paddingTop" | "rowGap" | "width",
   ...values: string[]
 ) =>
   page.waitForFunction(
@@ -152,12 +152,23 @@ async function centreOf(locator: ReturnType<Page["locator"]>) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-// Drags a handle down by pixels of the page, and keeps the button held.
-async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
-  const scale = await page
+async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
+  const at = await centreOf(locator);
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let turn = 0; turn < turns; turn++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up("Control");
+}
+
+const scaleOf = () =>
+  page
     .locator("iframe")
     .first()
     .evaluate((node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth);
+
+// Drags a handle down by pixels of the page, and keeps the button held.
+async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
+  const scale = await scaleOf();
   await handle.hover();
   const from = await centreOf(handle);
   await page.mouse.down();
@@ -633,11 +644,7 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await phone().locator("#save").click();
   const handle = page.locator("[data-handle=padding-top]");
 
-  const at = await centreOf(phone().locator("#save"));
-  await page.mouse.move(at.x, at.y);
-  await page.keyboard.down("Control");
-  for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, -120);
-  await page.keyboard.up("Control");
+  await zoomInOn(phone().locator("#save"), 4);
   await page.getByText("400%").waitFor();
   await handle.waitFor();
 
@@ -725,6 +732,52 @@ test("the bottom edge drags the height and writes source on release", async () =
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await framesShow("main", "height", `${natural}px`);
+}, 30_000);
+
+test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", async () => {
+  const before = await source();
+  const save = phone().locator("#save");
+  await save.click();
+  await zoomInOn(save, 2);
+  const handle = page.locator("[data-handle=width]");
+  await handle.waitFor();
+
+  // As wide as the content of its parent, and a width just short of it.
+  const full = await phone()
+    .locator("main")
+    .evaluate(
+      (node) => node.clientWidth - 2 * Number.parseFloat(getComputedStyle(node).paddingLeft),
+    );
+  const near = full - 2;
+  const natural = await save.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
+  const scale = await scaleOf();
+  const from = await centreOf(handle);
+  const to = from.x + (near - natural) * scale;
+  const guides = page.locator("[data-guide]");
+
+  await handle.hover();
+  await page.mouse.down();
+  await page.keyboard.down("Control");
+  await page.mouse.move(to, from.y, { steps: 5 });
+  await framesShow("#save", "width", `${near}px`);
+  expect(await guides.count()).toBe(0);
+
+  await page.keyboard.up("Control");
+  await page.mouse.move(to + 0.2, from.y);
+  await framesShow("#save", "width", `${full}px`);
+  await guides.first().waitFor();
+  expect(await source()).toBe(before);
+
+  await page.mouse.up();
+  await guides.first().waitFor({ state: "detached" });
+  await page.waitForFunction(() => !document.querySelector("[data-handle=width] span"));
+  expect(await source()).toMatch(/id="save"[^>]* w-\S+"/);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await framesShow("#save", "width", `${natural}px`);
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
 }, 30_000);
 
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {
