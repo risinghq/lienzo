@@ -401,11 +401,7 @@ test("a token picked for a property is written by name, in a class and in a rule
   await menu("color").first().getByRole("menuitemradio", { name: "brand" }).click();
   await colorShows("var(--color-brand)");
   expect(await stylesheet()).toBe(original.replace("#0f172a", "var(--color-brand)"));
-  expect(
-    await phone()
-      .locator("#module")
-      .evaluate((node) => getComputedStyle(node).color),
-  ).toBe("rgb(15, 23, 42)");
+  await framesShow("#module", "color", "rgb(15, 23, 42)");
   await undo.click();
   await colorShows("#0f172a");
   expect(await stylesheet()).toBe(original);
