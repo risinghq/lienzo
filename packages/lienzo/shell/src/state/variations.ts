@@ -13,7 +13,7 @@ import { addNote } from "./notes.ts";
 import { setNotice } from "./notice.ts";
 import { setPanel } from "./panel.ts";
 import { selected } from "./selection.ts";
-import { PARK_BELOW_ZOOM } from "./tier.ts";
+import { STILL_BELOW_ZOOM } from "./tier.ts";
 import { fitFrames } from "./view.ts";
 
 // How long to wait for a page to draw what an agent just wrote, less than the
@@ -66,10 +66,10 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
   const compared = [origin, ...openedFrom(origin.id)];
 
   // Asked again with nothing to open, it leaves the view where the person put
-  // it. A parked frame would draw nothing to compare.
+  // it. A still page would not play what the versions do.
   if (unopened.length > 0) {
     const ids = compared.map(({ id }) => id);
-    queueMicrotask(() => fitFrames(ids, PARK_BELOW_ZOOM));
+    queueMicrotask(() => fitFrames(ids, STILL_BELOW_ZOOM));
   }
 
   return compared.map((frame) => ({

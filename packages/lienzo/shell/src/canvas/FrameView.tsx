@@ -1,10 +1,11 @@
-import { onCleanup } from "solid-js";
+import { createEffect, on, onCleanup } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
+import { tell } from "../state/bridge.ts";
 import { documents, removeFrames, type Frame } from "../state/frames.ts";
 import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
 import { source } from "../state/source.ts";
-import { tierOf } from "../state/tier.ts";
+import { isLayer, isStill, tierOf } from "../state/tier.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
 import { Versions } from "./Versions.tsx";
 
@@ -42,6 +43,11 @@ export function FrameView(props: { frame: Frame }) {
     if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
     else void loaded.then(({ client }) => equip(iframe, client));
   }
+
+  // A page that loads while still hears it when its bridge is ready.
+  createEffect(
+    on(isStill, (still) => tell(props.frame.id, "still", { on: still }), { defer: true }),
+  );
 
   onCleanup(() => {
     stopWatching?.();
@@ -85,7 +91,9 @@ export function FrameView(props: { frame: Frame }) {
           width: `${props.frame.width}px`,
           height: `${props.frame.height}px`,
           border: "0",
-          "content-visibility": tier.parked() ? "hidden" : "visible",
+          "content-visibility": tier.isNear() ? "visible" : "hidden",
+          // Its own layer, so moving a still page paints nothing.
+          "will-change": isLayer() ? "transform" : "auto",
         }}
       />
     </div>

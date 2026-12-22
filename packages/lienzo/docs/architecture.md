@@ -38,10 +38,10 @@ Solid app in the browser that draws the canvas. They share one file,
    DOM. It and the bridge talk by `postMessage`, in the messages
    [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
    `layers`, `computed`, `matched`, `components`, `track`, `pseudo`,
-   `animations`, `scrub`, `playback`, `show`) and the bridge tells (`ready`,
-   `changed`, `variations`, `hover`, `select`, `boxes`, `key`, `wheel`). A click
-   in the page reads the nearest `data-lz` and becomes the selection
-   ([hearing.ts](../shell/src/state/hearing.ts),
+   `animations`, `scrub`, `playback`, `still`, `show`) and the bridge tells
+   (`ready`, `changed`, `variations`, `hover`, `select`, `boxes`, `key`,
+   `wheel`). A click in the page reads the nearest `data-lz` and becomes the
+   selection ([hearing.ts](../shell/src/state/hearing.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.
@@ -384,7 +384,7 @@ State modules and what each owns:
 | `tracking.ts`   | Telling each page which element to mark, and following it. |
 | `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.    |
 | `source.ts`     | Whether frames are live pages or snapshots.                |
-| `tier.ts`       | Which frames are near enough to the view to stay loaded.   |
+| `tier.ts`       | Which frames are near the view, and when pages hold still. |
 | `selection.ts`  | The selected targets and the hovered one.                  |
 | `pick.ts`       | Selecting what a page draws at a point of the canvas.      |
 | `read.ts`       | What the source says of the selected element.              |
