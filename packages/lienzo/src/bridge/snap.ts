@@ -56,10 +56,15 @@ function layoutOf(node: Element, siblings: Element[]): Layout {
   return { own: node.getBoundingClientRect(), others };
 }
 
+// What is out of the flow lines up only with a node that is out of it too.
 function siblingsOf(node: Element): Element[] {
+  const free = isOutOfFlow(node);
+
   return [...(node.parentElement?.children ?? [])]
     .slice(0, MOST_SIBLINGS)
-    .filter((one) => one !== node && !isOutOfFlow(one) && one.getClientRects().length > 0);
+    .filter(
+      (one) => one !== node && (free || !isOutOfFlow(one)) && one.getClientRects().length > 0,
+    );
 }
 
 function neighboursOf({ own, others }: Layout, along: Direction): Relation[] {
@@ -109,18 +114,16 @@ function offOf({ own, others }: Layout, relation: Relation): number {
   return before - (others[relation.after]![start] - own[end]);
 }
 
-// The values of a property that line the node up with its siblings or its
-// parent. What a value moves depends on the layout: a centred box grows on both
-// sides, a margin pushes what follows. So another value is tried, and each
-// distance is taken to change at the rate it did.
-export function snapsOf(
-  node: Element,
-  { selector, property, value }: { selector: string; property: string; value: number },
-): number[] {
-  held = undefined;
-  if (!node.parentElement) return [];
+type Snap = { relation: Relation; at: number };
 
-  const siblings = siblingsOf(node);
+// What a value moves depends on the layout: a centred box grows on both sides, a
+// margin pushes what follows. So another value is tried, and each distance is
+// taken to change at the rate it did.
+function snapsAlong(
+  node: Element,
+  siblings: Element[],
+  { selector, property, value }: { selector: string; property: string; value: number },
+): Snap[] {
   const [now, tried] = tryValues(
     selector,
     property,
@@ -128,14 +131,37 @@ export function snapsOf(
     () => layoutOf(node, siblings),
   ) as [Layout, Layout];
 
-  const moving = relationsOf(now).flatMap((relation) => {
+  return relationsOf(now).flatMap((relation) => {
     const off = offOf(now, relation);
     const rate = (offOf(tried, relation) - off) / TRIED;
     return Math.abs(rate) < STILL ? [] : [{ relation, at: Math.round(value - off / rate) }];
   });
-  held = { node, siblings, relations: moving.map(({ relation }) => relation) };
+}
 
-  return [...new Set(moving.map(({ at }) => at))];
+// For each property, the values that line the node up with its siblings or its
+// parent.
+export function snapsOf(
+  node: Element,
+  selector: string,
+  values: Record<string, number>,
+): Record<string, number[]> {
+  held = undefined;
+  if (!node.parentElement) return {};
+
+  const siblings = siblingsOf(node);
+  const found = Object.entries(values).map(([property, value]) => ({
+    property,
+    snaps: snapsAlong(node, siblings, { selector, property, value }),
+  }));
+  held = {
+    node,
+    siblings,
+    relations: found.flatMap(({ snaps }) => snaps.map(({ relation }) => relation)),
+  };
+
+  return Object.fromEntries(
+    found.map(({ property, snaps }) => [property, [...new Set(snaps.map(({ at }) => at))]]),
+  );
 }
 
 function rectOf({ left, right, top, bottom }: Span): Guide {

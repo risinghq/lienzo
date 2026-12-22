@@ -1,4 +1,4 @@
-import type { Gap } from "../../../src/bridge/protocol.ts";
+import type { Gap, Insets } from "../../../src/bridge/protocol.ts";
 
 export const SIDES = ["top", "right", "bottom", "left"] as const;
 export type Side = (typeof SIDES)[number];
@@ -75,6 +75,7 @@ export type Sizes = {
   gap: Record<"row" | "column", number>;
   // Absent where the property does nothing, as on inline text.
   size: { width?: number; height?: number };
+  insets: Insets;
 };
 export type Handle = Spot & { value: number; x: number; y: number; length: number };
 
@@ -189,16 +190,26 @@ function wantedValue({ kind, side, value }: Spot & { value: number }, by: number
   return value + (against ? -by : by);
 }
 
-export function draggedValue(
-  spot: Spot & { value: number },
-  by: number,
-  { step, snaps = [], reach = 0 }: { step: number; snaps?: number[]; reach?: number },
-): number {
-  const lowest = Math.min(0, spot.value);
-  const wanted = wantedValue(spot, by);
+export type Pull = { step: number; snaps: number[]; reach: number };
+
+function pulled(wanted: number, { step, snaps, reach }: Pull): number {
   const far = (value: number) => Math.abs(value - wanted);
-  const [nearest] = snaps.filter((one) => one >= lowest).toSorted((a, b) => far(a) - far(b));
+  const [nearest] = snaps.toSorted((a, b) => far(a) - far(b));
   if (nearest !== undefined && far(nearest) <= reach) return nearest;
 
-  return Math.max(lowest, Math.round(wanted / step) * step);
+  return Math.round(wanted / step) * step;
+}
+
+export function draggedValue(spot: Spot & { value: number }, by: number, pull: Pull): number {
+  const lowest = Math.min(0, spot.value);
+  const snaps = pull.snaps.filter((one) => one >= lowest);
+
+  return Math.max(lowest, pulled(wantedValue(spot, by), { ...pull, snaps }));
+}
+
+// Where a side is now also pulls, so a drag along one axis leaves the other.
+export function draggedInset(side: Side, value: number, by: number, pull: Pull): number {
+  const wanted = value + (side === "right" || side === "bottom" ? -by : by);
+
+  return pulled(wanted, { ...pull, snaps: [value, ...pull.snaps] });
 }

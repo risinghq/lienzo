@@ -324,8 +324,8 @@ State modules and what each owns:
 | `pick.ts`      | Selecting what a page draws at a point of the canvas.      |
 | `read.ts`      | What the source says of the selected element.              |
 | `writing.ts`   | Where a style edit of the selected elements goes.          |
-| `spacing.ts`   | The margin, border and padding of the selected element.    |
-| `drag.ts`      | The spacing being dragged, and its preview in the page.    |
+| `spacing.ts`   | The spacing, size and position of the selected element.    |
+| `drag.ts`      | The values being dragged, and their preview in the page.   |
 | `edits.ts`     | Applying a command, and the undo history.                  |
 | `notice.ts`    | The status line.                                           |
 | `keys.ts`      | The keyboard shortcuts.                                    |

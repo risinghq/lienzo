@@ -1,17 +1,18 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import type { Box as Measured } from "../../../src/bridge/protocol.ts";
+import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding } from "../state/keys.ts";
 import { recording } from "../state/recorder.ts";
-import { hovered, isSame, selected, type Target } from "../state/selection.ts";
+import { hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
-import { Handles } from "./Handles.tsx";
+import { Grip, Handles } from "./Handles.tsx";
 import {
   gapBands,
   gapHandles,
+  HANDLES,
   isVertical,
   propertyOf,
   sizeHandles,
@@ -21,6 +22,7 @@ import {
   type Handle,
   type Rect,
   type Sizes,
+  type Spot,
 } from "./spacing.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
@@ -55,10 +57,24 @@ function clipped(frame: string, inner: Measured | null | undefined): Box | undef
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
 
-type Bands = { frame: Box; bands: Band[]; handles: Handle[]; guides: Rect[]; scale: number };
+type Bands = {
+  frame: Box;
+  bands: Band[];
+  handles: Handle[];
+  insets: Insets;
+  guides: Rect[];
+  scale: number;
+};
 
 function scaled({ x, y, width, height }: Rect, scale: number): Rect {
   return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
+}
+
+// None while the element itself is moved.
+function draggedSpot(): Spot | undefined {
+  const values = drag()?.values;
+
+  return values && HANDLES.find((spot) => propertyOf(spot) in values);
 }
 
 function shownSizes(target: Target): Sizes | undefined {
@@ -66,8 +82,11 @@ function shownSizes(target: Target): Sizes | undefined {
   const dragged = drag();
   if (!sizes || !dragged || !isSame(dragged.target, target)) return sizes;
 
-  const { kind, side, value } = dragged;
-  return { ...sizes, [kind]: { ...sizes[kind], [side]: value } };
+  const spot = draggedSpot();
+  if (!spot) return { ...sizes, insets: dragged.values };
+
+  const { kind, side } = spot;
+  return { ...sizes, [kind]: { ...sizes[kind], [side]: dragged.values[propertyOf(spot)] } };
 }
 
 function bandsOf(target: Target | undefined): Bands | undefined {
@@ -84,18 +103,20 @@ function bandsOf(target: Target | undefined): Bands | undefined {
     ...spacingBands(inner, sizes.margin, sizes.border, sizes.padding),
     ...gapBands(gaps, sizes.gap),
   ].map((band) => ({ ...band, ...scaled(band, scale) }));
+  const handled = writable() && !holding() && recording() !== target.frame;
 
   return {
     frame: { x: outer.left, y: outer.top, width: outer.width, height: outer.height, label: "" },
     bands,
-    handles:
-      writable() && !holding() && recording() !== target.frame
-        ? [
-            ...spacingHandles(inner, sizes, scale),
-            ...gapHandles(bands),
-            ...sizeHandles(inner, sizes.size, scale),
-          ]
-        : [],
+    handles: handled
+      ? [
+          ...spacingHandles(inner, sizes, scale),
+          ...gapHandles(bands),
+          ...sizeHandles(inner, sizes.size, scale),
+        ]
+      : [],
+    // Several elements would all go to one place.
+    insets: handled && selection().length === 1 ? sizes.insets : {},
     guides: isDragging() ? guides.map((one) => scaled(one, scale)) : [],
     scale,
   };
@@ -136,6 +157,12 @@ function place(box: Rect) {
   };
 }
 
+function placed(insets: Insets): string {
+  return Object.entries(insets)
+    .map(([side, value]) => `${side} ${Math.round(value)}`)
+    .join(" ");
+}
+
 export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
@@ -156,8 +183,16 @@ export function Overlay() {
   onCleanup(() => cancelAnimationFrame(handle));
 
   const cursor = () => {
-    const side = drag()?.side;
-    return side && (isVertical(side) ? "ns-resize" : "ew-resize");
+    if (!drag()) return undefined;
+
+    const spot = draggedSpot();
+    if (!spot) return "move";
+    return isVertical(spot.side) ? "ns-resize" : "ew-resize";
+  };
+
+  const grip = () => {
+    const now = bands();
+    return now && Object.keys(now.insets).length > 0 ? now : undefined;
   };
 
   return (
@@ -192,7 +227,13 @@ export function Overlay() {
               class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
               style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
             >
-              {box().label}
+              <Show when={grip()} fallback={box().label}>
+                {(shown) => (
+                  <Grip insets={shown().insets} scale={shown().scale} surface={root}>
+                    {isDragging() && !draggedSpot() ? placed(shown().insets) : box().label}
+                  </Grip>
+                )}
+              </Show>
             </span>
           </div>
         )}

@@ -70,6 +70,8 @@ export type Key = {
   altKey: boolean;
 };
 
+export type Insets = Partial<Record<"top" | "right" | "bottom" | "left", number>>;
+
 // What the canvas asks. `track` names the nodes whose boxes the bridge reports
 // as they move.
 export type Methods = {
@@ -88,11 +90,17 @@ export type Methods = {
   // Hides or shows every node a stamped element draws. Only the page's look
   // changes: the source and the layout stay.
   hide: { params: { at: string; hidden: boolean }; result: null };
-  // The values in px, of a property that is `value` now, that line the node up
-  // with its siblings or its parent.
-  snaps: { params: { ref: Ref; property: string; value: number }; result: number[] };
-  // Shows a value on every node of the stamped elements before the source has it.
-  preview: { params: { at: string[]; property: string; value: string }; result: null };
+  // The sides to change to move the node. Empty when it cannot move freely.
+  insets: { params: { ref: Ref }; result: Insets };
+  // For each property, given what it is now in px, the values that line the node
+  // up with its siblings or its parent.
+  snaps: {
+    params: { ref: Ref; values: Record<string, number> };
+    result: Record<string, number[]>;
+  };
+  // Shows the styles on every node of the stamped elements before the source has
+  // them.
+  preview: { params: { at: string[]; styles: Record<string, string> }; result: null };
   // Ends it at once, or, landing, when the page shows the value by itself.
   endPreview: { params: { ref: Ref; landing: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };

@@ -1,5 +1,6 @@
 import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
 import { gapsOf } from "./gaps.ts";
+import { insetsOf } from "./insets.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
@@ -288,17 +289,22 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   matched: ({ ref }) => matched(ref),
   track,
   hide,
-  preview: ({ at, property, value }) => {
+  preview: ({ at, styles }) => {
     if (at.includes(UNSTAMPED)) throw new Error("only a stamped element can be previewed");
-    preview(at.map(slot).join(), property, value);
+    preview(at.map(slot).join(), styles);
 
     return null;
   },
-  snaps: ({ ref, property, value }) => {
+  insets: ({ ref }) => {
+    const node = nodeOf(ref);
+
+    return node ? insetsOf(node) : {};
+  },
+  snaps: ({ ref, values }) => {
     if (ref.at === UNSTAMPED) throw new Error("only a stamped element can be lined up");
     const node = nodeOf(ref);
 
-    return node ? snapsOf(node, { selector: slot(ref.at), property, value }) : [];
+    return node ? snapsOf(node, slot(ref.at), values) : {};
   },
   endPreview: async ({ ref, landing }) => {
     await endPreview(() => nodeOf(ref), landing);
