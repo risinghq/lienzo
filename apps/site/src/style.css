@@ -338,7 +338,7 @@ h3 {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-top: 48px;
 }
@@ -429,6 +429,13 @@ h3 {
   font-size: 14px;
 }
 
+@media (pointer: coarse) {
+  .button,
+  .copy {
+    height: 44px;
+  }
+}
+
 @media (max-width: 900px) {
   h1 {
     font-size: 48px;
@@ -484,7 +491,7 @@ h3 {
   }
 
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
