@@ -114,6 +114,15 @@ tag, its `file:line:column`, its text and its classes.
   adds one after the element. The new element is selected, so its text and
   classes are edited next.
 
+In a React 19 project on Vite, "Props of" shows the component that drew the
+element: a list for a prop with fixed values, such as a variant, a checkbox for
+true or false, and a field for text or a number. The first choice of a list
+takes the prop out, and names the default when the component has one. A prop the
+code computes shows as "computed". When several components drew the element, a
+list picks one, the nearest first. The edit reaches everything that tag draws.
+After an edit, a memoized component in the same file may ask you to reload the
+canvas before you edit it.
+
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its
 stylesheet and one row per declaration. The page finds them, and the source map

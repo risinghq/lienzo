@@ -1178,7 +1178,62 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   expect(await source()).toBe(before);
 }, 30_000);
 
-// The agent writes the versions by hand, as it would in its own editor.
+test("the inspector sets the props of the component that drew an element", async () => {
+  const badges = () => Bun.file(path.join(root, "src/Badges.tsx")).text();
+  const before = await badges();
+  const toned = before.replace("id={name}>", 'id={name} tone="loud">');
+  const props = page.locator("[data-component]");
+  const tone = props.locator("select[name=tone]");
+  const calm = await phone()
+    .locator("#two")
+    .evaluate((node) => getComputedStyle(node).color);
+
+  await phone().locator("#two").click();
+  await props.getByText("src/Badges.tsx:7:9").waitFor();
+  expect(await tone.locator("option").allTextContents()).toEqual([
+    "calm (default)",
+    "calm",
+    "loud",
+  ]);
+  expect(await props.getByText("computed").count()).toBe(1);
+
+  await tone.selectOption("loud");
+  await sourceBecomes(toned, badges);
+  await page.waitForFunction((calm) => {
+    const frame = document.querySelector("iframe")!.contentDocument!;
+    return ["#one", "#two"].every(
+      (id) => getComputedStyle(frame.querySelector(id)!).color !== calm,
+    );
+  }, calm);
+  // The mark that leads here stays in React and out of the page.
+  const names = await phone()
+    .locator("#two")
+    .evaluate((node) => node.getAttributeNames().sort());
+  expect(names).toEqual(["class", "data-lz", "id"]);
+
+  await props.locator("input[name=strong]").check();
+  await sourceBecomes(toned.replace('"loud">', '"loud" strong>'), badges);
+  await phone().locator("#two b").waitFor();
+  await props.locator("input[name=strong]").uncheck();
+  await sourceBecomes(toned, badges);
+  await phone().locator("#two b").waitFor({ state: "detached" });
+
+  // React skips a memoized component whose props are equal, so this one still
+  // carries a location in the file as it was.
+  await tone.selectOption("");
+  await sourceBecomes(before, badges);
+  await framesShow("#two", "color", calm);
+  await tone.selectOption("calm");
+  await sourceBecomes(before.replace("id={name}>", 'id={name} tone="calm">'), badges);
+  await phone().locator("#memoized").click();
+  await inspector().getByText("Reload the canvas to edit it").waitFor();
+  expect(await props.count()).toBe(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before, badges);
+  await props.getByText("src/Badges.tsx:11:7").waitFor();
+}, 30_000);
+
 test("an agent's name is on what it edits and on the notes it has, in every frame", async () => {
   const before = await source();
   async function call(name: string, args: Record<string, string>) {
@@ -1233,7 +1288,8 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   await note.waitFor({ state: "detached" });
 }, 30_000);
 
-test("an agent's versions open side by side, and keeping one leaves a note", async () => {
+// The agent writes the versions by hand, as it would in its own editor.
+test("an agent's versions open side by side,and keeping one leaves a note", async () => {
   const before = await source();
   const heading = "<h1 className={tone}>Fixture</h1>";
   const version = (name: string, rest = "") =>

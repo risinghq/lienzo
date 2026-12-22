@@ -2,36 +2,14 @@ import MagicString from "magic-string";
 import { parseSync } from "oxc-parser";
 import type { ArgData } from "../protocol.ts";
 import { isNode, type Node } from "./estree.ts";
+import { keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
-
-export type Arg = NonNullable<ArgData["value"]>;
 
 type Found = { ok: true; args: Node; entries: (ArgData & { node: Node })[] } | Refusal;
 
 const SCRIPT = /\.[cm]?[jt]sx?$/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
-
-// `{...} satisfies Story`, `({...})` and `{...} as Story` all hold the object.
-function unwrapped(node: Node): Node {
-  const wrappers = ["TSSatisfiesExpression", "TSAsExpression", "ParenthesizedExpression"];
-  if (wrappers.includes(node.type) && isNode(node.expression)) return unwrapped(node.expression);
-
-  return node;
-}
-
-// The name a non-computed key states: `label` or `"label"`.
-function nameOf(key: unknown): string | undefined {
-  if (!isNode(key)) return undefined;
-  if (key.type === "Identifier") return key.name as string;
-  if (key.type === "Literal" && typeof key.value === "string") return key.value;
-
-  return undefined;
-}
-
-function keyOf(property: Node): string | undefined {
-  return property.type === "Property" && !property.computed ? nameOf(property.key) : undefined;
-}
 
 // `meta.story({...})`, the call that declares a CSF 4 story.
 function storyCall(node: Node): Node | undefined {
@@ -43,14 +21,6 @@ function storyCall(node: Node): Node | undefined {
   const [first] = node.arguments as Node[];
 
   return story && first ? unwrapped(first) : undefined;
-}
-
-function literalOf(node: Node): Arg | null {
-  const value = unwrapped(node);
-  if (value.type !== "Literal") return null;
-  if (typeof value.value === "number" && !Number.isFinite(value.value)) return null;
-
-  return ["string", "number", "boolean"].includes(typeof value.value) ? (value.value as Arg) : null;
 }
 
 // The object a story export declares: CSF 3's `export const Name = {...}`, or
@@ -109,7 +79,7 @@ export function storyArgs(source: string, file: string, story: string): ArgData[
 }
 
 // The value as source: a string keeps the quote the old one used.
-function sourceOf(value: Arg, old: string | undefined): string {
+function sourceOf(value: Literal, old: string | undefined): string {
   if (typeof value !== "string") return String(value);
   if (!old?.startsWith("'")) return JSON.stringify(value);
 
@@ -123,7 +93,7 @@ export function patchArg(
   file: string,
   story: string,
   name: string,
-  value: Arg,
+  value: Literal,
 ): Patch {
   const args = found(source, file, story);
   if (!args.ok) return args;

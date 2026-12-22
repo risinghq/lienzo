@@ -5,6 +5,7 @@ import { frameAdd } from "./frame.ts";
 import { changeCommit, changeList, changePropose, editsList } from "./change.ts";
 import { classRemove, classSet, variantSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
+import { componentGet, componentSet } from "./component.ts";
 import { componentExtract, pageCreate, storyCreate } from "./create.ts";
 import {
   elementDuplicate,
@@ -50,6 +51,8 @@ export const commands: Command[] = [
   pageCreate,
   storyCreate,
   componentExtract,
+  componentGet,
+  componentSet,
   textSet,
   propSet,
   ruleGet,

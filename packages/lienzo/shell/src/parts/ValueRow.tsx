@@ -14,6 +14,7 @@ export function ValueRow(props: {
   label: string;
   value: string;
   title?: string;
+  placeholder?: string;
   // The value is text, where `10-20` is not a sum.
   verbatim?: boolean;
   set: (value: string) => void;
@@ -44,6 +45,7 @@ export function ValueRow(props: {
         name={props.name}
         aria-label={`Value of ${props.name}`}
         title={props.value}
+        placeholder={props.placeholder}
         class="w-24 shrink-0 px-1.5 py-1"
         style={{ "font-size": "11px" }}
         value={props.value}

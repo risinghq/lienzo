@@ -1,4 +1,5 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
+import { componentsOf } from "./components.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
@@ -290,6 +291,11 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   computed: ({ ref, properties }) => computed(ref, properties),
   matched: ({ ref }) => matched(ref),
+  components: ({ ref }) => {
+    const node = nodeOf(ref);
+
+    return node ? componentsOf(node) : [];
+  },
   track,
   hide,
   show: ({ version, reveal }) => {

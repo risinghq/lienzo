@@ -1,9 +1,9 @@
-import { createResource, For, Match, Show, Switch } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import type { ArgData, StoryData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
-import { ValueRow } from "../parts/ValueRow.tsx";
+import { LiteralRow } from "../parts/LiteralRow.tsx";
 import { apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
 import { storyAt } from "../state/stories.ts";
@@ -22,44 +22,18 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
       arg: props.arg.name,
       value,
     });
-  const label = `${props.arg.name} in ${props.story.file}`;
+  const kind = () =>
+    props.arg.value === null ? null : (typeof props.arg.value as "string" | "number" | "boolean");
 
   return (
-    <Switch>
-      <Match when={props.arg.value === null}>
-        <div class="flex items-center gap-2 py-1" title={label}>
-          <span class="min-w-0 flex-1 truncate font-mono" style={{ "font-size": "11px" }}>
-            {props.arg.name}
-          </span>
-          <span class="text-muted">computed</span>
-        </div>
-      </Match>
-
-      <Match when={typeof props.arg.value === "boolean"}>
-        <label class="flex items-center gap-2 py-1" title={label}>
-          <span class="min-w-0 flex-1 truncate font-mono" style={{ "font-size": "11px" }}>
-            {props.arg.name}
-          </span>
-          <input
-            type="checkbox"
-            name={props.arg.name}
-            checked={props.arg.value === true}
-            onChange={(event) => set(String(event.currentTarget.checked))}
-          />
-        </label>
-      </Match>
-
-      <Match when={true}>
-        <ValueRow
-          name={props.arg.name}
-          label={props.arg.name}
-          value={String(props.arg.value)}
-          title={label}
-          verbatim={typeof props.arg.value === "string"}
-          set={(draft) => set(typeof props.arg.value === "string" ? JSON.stringify(draft) : draft)}
-        />
-      </Match>
-    </Switch>
+    <LiteralRow
+      name={props.arg.name}
+      title={`${props.arg.name} in ${props.story.file}`}
+      kind={kind()}
+      value={props.arg.value}
+      computed={props.arg.value === null}
+      set={(value) => value !== undefined && void set(value)}
+    />
   );
 }
 

@@ -1,0 +1,69 @@
+import { USAGE } from "../protocol.ts";
+import type { Usage } from "./protocol.ts";
+
+// The part of a React fiber this reads. React keeps two of each, and swaps them
+// as it draws.
+type Fiber = {
+  type: unknown;
+  memoizedProps: unknown;
+  alternate: Fiber | null;
+  return: Fiber | null;
+  child: Fiber | null;
+  sibling: Fiber | null;
+  stateNode: unknown;
+};
+
+const KEY = "__reactFiber$";
+const usage = Symbol.for(USAGE);
+
+function fiberOf(node: Element): Fiber | undefined {
+  const key = Object.keys(node).find((name) => name.startsWith(KEY));
+
+  return key === undefined ? undefined : (node as unknown as Record<string, Fiber>)[key];
+}
+
+function childNamed(parent: Fiber, wanted: Fiber): Fiber | undefined {
+  for (let child = parent.child; child; child = child.sibling) {
+    if (child === wanted || child === wanted.alternate) return child;
+  }
+
+  return undefined;
+}
+
+// The fibers over a node as React last drew them, the node's own first. A node
+// keeps the fiber it was made with, which can be the one of the pair that is
+// out of date, so the path goes down again from the root React shows.
+function drawnPath(node: Element): Fiber[] {
+  const path: Fiber[] = [];
+  for (let fiber = fiberOf(node) ?? null; fiber; fiber = fiber.return) path.unshift(fiber);
+
+  const root = path[0]?.stateNode as { current?: Fiber } | null | undefined;
+  const drawn = root?.current ? [root.current] : [];
+
+  for (const wanted of path.slice(1)) {
+    const next = drawn[0] && childNamed(drawn[0], wanted);
+    if (!next) return [];
+    drawn.unshift(next);
+  }
+
+  return drawn;
+}
+
+// The component tags that drew a node, the nearest first. A component that
+// hands its props on hands the mark on too, so each counts once. Empty in a
+// page React does not draw.
+export function componentsOf(node: Element): Usage[] {
+  const found = new Map<string, Usage>();
+
+  for (const { type, memoizedProps } of drawnPath(node)) {
+    if (typeof type === "string" || typeof memoizedProps !== "object") continue;
+
+    const mark = (memoizedProps as Record<symbol, unknown> | null)?.[usage];
+    if (!Array.isArray(mark)) continue;
+
+    const [at, version] = mark as [string, string];
+    if (!found.has(at)) found.set(at, { at, version });
+  }
+
+  return [...found.values()];
+}

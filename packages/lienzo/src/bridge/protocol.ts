@@ -41,6 +41,10 @@ export type Boxes = {
 // A stamped node and the stamped nodes nearest below it.
 export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 
+// A component's tag that drew a node: its location, and the version of the file
+// that location was read from.
+export type Usage = { at: string; version: string };
+
 // A stylesheet with rules the browser applies to a node, as `rule.find` takes
 // it: its text, those rules, and the file it was served from, when the page
 // names it.
@@ -94,6 +98,8 @@ export type Methods = {
     result: Record<string, string> | null;
   };
   matched: { params: { ref: Ref }; result: Matched[] | null };
+  // The components around the node, the nearest first.
+  components: { params: { ref: Ref }; result: Usage[] };
   track: {
     params: { hover: Ref | null; selected: Ref | null; others: Ref[]; marks: Ref[] };
     result: null;

@@ -76,6 +76,7 @@ function element(source: string, node: Node, container?: number): Element | unde
   const tag = opening.name;
   const name = source.slice(tag.start, tag.end);
   const parts = opening.attributes as Node[];
+  const types = isNode(opening.typeArguments) ? opening.typeArguments : tag;
 
   const closing = node.closingElement;
   const children = node.children as Node[];
@@ -86,6 +87,7 @@ function element(source: string, node: Node, container?: number): Element | unde
     start: opening.start,
     nameEnd: tag.end,
     end: node.end,
+    attributesEnd: (parts.at(-1) ?? types).end,
     container,
     // React and Solid both read a lowercase tag as a DOM element.
     host: tag.type === "JSXIdentifier" && /^[a-z]/.test(name),
