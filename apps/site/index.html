@@ -18,7 +18,8 @@
       <div class="page header-row">
         <a class="wordmark" href="/">lienzo</a>
         <nav class="header-links" aria-label="Main">
-          <a href="#loop">How it works</a>
+          <a href="#widths">Canvas</a>
+          <a href="#agents">Agents</a>
           <a href="#ways">Ways in</a>
           <a class="button button-small" href="/_cloud/login?next=/app">Sign in</a>
         </nav>
@@ -26,118 +27,249 @@
     </header>
 
     <main>
-      <section class="page hero" aria-labelledby="hero-title">
-        <h1 id="hero-title">Design in the code.<br />Ship the diff.</h1>
-        <p class="lead">
-          lienzo draws your real pages on a canvas. Move something, and the source file that made it
-          changes.
-        </p>
-        <div class="actions">
-          <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
-          <a class="button button-quiet" href="#ways">Run it locally</a>
+      <section class="hero" aria-labelledby="hero-title" data-scene="hero">
+        <div class="page hero-head">
+          <h1 id="hero-title">Design in the code.<br />Ship the diff.</h1>
+          <div>
+            <p class="lead">
+              lienzo draws your real pages on a canvas. Move something, and the source file that
+              made it changes.
+            </p>
+            <div class="actions">
+              <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+              <a class="button button-quiet" href="#ways">Run it locally</a>
+            </div>
+          </div>
         </div>
 
-        <figure
-          class="window"
-          aria-label="A canvas selecting a card, changing its padding, and the patch it writes"
+        <div
+          class="window window-wide"
+          data-window
+          role="group"
+          aria-label="A working lienzo canvas"
         >
           <div class="window-bar">
-            <span class="window-dot"></span><span class="window-dot"></span
-            ><span class="window-dot"></span>
-            <span class="window-title">pricing</span>
+            <span class="window-title">mount-fuji</span>
+            <span class="window-hint">This one works. Click an element and drag a handle.</span>
+            <button class="tool" type="button" data-pilot>Play</button>
+            <button class="tool" type="button" data-undo>Undo</button>
           </div>
-          <div class="window-body">
-            <div class="stage" aria-hidden="true">
-              <div class="stage-page">
-                <span class="mock-line mock-title"></span>
-                <span class="mock-line"></span>
-                <span class="mock-line mock-short"></span>
-                <span class="mock-card">
-                  <span class="mock-tag"><i class="tag-old">p-4</i><i class="tag-new">p-8</i></span>
-                  <span class="mock-line mock-title"></span>
-                  <span class="mock-line mock-short"></span>
-                </span>
-              </div>
-              <span class="cursor"></span>
+          <div class="hero-body">
+            <div class="hero-source">
+              <div class="fill" data-source></div>
+              <p class="agent-line"><span>agent</span><code data-typed></code></p>
             </div>
-            <pre
-              class="patch"
-              aria-label="The patch"
-            ><code><span class="file">src/Pricing.tsx:42:7</span><span class="removed">- &lt;div className="rounded-lg p-4"&gt;</span><span class="added">+ &lt;div className="rounded-lg p-8"&gt;</span></code></pre>
+            <div class="stage stage-hero" data-stage></div>
           </div>
-        </figure>
-      </section>
-
-      <section id="loop" class="page section" aria-labelledby="loop-title">
-        <div class="pair">
-          <div>
-            <h2 id="loop-title">One edit, one line.</h2>
-            <p class="lead lead-small">
-              Frames are your own pages from your own dev server. Select an element and lienzo knows
-              the file, the line and the classes. A change rewrites that span and nothing else in
-              the file.
-            </p>
-            <p class="note">
-              When the code computes a value, lienzo says so and refuses. It never guesses at a
-              line.
-            </p>
+          <div class="toolbar">
+            <div class="toolbar-scales" data-inspector></div>
+            <div class="scale" role="group" aria-label="--color-sea">
+              <span class="scale-name">--color-sea</span>
+              <span class="swatches" data-tokens></span>
+            </div>
           </div>
-          <pre
-            class="diff"
-            data-lines
-            aria-label="The change in the source file"
-          ><code><span class="file">src/Pricing.tsx</span><span class="ctx">  export function Plan() {</span><span class="ctx">    return (</span><span class="removed">-     &lt;div className="rounded-lg p-4"&gt;</span><span class="added">+     &lt;div className="rounded-lg p-8"&gt;</span><span class="ctx">        &lt;h3&gt;Team&lt;/h3&gt;</span><span class="ctx">      &lt;/div&gt;</span></code></pre>
         </div>
       </section>
 
-      <section id="ways" class="page section start" aria-labelledby="ways-title">
+      <section id="widths" class="page section" aria-labelledby="widths-title" data-scene="width">
+        <div class="section-head">
+          <h2 id="widths-title">Pull the edge until the layout changes.</h2>
+          <p>
+            Frames of any width sit side by side, all drawn by your own dev server. An edit in a
+            wide frame holds from that breakpoint up, so the phone keeps its layout.
+          </p>
+        </div>
+        <pre
+          class="classes"
+        ><code>className="grid <span data-from="0">grid-cols-1</span> <span data-from="768">md:grid-cols-2</span> <span data-from="1280">xl:grid-cols-4</span> gap-6"</code></pre>
+        <div class="stage-width" data-stage>
+          <div
+            class="grip"
+            data-grip
+            role="slider"
+            tabindex="0"
+            aria-label="Frame width in pixels"
+            aria-valuemin="390"
+            aria-valuemax="1280"
+          ></div>
+        </div>
+      </section>
+
+      <section class="page section split" aria-labelledby="move-title" data-scene="move">
+        <div class="stage-move" data-stage>
+          <img src="/src/prints/kajikazawa.webp" alt="" width="900" height="597" loading="lazy" />
+          <div class="guide guide-x" data-guide="x" hidden></div>
+          <div class="guide guide-y" data-guide="y" hidden></div>
+          <div class="placed" data-note>
+            <button class="placed-label" type="button" data-label aria-label="Move the caption">
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M6 1v10M1 6h10M4.5 2.5 6 1l1.5 1.5M4.5 9.5 6 11l1.5-1.5M2.5 4.5 1 6l1.5 1.5M9.5 4.5 11 6 9.5 7.5"
+                />
+              </svg>
+              p
+            </button>
+            <p>Kajikazawa<br />in Kai Province</p>
+          </div>
+        </div>
+        <div class="split-copy">
+          <h2 id="move-title">Put it exactly there.</h2>
+          <p>
+            Drag an absolute element by its label. Red lines show what it lines up with: a sibling,
+            the parent, or equal space on both sides.
+          </p>
+          <pre class="classes"><code>className="<span data-class></span>"</code></pre>
+        </div>
+      </section>
+
+      <section class="page section" aria-labelledby="refuse-title" data-scene="refuse">
+        <div class="section-head">
+          <h2 id="refuse-title">It tells you when it can’t.</h2>
+          <p>
+            Some classes are computed while the page runs. lienzo names the element and leaves the
+            file alone. Try to change the caption, then the frame around it.
+          </p>
+        </div>
+        <div
+          class="window refuse"
+          data-window
+          role="group"
+          aria-label="An element with a computed class"
+        >
+          <div class="stage" data-stage></div>
+          <div class="refuse-side">
+            <div class="fill" data-source></div>
+            <p class="notice" data-notice role="status"></p>
+            <div class="toolbar"><div class="toolbar-scales" data-inspector></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="agents" class="page section" aria-labelledby="agents-title" data-scene="agent">
+        <div class="section-head">
+          <h2 id="agents-title">Your agent works on the same canvas.</h2>
+          <p>
+            Every edit is a command, so an agent reaches all of them through the CLI or MCP. Its
+            changes and yours share one undo history.
+          </p>
+        </div>
+        <div class="window agent" data-window role="group" aria-label="A canvas an agent edits too">
+          <div class="agent-side">
+            <h3>Run one</h3>
+            <div class="commands" data-commands></div>
+            <div class="history-head">
+              <h3>History</h3>
+              <button class="tool" type="button" data-undo>Undo</button>
+            </div>
+            <ol class="history" data-history></ol>
+          </div>
+          <div class="stage" data-stage></div>
+        </div>
+      </section>
+
+      <section
+        class="page section split split-review"
+        aria-labelledby="review-title"
+        data-scene="review"
+      >
+        <div class="split-copy">
+          <h2 id="review-title">The designer asks. You press y.</h2>
+          <p>
+            Share your running page with a link. When the designer sends a change for review, the
+            question comes to your terminal, and your yes opens the pull request.
+          </p>
+        </div>
+        <div class="window">
+          <pre class="terminal"><code><span class="dim">$</span> bunx @risinghq/lienzo dev --share 1
+<span class="dim">share   https://site-k3m9.rising.sh/__lz/enter?grant=…</span>
+
+designer asks for change.propose: "Wider gap between prints". Accept? [y/N] <span data-typed></span></code></pre>
+          <div class="answers">
+            <button class="button button-quiet" type="button" data-answer="yes">y</button>
+            <button class="button button-quiet" type="button" data-answer="no">N</button>
+          </div>
+          <div class="outcome" aria-live="polite">
+            <p data-outcome="asked">The designer is waiting for your answer.</p>
+            <div data-outcome="yes" hidden>
+              <p>Pull request opened: Wider gap between prints</p>
+              <pre
+                class="diff"
+              ><code><span class="removed">- className="grid grid-cols-2 gap-4 p-6"</span><span class="added">+ className="grid grid-cols-2 gap-8 p-6"</span></code></pre>
+            </div>
+            <p data-outcome="no" hidden>
+              Nothing was committed. The designer sees that you did not accept it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="page section" aria-labelledby="stacks-title">
+        <h2 id="stacks-title" class="stacks">
+          <span>Runs on the dev server you already have:</span> React, Next, Solid, Svelte,
+          SvelteKit, Vue, Nuxt and Astro.
+        </h2>
+      </section>
+
+      <section id="ways" class="page section" aria-labelledby="ways-title">
         <h2 id="ways-title">Four ways in.</h2>
-        <div class="grid">
-          <article class="cell">
-            <h3>On your machine</h3>
-            <p>Runs against your checkout. No code leaves it.</p>
-            <div class="command">
-              <code><span class="prompt">$</span> bunx @risinghq/lienzo dev</code>
-              <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev">Copy</button>
-            </div>
-          </article>
-          <article class="cell">
-            <h3>Beside a designer</h3>
-            <p>A link to your running page. You approve their commit at your terminal.</p>
-            <div class="command">
-              <code><span class="prompt">$</span> bunx @risinghq/lienzo dev --share</code>
-              <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev --share">
-                Copy
-              </button>
-            </div>
-          </article>
-          <article class="cell">
-            <h3>In the browser</h3>
-            <p>
-              Connect a repository. A session clones it, and your edits arrive as a pull request.
-            </p>
-            <a class="button button-quiet" href="/_cloud/login?next=/app">Sign in with GitHub</a>
-          </article>
-          <article class="cell">
-            <h3>From an agent</h3>
-            <p>
-              Every action is a command, so the canvas, the CLI and the MCP server share one undo
-              history.
-            </p>
-            <div class="command">
-              <code
-                ><span class="prompt">$</span> bunx @risinghq/lienzo class.set --at
-                src/Pricing.tsx:42:7 --class p-8</code
-              >
-              <button
-                class="copy"
-                type="button"
-                data-copy="bunx @risinghq/lienzo class.set --at src/Pricing.tsx:42:7 --class p-8"
-              >
-                Copy
-              </button>
-            </div>
-          </article>
+        <dl class="ways">
+          <div>
+            <dt>On your machine</dt>
+            <dd>
+              <p>Runs against your checkout. No code leaves it.</p>
+              <div class="command">
+                <code>bunx @risinghq/lienzo dev</code>
+                <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev">
+                  Copy
+                </button>
+              </div>
+            </dd>
+          </div>
+          <div>
+            <dt>Beside a designer</dt>
+            <dd>
+              <p>A link to your running page. You approve their commit at your terminal.</p>
+              <div class="command">
+                <code>bunx @risinghq/lienzo dev --share 1</code>
+                <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev --share 1">
+                  Copy
+                </button>
+              </div>
+            </dd>
+          </div>
+          <div>
+            <dt>From an agent</dt>
+            <dd>
+              <p>The same commands from the CLI or the MCP server.</p>
+              <div class="command">
+                <code>bunx @risinghq/lienzo class.set --at src/Pricing.tsx:42:7 --class p-8</code>
+                <button
+                  class="copy"
+                  type="button"
+                  data-copy="bunx @risinghq/lienzo class.set --at src/Pricing.tsx:42:7 --class p-8"
+                >
+                  Copy
+                </button>
+              </div>
+            </dd>
+          </div>
+          <div>
+            <dt>In the browser</dt>
+            <dd>
+              <p>
+                Connect a repository. A session clones it, and your edits arrive as a pull request.
+              </p>
+              <a class="button button-quiet" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="closing" aria-labelledby="closing-title">
+        <img src="/src/prints/wave.webp" alt="" width="1800" height="1210" loading="lazy" />
+        <div class="page closing-copy">
+          <h2 id="closing-title">Your page is the canvas.</h2>
+          <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
         </div>
       </section>
     </main>
@@ -145,7 +277,9 @@
     <footer class="footer">
       <div class="page footer-row">
         <span class="wordmark">lienzo</span>
-        <span class="footer-note">The design is the code.</span>
+        <span class="footer-note">
+          Prints by Katsushika Hokusai, from The Metropolitan Museum of Art, Open Access.
+        </span>
       </div>
     </footer>
   </body>
