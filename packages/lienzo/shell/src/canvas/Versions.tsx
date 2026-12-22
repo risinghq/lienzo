@@ -2,7 +2,7 @@ import { For, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { openedFrom, type Frame } from "../state/frames.ts";
 import { closeVersions, compare, drawsShown, keep, variationsOf } from "../state/variations.ts";
-import { fit, view } from "../state/view.ts";
+import { view } from "../state/view.ts";
 
 // Above a frame: which version it shows, and what to do about the versions its
 // page holds. It keeps its size at every zoom, since the choice is made with
@@ -16,7 +16,7 @@ export function Versions(props: { frame: Frame }) {
 
   return (
     <div
-      class="absolute bottom-full left-0 flex flex-wrap items-center gap-2 pb-1"
+      class="absolute bottom-full left-0 flex flex-wrap-reverse items-center gap-2 pb-1"
       style={{
         "font-size": "12px",
         width: `${props.frame.width * view().zoom}px`,
@@ -40,14 +40,10 @@ export function Versions(props: { frame: Frame }) {
         {(variation) => (
           <Button
             class="max-w-full truncate"
-            title={`Compare the versions of ${variation.name}`}
-            onClick={() => {
-              compare(props.frame, variation);
-              queueMicrotask(fit);
-            }}
+            title={`Compare the ${variation.versions.length} versions of ${variation.name}`}
+            onClick={() => compare(props.frame, variation)}
           >
-            Compare{" "}
-            {choices().length > 1 ? variation.name : `${variation.versions.length} versions`}
+            Compare {choices().length > 1 ? variation.name : variation.versions.length}
           </Button>
         )}
       </For>

@@ -48,18 +48,43 @@ export function onCanvasWheel(event: WheelEvent) {
   else pan(-event.deltaX, -event.deltaY);
 }
 
+type Area = { left: number; top: number; width: number; height: number };
+
+// Below `least`, what does not fit runs off the right and the bottom.
+function fitArea({ left, top, width, height }: Area, least = 0) {
+  const room = stage.surface!.getBoundingClientRect();
+  const across = (room.width - MARGIN) / width;
+  const down = (room.height - MARGIN) / height;
+  const zoom = Math.max(least, Math.min(1, across, down));
+  const before = (space: number, size: number) => Math.max(MARGIN / 2, (space - size * zoom) / 2);
+
+  setView({
+    zoom,
+    x: room.left + before(room.width, width) - left * zoom,
+    y: room.top + before(room.height, height) - top * zoom,
+  });
+}
+
 export function fit() {
   const { surface, layer } = stage;
   if (!surface || !layer) return;
 
-  const room = surface.getBoundingClientRect();
-  const across = (room.width - MARGIN) / layer.offsetWidth;
-  const down = (room.height - MARGIN) / layer.offsetHeight;
-  const zoom = Math.min(1, across, down);
+  fitArea({ left: 0, top: 0, width: layer.offsetWidth, height: layer.offsetHeight });
+}
 
-  setView({
-    zoom,
-    x: room.left + (room.width - layer.offsetWidth * zoom) / 2,
-    y: room.top + (room.height - layer.offsetHeight * zoom) / 2,
-  });
+export function fitFrames(ids: string[], least: number) {
+  const { surface, layer } = stage;
+  if (!surface || !layer) return;
+
+  const drawn = [...layer.querySelectorAll<HTMLElement>("[data-frame]")].filter(({ dataset }) =>
+    ids.includes(dataset.frame!),
+  );
+  if (drawn.length === 0) return;
+
+  const left = Math.min(...drawn.map((frame) => frame.offsetLeft));
+  const top = Math.min(...drawn.map((frame) => frame.offsetTop));
+  const right = Math.max(...drawn.map((frame) => frame.offsetLeft + frame.offsetWidth));
+  const bottom = Math.max(...drawn.map((frame) => frame.offsetTop + frame.offsetHeight));
+
+  fitArea({ left, top, width: right - left, height: bottom - top }, least);
 }

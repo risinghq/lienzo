@@ -13,6 +13,8 @@ import { addNote } from "./notes.ts";
 import { setNotice } from "./notice.ts";
 import { setPanel } from "./panel.ts";
 import { selected } from "./selection.ts";
+import { PARK_BELOW_ZOOM } from "./tier.ts";
+import { fitFrames } from "./view.ts";
 
 // How long to wait for a page to draw what an agent just wrote, less than the
 // server waits for the canvas; and how long what it draws must hold still.
@@ -51,20 +53,26 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
   const open = openedFrom(origin.id);
   const isOf = (version: string) => (frame: Frame) =>
     frame.shows?.variation === name && frame.shows.version === version;
+  const unopened = others.filter((version) => !open.some(isOf(version.name)));
 
   batch(() => {
     const stale = open.filter((frame) => !others.some((version) => isOf(version.name)(frame)));
     removeFrames(stale.map(({ id }) => id));
     show(origin.id, { variation: name, version: ORIGINAL });
 
-    for (const version of others) {
-      if (!open.some(isOf(version.name))) {
-        openBeside(origin, { variation: name, version: version.name });
-      }
-    }
+    for (const version of unopened) openBeside(origin, { variation: name, version: version.name });
   });
 
-  return [origin, ...openedFrom(origin.id)].map((frame) => ({
+  const compared = [origin, ...openedFrom(origin.id)];
+
+  // Asked again with nothing to open, it leaves the view where the person put
+  // it. A parked frame would draw nothing to compare.
+  if (unopened.length > 0) {
+    const ids = compared.map(({ id }) => id);
+    queueMicrotask(() => fitFrames(ids, PARK_BELOW_ZOOM));
+  }
+
+  return compared.map((frame) => ({
     version: frame === origin ? ORIGINAL : frame.shows!.version,
     frame: frame.id,
   }));
@@ -102,28 +110,34 @@ export async function keep(frame: Frame) {
   });
 }
 
-// The frame to compare the variation in: the selected one if it draws it, else
-// the first that does. A frame opened to show a version stands for its origin.
-function originOf(name: string): Frame | undefined {
-  const current = selected()?.frame;
-  const drawing = frames.filter(({ id }) => (variationIn(id, name)?.versions.length ?? 0) > 1);
-  const found = drawing.find(({ id }) => id === current) ?? drawing[0];
+const drawing = (name: string) =>
+  frames.filter(({ id }) => (variationIn(id, name)?.versions.length ?? 0) > 1);
 
-  return drawing.find(({ id }) => id === found?.of) ?? found;
+// The frame to compare the variation in: the one it is compared in already,
+// else the selected one if it draws it, else the first that does.
+function originOf(name: string): Frame | undefined {
+  // A version whose origin the person removed stands on its own.
+  const origins = drawing(name).filter(({ of }) => !frames.some(({ id }) => id === of));
+  const comparing = ({ id }: Frame) =>
+    openedFrom(id).some(({ shows }) => shows?.variation === name);
+  const current = selected()?.frame;
+
+  return origins.find(comparing) ?? origins.find(({ id }) => id === current) ?? origins[0];
 }
 
-// An agent asks right after it writes the source, before the page has it.
+// An agent asks right after it writes the source, before the pages have it. They
+// draw it one after another, and the origin is not to depend on which is first.
 async function settled(name: string): Promise<Frame | undefined> {
   let last = "";
   let since = performance.now();
 
   for (const end = since + LONGEST_MS; performance.now() < end;) {
-    const origin = originOf(name);
-    const now = origin ? JSON.stringify(variationIn(origin.id, name)) : "";
+    const now = JSON.stringify(drawing(name).map(({ id }) => [id, variationIn(id, name)]));
     if (now !== last) {
       last = now;
       since = performance.now();
     }
+    const origin = originOf(name);
     if (origin && performance.now() - since >= STILL_MS) return origin;
 
     await new Promise((resolve) => setTimeout(resolve, STEP_MS));

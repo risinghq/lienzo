@@ -1158,7 +1158,10 @@ test("an agent's versions open side by side, and keeping one leaves a note", asy
       expect(await shown(frame).count()).toBe(1);
     }
 
-    // Asked again, it opens nothing twice.
+    // Asked again, it opens nothing twice, whichever frame the person is in.
+    await page.getByTitle("Fit to window").click();
+    await page.frameLocator('[data-frame="b"] iframe').locator("#save").click();
+    await inspector().getByText("Classes", { exact: true }).waitFor();
     expect(cli("variation.open", "--name", "title")).toEqual(opened);
 
     const { frame } = opened.data[1]!;
