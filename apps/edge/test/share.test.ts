@@ -90,7 +90,8 @@ const until = async (holds: () => boolean | Promise<boolean>) => {
 
 async function visit(link: string) {
   const entered = await call(new URL(link));
-  const cookie = entered.headers.get("set-cookie")!.split(";")[0]!;
+  const cookie = entered.headers.get("set-cookie")?.split(";")[0];
+  if (!cookie) throw new Error(`the link answered ${entered.status}: ${await entered.text()}`);
   const { origin } = new URL(link);
   const get = (path: string, init: RequestInit = {}) =>
     call(new URL(path, origin), { ...init, headers: { cookie, ...(init.headers as object) } });
