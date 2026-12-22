@@ -161,10 +161,11 @@ block after the rule. The breakpoints are the `min-width` queries of the
 project's stylesheets, or 640, 768, 1024 and 1280 px when they have none.
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
-at the bottom of the window. "Copy for an agent" copies the edit for an agent to
-make in source by hand: the project, the command, each parameter as the canvas
-sent it, and the reason. Where the browser refuses the clipboard, as on an http
-address other than localhost, the same text shows for you to select.
+at the bottom of the window. "Leave for an agent" makes a [note](#notes) of the
+edit on its element, for an agent to make in source by hand: the project, the
+command, each parameter as the canvas sent it, and the reason. "Copy for an
+agent" copies the same text. Where the browser refuses the clipboard, as on an
+http address other than localhost, the same text shows for you to select.
 
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
@@ -194,12 +195,12 @@ Neither changes the source, so nothing reaches Changes.
 
 ## Layers
 
-The panel on the left has five tabs: "Layers", "Tokens", "Stories", "Flow" and
-"Changes". "Layers" shows the page of the selected element's frame, or of the
-first frame, as a tree. A row is one element that a source tag drew, with its
-tag and its `file:line`. Nodes that no tag of the project drew, such as a
-library component's own markup, are left out, and their children move up to the
-nearest drawn element.
+The panel on the left has six tabs: "Layers", "Tokens", "Stories", "Flow",
+"Notes" and "Changes". "Layers" shows the page of the selected element's frame,
+or of the first frame, as a tree. A row is one element that a source tag drew,
+with its tag and its `file:line`. Nodes that no tag of the project drew, such as
+a library component's own markup, are left out, and their children move up to
+the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -270,6 +271,26 @@ last commit, with its diff. Type a message and press "Create commit" to commit
 those files and no others. A file that also holds changes made outside lienzo
 shows why, and the button stays off until you commit that file by hand. The
 commands are in [commands.md](commands.md#changes).
+
+## Notes
+
+Leave a note where you want an agent to change something:
+
+1. Select one or more elements.
+2. Write what should change in "Note for an agent" and press Enter.
+3. Tell your agent to do the notes. It needs lienzo's MCP server
+   ([commands.md](commands.md#mcp)).
+
+Each note has a number, pinned to its elements in every frame that draws them.
+The "Notes" tab lists the notes with their threads. Press a pin to find its note
+there, and press a note to select its elements.
+
+A note waits for an agent, then shows that an agent has it, and leaves the list
+when it is done. The agent can ask you something in the thread. Your reply opens
+the note again, for the next time you send an agent.
+
+On a shared canvas, everyone with an editor link can leave notes, and your agent
+reads them. Read a guest's notes before you send an agent to do them.
 
 ## Agents
 

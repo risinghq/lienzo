@@ -257,8 +257,8 @@ all.
 
 `frame.screenshot` loads the page in a headless Google Chrome, which must be
 installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
-directory. It draws the page as it loads, at the top, not as the canvas has
-scrolled it.
+directory. It draws the page once its opening animations end, or after 3
+seconds, at the top and not as the canvas has scrolled it.
 
 ```json
 { "ok": true, "changed": ["src/style.css"] }
@@ -286,6 +286,44 @@ step finds its target and both runs draw the same PNG. A refusal names the step
 and its stamp, as in
 `step 2 of frame "cart": src/Cart.tsx:12:5 matches 0 elements`. The edit is
 undoable.
+
+## Notes
+
+A note asks for a change to one or more elements. A person leaves it on the
+canvas, and an agent does it.
+
+| Command           | Parameters         | Does                                                                                                    |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`. |
+| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.              |
+| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.   |
+| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.    |
+| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.            |
+| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                       |
+
+```json
+{
+  "id": 1,
+  "state": "open",
+  "elements": [{ "at": "src/App.tsx:18:7", "index": 0 }],
+  "page": { "path": "/", "width": 390, "height": 844 },
+  "thread": [
+    { "by": "human", "text": "Say who it is for", "time": 1797967223074 }
+  ]
+}
+```
+
+`at` is where the element is now: a note follows its element through edits made
+in lienzo or outside it. When an edit removes the tag, or rewrites it past
+recognition, the element has `"lost": true` and `at` is its last place. Undoing
+that edit finds it again.
+
+`note.screenshot` needs `lienzo dev` serving the root, and a note with a `page`.
+The other note commands need neither.
+
+Notes stay out of the project. They are in `lienzo/<folder>-<hash>/notes.json`
+under `$XDG_STATE_HOME`, or `~/.local/state`, on the machine that holds the
+source.
 
 ## Changes
 
@@ -639,6 +677,10 @@ A command refuses instead of guessing. The reasons:
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
+| There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
+| The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
+| The note names no page, or no `lienzo dev` serves the root.                                                                              | `note.screenshot`                                                                       |
+| The list of calls holds a note command.                                                                                                  | `transaction`, `touches`                                                                |
 | The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                     |
 | The message is empty.                                                                                                                    | `change.commit`, `change.propose`                                                       |
 | lienzo changed nothing since the last commit.                                                                                            | `change.commit`, and `change.propose` on the default branch                             |
@@ -665,7 +707,10 @@ bun src/cli.ts mcp --root ../your-project
 
 This serves each command above as an MCP tool on stdio, with the same names and
 parameters. A tool call returns the same JSON as text, and marks a refusal as an
-error.
+error. A screenshot also comes back as an image.
+
+The server tells the agent how to work through the [notes](#notes), so "do the
+notes" is enough to start it.
 
 To drive a canvas that is not this project's, such as a hosted session, pass its
 address:
