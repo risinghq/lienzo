@@ -2,6 +2,7 @@ import MagicString from "magic-string";
 import path from "node:path";
 import type { AtRule, ChildNode, Container, Declaration, Document, Root, Rule } from "postcss";
 import { blocksOf } from "./blocks.ts";
+import { minWidthOf, type MinWidth } from "./breakpoints.ts";
 import { cleanValue, parseCss, valueOf } from "./css.ts";
 import type { StyleBlock } from "./language.ts";
 import { offsetOf } from "./location.ts";
@@ -257,6 +258,17 @@ function addition(source: string, rule: Rule, text: string): { at: number; inser
   return { at: brace + 1, insert: `\n${outer}  ${text};${close}` };
 }
 
+// The property and value as the stylesheet can hold them.
+function declarable(property: string, value: string): ({ ok: true } & Property) | Refusal {
+  const name = property.trim();
+  if (!PROPERTY.test(name)) return refuse(`"${property}" cannot be a property`);
+
+  const next = cleanValue(value);
+  if (next === undefined) return refuse(`"${value}" cannot be a value of ${name}`);
+
+  return { ok: true, property: name, value: next };
+}
+
 // Overwrites the value of a property in the rule, or adds the property as the
 // rule's last declaration when the rule does not declare it.
 export function patchRule(
@@ -270,12 +282,10 @@ export function patchRule(
   const found = ruleIn(file, source, selector, condition);
   if (!found.ok) return found;
 
-  const name = property.trim();
-  if (!PROPERTY.test(name)) return refuse(`"${property}" cannot be a property`);
+  const declaration = declarable(property, value);
+  if (!declaration.ok) return declaration;
 
-  const next = cleanValue(value);
-  if (next === undefined) return refuse(`"${value}" cannot be a value of ${name}`);
-
+  const { property: name, value: next } = declaration;
   const held = declarationsOf(found.rule).filter((declaration) => same(declaration.prop, name));
   if (held.length > 1) {
     return refuse(
@@ -293,6 +303,75 @@ export function patchRule(
     const { at, insert } = addition(css, found.rule, `${name}: ${next}`);
     out.appendLeft(start + at, insert);
   }
+
+  return { ok: true, code: out.toString() };
+}
+
+// The width a rule holds from, when one min-width query is all that is around
+// it.
+function widthOf(condition: string): number | undefined {
+  const query = /^@media (.*)$/i.exec(condition)?.[1];
+
+  return query === undefined ? undefined : minWidthOf(query);
+}
+
+const lineIndent = (before: string | undefined) => /\n([^\n]*)$/.exec(before ?? "")?.[1];
+
+// A block under the query that holds the rule's selector and one declaration,
+// in the rule's indentation.
+function blockUnder(query: string, rule: Rule, declaration: string): string {
+  const outer = lineIndent(rule.raws.before) ?? "";
+  const inside = lineIndent(declarationsOf(rule)[0]?.raws.before);
+  const step = (inside?.startsWith(outer) && inside.slice(outer.length)) || "  ";
+  const selector = rule.selector.replace(/\n\s*/g, `\n${outer}${step}`);
+
+  const lines = [
+    `@media ${query} {`,
+    `${step}${selector} {`,
+    `${step}${step}${declaration};`,
+    `${step}}`,
+    "}",
+  ];
+
+  return lines.map((line) => outer + line).join("\n");
+}
+
+// Sets a property of the rule from a width up. When the file has the rule under
+// that width, it is patched. Otherwise a new block takes the declaration, after
+// the rule and its blocks from smaller widths: of the queries that hold, the
+// last one in the file wins.
+export function patchRuleFrom(
+  file: string,
+  source: string,
+  selector: string,
+  property: string,
+  value: string,
+  from: MinWidth,
+): Patch {
+  const base = ruleIn(file, source, selector, "");
+  if (!base.ok) return base;
+
+  const all = editableRules(file, source);
+  if (!all.ok) return all;
+
+  const placed = all.rules
+    .filter(({ rule }) => normal(rule.selector) === normal(selector))
+    .map((one) => ({ ...one, width: widthOf(one.condition) }));
+
+  const held = placed.findLast(({ width }) => width === from.width);
+  if (held) return patchRule(file, source, selector, property, value, held.condition);
+
+  const declaration = declarable(property, value);
+  if (!declaration.ok) return declaration;
+
+  const smaller = placed
+    .filter(({ width }) => width !== undefined && width < from.width)
+    .map(({ rule, block }) => block.start + rule.parent!.source!.end!.offset);
+  const end = Math.max(base.block.start + base.rule.source!.end!.offset, ...smaller);
+
+  const text = `${declaration.property}: ${declaration.value}`;
+  const out = new MagicString(source);
+  out.appendLeft(end, `\n\n${blockUnder(from.query, base.rule, text)}`);
 
   return { ok: true, code: out.toString() };
 }

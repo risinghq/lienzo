@@ -576,6 +576,40 @@ test("in the phone frame, a style field writes the CSS module rule its @media ho
   expect(await stylesheet()).toBe(original);
 }, 30_000);
 
+test("in the wide frame, a style field opens an @media block for a rule that has none", async () => {
+  const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const padded = (phone: string, wide: string) => framesShow("#module", "paddingTop", phone, wide);
+  const checked = (name: string) =>
+    inspector().getByRole("radio", { name, checked: true }).waitFor();
+  const original = await stylesheet();
+
+  await page.frameLocator("iframe").nth(1).locator("#module").click();
+  await checked("All screens");
+  await inspector().getByRole("radio", { name: "From 1280 px" }).click();
+
+  const field = inspector().locator("input[name=style-padding-top]");
+  await field.fill("12px");
+  await field.blur();
+
+  await padded("4px", "12px");
+  await checked("Only with @media (min-width: 1280px)");
+  await field.fill("14px");
+  await field.blur();
+
+  await padded("4px", "14px");
+  expect(await stylesheet()).toBe(
+    original.replace(
+      "\n}\n\n.narrow",
+      "\n}\n\n@media (min-width: 1280px) {\n  .card {\n    padding-top: 14px;\n  }\n}\n\n.narrow",
+    ),
+  );
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await padded("4px", "4px");
+  expect(await stylesheet()).toBe(original);
+}, 30_000);
+
 // A hot update swaps a module's stylesheet. An element selected while its
 // sheet is out shows that sheet's rules once the sheet is back.
 test("the inspector shows a rule whose stylesheet arrives after the selection", async () => {

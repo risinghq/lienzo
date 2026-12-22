@@ -40,7 +40,15 @@ async function read(at: string): Promise<Read | undefined> {
 function lastPlainRule(rules: RuleData[]): StyleData | undefined {
   const last = rules.filter((rule) => rule.condition === "").at(-1);
 
-  return last && { source: "rule", file: last.file, selector: last.selector, declarations: [] };
+  return (
+    last && {
+      source: "rule",
+      file: last.file,
+      selector: last.selector,
+      declarations: [],
+      breakpoints: [],
+    }
+  );
 }
 
 function current<T extends { at: string }>(answer: { latest: T | undefined }): T | undefined {

@@ -137,7 +137,7 @@ test("a variant the theme lacks is refused and the file is kept", async () => {
   expect(await file("Page.tsx")).toBe(before);
 });
 
-test("an element styled by a CSS module gets its rule written, for every screen only", async () => {
+test("an element styled by a CSS module gets its rule written, and takes no variant", async () => {
   await run(project, "style.set", { at: module, property: "color", value: "red" });
   expect(await file("card.module.css")).toBe(".card {\n  padding: 4px;\n  color: red;\n}\n");
 
@@ -149,4 +149,84 @@ test("an element styled by a CSS module gets its rule written, for every screen 
   });
   expect(narrowed.ok).toBe(false);
   expect(await file("card.module.css")).toContain("color: red;");
+});
+
+const sheet = (text: string) => Bun.write(path.join(root, "src/card.module.css"), text);
+
+const setFrom = (breakpoint: string, property: string, value: string) =>
+  run(project, "style.set", { at: module, property, value, breakpoint });
+
+test("a breakpoint opens a block after the rule, and the next edit writes in it", async () => {
+  await sheet(".card {\n  padding: 4px;\n}\n\n.other {\n  color: red;\n}\n");
+
+  await setFrom("768", "padding", "8px");
+  await setFrom("768", "color", "blue");
+
+  expect(await file("card.module.css")).toBe(
+    ".card {\n  padding: 4px;\n}\n\n" +
+      "@media (min-width: 768px) {\n  .card {\n    padding: 8px;\n    color: blue;\n  }\n}\n\n" +
+      ".other {\n  color: red;\n}\n",
+  );
+});
+
+test("a new block goes between the rule's blocks from smaller and larger widths", async () => {
+  const block = (query: string, padding: string) =>
+    `@media (${query}) {\n\t.card {\n\t\tpadding: ${padding};\n\t}\n}\n`;
+  const base = ".card {\n\tpadding: 4px;\n}\n";
+  const larger = block("min-width: 1280px", "9px");
+  await sheet([base, block("width >= 40rem", "6px"), larger].join("\n"));
+
+  await setFrom("1024", "padding", "8px");
+  await setFrom("640", "padding", "7px");
+
+  expect(await file("card.module.css")).toBe(
+    [base, block("width >= 40rem", "7px"), block("min-width: 1024px", "8px"), larger].join("\n"),
+  );
+});
+
+test("the project's media queries give the breakpoints and the wording of a new block", async () => {
+  const widths = async () => {
+    const result = await run(project, "style.get", { at: module });
+    const { breakpoints } = (result as { data: StyleData }).data;
+    return breakpoints.map(({ width }) => width);
+  };
+  const other = path.join(root, "src/other.css");
+
+  await sheet(card);
+  expect(await widths()).toEqual([640, 768, 1024, 1280]);
+
+  await Bun.write(
+    other,
+    `@media screen and (min-width: 60em) { a { color: red } }
+     @media (min-width: 500px) { a { color: red } }
+     @media (max-width: 300px) { a { color: red } }`,
+  );
+  expect(await widths()).toEqual([500, 960]);
+
+  await setFrom("960", "padding", "8px");
+  expect(await file("card.module.css")).toContain("@media screen and (min-width: 60em) {");
+
+  await rm(other);
+});
+
+test("with Tailwind a breakpoint is the theme's variant, or the width itself", async () => {
+  const set = (params: Record<string, string>) =>
+    run(project, "style.set", { at: main, property: "gap", value: "4px", ...params });
+
+  expect(await set({ breakpoint: "1024" })).toMatchObject({ data: { class: "lg:gap-1" } });
+  expect(await set({ breakpoint: "900" })).toMatchObject({ data: { class: "min-[900px]:gap-1" } });
+  expect(await set({ breakpoint: "768", variant: "hover" })).toMatchObject({
+    data: { class: "md:hover:gap-1" },
+  });
+});
+
+test("a breakpoint that is no width, or a value that spills, changes nothing", async () => {
+  await sheet(card);
+
+  for (const width of ["0", "-5", "wide", ""]) {
+    expect((await setFrom(width, "padding", "8px")).ok).toBe(false);
+  }
+  expect((await setFrom("768", "padding", "8px; }")).ok).toBe(false);
+
+  expect(await file("card.module.css")).toBe(card);
 });

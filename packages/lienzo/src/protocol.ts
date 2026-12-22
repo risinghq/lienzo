@@ -67,15 +67,21 @@ export type StyleDeclaration = {
   class?: string;
 };
 
-// A theme breakpoint: the variant's name and the frame width, in px, where it
-// starts to hold.
+// A breakpoint: the frame width, in px, where it starts to hold, and the name
+// of the theme's variant for it, or "" when no theme names it.
 export type Breakpoint = { name: string; width: number };
 
 // What `style.get` returns. Tailwind utilities set the style of an element
 // with a class list the source states; a CSS module rule sets it otherwise.
 export type StyleData =
   | { source: "tailwind"; declarations: StyleDeclaration[]; breakpoints: Breakpoint[] }
-  | { source: "rule"; file: string; selector: string; declarations: StyleDeclaration[] };
+  | {
+      source: "rule";
+      file: string;
+      selector: string;
+      declarations: StyleDeclaration[];
+      breakpoints: Breakpoint[];
+    };
 
 // What the dev server asks the open canvas, on its event stream. The canvas
 // posts its answer, a Result, with the id.
