@@ -13,6 +13,7 @@ import {
   gapHandles,
   isVertical,
   propertyOf,
+  sizeHandles,
   spacingBands,
   spacingHandles,
   type Band,
@@ -81,7 +82,11 @@ function bandsOf(target: Target | undefined): Bands | undefined {
     bands,
     handles:
       writable() && !holding() && recording() !== target.frame
-        ? [...spacingHandles(inner, sizes, scale), ...gapHandles(bands)]
+        ? [
+            ...spacingHandles(inner, sizes, scale),
+            ...gapHandles(bands),
+            ...sizeHandles(inner, sizes.size, scale),
+          ]
         : [],
     scale,
   };

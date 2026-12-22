@@ -57,7 +57,7 @@ const padding = () =>
 // that reloads lacks the element for a moment.
 const framesShow = (
   selector: string,
-  property: "color" | "marginTop" | "paddingTop" | "rowGap",
+  property: "color" | "height" | "marginTop" | "paddingTop" | "rowGap",
   ...values: string[]
 ) =>
   page.waitForFunction(
@@ -701,6 +701,30 @@ test("the gap of a flex container drags as one value and writes source on releas
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await framesShow("main", "rowGap", "8px");
+}, 30_000);
+
+test("the bottom edge drags the height and writes source on release", async () => {
+  const before = await source();
+  const main = phone().locator("main");
+  await main.click({ position: { x: 4, y: 4 } });
+  await page.locator("[data-selection]", { hasText: /^main/ }).waitFor();
+  await page.locator("[data-handle=width]").waitFor();
+
+  const heightOf = () => main.evaluate((node) => Number.parseFloat(getComputedStyle(node).height));
+  const natural = await heightOf();
+  const wanted = Math.round((natural + 40) / 4) * 4;
+
+  await dragDown(page.locator("[data-handle=height]"), 40);
+  await framesShow("main", "height", `${wanted}px`);
+  expect(await source()).toBe(before);
+  await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector("[data-handle=height] span"));
+  expect(await source()).toMatch(/gap-2 p-6 h-\S+"/);
+  expect(await heightOf()).toBe(wanted);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await framesShow("main", "height", `${natural}px`);
 }, 30_000);
 
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {

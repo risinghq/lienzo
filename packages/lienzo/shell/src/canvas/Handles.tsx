@@ -79,11 +79,14 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 onPointerDown={(event) => press(event, handle())}
               >
                 <div
-                  class="rounded-full border border-white"
+                  class="rounded-full border"
                   classList={{
+                    "border-white": kind !== "size",
+                    "border-accent": kind === "size",
                     "bg-orange-500": kind === "margin",
                     "bg-green-600": kind === "padding",
                     "bg-fuchsia-600": kind === "gap",
+                    "bg-white": kind === "size",
                   }}
                   style={{
                     width: vertical ? "100%" : `${BAR}px`,
@@ -92,7 +95,11 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 />
                 <Show when={held()}>
                   <span
-                    class="absolute left-full ml-1 rounded bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
+                    class="absolute rounded bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
+                    classList={{
+                      "right-full mr-1": kind === "size",
+                      "left-full ml-1": kind !== "size",
+                    }}
                     style={{ "font-size": "10px", "line-height": "16px" }}
                   >
                     {property} {handle().value}
