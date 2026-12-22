@@ -1,9 +1,9 @@
 import { createEffect, on, untrack } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
+import { marks } from "./agents.ts";
 import { tell } from "./bridge.ts";
 import { boxes, setBoxes } from "./boxes.ts";
 import { documents } from "./frames.ts";
-import { pins } from "./notes.ts";
 import { hovered, selected, selection, type Target } from "./selection.ts";
 
 const told = new Map<string, string>();
@@ -18,7 +18,7 @@ export function track(frame: string, again = false) {
     others: selection()
       .slice(0, -1)
       .flatMap((target) => refOf(target, frame) ?? []),
-    pins: pins(),
+    marks: marks(),
   }));
 
   const key = JSON.stringify(marked);
@@ -47,7 +47,7 @@ export function followSelection() {
   createEffect(() => {
     hovered();
     selection();
-    pins();
+    marks();
 
     for (const frame of documents.keys()) track(frame);
   });

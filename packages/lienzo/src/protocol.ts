@@ -26,6 +26,14 @@ export const COMMITTING: ReadonlySet<string> = new Set(["change.commit", "change
 // absent. The edge sets it on requests it relays, from how the caller signed in.
 export const ACTOR = "x-lienzo-actor";
 
+// The header beside it that names the agent, URI-encoded.
+export const AGENT = "x-lienzo-agent";
+
+// The event that tells a canvas what an agent's command edited: where each
+// element is after it.
+export const AGENT_EDITED = "agent-edited";
+export type AgentEdit = { agent: string; at: string[] };
+
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 
@@ -165,7 +173,8 @@ export type NotePage = { path: string; width: number; height: number };
 export type NoteMessage = { by: "human" | "agent"; text: string; time: number };
 
 // One row of `note.list`. An open note waits for an agent, and a taken one has
-// an agent at work. The first message of the thread is the note's own text.
+// an agent at work, which `agent` names. The first message of the thread is the
+// note's own text.
 // `changed` is what the source files went through between the last `note.take`
 // and `note.resolve`, or null when no file did.
 export type NoteData = {
@@ -173,6 +182,7 @@ export type NoteData = {
   state: "open" | "taken" | "resolved";
   elements: NoteElement[];
   page: NotePage | null;
+  agent: string | null;
   thread: NoteMessage[];
   changed: { files: string[]; undone: boolean } | null;
 };

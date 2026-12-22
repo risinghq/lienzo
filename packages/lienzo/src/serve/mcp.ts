@@ -7,9 +7,11 @@ import { z } from "zod";
 import type { Command, Params } from "../commands/command.ts";
 import { commands } from "../commands/registry.ts";
 import type { Result } from "../protocol.ts";
+import { agentNamed } from "./agent.ts";
 import { SCREENSHOTS } from "./screenshot.ts";
 
-export type Runner = (name: string, params: Params) => Promise<Result>;
+// `agent` is the name of the client that calls.
+export type Runner = (name: string, params: Params, agent: string) => Promise<Result>;
 
 function schemaOf(command: Command) {
   const fields: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
@@ -52,7 +54,8 @@ function serverOf(runner: Runner): McpServer {
     const config = { description: command.does, inputSchema: schemaOf(command) };
 
     server.registerTool(command.name, config, async (params) => {
-      const result = await runner(command.name, params as Params);
+      const agent = agentNamed(server.server.getClientVersion());
+      const result = await runner(command.name, params as Params, agent);
       const text = JSON.stringify(result);
 
       return {

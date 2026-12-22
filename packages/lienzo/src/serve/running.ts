@@ -5,8 +5,9 @@ import path from "node:path";
 import { loadCredentials } from "../cloud/credentials.ts";
 import type { Params } from "../commands/command.ts";
 import { run } from "../commands/registry.ts";
-import type { Actor, Project } from "../project/project.ts";
-import { ACTOR, API, type Result } from "../protocol.ts";
+import type { Project } from "../project/project.ts";
+import { API, type Result } from "../protocol.ts";
+import { agentHeaders } from "./agent.ts";
 
 // The canvas `dev` serves for a project root, written where the CLI and the
 // MCP server of the same user look for it. A command they run then goes
@@ -83,13 +84,13 @@ export async function runOn(
   name: string,
   params: Params,
   home = os.homedir(),
-  by: Actor = "human",
+  agent?: string,
 ): Promise<Result> {
   const response = await fetch(new URL(`${API}run`, canvas), {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(by === "agent" ? { [ACTOR]: "agent" } : {}),
+      ...(agent === undefined ? {} : agentHeaders(agent)),
       ...(await signedIn(canvas, home)),
     },
     body: JSON.stringify({ name, params }),
@@ -105,11 +106,11 @@ export async function runCommand(
   project: Project,
   name: string,
   params: Params,
-  by: Actor = "human",
+  agent?: string,
 ): Promise<Result> {
   const canvas = await canvasOf(project.root);
 
   return canvas === undefined
-    ? run({ ...project, by }, name, params)
-    : runOn(canvas, name, params, undefined, by);
+    ? run({ ...project, by: agent === undefined ? "human" : "agent", agent }, name, params)
+    : runOn(canvas, name, params, undefined, agent);
 }

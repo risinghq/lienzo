@@ -51,6 +51,9 @@ export type Project = {
   // Who runs the command, a person when absent.
   by?: Actor;
 
+  // The name of the agent that runs it.
+  agent?: string;
+
   // Called with what one edit wrote, one change per file. Undo takes them back
   // together. `moved` is where the edit left the elements its caller follows.
   record?: (changes: Change[], moved?: Moved[]) => void;

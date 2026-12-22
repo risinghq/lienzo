@@ -168,7 +168,7 @@ async function main(): Promise<number> {
 
   if (canvas !== undefined) {
     if (name === "mcp") {
-      await serve((command, given) => runOn(canvas, command, given, undefined, "agent"));
+      await serve((command, given, agent) => runOn(canvas, command, given, undefined, agent));
       await untilClosed(process.stdin);
       return 0;
     }
@@ -185,7 +185,7 @@ async function main(): Promise<number> {
   const project = await loadProject(root, attribute);
 
   if (name === "mcp") {
-    await serve((command, given) => runCommand(project, command, given, "agent"));
+    await serve((command, given, agent) => runCommand(project, command, given, agent));
     await untilClosed(process.stdin);
     return 0;
   }

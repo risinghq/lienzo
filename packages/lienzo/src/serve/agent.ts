@@ -1,0 +1,59 @@
+import type { IncomingMessage } from "node:http";
+import { movedBy } from "../project/moved.ts";
+import type { Change } from "../project/project.ts";
+import { ACTOR, AGENT, type AgentEdit } from "../protocol.ts";
+
+const UNNAMED = "Agent";
+const LONGEST = 40;
+
+const nameOf = (text: string | undefined) => text?.trim().slice(0, LONGEST) || UNNAMED;
+
+// The headers that say an agent sends a command, and which one. A header holds
+// ASCII only.
+export const agentHeaders = (agent: string) => ({
+  [ACTOR]: "agent",
+  [AGENT]: encodeURIComponent(agent),
+});
+
+function decoded(text: string): string | undefined {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return undefined;
+  }
+}
+
+// The agent that sent a command, or undefined for a person.
+export function agentOf({ headers }: IncomingMessage): string | undefined {
+  if (headers[ACTOR] !== "agent") return undefined;
+
+  return nameOf(decoded(String(headers[AGENT] ?? "")));
+}
+
+// Over HTTP each call has its own MCP server, which never hears the client's
+// name, so the product in the user agent stands for it.
+export const clientOf = ({ headers }: IncomingMessage) =>
+  nameOf(headers["user-agent"]?.split(/[/\s]/)[0]);
+
+export const agentNamed = (client: { name: string; title?: string } | undefined) =>
+  nameOf(client?.title ?? client?.name);
+
+function namedIn(params: Record<string, string>): string[] {
+  if (params.at !== undefined) return [params.at];
+  if (params.calls === undefined) return [];
+
+  const calls = JSON.parse(params.calls) as { params: Record<string, string> }[];
+  return calls.flatMap((call) => call.params.at ?? []);
+}
+
+// The elements a command was about, where its changes left them.
+export function editOf(
+  agent: string,
+  params: Record<string, string>,
+  changes: Change[],
+): AgentEdit {
+  const placed = changes.flatMap(({ at }) => at?.after ?? []);
+  const followed = movedBy(changes, namedIn(params)).flatMap(({ to }) => to ?? []);
+
+  return { agent, at: [...new Set(placed.length > 0 ? placed : followed)] };
+}

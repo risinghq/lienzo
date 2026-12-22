@@ -1,13 +1,16 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
+import { agentOn } from "../state/agents.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
+import { notesOn } from "../state/notes.ts";
 import { recording } from "../state/recorder.ts";
 import { hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
+import { AgentBox } from "./AgentBox.tsx";
 import { distancesBetween, type Distances } from "./distances.ts";
 import { Grip, Handles } from "./Handles.tsx";
 import { Pins, type Pin } from "./Pins.tsx";
@@ -67,11 +70,23 @@ function pinsShown(): Pin[] {
   return [...documents.keys()].flatMap((frame) => {
     if (recording() === frame) return [];
 
-    return (boxes[frame]?.pins ?? []).flatMap(({ ref, box }) => {
-      const shown = clipped(frame, box);
+    return (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
+      const shown = notesOn(ref).length > 0 && clipped(frame, box);
       return shown ? { ref, x: shown.x, y: shown.y } : [];
     });
   });
+}
+
+type AtWork = { agent: string; box: Box };
+
+function agentsShown(): AtWork[] {
+  return [...documents.keys()].flatMap((frame) =>
+    (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
+      const agent = agentOn(ref);
+      const shown = clipped(frame, box);
+      return agent !== undefined && shown ? { agent, box: shown } : [];
+    }),
+  );
 }
 
 type Bands = {
@@ -170,7 +185,7 @@ function besideHandle(band: Band) {
   return { transform: `translate(${x}px, ${y}px)` };
 }
 
-function sameValue<Value extends Bands | Measurement | Pin[] | undefined>(
+function sameValue<Value extends Bands | Measurement | AtWork[] | Pin[] | undefined>(
   a: Value,
   b: Value,
 ): boolean {
@@ -200,6 +215,7 @@ export function Overlay() {
   const [measured, setMeasured] = createSignal<Measurement | undefined>(undefined, {
     equals: sameValue,
   });
+  const [agents, setAgents] = createSignal<AtWork[]>([], { equals: sameValue });
   const [pins, setPins] = createSignal<Pin[]>([], { equals: sameValue });
 
   let root!: HTMLDivElement;
@@ -211,6 +227,7 @@ export function Overlay() {
     setMeasured(distances);
     // The bands and their numbers would lie under the distances.
     setBands(distances ? undefined : bandsOf(selected()));
+    setAgents(agentsShown());
     setPins(pinsShown());
 
     handle = requestAnimationFrame(measure);
@@ -323,6 +340,8 @@ export function Overlay() {
       <Show when={measured()}>
         {(shown) => <Ruler frame={shown().frame} scale={shown().scale} found={shown().found} />}
       </Show>
+
+      <For each={agents()}>{({ agent, box }) => <AgentBox agent={agent} box={box} />}</For>
 
       <Pins pins={pins()} />
     </div>

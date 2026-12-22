@@ -15,9 +15,11 @@ import {
 
 const STATES: Record<NoteData["state"], string> = {
   open: "Waits for an agent",
-  taken: "An agent has it",
+  taken: "Taken",
   resolved: "Done",
 };
+
+const stateOf = ({ state, agent }: NoteData) => (agent ? `${agent} has it` : STATES[state]);
 
 const placeOf = ({ at, lost }: NoteElement) => (lost ? `${at} (gone)` : at);
 
@@ -54,7 +56,7 @@ function Note(props: { note: NoteData }) {
         onClick={() => selectNote(props.note)}
       >
         <span class="font-semibold">{props.note.id}</span>{" "}
-        <span class="text-muted">{STATES[props.note.state]}</span>
+        <span class="text-muted">{stateOf(props.note)}</span>
         <For each={props.note.elements}>
           {(element) => (
             <span class="mt-1 block font-mono break-all text-muted" style={{ "font-size": "11px" }}>

@@ -122,6 +122,13 @@ files that differ between the two ([turn.ts](../src/project/turn.ts)). The trees
 are in a git store in lienzo's state folder, which borrows the objects of the
 project's repository and leaves its index, refs and stash alone.
 
+The canvas outlines what an agent works on
+([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's
+name, and the event stream tells every canvas which elements an agent's command
+edited. The name is the MCP client's own ([agent.ts](../src/serve/agent.ts)).
+The HTTP endpoint keeps no session and so never hears it, and reads the product
+in the user agent instead.
+
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
 asks the language for the element's `{styles.card}` and the import of `styles`,
