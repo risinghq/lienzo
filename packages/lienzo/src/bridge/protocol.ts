@@ -130,6 +130,9 @@ export type Methods = {
   animations: { params: Record<string, never>; result: AnimationInfo[] };
   scrub: { params: { index: number; time: number }; result: null };
   playback: { params: { paused: boolean }; result: null };
+  // While on, the page holds its last picture: its endless animations stop, and
+  // its scripts get one animation frame a second.
+  still: { params: { on: boolean }; result: null };
 };
 
 // What the page tells the canvas without being asked.

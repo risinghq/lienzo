@@ -9,6 +9,7 @@ import { layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
+import { isStill } from "./tier.ts";
 import { forgetDrawn, setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
@@ -46,6 +47,7 @@ function heard(frame: string, notice: Notice) {
     askAgain(frame);
     track(frame, true);
     for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
+    if (isStill()) tell(frame, "still", { on: true });
     if (recording() === frame) void ask(frame, "record", { on: true });
 
     const shows = frames.find(({ id }) => id === frame)?.shows;

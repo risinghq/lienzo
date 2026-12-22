@@ -6,6 +6,7 @@ import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
+import { nextFrame, setStill, wireStill } from "./still.ts";
 import { variationsIn } from "./variations.ts";
 import {
   CHANNEL,
@@ -242,7 +243,7 @@ function measure() {
   }
 
   measuring = Boolean(tracked.hover || tracked.selected || tracked.marks.length > 0);
-  if (measuring) requestAnimationFrame(measure);
+  if (measuring) nextFrame(measure);
 }
 
 function track(refs: Methods["track"]["params"]): null {
@@ -252,7 +253,7 @@ function track(refs: Methods["track"]["params"]): null {
   last = null;
   if (!measuring) {
     measuring = true;
-    requestAnimationFrame(measure);
+    nextFrame(measure);
   }
 
   return null;
@@ -339,6 +340,11 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   playback: ({ paused }) => {
     playback(paused);
+
+    return null;
+  },
+  still: ({ on }) => {
+    setStill(on);
 
     return null;
   },
@@ -482,7 +488,7 @@ function notify() {
   if (pending) return;
   pending = true;
 
-  requestAnimationFrame(() => {
+  nextFrame(() => {
     pending = false;
     refreshForced();
     tell("changed", null);
@@ -497,6 +503,7 @@ function loadOverrides() {
 }
 
 if (parent !== window) {
+  wireStill();
   wire();
   loadOverrides();
   tell("ready", null);

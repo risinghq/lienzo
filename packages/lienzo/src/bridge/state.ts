@@ -1,5 +1,6 @@
 import { ATTRIBUTE } from "../protocol.ts";
 import type { AnimationInfo, ForcedState, Ref } from "./protocol.ts";
+import { isStilled, keepAsSet } from "./still.ts";
 
 const FORCE = "data-lz-force";
 const FORCING = /:(hover|focus-visible|focus-within|focus|active)(?![\w-])/g;
@@ -122,7 +123,7 @@ export function animationsOf(refOf: (node: Element) => Ref | null): AnimationInf
       delay: timing?.delay ?? 0,
       iterations: timing?.iterations ?? 1,
       time: Number(animation.currentTime ?? 0),
-      paused: animation.playState === "paused",
+      paused: animation.playState === "paused" && !isStilled(animation),
     };
   });
 }
@@ -131,12 +132,14 @@ export function scrub(index: number, time: number) {
   const animation = document.getAnimations()[index];
   if (!animation) throw new Error(`no animation at ${index}`);
 
+  keepAsSet(animation);
   animation.pause();
   animation.currentTime = time;
 }
 
 export function playback(paused: boolean) {
   for (const animation of document.getAnimations()) {
+    keepAsSet(animation);
     if (paused) animation.pause();
     else animation.play();
   }

@@ -19,12 +19,20 @@ A frame is one page of the project at one width. The canvas starts with `/` at
 
 A frame has a fixed height and scrolls inside.
 
-A frame is parked when it is more than half a screen outside the canvas, or when
-the zoom is below 25%. A parked frame has `content-visibility: hidden`, so the
-browser stops painting it and recalculating its styles. It shows an empty white
-page at its size until it returns. `lienzo bench` measures the effect: on the
-12-frame linear site, pan went from 13 to 46 frames per second and zoom from 10
-to 60.
+A frame more than half a screen outside the canvas is hidden: the browser stops
+painting it and recalculating its styles until it comes near.
+
+Below 25% zoom the pages hold still. Each keeps its picture, its endless
+animations and looping videos pause, and its scripts get one animation frame a
+second. What ends by itself, such as an entrance, still ends. A page that has
+just loaded gets three seconds to settle first. Everything plays again above
+25%, except an animation you paused yourself.
+
+- An element that has `will-change: transform` in the page's own CSS can look
+  soft after you zoom in, until you pass 25%.
+- A page whose server does not run the Vite plugin gets the bridge after its own
+  scripts, so a library that kept `requestAnimationFrame` as it loaded is not
+  held.
 
 The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
