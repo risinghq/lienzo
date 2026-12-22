@@ -33,6 +33,12 @@ export type Result =
 // location of the element to select, or null to clear the selection.
 export type Placed = { at: string | null };
 
+// Where an edit left an element the caller follows, or null when the edit
+// rewrote it. `transaction` returns these for its `follow`, and so do its undo
+// and redo.
+export type Moved = { from: string; to: string | null };
+export type Followed = { moved: Moved[] };
+
 // What `element.get` returns. null marks a class list or text the source
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };

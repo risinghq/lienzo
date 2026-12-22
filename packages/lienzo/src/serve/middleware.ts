@@ -101,7 +101,7 @@ export function middleware(
   let actor: Actor = "human";
   const recording: Project = {
     ...project,
-    record: (changes) => past.record(changes, actor),
+    record: (changes, moved) => past.record(changes, moved, actor),
     follow: files.follow,
     ask: open.ask,
     session: past.session,

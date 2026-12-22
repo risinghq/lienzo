@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { perFile } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
-import type { Result } from "../protocol.ts";
+import type { Followed, Moved, Result } from "../protocol.ts";
 import type { Params } from "./command.ts";
 
 export type Call = { name: string; params: Params };
@@ -33,7 +33,11 @@ export const digest = (text: string): string => createHash("sha256").update(text
 
 // Writes staged changes to the disk and into the project's history. A file
 // that changed since the stage began is refused, so nothing is overwritten.
-export async function commitStaged(project: Project, changes: Change[]): Promise<Result> {
+export async function commitStaged(
+  project: Project,
+  changes: Change[],
+  moved?: Moved[],
+): Promise<Result> {
   const files = perFile(changes);
 
   for (const { file, before } of files) {
@@ -42,7 +46,9 @@ export async function commitStaged(project: Project, changes: Change[]): Promise
   }
 
   for (const { file, after } of files) await Bun.write(path.join(project.root, file), after);
-  project.record?.(changes);
+  project.record?.(changes, moved);
 
-  return { ok: true, changed: files.map(({ file }) => file) };
+  const followed: Followed | undefined = moved && { moved };
+
+  return { ok: true, changed: files.map(({ file }) => file), ...(followed && { data: followed }) };
 }
