@@ -6,6 +6,14 @@ export type Side = (typeof SIDES)[number];
 export type Sides = Record<Side, number>;
 export type Rect = { x: number; y: number; width: number; height: number };
 
+export function scaled({ x, y, width, height }: Rect, scale: number): Rect {
+  return { x: x * scale, y: y * scale, width: width * scale, height: height * scale };
+}
+
+export function place({ x, y, width, height }: Rect) {
+  return { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` };
+}
+
 // One value of an element that a handle sets, named by where it is.
 export type Spot =
   | { kind: "margin" | "padding"; side: Side }

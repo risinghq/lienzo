@@ -52,6 +52,7 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Ctrl D                        | Duplicates the selected elements and selects the copies.                   |
 | Delete, Backspace             | Removes the selected elements.                                             |
 | Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
+| Hold Alt and point            | Measures from the selected element to the one under the pointer.           |
 
 The percentage in the top bar fits every frame in the window.
 
@@ -76,6 +77,11 @@ shows a move icon. The drag snaps and cancels as the handles do, and releasing
 writes both axes as one undo step. Each axis changes the side that already
 places the element, so one held by `right` stays held by `right`. An axis with
 both sides set and no size of its own does not move, because it would stretch.
+
+Hold Alt and point at another element of the same frame to see how far it is
+from the selected one, in the page's pixels. Red lines show the space between
+two elements that are apart. When one lies inside the other, or they overlap,
+the lines go from each edge to the other's same edge.
 
 ### Several elements
 
@@ -149,6 +155,12 @@ In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Style"
 row offers "From 1280 px (xl)", the default, and "All screens". The first writes
 `xl:pt-5`, so narrower frames keep their style. The second writes `pt-5`. See
 [`style.set`](commands.md#style).
+
+A field that holds one amount takes a sum: `120*2`, `16px + 4` or `(8 + 4) * 2`.
+A number without a unit takes the unit the field showed. What CSS could read as
+a value, such as `16/9` or `4px -2px`, is written as you type it, and so is a
+sum of different units. The rows of a rule, the tokens and a story's numbers
+take sums too.
 
 With a CSS module class whose rule is repeated under an `@media` or `@supports`
 that holds in the selected frame, the row offers "Only with" and that condition,
