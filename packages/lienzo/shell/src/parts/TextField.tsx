@@ -1,12 +1,9 @@
 import { splitProps, type JSX } from "solid-js";
 
-const base =
-  "w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent";
-
 type Look = { mono?: boolean };
 
 function classOf(look: Look, extra?: string) {
-  return [base, look.mono ? "font-mono" : "", extra ?? ""].filter(Boolean).join(" ");
+  return ["field", look.mono ? "font-mono" : "", extra ?? ""].filter(Boolean).join(" ");
 }
 
 export function TextField(props: JSX.InputHTMLAttributes<HTMLInputElement> & Look) {

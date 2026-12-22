@@ -11,13 +11,14 @@ function overrides(added: string, existing: string): boolean {
 }
 
 // The class takes the place of the first one it overrides, so the list keeps
-// its order. With none to override it goes last.
-export function withClass(list: string, added: string): string {
+// its order. With none to override it goes last. `replacedToo` names classes it
+// overrides that only the project's theme can tell.
+export function withClass(list: string, added: string, replacedToo?: Set<string>): string {
   const out: string[] = [];
   let placed = false;
 
   for (const existing of classesOf(list)) {
-    const replaced = existing === added || overrides(added, existing);
+    const replaced = existing === added || overrides(added, existing) || replacedToo?.has(existing);
 
     if (!replaced) {
       out.push(existing);

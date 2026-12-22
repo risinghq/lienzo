@@ -5,6 +5,7 @@ import { TextField } from "../parts/TextField.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply } from "../state/edits.ts";
 import { setNotice } from "../state/notice.ts";
+import { TokenPicker } from "../tokens/TokenPicker.tsx";
 
 type Set = (property: string, value: string) => Promise<Result>;
 
@@ -81,7 +82,13 @@ export function Rule(props: { rule: RuleData }) {
             label={property}
             value={valueOf(property)}
             set={(value) => void set(property, value)}
-          />
+          >
+            <TokenPicker
+              property={property}
+              value={valueOf(property)}
+              set={(value) => void set(property, value)}
+            />
+          </ValueRow>
         )}
       </For>
 

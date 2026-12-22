@@ -116,6 +116,12 @@ the project's theme names for the value. With a CSS module class, it writes the
 rule. Without either, it writes the last rule the inspector shows, which wins
 when the selectors are as specific.
 
+The diamond beside a property lists the [tokens](#tokens) it can take, with the
+one in use marked. Spacing tokens show for sizes, padding, margin and gap,
+colours for colours, and so on. The edit writes the token by name: the class
+`pt-gutter` with Tailwind, `padding-top: var(--spacing-gutter)` in a rule. A
+property no token fits has no diamond.
+
 In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Style"
 row offers "From 1280 px (xl)", the default, and "All screens". The first writes
 `xl:pt-5`, so narrower frames keep their style. The second writes `pt-5`. See

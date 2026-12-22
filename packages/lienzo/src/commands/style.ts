@@ -9,6 +9,7 @@ import {
   breakpointsOf,
   classFor,
   declarationsOf,
+  replacedBy,
   withoutProperty,
   type DesignSystem,
 } from "../source/style.ts";
@@ -116,7 +117,9 @@ export const styleSet: Command = {
     const added = classFor(design, property, value, variant);
     if (!added.ok) return added;
 
-    const result = await editClasses(project, at, (list) => withClass(list, added.name));
+    const result = await editClasses(project, at, (list) =>
+      withClass(list, added.name, replacedBy(design, list, added.name)),
+    );
 
     return result.ok ? { ...result, data: { class: added.name } } : result;
   },

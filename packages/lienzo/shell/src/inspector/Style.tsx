@@ -6,6 +6,7 @@ import { revision } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
 import type { Target } from "../state/selection.ts";
 import { everywhere, narrowReach, setEverywhere, setStyle } from "../state/writing.ts";
+import { TokenPicker } from "../tokens/TokenPicker.tsx";
 import { edited, groups, shownValue } from "./properties.ts";
 
 function computedOf(target: () => Target) {
@@ -67,7 +68,13 @@ export function Style(props: { target: Target }) {
                   value={shownValue(computed()[property] ?? "")}
                   title={`${property}, as the browser computes it in this frame`}
                   set={(value) => void setStyle(property, value)}
-                />
+                >
+                  <TokenPicker
+                    property={property}
+                    value={shownValue(computed()[property] ?? "")}
+                    set={(value) => void setStyle(property, value)}
+                  />
+                </ValueRow>
               )}
             </For>
           </Field>

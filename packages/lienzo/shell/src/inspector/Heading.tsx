@@ -29,7 +29,7 @@ export function Heading(props: { target: Target; tag: string }) {
         </p>
       </Show>
 
-      <div class="mt-2 flex gap-2">
+      <div class="mt-2 flex flex-wrap gap-2">
         <Button title="Ctrl+D" onClick={() => void apply("element.duplicate", { at: at() })}>
           Duplicate
         </Button>

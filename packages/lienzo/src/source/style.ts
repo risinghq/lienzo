@@ -37,13 +37,11 @@ function resolved(design: DesignSystem, value: string): string {
   });
 }
 
-// Inside an at-rule of the utility's own: `@property`, which registers
-// Tailwind's variables, or `@media`, as `container` sets its `max-width` per
-// breakpoint.
+// Inside a rule of the utility's own: `@property`, which registers Tailwind's
+// variables, `@media`, as `container` sets its `max-width` per breakpoint, or
+// another element's, as `placeholder-white` sets the colour of `::placeholder`.
 function nested(node: Container | undefined): boolean {
-  if (!node || node.type === "root") return false;
-
-  return node.type === "atrule" || nested(node.parent as Container | undefined);
+  return node?.type !== "rule" || node.parent?.type !== "root";
 }
 
 // Each property a class list sets, with the class and its variant, in the
@@ -101,7 +99,77 @@ export function classFor(
     return refuse(`Tailwind cannot write ${name}: ${value.trim()}${where}`);
   }
 
-  return { ok: true, name: design.canonicalizeCandidates([written], { rem: REM })[0] ?? written };
+  const canonical = design.canonicalizeCandidates([written], { rem: REM })[0] ?? written;
+  if (!canonical.endsWith("]")) return { ok: true, name: canonical };
+
+  const themed = utilityOf(design, name, value.trim());
+  if (!themed) return { ok: true, name: canonical };
+
+  return { ok: true, name: variant ? `${variant}:${themed}` : themed };
+}
+
+// A utility's own declarations, as Tailwind writes them.
+function statedBy(design: DesignSystem, utility: string): { property: string; value: string }[] {
+  const css = design.candidatesToCss([utility])[0];
+  const found: { property: string; value: string }[] = [];
+
+  if (css) {
+    parseCss(utility, css).walkDecls((declaration) => {
+      if (declaration.prop.startsWith("--tw-") || nested(declaration.parent)) return;
+      found.push({ property: declaration.prop, value: declaration.value });
+    });
+  }
+
+  return found;
+}
+
+// The utility that gives a property a theme variable: `pt-gutter` for
+// `padding-top: var(--spacing-gutter)`. Tailwind canonicalizes a colour or a
+// radius to its utility, but not a spacing or a text size. A text size sets
+// its paired line height too, as `var(--text-lg--line-height)`.
+function utilityOf(design: DesignSystem, property: string, value: string): string | undefined {
+  const variable = /^var\((--\w+-[\w-]+)\)$/.exec(value)?.[1];
+  if (!variable) return undefined;
+
+  const ending = variable.slice(variable.lastIndexOf("-"));
+
+  return design
+    .getClassList()
+    .map(([name]) => name)
+    .filter((name) => name.endsWith(ending))
+    .find((name) => {
+      const stated = statedBy(design, name);
+
+      return (
+        stated.some((one) => one.property === property && one.value === value) &&
+        stated.every((one) => one.property === property || one.value.includes(`${variable}--`))
+      );
+    });
+}
+
+// The classes of a list that `added` leaves nothing to do, for the names of the
+// project's theme, which `withClass` cannot know: `pt-gutter` under `pt-4`. A
+// utility that composes with others through `--tw-*` variables, as `ring-2`
+// does with `shadow-lg`, still has its part.
+export function replacedBy(design: DesignSystem, list: string, added: string): Set<string> {
+  const covering = split(design, added);
+  if (!covering) return new Set();
+
+  const covered = new Set(statedBy(design, covering.utility).map((one) => one.property));
+
+  return new Set(
+    classesOf(list).filter((name) => {
+      const parts = split(design, name);
+      if (!parts || parts.variant !== covering.variant) return false;
+
+      const stated = statedBy(design, parts.utility);
+
+      return (
+        stated.length > 0 &&
+        stated.every((one) => covered.has(one.property) && !one.value.includes("--tw-"))
+      );
+    }),
+  );
 }
 
 // The list without the classes that set a property under a variant.
