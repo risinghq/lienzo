@@ -21,8 +21,10 @@ export const [hovered, setHovered] = createSignal<Target | undefined>(undefined,
   equals: isSame,
 });
 
-// The element whose style edits skip the breakpoint, by location.
-export const [widened, setWidened] = createSignal<string>();
+// The screens the user chose for an element's style edits, by its location.
+export type Reach = { at: string; everywhere: boolean };
+
+export const [chosenReach, setChosenReach] = createSignal<Reach>();
 
 export function setSelected(target: Target | undefined) {
   setSelection(target ? [target] : []);
@@ -85,6 +87,9 @@ export function followMoved({ moved }: Followed) {
         return at === null ? [] : [{ ...target, at }];
       }),
     );
-    setWidened((at) => (at === undefined ? at : (placeIn(moved, at) ?? undefined)));
+    setChosenReach((chosen) => {
+      const at = chosen && placeIn(moved, chosen.at);
+      return chosen && at ? { ...chosen, at } : undefined;
+    });
   });
 }

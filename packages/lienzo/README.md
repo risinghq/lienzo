@@ -67,7 +67,8 @@ because Tailwind does not let one override the other.
   by name.
 - Edit CSS properties by group: layout, size, spacing, text and background. With
   Tailwind, a value becomes the class the theme names, `16px` → `p-4`, and an
-  edit in a wide frame holds from that frame's breakpoint up.
+  edit in a wide frame holds from that frame's breakpoint up. With CSS modules,
+  the edit goes in the rule, or in an `@media` block for that breakpoint.
 - Edit the text of an element that holds only text.
 - Edit the rules of the project's stylesheets that style an element, such as a
   CSS module's `.card` or a plain `main > #plain`: change a declaration's value

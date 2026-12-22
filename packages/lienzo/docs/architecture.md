@@ -119,7 +119,9 @@ plus the block's start is an offset in the file.
 
 A style edit names a property, not a class
 ([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
-rule as above. With Tailwind, [design.ts](../src/project/design.ts) loads the
+rule as above, or adds an `@media` block for a breakpoint that
+[breakpoints.ts](../src/source/breakpoints.ts) reads from the project's
+stylesheets. With Tailwind, [design.ts](../src/project/design.ts) loads the
 project's Tailwind from the stylesheet that imports `tailwindcss`, through
 `@tailwindcss/node`, and keeps it until a stylesheet changes.
 [style.ts](../src/source/style.ts) asks that design system for the class that
@@ -351,9 +353,10 @@ own tokens and shares nothing with the shell.
   attribute value or the text, and removes a class attribute whose list an edit
   empties. [tokens.ts](../src/source/tokens.ts) overwrites the value of a
   declaration. [rules.ts](../src/source/rules.ts) overwrites a value or inserts
-  one declaration. [structure.ts](../src/source/structure.ts) removes, copies or
-  moves one element's span, with its lines when it stands alone on them. A move
-  also changes the indent of the lines it carries.
+  one declaration or one `@media` block.
+  [structure.ts](../src/source/structure.ts) removes, copies or moves one
+  element's span, with its lines when it stands alone on them. A move also
+  changes the indent of the lines it carries.
   [insert.ts](../src/source/insert.ts) writes a tag pair around one element's
   span, or one empty element at one offset. A wrap also indents the lines it
   encloses. Each leaves every other byte alone.

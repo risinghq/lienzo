@@ -3,13 +3,7 @@ import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
-import { locations, selected, selection, setWidened, widened } from "./selection.ts";
-
-export const everywhere = () => widened() !== undefined && widened() === selected()?.at;
-
-export function setEverywhere(on: boolean) {
-  setWidened(on ? selected()?.at : undefined);
-}
+import { chosenReach, locations, selected, selection, setChosenReach } from "./selection.ts";
 
 function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
   return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
@@ -20,9 +14,7 @@ function breakpointOf(known: Detail | undefined): Breakpoint | undefined {
   const frame = frames.find((candidate) => candidate.id === selected()?.frame);
   const style = known?.style;
 
-  return style?.source === "tailwind" && frame
-    ? breakpointAt(style.breakpoints, frame.width)
-    : undefined;
+  return style && frame ? breakpointAt(style.breakpoints, frame.width) : undefined;
 }
 
 function heldCondition(known: Detail | undefined): string | undefined {
@@ -37,12 +29,30 @@ function heldCondition(known: Detail | undefined): string | undefined {
     .at(-1)?.condition;
 }
 
-export function narrowReach(): string | undefined {
-  const reached = breakpointOf(detail());
-  if (reached) return `From ${reached.width} px (${reached.name})`;
+// Until the user chooses, a rule with no `@media` of its own is edited for every
+// screen, so that a block is added to the stylesheet only on request.
+function reachesEverywhere(known: Detail | undefined): boolean {
+  const chosen = chosenReach();
+  if (chosen && chosen.at === selected()?.at) return chosen.everywhere;
 
+  return known?.style?.source === "rule" && heldCondition(known) === undefined;
+}
+
+export const everywhere = () => reachesEverywhere(detail());
+
+export function setEverywhere(on: boolean) {
+  const at = selected()?.at;
+  setChosenReach(at ? { at, everywhere: on } : undefined);
+}
+
+export function narrowReach(): string | undefined {
   const condition = heldCondition(detail());
-  return condition && `Only with ${condition}`;
+  if (condition) return `Only with ${condition}`;
+
+  const reached = breakpointOf(detail());
+  if (!reached) return undefined;
+
+  return `From ${reached.width} px${reached.name && ` (${reached.name})`}`;
 }
 
 export const writable = () => detail()?.style !== undefined;
@@ -51,15 +61,19 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
   if (!known?.style) return undefined;
 
   const { at, style } = known;
-  if (style.source === "rule") {
-    const condition = everywhere() ? "" : (heldCondition(known) ?? "");
-    const { file, selector } = style;
-
-    return { name: "rule.set", params: { file, selector, condition, property, value } };
+  const narrow = !reachesEverywhere(known);
+  const reached = narrow ? breakpointOf(known) : undefined;
+  if (style.source === "tailwind") {
+    return { name: "style.set", params: { at, property, value, variant: reached?.name ?? "" } };
   }
 
-  const variant = everywhere() ? "" : (breakpointOf(known)?.name ?? "");
-  return { name: "style.set", params: { at, property, value, variant } };
+  const condition = narrow ? (heldCondition(known) ?? "") : "";
+  if (reached && !condition) {
+    return { name: "style.set", params: { at, property, value, breakpoint: `${reached.width}` } };
+  }
+
+  const { file, selector } = style;
+  return { name: "rule.set", params: { file, selector, condition, property, value } };
 }
 
 const isEdit = (edit: Edit | undefined): edit is Edit => edit !== undefined;

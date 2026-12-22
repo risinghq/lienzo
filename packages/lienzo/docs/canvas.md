@@ -153,8 +153,12 @@ row offers "From 1280 px (xl)", the default, and "All screens". The first writes
 With a CSS module class whose rule is repeated under an `@media` or `@supports`
 that holds in the selected frame, the row offers "Only with" and that condition,
 the default, and "All screens". The first writes the rule under the condition,
-and the second the rule outside any at-rule. lienzo does not add an `@media`
-block the stylesheet lacks.
+and the second the rule outside any at-rule.
+
+When no such rule holds, the row offers "All screens", the default, and "From
+1280 px", the widest breakpoint the frame reaches. The second adds an `@media`
+block after the rule. The breakpoints are the `min-width` queries of the
+project's stylesheets, or 640, 768, 1024 and 1280 px when they have none.
 
 Each edit is a [command](commands.md). When a command refuses, the reason shows
 at the bottom of the window. "Copy for an agent" copies the edit for an agent to

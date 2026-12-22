@@ -481,10 +481,10 @@ with a literal class list, in a project that declares `tailwindcss`, they read
 and write Tailwind classes. On an element whose class is one CSS module class,
 they read and write its rule, as `rule.get` and `rule.set` do.
 
-| Command     | Parameters                             | Does                                                    |
-| ----------- | -------------------------------------- | ------------------------------------------------------- |
-| `style.get` | `at`                                   | Reads each property the classes or the rule set.        |
-| `style.set` | `at`, `property`, `value`, `[variant]` | Sets one property, or removes it when `value` is empty. |
+| Command     | Parameters                                             | Does                                                    |
+| ----------- | ------------------------------------------------------ | ------------------------------------------------------- |
+| `style.get` | `at`                                                   | Reads each property the classes or the rule set.        |
+| `style.set` | `at`, `property`, `value`, `[variant]`, `[breakpoint]` | Sets one property, or removes it when `value` is empty. |
 
 ```sh
 bun src/cli.ts style.set --root fixture/react --at src/App.tsx:11:7 \
@@ -506,6 +506,29 @@ classes it overrides under the same variant, as in `class.set`.
 `variant` is any Tailwind variant, such as `md` or `md:hover`, and the property
 then holds only under it. An empty `value` removes the classes that set the
 property under that variant, and leaves the others.
+
+`breakpoint` is a width in px, such as `768`, and the property then holds from
+that width up. With Tailwind it is the variant the theme names for the width, or
+`min-[900px]` when it names none. A `variant` goes after it, as in `md:hover`.
+
+For a CSS module rule, `breakpoint` writes the rule under an `@media` query of
+that width. When the stylesheet has no such rule, `style.set` adds a block after
+the rule and after its blocks from smaller widths, so the larger width wins:
+
+```css
+.card {
+  padding: 4px;
+}
+
+@media (min-width: 768px) {
+  .card {
+    padding: 8px;
+  }
+}
+```
+
+The new block repeats the query of another stylesheet in the project that holds
+from the same width, such as `screen and (min-width: 48em)`.
 
 For Tailwind, `style.get` answers with each declaration, the class that sets it
 and its variant, and the theme's breakpoints with their width in px, narrowest
@@ -532,7 +555,9 @@ breakpoint. A theme value is resolved, so `p-8` reads as `calc(0.25rem * 8)`.
 ```
 
 For a CSS module rule, `data` is the rule's `file`, `selector` and
-`declarations`, each with `variant: ""`.
+`declarations`, each with `variant: ""`. Its `breakpoints` have `name: ""`. They
+are the widths of the `min-width` queries in the project's stylesheets, or 640,
+768, 1024 and 1280 when they have none.
 
 The first edit after the server starts, or after a stylesheet changes, takes
 about three seconds while Tailwind indexes its utilities. The next ones take
@@ -596,6 +621,7 @@ A command refuses instead of guessing. The reasons:
 | No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                                                                |
 | Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                                                             |
 | A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
+| `breakpoint` is not a width in px.                                                                                                       | `style.set`                                                                             |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
 | No `lienzo dev` serves the root.                                                                                                         | the canvas commands, the change commands, `story.list`                                  |
