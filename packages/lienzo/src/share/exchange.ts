@@ -77,12 +77,12 @@ export function exchange({ site, approve, send }: Options) {
 
   async function answer(request: Frame<RequestHead>) {
     const { id } = request.head;
-    const refusal = await declined(request, approve);
-    if (refusal) return send(refusal);
-
-    const abort = new AbortController();
-    requests.set(id, abort);
     try {
+      const refusal = await declined(request, addressOf(site, request.head.path), approve);
+      if (refusal) return send(refusal);
+
+      const abort = new AbortController();
+      requests.set(id, abort);
       await forward(request, abort.signal);
     } catch (error) {
       send({

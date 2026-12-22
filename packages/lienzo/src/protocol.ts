@@ -9,6 +9,10 @@ export const ATTRIBUTE = "data-lz";
 // beside it.
 export const MCP = `${BASE}mcp`;
 
+// The commands that write to the project's git history. On a share, each asks
+// the developer first, so no other command may hold one.
+export const COMMITTING: ReadonlySet<string> = new Set(["change.commit", "change.propose"]);
+
 // The request header that says who sends a command: "agent", or a person when
 // absent. The edge sets it on requests it relays, from how the caller signed in.
 export const ACTOR = "x-lienzo-actor";
