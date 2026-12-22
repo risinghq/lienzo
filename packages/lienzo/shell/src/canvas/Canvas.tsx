@@ -2,7 +2,7 @@ import { For, onCleanup, onMount, Show } from "solid-js";
 import { frames } from "../state/frames.ts";
 import { holding, onWindowKeyDown, onWindowKeyUp } from "../state/keys.ts";
 import { setSelected } from "../state/selection.ts";
-import { fit, pan, stage, view, zoomByWheel } from "../state/view.ts";
+import { fit, onCanvasWheel, pan, stage, view } from "../state/view.ts";
 import { FrameView } from "./FrameView.tsx";
 
 function drag(event: PointerEvent) {
@@ -13,13 +13,6 @@ function drag(event: PointerEvent) {
   target.setPointerCapture(event.pointerId);
   target.addEventListener("pointermove", move);
   target.addEventListener("pointerup", stop, { once: true });
-}
-
-function wheel(event: WheelEvent) {
-  event.preventDefault();
-
-  if (event.ctrlKey || event.metaKey) zoomByWheel(event.clientX, event.clientY, event.deltaY);
-  else pan(-event.deltaX, -event.deltaY);
 }
 
 export function Canvas() {
@@ -45,7 +38,7 @@ export function Canvas() {
 
     window.addEventListener("keydown", onWindowKeyDown);
     window.addEventListener("keyup", onWindowKeyUp);
-    surface.addEventListener("wheel", wheel, { passive: false });
+    surface.addEventListener("wheel", onCanvasWheel, { passive: false });
 
     fit();
   });

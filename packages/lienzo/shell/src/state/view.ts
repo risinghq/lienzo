@@ -41,6 +41,13 @@ export function zoomByWheel(clientX: number, clientY: number, deltaY: number) {
   zoomAt(clientX, clientY, Math.exp(-deltaY / 200));
 }
 
+export function onCanvasWheel(event: WheelEvent) {
+  event.preventDefault();
+
+  if (event.ctrlKey || event.metaKey) zoomByWheel(event.clientX, event.clientY, event.deltaY);
+  else pan(-event.deltaX, -event.deltaY);
+}
+
 export function fit() {
   const { surface, layer } = stage;
   if (!surface || !layer) return;

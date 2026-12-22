@@ -1,4 +1,5 @@
 import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
+import { endPreview, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import {
@@ -278,10 +279,27 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   count: ({ at }) => nodesOf(at).length,
   layers: () => layers(),
+  nodeAt: ({ x, y }) => {
+    const node = document.elementFromPoint(x, y);
+
+    return node && refOf(node);
+  },
   computed: ({ ref, properties }) => computed(ref, properties),
   matched: ({ ref }) => matched(ref),
   track,
   hide,
+  preview: ({ at, property, value }) => {
+    if (at === UNSTAMPED) throw new Error("only a stamped element can be previewed");
+    preview(slot(at), property, value);
+
+    return null;
+  },
+  endPreview: async ({ ref, landing }) => {
+    await endPreview(() => nodeOf(ref), landing);
+    tell("changed", null);
+
+    return null;
+  },
   pseudo: ({ ref, states }) => {
     force(ref && (nodeOf(ref) ?? null), states);
 

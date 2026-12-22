@@ -53,6 +53,7 @@ export type Key = {
 export type Methods = {
   count: { params: { at: string }; result: number };
   layers: { params: Record<string, never>; result: PageLayer[] };
+  nodeAt: { params: { x: number; y: number }; result: Ref | null };
   computed: {
     params: { ref: Ref; properties: string[] };
     result: Record<string, string> | null;
@@ -65,6 +66,10 @@ export type Methods = {
   // Hides or shows every node a stamped element draws. Only the page's look
   // changes: the source and the layout stay.
   hide: { params: { at: string; hidden: boolean }; result: null };
+  // Shows a value on every node of a stamped element before the source has it.
+  preview: { params: { at: string; property: string; value: string }; result: null };
+  // Ends it at once, or, landing, when the page shows the value by itself.
+  endPreview: { params: { ref: Ref; landing: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
   animations: { params: Record<string, never>; result: AnimationInfo[] };
   scrub: { params: { index: number; time: number }; result: null };

@@ -1,26 +1,19 @@
-import { createMemo, For, Show } from "solid-js";
-import type { RuleData } from "../../../src/protocol.ts";
+import { For, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
+import { ruleKey } from "../state/matched.ts";
+import type { Detail } from "../state/read.ts";
 import type { Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { Heading } from "./Heading.tsx";
-import { ruleKey, sameRule } from "./matched.ts";
-import { lastPlainRule, type Read } from "./read.ts";
 import { Rule } from "./Rule.tsx";
 import { State } from "./State.tsx";
 import { Structure } from "./Structure.tsx";
 import { Style } from "./Style.tsx";
 import { Text } from "./Text.tsx";
 
-export function Details(props: { target: Target; read: Read; page: RuleData[] }) {
-  const data = () => props.read.data;
-  const rules = createMemo(() => {
-    const found = props.page;
-    const known = (rule: RuleData) => found.some((other) => sameRule(other, rule));
-
-    return [...found, ...props.read.module.filter((rule) => !known(rule))];
-  });
-  const style = () => props.read.style ?? lastPlainRule(rules());
+export function Details(props: { target: Target; detail: Detail }) {
+  const data = () => props.detail.data;
+  const rules = () => props.detail.rules;
 
   return (
     <>
@@ -48,8 +41,8 @@ export function Details(props: { target: Target; read: Read; page: RuleData[] })
         {(key) => <Rule rule={rules().find((rule) => ruleKey(rule) === key)!} />}
       </For>
 
-      <Show when={style()}>
-        {(style) => <Style target={props.target} style={style()} rules={rules()} />}
+      <Show when={props.detail.style}>
+        <Style target={props.target} />
       </Show>
 
       <State target={props.target} />

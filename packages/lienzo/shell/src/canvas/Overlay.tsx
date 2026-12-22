@@ -1,9 +1,21 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { documents } from "../state/frames.ts";
 import { boxes } from "../state/boxes.ts";
-import { hovered, selected, type Target } from "../state/selection.ts";
+import { drag } from "../state/drag.ts";
+import { documents } from "../state/frames.ts";
+import { holding } from "../state/keys.ts";
+import { recording } from "../state/recorder.ts";
+import { hovered, isSame, selected, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
-import { spacingBands, type Band } from "./spacing.ts";
+import { writable } from "../state/writing.ts";
+import { Handles } from "./Handles.tsx";
+import {
+  isVertical,
+  spacingBands,
+  spacingHandles,
+  type Band,
+  type Handle,
+  type Sizes,
+} from "./spacing.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
@@ -29,10 +41,19 @@ function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | un
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
 
-type Bands = { frame: Box; bands: Band[] };
+type Bands = { frame: Box; bands: Band[]; handles: Handle[]; scale: number };
+
+function shownSizes(target: Target): Sizes | undefined {
+  const sizes = spacing();
+  const dragged = drag();
+  if (!sizes || !dragged || !isSame(dragged.target, target)) return sizes;
+
+  const { kind, side, value } = dragged;
+  return { ...sizes, [kind]: { ...sizes[kind], [side]: value } };
+}
 
 function bandsOf(target: Target | undefined): Bands | undefined {
-  const sizes = spacing.latest;
+  const sizes = target && shownSizes(target);
   if (!target || !sizes) return undefined;
 
   const iframe = documents.get(target.frame);
@@ -52,7 +73,26 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   return {
     frame: { x: outer.left, y: outer.top, width: outer.width, height: outer.height, label: "" },
     bands,
+    handles:
+      writable() && !holding() && recording() !== target.frame
+        ? spacingHandles(inner, sizes, scale)
+        : [],
+    scale,
   };
+}
+
+const BESIDE = 18;
+
+function hasRoom(band: Band, handled: boolean): boolean {
+  if (band.height < 12 || band.width < 14) return false;
+
+  const along = isVertical(band.side) ? band.width : band.height;
+  return !handled || along >= BESIDE * 3;
+}
+
+function besideHandle(band: Band) {
+  const [x, y] = isVertical(band.side) ? [BESIDE, 0] : [0, BESIDE];
+  return { transform: `translate(${x}px, ${y}px)` };
 }
 
 function sameBands(a: Bands | undefined, b: Bands | undefined): boolean {
@@ -78,6 +118,7 @@ export function Overlay() {
 
   const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameBands });
 
+  let root!: HTMLDivElement;
   let handle = requestAnimationFrame(function measure() {
     setHoverBox(boxOf(hovered(), "hover"));
     setSelectBox(boxOf(selected(), "selected"));
@@ -88,8 +129,39 @@ export function Overlay() {
 
   onCleanup(() => cancelAnimationFrame(handle));
 
+  const cursor = () => {
+    const side = drag()?.side;
+    return side && (isVertical(side) ? "ns-resize" : "ew-resize");
+  };
+
   return (
-    <div class="pointer-events-none fixed inset-0 z-10" data-overlay>
+    <div
+      ref={root}
+      class="pointer-events-none fixed inset-0 z-10 select-none"
+      style={{ cursor: cursor() }}
+      data-overlay
+    >
+      <Show when={hoverBox()}>
+        {(box) => <div class="absolute outline outline-1 outline-accent/60" style={place(box())} />}
+      </Show>
+
+      <Show when={selectBox()}>
+        {(box) => (
+          <div
+            class="absolute outline outline-2 outline-accent"
+            data-selection
+            style={place(box())}
+          >
+            <span
+              class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
+              style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
+            >
+              {box().label}
+            </span>
+          </div>
+        )}
+      </Show>
+
       <Show when={bands()}>
         {(shown) => (
           <div class="absolute overflow-hidden" style={place(shown().frame)} data-spacing>
@@ -110,31 +182,16 @@ export function Overlay() {
                     "font-size": "10px",
                   }}
                 >
-                  {band.height >= 12 && band.width >= 14 ? band.value : ""}
+                  <Show when={hasRoom(band, shown().handles.length > 0)}>
+                    <span style={shown().handles.length > 0 ? besideHandle(band) : {}}>
+                      {band.value}
+                    </span>
+                  </Show>
                 </div>
               )}
             </For>
-          </div>
-        )}
-      </Show>
 
-      <Show when={hoverBox()}>
-        {(box) => <div class="absolute outline outline-1 outline-accent/60" style={place(box())} />}
-      </Show>
-
-      <Show when={selectBox()}>
-        {(box) => (
-          <div
-            class="absolute outline outline-2 outline-accent"
-            data-selection
-            style={place(box())}
-          >
-            <span
-              class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
-              style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
-            >
-              {box().label}
-            </span>
+            <Handles handles={shown().handles} scale={shown().scale} surface={root} />
           </div>
         )}
       </Show>
