@@ -55,7 +55,10 @@ Solid app in the browser that draws the canvas. They share one file,
    server renders reloads whole: the plugin sends the reload, and the shell adds
    Vite's client to a frame whose page lacks it, at the `client` address that
    the middleware reports in the project's info. The inspector reads the element
-   again from source.
+   again from source. The shell sends the reads of one tick as one list to
+   `/__lienzo/api/read` ([api.ts](../shell/src/api.ts)), because each request
+   from a shared canvas crosses the relay. That route runs only the commands
+   marked `reads`, so an edit or a commit goes through `run` alone.
 
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 ([mcp.ts](../src/serve/mcp.ts)) enter at step 6 with the same registry.
@@ -103,13 +106,14 @@ finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
 The inspector finds the other rules that style an element in the page
-([matched.ts](../shell/src/state/matched.ts)). For each rule the element
-matches, at the top level or inside an `@media` or `@supports` that holds in the
-frame or an `@layer`, it sends the served stylesheet, the rule's dotted index
-and its selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the
-inline source map that the plugin turns on with `css.devSourcemap` back to the
-project's `.css` file or component, and names the rule that starts there. From
-then on the rule is addressed by file and selector.
+([matched.ts](../shell/src/state/matched.ts)). For each stylesheet with rules
+the element matches, at the top level or inside an `@media` or `@supports` that
+holds in the frame or an `@layer`, it sends the served text once, with each
+rule's dotted index and selector, to `rule.find`.
+[rules.ts](../src/source/rules.ts) follows the inline source map that the plugin
+turns on with `css.devSourcemap` back to the project's `.css` file or component,
+and names the rule that starts there. From then on the rule is addressed by file
+and selector.
 
 [blocks.ts](../src/source/blocks.ts) gives the rule code a file's CSS as blocks,
 each with its offset in the file. A `.css` file is one block. A component's

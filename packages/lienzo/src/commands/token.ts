@@ -23,6 +23,7 @@ export const tokenList: Command = {
   name: "token.list",
   does: "Lists the design tokens: the variables the stylesheets declare in @theme and :root.",
   params: {},
+  reads: true,
 
   async run(project) {
     return { ok: true, changed: [], data: await declared(project) };

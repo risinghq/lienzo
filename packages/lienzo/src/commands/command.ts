@@ -13,6 +13,9 @@ export type Command = {
   // Parameters a caller may leave out.
   optional?: Params;
 
+  // It writes nothing and asks nobody, so the canvas may send it in a list.
+  reads?: true;
+
   run(project: Project, params: Params): Promise<Result>;
 };
 

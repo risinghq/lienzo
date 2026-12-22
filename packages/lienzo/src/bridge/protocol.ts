@@ -3,6 +3,7 @@
 // canvas never reads the page's document: it asks the bridge.
 
 import type { Step } from "../project/step.ts";
+import type { HeldRule } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";
 
@@ -38,10 +39,10 @@ export type Boxes = {
 // A stamped node and the stamped nodes nearest below it.
 export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 
-// A rule the browser applies to a node: the text of its stylesheet, its index
-// in the sheet and its selector, which `rule.find` takes, and the file the
-// sheet was served from, when the page names it.
-export type Matched = { css: string; index: string; selector: string; from?: string };
+// A stylesheet with rules the browser applies to a node, as `rule.find` takes
+// it: its text, those rules, and the file it was served from, when the page
+// names it.
+export type Matched = { css: string; rules: HeldRule[]; from?: string };
 
 export const FORCED_STATES = ["hover", "focus", "focus-visible", "active"] as const;
 export type ForcedState = (typeof FORCED_STATES)[number] | "focus-within";

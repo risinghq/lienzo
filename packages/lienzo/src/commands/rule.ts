@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Project } from "../project/project.ts";
-import type { RuleData } from "../protocol.ts";
+import type { HeldRule, Result, RuleData } from "../protocol.ts";
 import { holdsCss } from "../source/blocks.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
@@ -53,6 +53,7 @@ export const ruleGet: Command = {
   does: "Reads a CSS rule, named by an element's CSS module class or by stylesheet and selector: its stylesheet, selector and declarations.",
   params: {},
   optional: ADDRESS,
+  reads: true,
 
   async run(project, params) {
     const found = await addressed(project, params);
@@ -94,38 +95,64 @@ function stylesheetOf(project: Project, file: string): { ok: true; file: string 
   return css.ok ? { ok: true, file: relative } : css;
 }
 
+function heldRulesOf(text: string): HeldRule[] {
+  const parsed: unknown = JSON.parse(text);
+  if (!Array.isArray(parsed)) throw new Error("rules is a JSON array of { index, selector }");
+
+  return parsed.map((entry) => {
+    const { index, selector } = (entry ?? {}) as Partial<Record<keyof HeldRule, unknown>>;
+    if (typeof index !== "string" || typeof selector !== "string") {
+      throw new Error("each rule is { index, selector }");
+    }
+
+    return { index, selector };
+  });
+}
+
+async function sourceOf(
+  project: Project,
+  css: string,
+  { index, selector }: HeldRule,
+  from?: string,
+): Promise<Result> {
+  if (!/^\d+(\.\d+)*$/.test(index)) return refuse(`${index} is not an index`);
+
+  const origin = originOf(css, index.split(".").map(Number), selector, from);
+  if (!origin.ok) return origin;
+
+  const sheet = stylesheetOf(project, origin.file);
+  if (!sheet.ok) return sheet;
+
+  const { source } = await read(project, sheet.file);
+  const found = selectorAt(sheet.file, source, origin.line, origin.column);
+  if (!found.ok) return found;
+
+  return dataOf(project, sheet.file, found.selector, found.condition);
+}
+
 export const ruleFind: Command = {
   name: "rule.find",
-  does: "Finds the source of a rule the browser holds, through the source map the dev server writes into the stylesheet, and reads it as rule.get does.",
+  does: "Finds the source of rules the browser holds from one stylesheet, through the source map the dev server writes into it, and reads each as rule.get does. A rule with no source is refused in its place in the list.",
   params: {
     css: "the stylesheet's text as the page holds it, with its inline source map",
-    index:
-      "the rule's index among the stylesheet's top-level rules, as cssRules counts them; for a rule in a group such as @media, the group's index, a dot and the rule's index among the group's rules, as 3.0",
-    selector: "the rule's selector as the browser states it",
+    rules:
+      "a JSON array of { index, selector }: the rule's index among the stylesheet's top-level rules, as cssRules counts them, and its selector as the browser states it; for a rule in a group such as @media, the index is the group's, a dot and the rule's among the group's rules, as 3.0",
   },
   optional: {
     from: "the absolute path of the file the stylesheet was served from, which a relative source in its map is relative to",
   },
+  reads: true,
 
   async run(project, params) {
-    const index = need(params, "index");
-    if (!/^\d+(\.\d+)*$/.test(index)) return refuse(`${index} is not an index`);
+    const css = need(params, "css");
+    const rules = heldRulesOf(need(params, "rules"));
 
-    const origin = originOf(
-      need(params, "css"),
-      index.split(".").map(Number),
-      need(params, "selector"),
-      params.from,
+    const data = await Promise.all(
+      rules.map((rule) =>
+        sourceOf(project, css, rule, params.from).catch((error: Error) => refuse(error.message)),
+      ),
     );
-    if (!origin.ok) return origin;
 
-    const sheet = stylesheetOf(project, origin.file);
-    if (!sheet.ok) return sheet;
-
-    const { source } = await read(project, sheet.file);
-    const found = selectorAt(sheet.file, source, origin.line, origin.column);
-    if (!found.ok) return found;
-
-    return dataOf(project, sheet.file, found.selector, found.condition);
+    return { ok: true, changed: [], data };
   },
 };

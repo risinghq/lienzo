@@ -63,9 +63,14 @@ export const commands: Command[] = [
   transactionOf(dispatch),
 ];
 
+const named = (name: string) => commands.find((candidate) => candidate.name === name);
+
+// Whether the command only reads, so a list of calls may hold it.
+export const isRead = (name: string) => named(name)?.reads === true;
+
 // Runs a command by name. Bad input is a refusal, like an edit with no span.
 export async function run(project: Project, name: string, params: Params): Promise<Result> {
-  const command = commands.find((candidate) => candidate.name === name);
+  const command = named(name);
   if (!command) return { ok: false, reason: `no command "${name}"` };
 
   try {

@@ -1,6 +1,6 @@
 import { createMemo, createResource } from "solid-js";
 import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts";
-import { run } from "../api.ts";
+import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { revision } from "./edits.ts";
 import { pageChanges } from "./layers.ts";
@@ -13,28 +13,29 @@ type Read = { at: string; data: ElementData; module: RuleData[]; style?: StyleDa
 export type Detail = { at: string; data: ElementData; rules: RuleData[]; style?: StyleData };
 
 async function moduleRuleOf(at: string): Promise<RuleData[]> {
-  const result = await run("rule.get", { at });
+  const result = await read("rule.get", { at });
 
   return result.ok ? [result.data as RuleData] : [];
 }
 
 async function styleOf(at: string): Promise<StyleData | undefined> {
-  const result = await run("style.get", { at });
+  const result = await read("style.get", { at });
 
   return result.ok ? (result.data as StyleData) : undefined;
 }
 
-async function read(at: string): Promise<Read | undefined> {
-  const [result, style] = await Promise.all([run("element.get", { at }), styleOf(at)]);
+async function sourceOf(at: string): Promise<Read | undefined> {
+  const [result, style, module] = await Promise.all([
+    read("element.get", { at }),
+    styleOf(at),
+    moduleRuleOf(at),
+  ]);
   if (!result.ok) {
     setNotice(result.reason);
     return undefined;
   }
 
-  const data = result.data as ElementData;
-  const module = data.classes === null ? await moduleRuleOf(at) : [];
-
-  return { at, data, module, style };
+  return { at, data: result.data as ElementData, module, style };
 }
 
 function lastPlainRule(rules: RuleData[]): StyleData | undefined {
@@ -71,7 +72,7 @@ function detailFrom({ at, data, module, style }: Read, page: RuleData[]): Detail
 
 // What the source says of an element now, selected or not.
 export async function detailOf(target: Target): Promise<Detail | undefined> {
-  const [known, page] = await Promise.all([read(target.at), pageRulesOf(target)]);
+  const [known, page] = await Promise.all([sourceOf(target.at), pageRulesOf(target)]);
 
   return known && detailFrom(known, page);
 }
@@ -81,7 +82,7 @@ const [answer] = createResource(
     const target = selected();
     return target?.at ? { at: target.at, revision: revision() } : undefined;
   },
-  ({ at }) => read(at),
+  ({ at }) => sourceOf(at),
 );
 
 const [found] = createResource(

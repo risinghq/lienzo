@@ -1,4 +1,4 @@
-import { ATTRIBUTE, OVERRIDES } from "../protocol.ts";
+import { ATTRIBUTE, OVERRIDES, type HeldRule } from "../protocol.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
@@ -141,8 +141,6 @@ async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
   }
 }
 
-type Found = { index: string; selector: string };
-
 // The rules of a group that hold in this page: a `@media` query the viewport
 // meets, a `@supports` condition the browser meets, and every `@layer` block.
 // Whether a `@container` query holds depends on a container the CSSOM does not
@@ -160,7 +158,7 @@ function heldRules(rule: CSSRule): CSSRuleList | undefined {
 
 // The style rules that match the node, at an index `rule.find` takes: their
 // position in `rules`, after the positions of the groups they sit in.
-function matchingIn(rules: CSSRuleList, node: Element, path: number[]): Found[] {
+function matchingIn(rules: CSSRuleList, node: Element, path: number[]): HeldRule[] {
   return [...rules].flatMap((rule, at) => {
     const index = [...path, at];
 
@@ -179,7 +177,7 @@ function matchingIn(rules: CSSRuleList, node: Element, path: number[]): Found[] 
   });
 }
 
-function matchingInSheet(sheet: CSSStyleSheet, node: Element): Found[] {
+function matchingInSheet(sheet: CSSStyleSheet, node: Element): HeldRule[] {
   try {
     return matchingIn(sheet.cssRules, node, []);
   } catch {
@@ -197,9 +195,7 @@ async function matched(ref: Ref): Promise<Matched[] | null> {
       const css = rules.length ? await textOf(sheet) : undefined;
       const from = fileOf(sheet);
 
-      return css === undefined
-        ? []
-        : rules.map((rule) => ({ css, ...rule, ...(from && { from }) }));
+      return css === undefined ? [] : [{ css, rules, ...(from && { from }) }];
     }),
   );
 
