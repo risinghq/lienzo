@@ -142,8 +142,8 @@ bun src/cli.ts transaction --root DIR --calls '[{"name":"text.set","params":{"at
 
 `transaction` runs the calls in order, each seeing what the one before wrote. If
 one is refused, it names the call and writes nothing. Otherwise it writes every
-file, and undo steps back over the calls one at a time. It is refused if a file
-changed on disk while the calls ran. A transaction does not hold another.
+file, and one undo takes the whole edit back. It is refused if a file changed on
+disk while the calls ran. A transaction does not hold another.
 
 `touches` runs the same calls and writes nothing. It returns each file the calls
 would change, with the SHA-256 of its text before and after.

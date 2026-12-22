@@ -41,17 +41,43 @@ const calls = (...texts: string[]) =>
     })),
   );
 
-test("a transaction writes every call, and one undo per call steps back over them", async () => {
+// Two calls in A.tsx and one in B.tsx.
+async function editBoth() {
   const { project, past, file } = await projectWith();
+  const other = path.join(project.root, "B.tsx");
+  await writeFile(other, source);
+  const both = JSON.stringify([
+    ...JSON.parse(calls("1", "2")),
+    { name: "text.set", params: { at: "B.tsx:3:5", text: "3" } },
+  ]);
+  const result = await run(project, "transaction", { calls: both });
+  const texts = () => Promise.all([file, other].map((name) => Bun.file(name).text()));
 
-  const result = await run(project, "transaction", { calls: calls("1", "2") });
+  return { past, file, result, texts };
+}
 
-  expect(result).toEqual({ ok: true, changed: ["A.tsx"] });
-  expect(await Bun.file(file).text()).toContain(">1<");
-  expect(await Bun.file(file).text()).toContain(">2<");
-  await past.undo();
-  await past.undo();
-  expect(await Bun.file(file).text()).toBe(source);
+test("a transaction is one step of undo and redo over all its files", async () => {
+  const { past, result, texts } = await editBoth();
+  const changed = ["A.tsx", "B.tsx"];
+  const edited = [source.replace("one", "1").replace("two", "2"), source.replace("one", "3")];
+
+  expect(result).toEqual({ ok: true, changed });
+  expect(await texts()).toEqual(edited);
+  expect(await past.undo()).toMatchObject({ ok: true, changed });
+  expect(await texts()).toEqual([source, source]);
+  expect(await past.undo()).toMatchObject({ ok: false });
+  expect(await past.redo()).toMatchObject({ ok: true, changed });
+  expect(await texts()).toEqual(edited);
+});
+
+test("undo of a transaction writes no file when one of them changed since", async () => {
+  const { past, file, texts } = await editBoth();
+  const other = path.join(path.dirname(file), "B.tsx");
+  await writeFile(other, "changed elsewhere");
+  const before = await texts();
+
+  expect(await past.undo()).toMatchObject({ ok: false });
+  expect(await texts()).toEqual(before);
 });
 
 test("a transaction with a refused call writes nothing", async () => {

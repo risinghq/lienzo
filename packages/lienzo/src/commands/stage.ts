@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { perFile } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
 import type { Params } from "./command.ts";
@@ -17,7 +18,7 @@ export async function stage(project: Project, calls: Call[], dispatch: Dispatch)
   const held: Project = {
     ...project,
     staged: new Map(project.staged),
-    record: (change) => changes.push(change),
+    record: (made) => changes.push(...made),
   };
 
   for (const call of calls) {
@@ -33,20 +34,15 @@ export const digest = (text: string): string => createHash("sha256").update(text
 // Writes staged changes to the disk and into the project's history. A file
 // that changed since the stage began is refused, so nothing is overwritten.
 export async function commitStaged(project: Project, changes: Change[]): Promise<Result> {
-  const first = new Map<string, string>();
-  const last = new Map<string, string>();
-  for (const change of changes) {
-    if (!first.has(change.file)) first.set(change.file, change.before);
-    last.set(change.file, change.after);
-  }
+  const files = perFile(changes);
 
-  for (const [file, before] of first) {
+  for (const { file, before } of files) {
     const now = await Bun.file(path.join(project.root, file)).text();
     if (now !== before) return { ok: false, reason: `${file} changed while the edit was staged` };
   }
 
-  for (const [file, text] of last) await Bun.write(path.join(project.root, file), text);
-  for (const change of changes) project.record?.(change);
+  for (const { file, after } of files) await Bun.write(path.join(project.root, file), after);
+  project.record?.(changes);
 
-  return { ok: true, changed: [...last.keys()] };
+  return { ok: true, changed: files.map(({ file }) => file) };
 }
