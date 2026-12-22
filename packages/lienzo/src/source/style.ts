@@ -4,15 +4,13 @@ import type { Breakpoint, StyleDeclaration } from "../protocol.ts";
 import { classesOf } from "./tailwind.ts";
 import { parseCss } from "./css.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { REM } from "./rem.ts";
 
 // Tailwind as one stylesheet configures it: theme, utilities and variants.
 export type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
 
 // A CSS property name, custom properties included.
 const PROPERTY = /^(--)?[a-zA-Z][\w-]*$/;
-
-// The root font size Tailwind's rem values assume.
-const REM = 16;
 
 // A class as its variants and its utility: `md:hover:p-4` is `md:hover` and
 // `p-4`, `p-4` is "" and `p-4`. Undefined when Tailwind does not know it.
@@ -82,12 +80,13 @@ function arbitrary(value: string): string {
 // names it: `padding: 16px` is `p-4`, `color: #0f172a` is `text-brand` when
 // the theme holds that colour. A value no utility names stays an arbitrary
 // property, `[scroll-snap-type:x]`.
-export function classFor(
+export async function classFor(
   design: DesignSystem,
+  canonicalOf: (candidate: string) => Promise<string>,
   property: string,
   value: string,
   variant: string,
-): { ok: true; name: string } | Refusal {
+): Promise<{ ok: true; name: string } | Refusal> {
   const name = property.trim();
   if (!PROPERTY.test(name)) return refuse(`"${property}" cannot be a property`);
   if (!value.trim() || /[;{}]/.test(value))
@@ -99,7 +98,7 @@ export function classFor(
     return refuse(`Tailwind cannot write ${name}: ${value.trim()}${where}`);
   }
 
-  const canonical = design.canonicalizeCandidates([written], { rem: REM })[0] ?? written;
+  const canonical = await canonicalOf(written);
   if (!canonical.endsWith("]")) return { ok: true, name: canonical };
 
   const themed = utilityOf(design, name, value.trim());

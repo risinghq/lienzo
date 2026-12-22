@@ -20,7 +20,7 @@ export async function overrideClass(project: Project, at: string, added: string)
   const design = project.tailwind ? await designOf(project, location.file) : undefined;
   if (!design) return refuse("an override needs Tailwind to turn the class into CSS");
 
-  const declarations = declarationsOf(design, added);
+  const declarations = declarationsOf(design.system, added);
   if (declarations.length === 0) return refuse(`Tailwind has no CSS for ${added}`);
   if (declarations.some((declaration) => declaration.variant)) {
     return refuse(`${added} holds a variant, which an override does not carry`);

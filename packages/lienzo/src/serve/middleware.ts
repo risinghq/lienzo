@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
+import { warmDesign } from "../project/design.ts";
 import type { Actor, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import {
@@ -127,7 +128,12 @@ export function middleware(
       return sendJson(response, info);
     }
 
-    if (route === "events") return open.connect(response);
+    if (route === "events") {
+      open.connect(response);
+      // A stylesheet that does not load is reported by the edit that needs it.
+      if (project.tailwind) void warmDesign(project).catch(() => {});
+      return;
+    }
 
     if (request.method !== "POST") return sendStatus(response, 405);
 

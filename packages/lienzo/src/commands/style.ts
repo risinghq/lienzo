@@ -1,4 +1,4 @@
-import { designOf } from "../project/design.ts";
+import { designOf, type Design } from "../project/design.ts";
 import type { Project } from "../project/project.ts";
 import type { Result, StyleData } from "../protocol.ts";
 import { tagAt } from "../source/language.ts";
@@ -11,7 +11,6 @@ import {
   declarationsOf,
   replacedBy,
   withoutProperty,
-  type DesignSystem,
 } from "../source/style.ts";
 import { withClass } from "../source/tailwind.ts";
 import { editClasses } from "./class.ts";
@@ -21,7 +20,7 @@ import { editFile, open, read } from "./file.ts";
 // What sets an element's style: the Tailwind utilities of a class list the
 // source states, or the CSS module rule its class attribute names.
 type Styled =
-  | { ok: true; source: "tailwind"; design: DesignSystem; list: string }
+  | { ok: true; source: "tailwind"; design: Design; list: string }
   | { ok: true; source: "rule"; file: string; selector: string }
   | Refusal;
 
@@ -60,10 +59,14 @@ export const styleGet: Command = {
     if (!styled.ok) return styled;
 
     if (styled.source === "tailwind") {
+      const { system, warm } = styled.design;
+      // An edit usually follows a selection. A command-line read ends here.
+      if (project.session) warm();
+
       const data: StyleData = {
         source: "tailwind",
-        declarations: declarationsOf(styled.design, styled.list),
-        breakpoints: breakpointsOf(styled.design),
+        declarations: declarationsOf(system, styled.list),
+        breakpoints: breakpointsOf(system),
       };
 
       return { ok: true, changed: [], data };
@@ -109,16 +112,16 @@ export const styleSet: Command = {
       );
     }
 
-    const { design } = styled;
+    const { system, canonical } = styled.design;
     if (!value.trim()) {
-      return editClasses(project, at, (list) => withoutProperty(design, list, property, variant));
+      return editClasses(project, at, (list) => withoutProperty(system, list, property, variant));
     }
 
-    const added = classFor(design, property, value, variant);
+    const added = await classFor(system, canonical, property, value, variant);
     if (!added.ok) return added;
 
     const result = await editClasses(project, at, (list) =>
-      withClass(list, added.name, replacedBy(design, list, added.name)),
+      withClass(list, added.name, replacedBy(system, list, added.name)),
     );
 
     return result.ok ? { ...result, data: { class: added.name } } : result;
