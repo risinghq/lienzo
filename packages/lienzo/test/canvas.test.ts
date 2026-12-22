@@ -1179,6 +1179,60 @@ test("a wrapper and a new element are selected as they land, and undo takes them
 }, 30_000);
 
 // The agent writes the versions by hand, as it would in its own editor.
+test("an agent's name is on what it edits and on the notes it has, in every frame", async () => {
+  const before = await source();
+  async function call(name: string, args: Record<string, string>) {
+    const response = await fetch(new URL("/__lienzo/mcp", page.url()), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "user-agent": "tester/1.0 (cli)",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    });
+    expect(await response.json()).toMatchObject({ result: { isError: false } });
+  }
+  const outlines = page.locator("[data-agent=tester]");
+  const outlined = (count: number) =>
+    page.waitForFunction(
+      (wanted) => document.querySelectorAll("[data-agent=tester]").length === wanted,
+      count,
+    );
+
+  await call("class.set", { at: "src/App.tsx:11:7", class: "p-6" });
+  await outlined(2);
+  // The page moves while it takes the edit.
+  async function onButton() {
+    const button = await phone().locator("#save").boundingBox();
+    const outline = await outlines.first().boundingBox();
+    if (!button || !outline) return false;
+    return Math.hypot(outline.x - button.x, outline.y - button.y) < 1;
+  }
+  while (!(await onButton())) await Bun.sleep(50);
+  await outlined(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+
+  await call("note.add", { elements: `[{"at":"src/App.tsx:18:7"}]`, text: "louder" });
+  const note = page.locator("[data-note]");
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await note.getByText("Waits for an agent").waitFor();
+  expect(await outlines.count()).toBe(0);
+  const id = (await note.getAttribute("data-note"))!;
+  await call("note.take", { id });
+  await note.getByText("tester has it").waitFor();
+  await outlined(2);
+  await call("note.resolve", { id });
+  await outlined(0);
+  await note.waitFor({ state: "detached" });
+}, 30_000);
+
 test("an agent's versions open side by side, and keeping one leaves a note", async () => {
   const before = await source();
   const heading = "<h1 className={tone}>Fixture</h1>";

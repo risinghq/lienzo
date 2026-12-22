@@ -1,5 +1,11 @@
 import type { ServerResponse } from "node:http";
-import { FILES_CHANGED, type Question, type Result } from "../protocol.ts";
+import {
+  AGENT_EDITED,
+  FILES_CHANGED,
+  type AgentEdit,
+  type Question,
+  type Result,
+} from "../protocol.ts";
 
 // How long a question waits for the canvas, which answers from state it holds.
 const PATIENCE = 5_000;
@@ -61,5 +67,10 @@ export function canvases() {
     for (const canvas of open) canvas.write(`event: ${FILES_CHANGED}\ndata:\n\n`);
   }
 
-  return { connect, ask, answer, changed };
+  function edited(edit: AgentEdit) {
+    const event = `event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`;
+    for (const canvas of open) canvas.write(event);
+  }
+
+  return { connect, ask, answer, changed, edited };
 }

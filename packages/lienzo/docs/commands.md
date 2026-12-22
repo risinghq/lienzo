@@ -324,6 +324,7 @@ canvas, and an agent does it.
   "state": "open",
   "elements": [{ "at": "src/App.tsx:18:7", "index": 0 }],
   "page": { "path": "/", "width": 390, "height": 844 },
+  "agent": null,
   "thread": [
     { "by": "human", "text": "Say who it is for", "time": 1797967223074 }
   ],
@@ -335,6 +336,9 @@ canvas, and an agent does it.
 in lienzo or outside it. When an edit removes the tag, or rewrites it past
 recognition, the element has `"lost": true` and `at` is its last place. Undoing
 that edit finds it again.
+
+`agent` names the agent that has a taken note, as its MCP client calls itself,
+and is `null` for any other note.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that

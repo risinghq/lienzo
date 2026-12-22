@@ -3,19 +3,11 @@ import path from "node:path";
 import { isBeside, isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { warmDesign } from "../project/design.ts";
-import type { Actor, Project } from "../project/project.ts";
+import type { Change, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import {
-  ACTOR,
-  API,
-  BASE,
-  BRIDGE,
-  MCP,
-  OVERRIDES,
-  type ProjectInfo,
-  type Result,
-} from "../protocol.ts";
+import { API, BASE, BRIDGE, MCP, OVERRIDES, type ProjectInfo, type Result } from "../protocol.ts";
 import { OVERRIDES_FILE } from "../source/overrides.ts";
+import { agentOf, clientOf, editOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
@@ -114,14 +106,32 @@ export function middleware(
   // `answer` stays outside: a queued command can be waiting on it.
   const queue = serial();
 
-  function runAs(by: Actor, site: string, name: string, params: unknown): Promise<Result> {
+  // `agent` names the agent that runs the command, and is undefined for a person.
+  function runAs(
+    agent: string | undefined,
+    site: string,
+    name: string,
+    params: unknown,
+  ): Promise<Result> {
+    const by = agent === undefined ? "human" : "agent";
+    const given = (params ?? {}) as Record<string, string>;
+    const made: Change[] = [];
     const recording: Project = {
       ...served,
       site,
       by,
-      record: (changes, moved) => past.record(changes, moved, by),
+      agent,
+      record(changes, moved) {
+        made.push(...changes);
+        past.record(changes, moved, by);
+      },
     };
-    const task = () => run(recording, name, (params ?? {}) as Record<string, string>);
+    const task = async () => {
+      const result = await run(recording, name, given);
+      if (agent !== undefined && made.length > 0) open.edited(editOf(agent, given, made));
+
+      return result;
+    };
 
     return isBeside(name) ? task() : queue(task);
   }
@@ -132,7 +142,7 @@ export function middleware(
     return Promise.all(
       calls.map(({ name, params }) =>
         isRead(String(name))
-          ? runAs("human", site, String(name), params)
+          ? runAs(undefined, site, String(name), params)
           : { ok: false as const, reason: `${name} is not a command that only reads` },
       ),
     );
@@ -166,9 +176,9 @@ export function middleware(
 
     if (route === "run") {
       const { name, params } = await bodyOf(request);
-      const by = request.headers[ACTOR] === "agent" ? "agent" : "human";
+      const agent = agentOf(request);
 
-      return sendJson(response, await runAs(by, siteOf(request), String(name), params));
+      return sendJson(response, await runAs(agent, siteOf(request), String(name), params));
     }
 
     if (route === "read") {
@@ -189,12 +199,9 @@ export function middleware(
     if (url === OVERRIDES) return void sendOverrides(project, response);
     if (url === MCP) {
       const site = siteOf(request);
+      const agent = clientOf(request);
 
-      return void serveHttp(
-        (name, params) => runAs("agent", site, name, params),
-        request,
-        response,
-      );
+      return void serveHttp((name, params) => runAs(agent, site, name, params), request, response);
     }
     if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
 

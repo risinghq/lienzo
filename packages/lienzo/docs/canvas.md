@@ -297,7 +297,7 @@ Each note has a number, pinned to its elements in every frame that draws them.
 The "Notes" tab lists the notes with their threads. Press a pin to find its note
 there, and press a note to select its elements.
 
-A note waits for an agent, then shows that an agent has it, and leaves the list
+A note waits for an agent, then names the agent that has it, and leaves the list
 when it is done. The agent can ask you something in the thread. Your reply opens
 the note again, for the next time you send an agent.
 
@@ -335,6 +335,12 @@ tell the agent to change "this". The agent can also draw a frame to an image to
 see what you see. Keep one canvas open: with two, the agent cannot tell which
 selection you mean. The commands are in
 [commands.md](commands.md#the-open-canvas).
+
+A teal outline with the agent's name shows where an agent works, in every frame
+that draws the element. It stays on the elements of a note while an agent has
+the note, and shows for four seconds on an element an agent edits with a
+command. Edits an agent makes to the files itself, without a note, show no
+outline.
 
 An agent edit runs on the canvas, so it joins the same undo history and shows in
 "Changes" beside yours. You can check it there, undo it, or refine it by hand.

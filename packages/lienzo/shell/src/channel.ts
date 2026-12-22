@@ -1,11 +1,14 @@
 import {
+  AGENT_EDITED,
   API,
   FILES_CHANGED,
+  type AgentEdit,
   type FrameData,
   type Question,
   type Result,
   type SelectionData,
 } from "../../src/protocol.ts";
+import { showEdit } from "./state/agents.ts";
 import { setRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
@@ -55,6 +58,10 @@ function connect() {
   const events = new EventSource(`${API}events`);
 
   events.addEventListener(FILES_CHANGED, () => setRevision((count) => count + 1));
+
+  events.addEventListener(AGENT_EDITED, ({ data }: MessageEvent<string>) =>
+    showEdit(JSON.parse(data) as AgentEdit),
+  );
 
   // The browser reconnects a stream that broke, and gives up on one refused.
   events.onerror = () => {

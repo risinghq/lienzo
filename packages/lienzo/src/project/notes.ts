@@ -11,7 +11,11 @@ import { endTurn, flipTurn, startTurn, type Turn } from "./turn.ts";
 // An element as a note keeps it: its location in the text whose digest is
 // `source`, the last one that held it.
 type Anchor = { at: string; index: number; source: string };
-type Stored = Omit<NoteData, "elements" | "changed"> & { elements: Anchor[]; turn?: Turn };
+type Stored = Omit<NoteData, "elements" | "changed" | "agent"> & {
+  elements: Anchor[];
+  agent?: string;
+  turn?: Turn;
+};
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -70,7 +74,8 @@ async function placed(project: Project, book: Book, anchor: Anchor): Promise<Not
 }
 
 async function shown(project: Project, book: Book, note: Stored): Promise<NoteData> {
-  const { turn, ...rest } = note;
+  const { turn, agent = null, ...kept } = note;
+  const rest = { ...kept, agent };
   const changed = turn?.files.length ? { files: turn.files, undone: turn.undone } : null;
 
   // What a resolved note was about can be gone, and nothing acts on it.
@@ -170,6 +175,7 @@ export function takeNote(project: Project, id: number): Promise<NoteData> {
     }
 
     note.state = "taken";
+    note.agent = project.agent;
     // A note opened again before it was resolved goes on with the same turn.
     if (!note.turn || note.turn.after !== undefined) note.turn = await startTurn(project);
   });
@@ -180,7 +186,10 @@ export function replyTo(project: Project, id: number, text: string): Promise<Not
 
   return changeNote(project, id, (note) => {
     note.thread.push({ by, text, time: Date.now() });
-    if (by === "human") note.state = "open";
+    if (by === "agent") return;
+
+    note.state = "open";
+    delete note.agent;
   });
 }
 
@@ -190,6 +199,7 @@ export function resolveNote(project: Project, id: number, text?: string): Promis
   return changeNote(project, id, async (note, { notes }) => {
     if (text) note.thread.push({ by, text, time: Date.now() });
     note.state = "resolved";
+    delete note.agent;
     if (!note.turn || note.turn.after !== undefined) return;
 
     note.turn = await endTurn(project, note.turn);
