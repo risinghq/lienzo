@@ -3,6 +3,7 @@ import { mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
+import { canonicalizer } from "../src/project/canonical.ts";
 import { designOf } from "../src/project/design.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
 import { declarationsOf } from "../src/source/style.ts";
@@ -76,13 +77,24 @@ test("style.get names each property, the class that sets it and its variant", as
 });
 
 test("what a utility sets on some screens only is left out", async () => {
-  const design = (await designOf(project, "src/Page.tsx"))!;
+  const design = (await designOf(project, "src/Page.tsx"))!.system;
 
   expect(declarationsOf(design, "container md:container")).toEqual([
     { property: "width", value: "100%", variant: "", class: "container" },
     { property: "width", value: "100%", variant: "md", class: "md:container" },
   ]);
 });
+
+test("a replaced design answers the edit in flight, and a broken one rejects it", async () => {
+  const base = path.join(root, "src");
+  const replaced = canonicalizer({ source: css, base });
+  const answer = replaced.canonical("[padding:16px]");
+  replaced.close();
+  expect(await answer).toBe("p-4");
+
+  const broken = canonicalizer({ source: `@import "./missing.css";`, base });
+  await expect(broken.canonical("[padding:16px]")).rejects.toThrow();
+}, 30_000);
 
 test("a theme variable becomes its utility, and either replaces the other", async () => {
   const before = await file("Page.tsx");
