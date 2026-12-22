@@ -59,11 +59,13 @@ padding in green, from the values the browser computes. In a flex or grid
 container it shades the gaps between the items in pink. A band shows its value
 in pixels when it is large enough to hold the number at the current zoom.
 
-Each side has a handle, and so do the row gap and the column gap. Drag it to
-change that value: the page shows it as you drag, and releasing writes it once,
-where the style panel would write it. The value moves in steps of 4 px, or 1 px
-with Ctrl or ⌘. Escape cancels. A click on a handle selects what is under it. A
-box too small for the handles shows them when you zoom in.
+Each side has a handle, and so do the row gap and the column gap. Two more, near
+the bottom right corner, set the width and the height; inline text has neither,
+because those properties do nothing there. Drag a handle to change its value:
+the page shows it as you drag, and releasing writes it once, where the style
+panel would write it. The value moves in steps of 4 px, or 1 px with Ctrl or ⌘.
+Escape cancels. A click on a handle selects what is under it. A box too small
+for the handles shows them when you zoom in.
 
 ## Inspector
 

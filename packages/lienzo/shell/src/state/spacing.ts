@@ -10,7 +10,16 @@ const PROPERTIES = [
   ),
   "row-gap",
   "column-gap",
+  "width",
+  "height",
 ];
+
+// The browser answers `auto` for a box that takes no width or height.
+function lengthOf(computed: Record<string, string>, property: string): number | undefined {
+  const length = Number.parseFloat(computed[property] ?? "");
+
+  return Number.isNaN(length) ? undefined : length;
+}
 
 const read = (computed: Record<string, string>, property: string) =>
   Number.parseFloat(computed[property] ?? "0") || 0;
@@ -38,6 +47,7 @@ const [answer, { refetch }] = createResource(
       border: sidesOf(computed, (side) => `border-${side}-width`),
       padding: sidesOf(computed, (side) => `padding-${side}`),
       gap: { row: read(computed, "row-gap"), column: read(computed, "column-gap") },
+      size: { width: lengthOf(computed, "width"), height: lengthOf(computed, "height") },
     };
     return { target, sizes };
   },

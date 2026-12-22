@@ -6,14 +6,18 @@ export type Side = (typeof SIDES)[number];
 export type Sides = Record<Side, number>;
 export type Rect = { x: number; y: number; width: number; height: number };
 
-// One spacing value of an element, named by where it is.
+// One value of an element that a handle sets, named by where it is.
 export type Spot =
   | { kind: "margin" | "padding"; side: Side }
-  | { kind: "gap"; side: "row" | "column" };
+  | { kind: "gap"; side: "row" | "column" }
+  | { kind: "size"; side: "width" | "height" };
 export type Band = Rect & Spot & { value: number };
 
-export const propertyOf = ({ kind, side }: Spot) =>
-  kind === "gap" ? `${side}-gap` : `${kind}-${side}`;
+export function propertyOf({ kind, side }: Spot): string {
+  if (kind === "size") return side;
+
+  return kind === "gap" ? `${side}-gap` : `${kind}-${side}`;
+}
 
 function around(box: Rect, sides: Sides): Record<Side, Rect> {
   const { x, y, width, height } = box;
@@ -69,6 +73,8 @@ export type Sizes = {
   border: Sides;
   padding: Sides;
   gap: Record<"row" | "column", number>;
+  // Absent where the property does nothing, as on inline text.
+  size: { width?: number; height?: number };
 };
 export type Handle = Spot & { value: number; x: number; y: number; length: number };
 
@@ -80,10 +86,12 @@ export const HANDLES: Spot[] = [
   ...SIDE_HANDLES,
   { kind: "gap", side: "row" },
   { kind: "gap", side: "column" },
+  { kind: "size", side: "width" },
+  { kind: "size", side: "height" },
 ];
 
 export const isVertical = (side: Spot["side"]) =>
-  side === "top" || side === "bottom" || side === "row";
+  side === "top" || side === "bottom" || side === "row" || side === "height";
 
 const FROM_EDGE = 6;
 const LONGEST = 16;
@@ -143,6 +151,34 @@ export function gapHandles(bands: Band[]): Handle[] {
 
     return [{ kind: "gap", side, value, x: x + width / 2, y: y + height / 2, length }];
   });
+}
+
+const INSIDE = 3;
+const FROM_CORNER = 14;
+const SIZE_LENGTH = 12;
+const SMALLEST_RESIZED = 56;
+
+// Near the bottom right corner: the middle of an edge has the margin and padding
+// handles on both sides of it. Just inside, because the frame cuts what lies
+// outside it, and most pages have boxes as wide as the frame.
+export function sizeHandles(box: Rect, { width, height }: Sizes["size"], scale: number): Handle[] {
+  if (Math.min(box.width, box.height) * scale < SMALLEST_RESIZED) return [];
+
+  const right = (box.x + box.width) * scale;
+  const bottom = (box.y + box.height) * scale;
+  const shared = { kind: "size", length: SIZE_LENGTH } as const;
+
+  const handles: Handle[] = [];
+  if (width !== undefined) {
+    const place = { x: right - INSIDE, y: bottom - FROM_CORNER };
+    handles.push({ ...shared, side: "width", value: width, ...place });
+  }
+  if (height !== undefined) {
+    const place = { x: right - FROM_CORNER, y: bottom - INSIDE };
+    handles.push({ ...shared, side: "height", value: height, ...place });
+  }
+
+  return handles;
 }
 
 // Padding grows into the box from its edge. Margin grows the way it pushes:
