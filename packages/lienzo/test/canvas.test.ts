@@ -581,6 +581,67 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
   await sourceBecomes(before);
 }, 30_000);
 
+test("a dragged padding handle shows in the frame at once and writes source on release", async () => {
+  const before = await source();
+  const frame = page.locator("iframe").first();
+  await phone().locator("#save").click();
+  const handle = page.locator("[data-handle=padding-top]");
+
+  const at = await centreOf(phone().locator("#save"));
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, -120);
+  await page.keyboard.up("Control");
+  await page.getByText("400%").waitFor();
+  await handle.waitFor();
+
+  // The margin handles lie outside the button, over the element around it.
+  await page.locator("[data-handle=margin-top]").click();
+  await page.locator("[data-selection]", { hasNotText: /^button/ }).waitFor();
+  await phone().locator("#save").click();
+  await page.locator("[data-selection]", { hasText: /^button/ }).waitFor();
+  await phone().locator("#save").click();
+  await handle.waitFor();
+
+  const dragDown = async (pixels: number) => {
+    const scale = await frame.evaluate(
+      (node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth,
+    );
+    await handle.hover();
+    const from = await centreOf(handle);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + pixels * scale, { steps: 5 });
+  };
+  const paddingBecomes = async (expected: string) => {
+    for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(20)) {
+      if ((await padding()) === expected) return;
+    }
+    expect(await padding()).toBe(expected);
+  };
+
+  await dragDown(8);
+  await paddingBecomes("16px");
+  expect(await source()).toBe(before);
+
+  await page.keyboard.press("Escape");
+  await paddingBecomes("8px");
+  await page.mouse.up();
+  expect(await source()).toBe(before);
+
+  await dragDown(8);
+  await paddingBecomes("16px");
+  await page.mouse.up();
+  await sourceBecomes(before.replace("p-2 text-white md:p-3", "p-2 text-white md:p-3 pt-4"));
+  await inspector().locator("input[name=style-padding-top]").waitFor();
+  expect(await padding()).toBe("16px");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await paddingBecomes("8px");
+  await page.reload();
+  await frame.waitFor();
+}, 30_000);
+
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();

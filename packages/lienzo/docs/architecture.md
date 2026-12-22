@@ -103,7 +103,7 @@ finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
 The inspector finds the other rules that style an element in the page
-([matched.ts](../shell/src/inspector/matched.ts)). For each rule the element
+([matched.ts](../shell/src/state/matched.ts)). For each rule the element
 matches, at the top level or inside an `@media` or `@supports` that holds in the
 frame or an `@layer`, it sends the served stylesheet, the rule's dotted index
 and its selector to `rule.find`. [rules.ts](../src/source/rules.ts) follows the
@@ -321,6 +321,11 @@ State modules and what each owns:
 | `source.ts`    | Whether frames are live pages or snapshots.                |
 | `tier.ts`      | Which frames are near enough to the view to stay loaded.   |
 | `selection.ts` | The selected and hovered target.                           |
+| `pick.ts`      | Selecting what a page draws at a point of the canvas.      |
+| `read.ts`      | What the source says of the selected element.              |
+| `writing.ts`   | Where a style edit of the selected element goes.           |
+| `spacing.ts`   | The margin, border and padding of the selected element.    |
+| `drag.ts`      | The spacing being dragged, and its preview in the page.    |
 | `edits.ts`     | Applying a command, and the undo history.                  |
 | `notice.ts`    | The status line.                                           |
 | `keys.ts`      | The keyboard shortcuts.                                    |

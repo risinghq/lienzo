@@ -1,13 +1,12 @@
-import { createResource, createSignal, For, Show } from "solid-js";
-import type { RuleData, StyleData } from "../../../src/protocol.ts";
+import { createResource, For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { ask } from "../state/bridge.ts";
-import { apply, revision } from "../state/edits.ts";
-import { frames } from "../state/frames.ts";
+import { revision } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
 import type { Target } from "../state/selection.ts";
-import { breakpointAt, edited, groups, shownValue } from "./properties.ts";
+import { everywhere, narrowReach, setEverywhere, setStyle } from "../state/writing.ts";
+import { edited, groups, shownValue } from "./properties.ts";
 
 function computedOf(target: () => Target) {
   const [computed] = createResource(
@@ -19,22 +18,18 @@ function computedOf(target: () => Target) {
   return (): Record<string, string> => computed.latest ?? {};
 }
 
-function Reach(props: {
-  narrow: string;
-  everywhere: boolean;
-  setEverywhere: (everywhere: boolean) => void;
-}) {
-  const option = (everywhere: boolean, label: string) => (
+function Reach(props: { narrow: string }) {
+  const option = (wide: boolean, label: string) => (
     <button
       type="button"
       role="radio"
-      aria-checked={props.everywhere === everywhere}
+      aria-checked={everywhere() === wide}
       class="rounded border px-2 py-1"
       classList={{
-        "border-accent bg-accent text-on-accent": props.everywhere === everywhere,
-        "border-line hover:border-muted": props.everywhere !== everywhere,
+        "border-accent bg-accent text-on-accent": everywhere() === wide,
+        "border-line hover:border-muted": everywhere() !== wide,
       }}
-      onClick={() => props.setEverywhere(everywhere)}
+      onClick={() => setEverywhere(wide)}
     >
       {label}
     </button>
@@ -48,61 +43,15 @@ function Reach(props: {
   );
 }
 
-export function Style(props: { target: Target; style: StyleData; rules: RuleData[] }) {
+export function Style(props: { target: Target }) {
   const computed = computedOf(() => props.target);
-  const [everywhere, setEverywhere] = createSignal(false);
-
-  const breakpoint = () => {
-    const frame = frames.find((candidate) => candidate.id === props.target.frame);
-    const style = props.style;
-
-    return style.source === "tailwind" && frame
-      ? breakpointAt(style.breakpoints, frame.width)
-      : undefined;
-  };
-  const variant = () => (everywhere() ? "" : (breakpoint()?.name ?? ""));
-
-  const held = () => {
-    const style = props.style;
-    if (style.source !== "rule") return undefined;
-
-    return props.rules
-      .filter(
-        (rule) =>
-          rule.file === style.file && rule.selector === style.selector && rule.condition !== "",
-      )
-      .at(-1)?.condition;
-  };
-
-  const narrow = () => {
-    const reached = breakpoint();
-    if (reached) return `From ${reached.width} px (${reached.name})`;
-
-    const condition = held();
-    return condition && `Only with ${condition}`;
-  };
-
-  const set = (property: string, value: string) => {
-    const style = props.style;
-    const condition = everywhere() ? "" : (held() ?? "");
-
-    void (style.source === "rule"
-      ? apply("rule.set", {
-          file: style.file,
-          selector: style.selector,
-          condition,
-          property,
-          value,
-        })
-      : apply("style.set", { at: props.target.at, property, value, variant: variant() }));
-  };
 
   return (
     <div data-style>
-      <Show when={narrow()}>
+      <Show when={narrowReach()}>
         {(label) => (
           <Field label="Style">
-            <Reach narrow={label()} everywhere={everywhere()} setEverywhere={setEverywhere} />
+            <Reach narrow={label()} />
           </Field>
         )}
       </Show>
@@ -117,7 +66,7 @@ export function Style(props: { target: Target; style: StyleData; rules: RuleData
                   label={property}
                   value={shownValue(computed()[property] ?? "")}
                   title={`${property}, as the browser computes it in this frame`}
-                  set={(value) => set(property, value)}
+                  set={(value) => void setStyle(property, value)}
                 />
               )}
             </For>

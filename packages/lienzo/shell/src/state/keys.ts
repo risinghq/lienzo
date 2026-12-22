@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, stepBack, stepForward } from "./edits.ts";
 import { selected, setSelected } from "./selection.ts";
 
@@ -23,7 +24,10 @@ export function onWindowKeyUp(event: KeyboardEvent) {
 export function onKeyDown(event: Shortcut) {
   const stop = () => event.preventDefault?.();
 
-  if (event.key === "Escape") setSelected(undefined);
+  if (event.key === "Escape") {
+    if (isDragging()) void cancelDrag();
+    else setSelected(undefined);
+  }
 
   if (event.key === " ") {
     stop();

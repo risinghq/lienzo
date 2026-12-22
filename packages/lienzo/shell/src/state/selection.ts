@@ -3,8 +3,16 @@ import type { Placed } from "../../../src/protocol.ts";
 
 export type Target = { frame: string; at: string; index: number };
 
-export const [selected, setSelected] = createSignal<Target>();
-export const [hovered, setHovered] = createSignal<Target>();
+export const [selected, setSelected] = createSignal<Target | undefined>(undefined, {
+  equals: isSame,
+});
+export const [hovered, setHovered] = createSignal<Target | undefined>(undefined, {
+  equals: isSame,
+});
+
+export function isSame(one: Target | undefined, other: Target | undefined): boolean {
+  return one?.frame === other?.frame && one?.at === other?.at && one?.index === other?.index;
+}
 
 let anchor: Omit<Target, "at"> | undefined;
 

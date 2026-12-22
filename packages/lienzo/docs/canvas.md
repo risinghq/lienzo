@@ -58,6 +58,12 @@ Around the selected element the canvas shades its margin in orange and its
 padding in green, from the values the browser computes. A band shows its value
 in pixels when it is large enough to hold the number at the current zoom.
 
+Each side has a handle. Drag it to change that padding or margin: the page shows
+the value as you drag, and releasing writes it once, where the style panel would
+write it. The value moves in steps of 4 px, or 1 px with Ctrl or ⌘. Escape
+cancels. A click on a handle selects what is under it. A box too small for the
+handles shows them when you zoom in.
+
 ## Inspector
 
 The panel on the right shows the selected element as the source states it: its

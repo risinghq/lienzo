@@ -44,7 +44,6 @@ Rebuild the shell after a change under `shell/`.
 - One function does one thing. Split a component when it has a second job.
 - A comment states what the names cannot: an invariant, a browser behaviour, a
   reason. It does not narrate the code.
-- Copy a person reads on the canvas is Spanish. Code, comments and documents are
-  English.
+- Copy, code, comments and documents are English.
 
 [architecture.md](architecture.md) says which folder owns what.

@@ -1,5 +1,3 @@
-import type { Breakpoint } from "../../../src/protocol.ts";
-
 export const groups: { label: string; properties: string[] }[] = [
   {
     label: "Layout",
@@ -19,10 +17,6 @@ export const groups: { label: string; properties: string[] }[] = [
 ];
 
 export const edited = groups.flatMap((group) => group.properties);
-
-export function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
-  return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
-}
 
 const hex = (part: string) => Number(part).toString(16).padStart(2, "0");
 
