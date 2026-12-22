@@ -4,14 +4,21 @@ import { ask } from "./bridge.ts";
 import { pageChanges } from "./layers.ts";
 import { isSame, selected, type Target } from "./selection.ts";
 
-const PROPERTIES = (["margin", "border", "padding"] as const).flatMap((kind) =>
-  SIDES.map((side) => (kind === "border" ? `border-${side}-width` : `${kind}-${side}`)),
-);
+const PROPERTIES = [
+  ...(["margin", "border", "padding"] as const).flatMap((kind) =>
+    SIDES.map((side) => (kind === "border" ? `border-${side}-width` : `${kind}-${side}`)),
+  ),
+  "row-gap",
+  "column-gap",
+];
+
+const read = (computed: Record<string, string>, property: string) =>
+  Number.parseFloat(computed[property] ?? "0") || 0;
 
 function sidesOf(computed: Record<string, string>, name: (side: string) => string): Sides {
-  const read = (side: string) => Number.parseFloat(computed[name(side)] ?? "0") || 0;
+  const side = (one: string) => read(computed, name(one));
 
-  return { top: read("top"), right: read("right"), bottom: read("bottom"), left: read("left") };
+  return { top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left") };
 }
 
 const [answer, { refetch }] = createResource(
@@ -30,6 +37,7 @@ const [answer, { refetch }] = createResource(
       margin: sidesOf(computed, (side) => `margin-${side}`),
       border: sidesOf(computed, (side) => `border-${side}-width`),
       padding: sidesOf(computed, (side) => `padding-${side}`),
+      gap: { row: read(computed, "row-gap"), column: read(computed, "column-gap") },
     };
     return { target, sizes };
   },

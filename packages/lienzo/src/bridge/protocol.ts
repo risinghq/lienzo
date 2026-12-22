@@ -13,6 +13,18 @@ export type Ref = { at: string; index: number };
 // A node's box in the page's viewport, in px, and its tag.
 export type Box = { x: number; y: number; width: number; height: number; tag: string };
 
+// The space between two items of the selected flex or grid container, or
+// between two of its lines. `row-gap` sets a row, `column-gap` a column.
+export type Gap = {
+  side: "row" | "column";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type Boxes = { hover: Box | null; selected: Box | null; gaps: Gap[] };
+
 // A stamped node and the stamped nodes nearest below it.
 export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 
@@ -83,7 +95,7 @@ export type Events = {
   hover: Ref | null;
   select: Ref | null;
   step: Step;
-  boxes: { hover: Box | null; selected: Box | null };
+  boxes: Boxes;
   key: Key;
   wheel: { x: number; y: number; deltaY: number };
   // How far the middle button dragged since the last notice, in screen px.

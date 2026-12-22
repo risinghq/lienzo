@@ -3,7 +3,7 @@ import { cancelDrag, drag, dragTo, drop, letGo, startDrag } from "../state/drag.
 import { selectAt } from "../state/pick.ts";
 import { selected } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
-import { draggedValue, HANDLES, isVertical, type Handle } from "./spacing.ts";
+import { draggedValue, HANDLES, isVertical, propertyOf, type Handle } from "./spacing.ts";
 
 const HIT = 10;
 const BAR = 4;
@@ -12,9 +12,8 @@ const SLACK = 3;
 export function Handles(props: { handles: Handle[]; scale: number; surface: HTMLElement }) {
   function press(event: PointerEvent, handle: Handle) {
     const target = selected();
-    const { kind, side, value } = handle;
     if (event.button !== 0 || !target) return;
-    if (!startDrag({ target, kind, side, value })) return;
+    if (!startDrag({ ...handle, target })) return;
 
     const { surface, scale } = props;
     const listening = new AbortController();
@@ -27,7 +26,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
       moving ||= Math.hypot(x, y) >= SLACK;
       if (!moving) return;
 
-      const by = (isVertical(side) ? y : x) / scale;
+      const by = (isVertical(handle.side) ? y : x) / scale;
       dragTo(draggedValue(handle, by, moved.ctrlKey || moved.metaKey ? 1 : 4));
     };
     const end = (finish: () => Promise<void>) => () => {
@@ -51,10 +50,15 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
 
   return (
     <For each={HANDLES}>
-      {({ kind, side }) => {
-        const handle = () => props.handles.find((one) => one.kind === kind && one.side === side);
-        const vertical = isVertical(side);
-        const held = () => drag()?.kind === kind && drag()?.side === side;
+      {(spot) => {
+        const { kind } = spot;
+        const property = propertyOf(spot);
+        const handle = () => props.handles.find((one) => propertyOf(one) === property);
+        const vertical = isVertical(spot.side);
+        const held = () => {
+          const now = drag();
+          return now && propertyOf(now) === property;
+        };
 
         return (
           <Show when={handle()}>
@@ -63,8 +67,8 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
                 class="pointer-events-auto absolute flex touch-none items-center justify-center"
                 classList={{ "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical }}
-                data-handle={`${kind}-${side}`}
-                title={`Drag to set ${kind}-${side}. Hold Ctrl or ⌘ for steps of 1 px.`}
+                data-handle={property}
+                title={`Drag to set ${property}. Hold Ctrl or ⌘ for steps of 1 px.`}
                 style={{
                   left: `${handle().x}px`,
                   top: `${handle().y}px`,
@@ -79,6 +83,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                   classList={{
                     "bg-orange-500": kind === "margin",
                     "bg-green-600": kind === "padding",
+                    "bg-fuchsia-600": kind === "gap",
                   }}
                   style={{
                     width: vertical ? "100%" : `${BAR}px`,
@@ -90,7 +95,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                     class="absolute left-full ml-1 rounded bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
                     style={{ "font-size": "10px", "line-height": "16px" }}
                   >
-                    {kind}-{side} {handle().value}
+                    {property} {handle().value}
                   </span>
                 </Show>
               </div>
