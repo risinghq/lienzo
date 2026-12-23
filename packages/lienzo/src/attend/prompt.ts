@@ -8,7 +8,7 @@ export function promptOf({ id, page, elements, thread, how, details }: TakenData
 ${JSON.stringify({ id, page, elements, thread, details }, null, 2)}
 
 The last message in the thread is the one to act on. Each element's \`at\` is its file, line and column.${how ? `\n${how}` : ""}
-- Call note.screenshot with id ${id} when the look matters.
+- Call note.screenshot with id ${id} to see it on its page, such as after a change to its look.
 - Make the change, with lienzo's tools or in the source.
 - When it is done, call note.resolve with id ${id} and one line on what changed.
 - When the note is unclear or cannot be done, change nothing, ask with note.reply, and stop. The answer starts you again.

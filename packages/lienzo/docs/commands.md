@@ -451,7 +451,8 @@ canvas, and an agent does it.
   "thread": [
     { "by": "human", "text": "Say who it is for", "time": 1797967223074 }
   ],
-  "changed": null
+  "changed": null,
+  "pictures": null
 }
 ```
 
@@ -469,6 +470,9 @@ element to choose from, and `place`, which is `before`, `after` or `inside`, to
 ask for something new there. Each needs a note on one element, and the note
 shows them. `note.take` then returns `data.how`, which says how to write them,
 and is `null` for any other note.
+
+`pictures` is `{ "before", "after" }` once an agent that lienzo started has
+resolved the note, each a file under `/__lienzo/api/picture/`.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that

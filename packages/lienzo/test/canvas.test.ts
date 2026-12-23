@@ -1685,6 +1685,52 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   await page.getByRole("button", { name: /^Hide done/ }).click();
 }, 30_000);
 
+test("a finished note shows its element before and after the work", async () => {
+  const before = await source();
+  const headers = { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" };
+  async function post(route: string, body: unknown, as = {}) {
+    const url = new URL(`${API}${route}`, page.url());
+    const reply = await fetch(url, { method: "POST", headers: as, body: JSON.stringify(body) });
+    expect(reply.status).toBe(200);
+    return (await reply.json()) as { data: { id: number }; file: string | null };
+  }
+  const { data } = await post("run", {
+    name: "note.add",
+    params: {
+      elements: `[{"at":"src/App.tsx:11:7"}]`,
+      text: "bigger",
+      page: "/",
+      width: "390",
+      height: "844",
+    },
+  });
+  const id = `${data.id}`;
+  const run = (name: string, params: object) => post("run", { name, params }, headers);
+
+  await run("note.take", { id });
+  const first = await post("draw", { note: data.id, when: "before" }, headers);
+  await run("class.set", { at: "src/App.tsx:11:7", class: "p-6" });
+  expect(await post("draw", { note: data.id, when: "before" }, headers)).toEqual(first);
+  await run("note.resolve", { id });
+  await post("draw", { note: data.id, when: "after" }, headers);
+
+  await page.getByRole("tab", { name: "Notes" }).click();
+  await page.getByRole("button", { name: /^Show done/ }).click();
+  const heightOf = (name: string) =>
+    page
+      .locator(`[data-note="${id}"]`)
+      .getByRole("img", { name })
+      .evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        return image.naturalHeight;
+      });
+  expect(await heightOf("After")).toBeGreaterThan(await heightOf("Before"));
+
+  await page.locator(`[data-note="${id}"]`).getByRole("button", { name: "Undo changes" }).click();
+  await sourceBecomes(before);
+  await page.getByRole("button", { name: /^Hide done/ }).click();
+}, 40_000);
+
 // The agent writes the versions by hand, as it would in its own editor.
 test("an agent's versions open side by side,and keeping one leaves a note", async () => {
   const before = await source();

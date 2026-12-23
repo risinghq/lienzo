@@ -387,6 +387,11 @@ it changed. When it finishes or asks something, a message appears on the canvas,
 with "Show note" to open the thread, and a dot marks the browser tab if you are
 in another one.
 
+A note this agent finished shows its elements before and after the work, drawn
+in Chrome at the size of the frame you left the note from. Press a picture to
+open it at full size. A note that asks for versions has none, since the versions
+open side by side.
+
 Another agent works by the command that starts it, when it speaks the
 [Agent Client Protocol](https://agentclientprotocol.com): `--agent "goose acp"`.
 

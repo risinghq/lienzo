@@ -19,6 +19,7 @@ import type {
   StyleData,
   TakenData,
 } from "../protocol.ts";
+import { urlOf } from "../serve/pictures.ts";
 import { screenshot } from "../serve/screenshot.ts";
 import { need, type Command, type Params } from "./command.ts";
 import { elementGet } from "./element.ts";
@@ -262,21 +263,13 @@ export const noteScreenshot: Command = {
   beside: true,
 
   async run(project, params): Promise<Result> {
-    if (!project.site) {
-      return { ok: false, reason: "no dev server serves the project; run lienzo dev" };
-    }
-
     const { id, page, elements } = await readNote(project, idOf(params));
     if (!page) return { ok: false, reason: `note ${id} does not name its page` };
 
-    const url = new URL(page.path, project.site);
-    if (url.origin !== new URL(project.site).origin) {
-      return { ok: false, reason: `${page.path} is not a page of the project` };
-    }
-
     const { width, height } = page;
     const marked = elements.filter(({ lost }) => !lost);
-    const file = await screenshot({ id: `note-${id}`, url: url.href, width, height }, marked);
+    const url = urlOf(project, page);
+    const file = await screenshot({ id: `note-${id}`, url, width, height }, marked);
 
     return { ok: true, changed: [], data: { file } };
   },
