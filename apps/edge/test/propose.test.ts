@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { propose } from "../src/propose.ts";
+import type { propose as Propose } from "../src/propose.ts";
+import { deployed } from "./deployed.ts";
+
+const propose = await deployed<typeof Propose>("propose.ts", "propose");
 
 function page() {
   const links: { href: string; textContent: string | null }[] = [];

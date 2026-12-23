@@ -2,6 +2,9 @@
   "name": "lienzo-edge",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // Pages embed the source of a function. With names kept, that source calls a
+  // helper of the bundle that the browser does not have.
+  "keep_names": false,
   "routes": [
     { "pattern": "lienzo.rising.sh", "custom_domain": true },
     { "pattern": "*.rising.sh/*", "zone_name": "rising.sh" },

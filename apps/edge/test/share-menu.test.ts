@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { shareMenu } from "../src/share-menu.ts";
+import type { shareMenu as ShareMenu } from "../src/share-menu.ts";
+import { deployed } from "./deployed.ts";
+
+const shareMenu = await deployed<typeof ShareMenu>("share-menu.ts", "shareMenu");
 
 function page(answer: () => Response, clipboard = true, sure = true) {
   const seen = { sent: [] as string[], copied: [] as string[], shown: [] as string[], reloads: 0 };
