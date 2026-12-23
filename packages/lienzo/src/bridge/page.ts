@@ -1,5 +1,6 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
 import { componentsOf } from "./components.ts";
+import { queriesHold, type Queried } from "./containers.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
@@ -147,8 +148,8 @@ async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
 
 // The rules of a group that hold in this page: a `@media` query the viewport
 // meets, a `@supports` condition the browser meets, and every `@layer` block.
-// Whether a `@container` query holds depends on a container the CSSOM does not
-// name, so its rules are left out.
+// A `@container` query holds for some nodes and not others, so `queriesHold`
+// settles it for each rule in it.
 function heldRules(rule: CSSRule): CSSRuleList | undefined {
   if (rule instanceof CSSMediaRule) {
     return matchMedia(rule.conditionText).matches ? rule.cssRules : undefined;
@@ -157,23 +158,32 @@ function heldRules(rule: CSSRule): CSSRuleList | undefined {
     return CSS.supports(rule.conditionText) ? rule.cssRules : undefined;
   }
 
-  return rule instanceof CSSLayerBlockRule ? rule.cssRules : undefined;
+  return rule instanceof CSSLayerBlockRule || rule instanceof CSSContainerRule
+    ? rule.cssRules
+    : undefined;
 }
 
 // The style rules that match the node, at an index `rule.find` takes: their
 // position in `rules`, after the positions of the groups they sit in.
-function matchingIn(rules: CSSRuleList, node: Element, path: number[]): HeldRule[] {
+function matchingIn(
+  rules: CSSRuleList,
+  node: Element,
+  path: number[],
+  queries: string[] = [],
+): (HeldRule & Queried)[] {
   return [...rules].flatMap((rule, at) => {
     const index = [...path, at];
 
     if (!(rule instanceof CSSStyleRule)) {
       const held = heldRules(rule);
-      return held ? matchingIn(held, node, index) : [];
+      const inner = rule instanceof CSSContainerRule ? [...queries, rule.conditionText] : queries;
+
+      return held ? matchingIn(held, node, index, inner) : [];
     }
 
     try {
       return node.matches(rule.selectorText)
-        ? [{ index: index.join("."), selector: rule.selectorText }]
+        ? [{ index: index.join("."), selector: rule.selectorText, queries }]
         : [];
     } catch {
       return [];
@@ -183,7 +193,10 @@ function matchingIn(rules: CSSRuleList, node: Element, path: number[]): HeldRule
 
 function matchingInSheet(sheet: CSSStyleSheet, node: Element): HeldRule[] {
   try {
-    return matchingIn(sheet.cssRules, node, []);
+    const found = matchingIn(sheet.cssRules, node, []);
+    const held = queriesHold(node, found);
+
+    return found.flatMap(({ index, selector }, at) => (held[at] ? [{ index, selector }] : []));
   } catch {
     return [];
   }

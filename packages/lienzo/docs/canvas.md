@@ -151,12 +151,11 @@ of each stylesheet names the rule in source. So a plain stylesheet's
 `main > #plain` shows, though no class names it, and a CSS module class shows as
 `.card`. A Svelte or Vue component's scoped rule shows as its block writes it,
 `h1`, with the component as its file. A rule under `@media`, `@supports` or
-`@layer` shows when its conditions hold in the selected frame, with the
-conditions above its selector. A rule under `@container` does not show, since
-the page cannot say whether its container matches, nor one from Sass or an Astro
-component's style. When the class is one CSS module class, such as
-`className={styles.card}`, its rule shows even where the page holds no source
-map, as in Next.
+`@layer` shows when its conditions hold in the selected frame, and one under
+`@container` when the element's container matches, with the conditions above its
+selector. A rule from Sass or an Astro component's style does not show. When the
+class is one CSS module class, such as `className={styles.card}`, its rule shows
+even where the page holds no source map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
   written when you leave the field. A hex colour has a swatch.

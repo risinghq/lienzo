@@ -635,6 +635,65 @@ test("in the wide frame, a style field opens an @media block for a rule that has
   expect(await stylesheet()).toBe(original);
 }, 30_000);
 
+// `#plain` is about 390px wide in the phone frame and 1280px in the wide one.
+test("a rule under @container shows and is written where its container matches", async () => {
+  const file = path.join(root, "src/plain.css");
+  const original = await Bun.file(file).text();
+  const start = `${original}
+body {
+  container: page / inline-size;
+}
+
+@container page (width > 900px) {
+  #plain {
+    word-spacing: 3px;
+  }
+
+  @supports (display: grid) {
+    @container (width < 200px) {
+      #plain {
+        word-spacing: 9px;
+      }
+    }
+  }
+}
+
+@container page (width < 600px) {
+  #plain {
+    word-spacing: 1px;
+  }
+}
+`;
+  const conditions = inspector().locator("[data-condition]");
+  const shows = (condition: string) => conditions.getByText(condition, { exact: true }).waitFor();
+
+  try {
+    await Bun.write(file, start);
+    await framesShow("#plain", "wordSpacing", "1px", "3px");
+
+    await phone().locator("#plain").click();
+    await shows("@container page (width < 600px)");
+    expect(await conditions.count()).toBe(1);
+
+    await page.frameLocator("iframe").nth(1).locator("#plain").click();
+    await shows("@container page (width > 900px)");
+    expect(await conditions.count()).toBe(1);
+
+    const field = inspector().locator("input[name=word-spacing]");
+    await field.fill("5px");
+    await field.blur();
+    await framesShow("#plain", "wordSpacing", "1px", "5px");
+    expect(await Bun.file(file).text()).toBe(start.replace("3px", "5px"));
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await framesShow("#plain", "wordSpacing", "1px", "3px");
+  } finally {
+    await Bun.write(file, original);
+  }
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
 // A hot update swaps a module's stylesheet. An element selected while its
 // sheet is out shows that sheet's rules once the sheet is back.
 test("the inspector shows a rule whose stylesheet arrives after the selection", async () => {
