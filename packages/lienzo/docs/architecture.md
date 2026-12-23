@@ -185,8 +185,9 @@ A template language is a `Language` ([language.ts](../src/source/language.ts)).
 It names the file extensions it reads and reads a file into its elements: for
 each, the offsets of its `<` and of the end of its name, whether the browser
 draws it, its attributes with the spans of their values, whether it spreads
-props, and the span of its text when it holds only text. It also lists the
-file's default imports.
+props, the span of its text when it holds only text, and the pieces of its text
+otherwise. It also lists the file's default imports and the strings its scripts
+name, where `text.set` finds text that comes from data.
 
 Everything else is built from that reading, once for every language.
 [stamp.ts](../src/source/stamp.ts) stamps the elements the browser draws.

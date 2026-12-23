@@ -293,6 +293,10 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   computed: ({ ref, properties }) => computed(ref, properties),
   matched: ({ ref }) => matched(ref),
+  texts: ({ ref }) =>
+    [...(nodeOf(ref)?.childNodes ?? [])]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.nodeValue ?? ""),
   components: ({ ref }) => {
     const node = nodeOf(ref);
 

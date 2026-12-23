@@ -7,6 +7,7 @@ import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";
 import { Heading } from "./Heading.tsx";
 import { Leave } from "./Leave.tsx";
+import { Pieces } from "./Pieces.tsx";
 import { Rule } from "./Rule.tsx";
 import { State } from "./State.tsx";
 import { Structure } from "./Structure.tsx";
@@ -25,7 +26,7 @@ export function Details(props: { target: Target; detail: Detail }) {
       <Show when={selection().length === 1}>
         <Component />
       </Show>
-      <Show when={data().text !== null}>
+      <Show when={data().text !== null} fallback={<Pieces at={props.target.at} />}>
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>
 

@@ -2,6 +2,7 @@ import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import type { Attribute, Element, Span } from "../language.ts";
 import { namesIn } from "../names.ts";
+import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import type { Region } from "../region.ts";
 
 // A string the source states outright: "a b", {"a b"} or {`a b`}.
@@ -63,6 +64,31 @@ function attribute(node: Node): Attribute | undefined {
   };
 }
 
+type Texts = { pieces: Piece[]; expressions: Node[] };
+
+// The text of a list of nodes. A fragment's is that of the element around it.
+function textsOf(nodes: Node[]): Texts {
+  const pieces: Piece[] = [];
+  const expressions: Node[] = [];
+
+  for (const node of nodes) {
+    if (node.type === "JSXFragment") {
+      const held = textsOf(node.children as Node[]);
+      pieces.push(...held.pieces);
+      expressions.push(...held.expressions);
+    } else if (node.type === "JSXText") {
+      const { start, end } = node;
+      const value = node.value as string;
+      if (!isBlank(value)) pieces.push({ start, end, value, form: "markup" });
+    } else if (node.type === "JSXExpressionContainer" && isNode(node.expression)) {
+      expressions.push(node.expression);
+      pieces.push(...stringsOf(node.expression));
+    }
+  }
+
+  return { pieces, expressions };
+}
+
 // Nodes whose children are a list of siblings, and the key of that list.
 // `AstroRoot` is the top level of an Astro template.
 const LISTS: Record<string, string> = {
@@ -90,6 +116,7 @@ function element(
   const closing = node.closingElement;
   const children = node.children as Node[];
   const onlyText = isNode(closing) && children.every((child) => child.type === "JSXText");
+  const texts = textsOf(children);
 
   return {
     name,
@@ -105,6 +132,8 @@ function element(
     attributes: parts.flatMap((part) => attribute(part) ?? []),
     spread: parts.some((part) => part.type === "JSXSpreadAttribute"),
     text: onlyText ? { start: opening.end, end: closing.start } : undefined,
+    pieces: texts.pieces,
+    keys: () => new Set(texts.expressions.flatMap(keysRead)),
   };
 }
 
@@ -160,6 +189,10 @@ export function elementsOf(source: string, root: Node): Element[] {
 // Every JSX element in the file, in source order. Throws on a syntax error.
 export function elements(file: string, source: string): Element[] {
   return elementsOf(source, parse(file, source));
+}
+
+export function strings(file: string, source: string): Named[] {
+  return stringsIn(parse(file, source));
 }
 
 export function defaultImports(file: string, source: string): Map<string, string> {

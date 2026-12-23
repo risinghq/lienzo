@@ -3,6 +3,7 @@ import { astro } from "./astro/astro.ts";
 import type { MemberName } from "./estree.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
+import type { Named, Piece } from "./pieces.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import type { Region } from "./region.ts";
 import { svelte } from "./svelte/svelte.ts";
@@ -111,6 +112,11 @@ export type Element = {
   // tag with no closing tag and for children that are elements, expressions
   // or blocks.
   text?: { start: number; end: number };
+
+  // The text it holds outside other elements: between tags, and the strings
+  // its expressions can give. `keys` is every name those expressions read.
+  pieces: Piece[];
+  keys(): Set<string>;
 };
 
 // A component's style block: its text, the offset in the file where that text
@@ -131,6 +137,9 @@ export type Language = {
 
   // What each default import of the file names. Throws on a syntax error.
   defaultImports(file: string, source: string): Map<string, string>;
+
+  // The strings its scripts name. Throws on a syntax error.
+  strings(file: string, source: string): Named[];
 
   // The style blocks the compiler serves as the component's CSS, in source
   // order. Absent for a language whose files hold none. Throws on a syntax

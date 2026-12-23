@@ -75,6 +75,12 @@ export type Followed = { moved: Moved[] };
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };
 
+// What `text.get` returns. `text` is as a page shows it. `own` marks text the
+// element itself holds; the rest comes from data or a prop, and `text.set`
+// takes it only when one place states it.
+export type TextPiece = { text: string; places: string[]; own: boolean };
+export type TextData = { pieces: TextPiece[] };
+
 // What `element.places` returns: the locations `element.move` takes as `to`,
 // for `before` and `after`, and for `inside`.
 export type PlacesData = { beside: string[]; inside: string[] };

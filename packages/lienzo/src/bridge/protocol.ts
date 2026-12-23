@@ -104,6 +104,8 @@ export type Methods = {
     result: Record<string, string> | null;
   };
   matched: { params: { ref: Ref }; result: Matched[] | null };
+  // The text the node shows outside other elements, one string a text node.
+  texts: { params: { ref: Ref }; result: string[] };
   // The components around the node, the nearest first.
   components: { params: { ref: Ref }; result: Usage[] };
   track: {

@@ -120,7 +120,11 @@ tag, its `file:line:column`, its text and its classes.
   `tailwindcss`.
 - A chip is one class. Its × removes it.
 - The field under the chips adds any class, for example `md:p-8`.
-- The text box replaces the element's text when you leave it.
+- The text box replaces the element's text when you leave it. An element that
+  holds more than text has a box for each piece, the strings in its expressions
+  included. Text from data or a prop names the file it is written in, and is
+  edited there. When several places hold the same words, lienzo lists them
+  instead of a box.
 - "Duplicate" copies the element right after itself and selects the copy.
   "Delete" removes it and the canvas offers "Restore", which is undo. Undo
   brings it back and selects it again. To judge a removal first, hide the

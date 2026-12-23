@@ -3,6 +3,15 @@ import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type MemberName, type Node } from "../estree.ts";
 import type { Attribute, Element, StyleBlock } from "../language.ts";
 import { namesInText } from "../names.ts";
+import {
+  isBlank,
+  keysRead,
+  shifted,
+  stringsIn,
+  stringsOf,
+  type Named,
+  type Piece,
+} from "../pieces.ts";
 import type { Region } from "../region.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
@@ -34,13 +43,13 @@ type TemplateNode = {
   loc: Loc;
 };
 
-type Block = { content: string; lang?: string };
+type Block = { content: string; lang?: string; loc: Loc };
 
 type Descriptor = {
   template?: { ast: { children: TemplateNode[] }; lang?: string };
   script?: Block | null;
   scriptSetup?: Block | null;
-  styles: (Block & { loc: Loc })[];
+  styles: Block[];
 };
 
 function sfc(file: string, source: string): Descriptor {
@@ -163,6 +172,36 @@ function readsOf(node: TemplateNode): string[] {
   ];
 }
 
+// The expression of a `{{ }}`, and what to add to its offsets for the file's.
+function interpolated(source: string, node: TemplateNode): { code: Node; by: number } | undefined {
+  const text = typeof node.content === "object" ? node.content.content : "";
+  const { program, errors } = parseSync("text.ts", `(${text})`);
+  const statement = errors.length === 0 ? (program.body[0] as unknown as Node) : undefined;
+  if (!statement || !isNode(statement.expression)) return undefined;
+
+  return { code: statement.expression, by: source.indexOf(text, node.loc.start.offset + 2) - 1 };
+}
+
+function textsOf(source: string, nodes: TemplateNode[]) {
+  const pieces: Piece[] = [];
+  const keys: string[] = [];
+
+  for (const node of nodes) {
+    if (node.type === KIND.TEXT) {
+      const { start, end } = offsets(node.loc);
+      const value = source.slice(start, end);
+      if (!isBlank(value)) pieces.push({ start, end, value, form: "markup" });
+    } else if (node.type === KIND.INTERPOLATION) {
+      const held = interpolated(source, node);
+      if (!held) continue;
+      pieces.push(...shifted(stringsOf(held.code), held.by));
+      keys.push(...keysRead(held.code));
+    }
+  }
+
+  return { pieces, keys };
+}
+
 type Place = { container: number; region?: Region; inside?: Region };
 
 function element(source: string, node: TemplateNode, place: Place): Element {
@@ -179,6 +218,7 @@ function element(source: string, node: TemplateNode, place: Place): Element {
   const computed = props.some(
     (prop) => prop.type === KIND.DIRECTIVE && (prop.name === "text" || prop.name === "html"),
   );
+  const texts = textsOf(source, computed ? [] : children);
   const onlyText =
     closing !== undefined && !computed && children.every((child) => child.type === KIND.TEXT);
 
@@ -196,6 +236,8 @@ function element(source: string, node: TemplateNode, place: Place): Element {
     attributes,
     spread: parts.includes("spread"),
     text: onlyText ? { start: openingEnd(source, nameEnd, props), end: closing } : undefined,
+    pieces: texts.pieces,
+    keys: () => new Set(texts.keys),
   };
 }
 
@@ -264,6 +306,17 @@ export function defaultImports(file: string, source: string): Map<string, string
   }
 
   return found;
+}
+
+export function strings(file: string, source: string): Named[] {
+  const { script, scriptSetup } = sfc(file, source);
+
+  return [script, scriptSetup].flatMap((block) => {
+    if (!block?.content.trim()) return [];
+    const { program } = parseSync(`${file}.${block.lang ?? "js"}`, block.content);
+
+    return shifted(stringsIn(program as unknown as Node), block.loc.start.offset);
+  });
 }
 
 // Every `<style>`, scoped, module or global. A block's content is the text

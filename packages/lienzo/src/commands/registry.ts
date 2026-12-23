@@ -32,7 +32,7 @@ import type { Dispatch } from "./stage.ts";
 import { touchesOf, transactionOf } from "./transaction.ts";
 import { argsGet, argsSet, storyList } from "./story.ts";
 import { styleGet, styleSet } from "./style.ts";
-import { textSet } from "./text.ts";
+import { textGet, textSet } from "./text.ts";
 import { tokenList, tokenSet } from "./token.ts";
 import { variationOpen } from "./variation.ts";
 
@@ -55,6 +55,7 @@ export const commands: Command[] = [
   componentExtract,
   componentGet,
   componentSet,
+  textGet,
   textSet,
   propSet,
   ruleGet,
