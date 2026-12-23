@@ -7,13 +7,15 @@ import { migrate } from "./d1.ts";
 
 // Revoking the links of a hosted session, through the Worker and the object
 // behind the session. Only the container is a stand-in: its library would start
-// a Docker image, so here it passes each request to `site`.
+// a Docker image, so here it passes each request to `site`, and each body through
+// a stream of its own, as the library does.
 
 const SECRET = "a session secret";
 const UI = "lienzo.edge.test";
 const DOMAIN = "edge.test";
 
 const left = { events: 0, sockets: 0 };
+let announce = () => {};
 const site = Bun.serve({
   port: 0,
   idleTimeout: 0,
@@ -25,7 +27,10 @@ const site = Bun.serve({
     if (pathname !== "/events") return new Response("page");
 
     const body = new ReadableStream({
-      start: (stream) => stream.enqueue("data: first\n\n"),
+      start(stream) {
+        stream.enqueue("data: first\n\n");
+        announce = () => stream.enqueue("data: next\n\n");
+      },
       cancel: () => void left.events++,
     });
 
@@ -46,9 +51,13 @@ export class Container extends DurableObject {
     this.ctx = { storage: ctx.storage, container: { running: true } };
   }
   async startAndWaitForPorts() {}
-  containerFetch(request) {
+  async containerFetch(request) {
     const { pathname } = new URL(request.url);
-    return fetch(new Request("${site.url.origin}" + pathname, request));
+    const answer = await fetch(new Request("${site.url.origin}" + pathname, request));
+    if (answer.body === null) return answer;
+    const { readable, writable } = new IdentityTransformStream();
+    answer.body.pipeTo(writable).catch(() => {});
+    return new Response(readable, answer);
   }
 }`;
 
@@ -147,6 +156,8 @@ test("revoking a session's links ends its open sockets and event streams, and a 
 
   const reader = (await guest.get("/events")).body!.getReader();
   expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: first\n\n");
+  announce();
+  expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: next\n\n");
 
   const closed = event(socket, "close");
   const revoked = await call(UI, "/hosts/abc/revoke", {
@@ -157,7 +168,10 @@ test("revoking a session's links ends its open sockets and event streams, and a 
 
   expect((await closed).code).toBe(1008);
   expect((await reader.read()).done).toBe(true);
-  await until(() => left.events === 1 && left.sockets === 1);
+  await until(() => left.sockets === 1);
+  // The library's pipe learns that nobody reads when it next has an event.
+  announce();
+  await until(() => left.events === 1);
   expect((await guest.get("/")).status).toBe(403);
 
   const again = (await editor(1)).socket();
