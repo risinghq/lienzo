@@ -36,6 +36,12 @@ function forcedRules(rules: CSSRuleList): string {
         return inner && `@supports ${rule.conditionText}{${inner}}`;
       }
 
+      if (rule instanceof CSSContainerRule) {
+        const inner = forcedRules(rule.cssRules);
+
+        return inner && `@container ${rule.conditionText}{${inner}}`;
+      }
+
       return rule instanceof CSSLayerBlockRule ? forcedRules(rule.cssRules) : "";
     })
     .join("");
