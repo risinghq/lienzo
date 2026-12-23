@@ -563,6 +563,8 @@ test("a token picked for a property is written by name, in a class and in a rule
   await page.keyboard.press("Escape");
   await undo.click();
   await sourceBecomes(before);
+  // The elements below move as the page takes the undo.
+  await framesShow("#save", "paddingTop", "8px");
 
   const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
   const original = await stylesheet();
