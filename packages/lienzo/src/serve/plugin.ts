@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
+import { familyOf } from "../source/family.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
@@ -14,6 +15,12 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
   let root = "";
   let server: ViteDevServer | undefined;
 
+  // Solid has no component left in the page to carry a mark.
+  const usagesIn = (file: string) => {
+    if (!server) return undefined;
+    if (familyOf(file) === "vue") return "vue";
+    return project?.classAttribute === "className" ? "react" : undefined;
+  };
   return {
     name: "lienzo",
     apply: (_, env) => build || env.command === "serve",
@@ -74,9 +81,7 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
         // framework reports the error at its own line.
         try {
           // Solid has no component left in the page to carry a mark.
-          return stamp(found.language, relative, code, {
-            usages: server !== undefined && project?.classAttribute === "className",
-          });
+          return stamp(found.language, relative, code, { usages: usagesIn(relative) });
         } catch (error) {
           this.warn(`left unmarked: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;

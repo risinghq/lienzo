@@ -150,9 +150,9 @@ and the label names the file it is written in. A click puts it after the
 selected element. A component gets its import and a value for each prop it
 requires, and is selected, so its props are edited next. One that needs data
 only code can give, such as `book`, is listed but cannot be placed. Components
-go into JSX files only; the basic elements go into any file lienzo edits.
-Outside React 19 on Vite the new component is selected but has no outline on the
-page.
+go into files of their own framework, in React, Solid and Vue; the basic
+elements go into any file lienzo edits. In Next, Solid and React before 19 the
+new component is selected but has no outline on the page.
 
 In a React 19 project on Vite, "Props of" shows the component that drew the
 element: a list for a prop with fixed values, such as a variant, a checkbox for

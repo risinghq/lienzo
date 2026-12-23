@@ -227,6 +227,11 @@ The page stamps no node with the location of a component's tag, so the bridge
 finds what the tag drew by the mark React keeps in its fibers. That is how the
 new component is selected.
 
+A `.vue` file is one component, and its scripts are read as one module
+([single.ts](../src/source/single.ts)). Its mark on a tag is a `ref_key`, a prop
+Vue keeps on the component and never writes to the page. Vue uses it only beside
+a `ref`, so a tag that has a `ref` carries no mark and gets no outline.
+
 There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
 Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`

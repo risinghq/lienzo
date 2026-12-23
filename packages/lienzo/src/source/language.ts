@@ -6,6 +6,7 @@ import { offsetOf, type Location } from "./location.ts";
 import type { Named, Piece } from "./pieces.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import type { Region } from "./region.ts";
+import type { Single } from "./single.ts";
 import { svelte } from "./svelte/svelte.ts";
 import { tagOf } from "./tag.ts";
 import { vue } from "./vue/vue.ts";
@@ -140,6 +141,10 @@ export type Language = {
 
   // The strings its scripts name. Throws on a syntax error.
   strings(file: string, source: string): Named[];
+
+  // The file as one component. Absent for a language whose files export their
+  // components by name. Throws on a syntax error.
+  single?(file: string, source: string): Single;
 
   // The style blocks the compiler serves as the component's CSS, in source
   // order. Absent for a language whose files hold none. Throws on a syntax

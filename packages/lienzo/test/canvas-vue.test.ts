@@ -33,6 +33,35 @@ test("a class added to a Vue component's element lands in source and in the fram
   );
 }, 30_000);
 
+// The dropped tag has no element of its own in the page, so what it drew is
+// found by the mark on the tag.
+test("a Vue component dragged onto a page is imported, drawn and outlined", async () => {
+  const { page, root } = canvas;
+  const app = path.join(root, "src/App.vue");
+  const before = await Bun.file(app).text();
+  const frame = page.frameLocator("iframe").first();
+  const save = frame.locator("#save");
+
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("[data-insert] button", { hasText: "src/Card.vue" }).hover();
+  await page.mouse.down();
+  const box = (await save.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2, { steps: 5 });
+  await page.locator("[data-landing]").getByText("src/App.vue").waitFor();
+  await page.mouse.up();
+
+  const placed = frame.locator("#card", { hasText: "Title" });
+  await placed.waitFor();
+  expect(await Bun.file(app).text()).toBe(
+    before.replace("</button>\n", `</button>\n    <Card title="Title" />\n`),
+  );
+  await page.locator("[data-selection]", { hasText: /^section / }).waitFor();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await placed.waitFor({ state: "detached" });
+  expect(await Bun.file(app).text()).toBe(before);
+}, 30_000);
+
 // The compiler serves `h1[data-v-…]` from the component's second block; the
 // rule is the `h1` that block writes.
 test("a Vue component's scoped rule is found in the page and written in its style block", async () => {

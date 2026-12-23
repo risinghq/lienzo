@@ -6,22 +6,24 @@ import {
   componentsIn,
   exported,
   find,
+  pascal,
   startOf,
   type Exported,
   type Module,
   type Start,
 } from "../source/component.ts";
 import type { Node } from "../source/estree.ts";
+import { familyOf } from "../source/family.ts";
 import { insertTag, type Spot } from "../source/insert.ts";
 import { importedNames, importEdit, type Import } from "../source/jsx/import.ts";
 import { attributeOf } from "../source/jsx/usage.ts";
+import type { Literal } from "../source/literal.ts";
 import { parseLocation } from "../source/location.ts";
 import { namesIn } from "../source/names.ts";
 import { refuse } from "../source/refusal.ts";
 import { editFile } from "./file.ts";
 import { modulesOf, type Modules } from "./modules.ts";
-
-const JSX_FILE = /\.[jt]sx$/;
+import { registeredIn } from "./registered.ts";
 
 type Part = Exported & { module: Module };
 
@@ -34,15 +36,30 @@ async function isPart(module: Module, { from, exported: name }: Import, part: Pa
   return found?.module.file === part.module.file && found.node.start === part.node.start;
 }
 
-// Whether the module imports the file, itself or through others.
-async function reaches(module: Module, file: string, seen = new Set<string>()): Promise<boolean> {
+// Whether the module draws from the file, by an import or a registered name,
+// itself or through others.
+async function reaches(
+  modules: Modules,
+  module: Module,
+  file: string,
+  registered: Map<string, string>,
+  seen = new Set<string>(),
+): Promise<boolean> {
   if (module.file === file) return true;
   if (seen.has(module.file)) return false;
   seen.add(module.file);
 
-  for (const from of new Set(importedNames(module.program).map((one) => one.from))) {
-    const next = await module.open(from);
-    if (next && (await reaches(next, file, seen))) return true;
+  const tags = new Set(module.single?.tags.map(pascal));
+  const named = [...registered].filter(([, name]) => tags.has(name)).map(([one]) => one);
+  const imported = [...new Set(importedNames(module.program).map((one) => one.from))];
+  const next = [
+    ...imported.map((from) => module.open(from)),
+    // The table can name a file that is gone.
+    ...named.map((one) => modules.open(one).catch(() => undefined)),
+  ];
+
+  for (const other of await Promise.all(next)) {
+    if (other && (await reaches(modules, other, file, registered, seen))) return true;
   }
 
   return false;
@@ -102,6 +119,7 @@ type Named = { from: string; file: string };
 
 // The ending a specifier for the file takes where others are written as these.
 function endingFor(file: string, known: Named[]): string {
+  if (bare(file) === file) return "";
   const extension = known.map(({ from }) => /\.[cm]?[jt]sx?$/.exec(from)?.[0]).find(Boolean);
   if (!extension) return "";
 
@@ -151,15 +169,61 @@ async function specifierFor(modules: Modules, files: string[], target: Module, f
   return relative + endingFor(file, style);
 }
 
+function jsxAttribute(name: string, value: Literal | { code: string }): string {
+  return typeof value === "object" ? `${name}={${value.code}}` : attributeOf(name, value);
+}
+
+function vueAttribute(prop: string, value: Literal | { code: string }): string {
+  const name = prop.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  if (value === true) return name;
+  if (typeof value === "string") return `${name}="${value.replaceAll('"', "&quot;")}"`;
+
+  return `:${name}="${typeof value === "object" ? value.code : value}"`;
+}
+
 // `name` is what the file calls the component, which can be an alias.
-function tagOf(name: string, component: string, { props, text }: Start): string {
-  const written = props.map(({ name: prop, value }) =>
-    typeof value === "object" ? `${prop}={${value.code}}` : attributeOf(prop, value),
-  );
+function tagOf(family: string, name: string, component: string, { props, text }: Start): string {
+  const attribute = family === "vue" ? vueAttribute : jsxAttribute;
+  const written = props.map(({ name: prop, value }) => attribute(prop, value));
   const open = [name, ...written].join(" ");
 
   return text ? `<${open}>${component}</${name}>` : `<${open} />`;
 }
+
+// Adds the import to the code that has the new tag. The program was read from
+// the source, before the tag went in.
+function withImport(
+  source: string,
+  into: Module,
+  wanted: Import,
+  { code, select }: { code: string; select?: number | null },
+  like: Module,
+) {
+  const script = into.single?.scripts.find(({ registers }) => registers);
+
+  if (into.single && !script) {
+    const lang = like.single?.scripts.find((one) => one.lang)?.lang;
+    const { text } = importEdit("", { ...into.program, body: [] }, wanted, { like: like.source });
+    const opening = lang ? `<script setup lang="${lang}">` : "<script setup>";
+    const block = `${opening}\n${text.trim()}\n</script>\n\n`;
+
+    return { ok: true as const, code: block + code, select: shifted(select, block.length) };
+  }
+
+  const { at, text } = importEdit(source, into.program, wanted, { like: like.source, script });
+  // A script can stand after the template, and then the tag has moved it.
+  const isAfter = select != null && at > select;
+  const to = isAfter ? at + code.length - source.length : at;
+
+  return {
+    ok: true as const,
+    code: code.slice(0, to) + text + code.slice(to),
+    select: isAfter ? select : shifted(select, text.length),
+  };
+}
+
+const shifted = (offset: number | null | undefined, by: number) =>
+  offset == null ? offset : offset + by;
 
 const isUsed = (program: Node, name: string) => namesIn([program]).has(name);
 
@@ -173,13 +237,17 @@ export async function placeComponent(
   file: string,
 ): Promise<Result> {
   const target = parseLocation(at);
-  if (!JSX_FILE.test(target.file)) return refuse(`${target.file} is not a JSX file`);
+  const family = familyOf(file);
+  if (familyOf(target.file) !== family) {
+    return refuse(`${target.file} cannot draw ${name}, which ${file} holds`);
+  }
 
   const modules = modulesOf(project);
+  const registered = family === "vue" ? await registeredIn(project) : new Map<string, string>();
   const module = await modules.open(file);
   const component = componentsIn(module).find((one) => one.name === name);
   if (!component) return refuse(`${file} exports no component ${name}`);
-  if (await reaches(module, target.file)) {
+  if (await reaches(modules, module, target.file, registered)) {
     return refuse(`${name} draws what ${target.file} holds, so it would draw itself without end`);
   }
 
@@ -190,42 +258,45 @@ export async function placeComponent(
 
   const part = { ...component, module };
   const into = await modules.open(target.file);
-  const wanted = await importOf(project, modules, into, part);
+  const wanted = await importOf(project, modules, into, part, registered.get(file));
   if ("reason" in wanted) return wanted;
+
+  const scripts = into.single?.scripts ?? [];
+  if (!wanted.present && scripts.length > 0 && !scripts.some(({ registers }) => registers)) {
+    return refuse(`${target.file} has no <script setup>, where an import names a component`);
+  }
 
   return editFile(
     project,
     target.file,
     (source) => {
-      const patch = insertTag(source, target, tagOf(wanted.name, name, start), spot);
-      if (!patch.ok || wanted.present) return patch;
+      const patch = insertTag(source, target, tagOf(family, wanted.name, name, start), spot);
 
-      // The program was read from the same source, before the tag went in. A
-      // component's markup stands after the file's imports.
-      const { at, text } = importEdit(source, into.program, wanted);
-      const { code, select } = patch;
-
-      return {
-        ok: true,
-        code: code.slice(0, at) + text + code.slice(at),
-        select: select == null ? select : select + text.length,
-      };
+      return !patch.ok || wanted.present ? patch : withImport(source, into, wanted, patch, module);
     },
     at,
   );
 }
 
-async function importOf(project: Project, modules: Modules, into: Module, part: Part) {
+// How the file names the component: by an import it has, by the name the
+// framework registers it under, or by an import to add.
+async function importOf(
+  project: Project,
+  modules: Modules,
+  into: Module,
+  part: Part,
+  registered?: string,
+) {
   for (const one of importedNames(into.program)) {
     if (await isPart(into, one, part)) return { ...one, present: true };
   }
 
-  const { name } = part;
+  const name = registered ?? part.name;
   if (isUsed(into.program, name) || (await find(into, name))) {
     return refuse(`${into.file} already uses the name ${name} for something else`);
   }
-
-  const files = await sourceFiles(project.root, ".tsx", ".jsx", ".ts");
+  if (registered) return { from: "", exported: "default", name, present: true };
+  const files = await sourceFiles(project.root, ".tsx", ".jsx", ".ts", ".vue");
   const used = await usedElsewhere(modules, files, part);
   if (used && (await modules.resolve(into.file, used.from))) return { ...used, present: false };
 
