@@ -12,6 +12,7 @@ import {
   elementGet,
   elementInsert,
   elementMove,
+  elementPlaces,
   elementRemove,
   elementWrap,
 } from "./element.ts";
@@ -44,6 +45,7 @@ export const commands: Command[] = [
   elementMove,
   elementWrap,
   elementInsert,
+  elementPlaces,
   elementRemove,
   classSet,
   classRemove,

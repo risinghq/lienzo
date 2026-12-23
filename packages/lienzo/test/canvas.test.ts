@@ -1102,6 +1102,76 @@ test("an absolutely positioned element is moved by its label, on both axes at on
   await page.locator("iframe").first().waitFor();
 }, 30_000);
 
+test("an element is dragged into another parent, by its label and in Layers", async () => {
+  const original = await source();
+  const brand = `      <p id="brand" className="text-brand">\n        Brand\n      </p>\n`;
+  const box = (inside: string) =>
+    `      <section id="box" className="flex w-60 gap-4 p-6">${inside}</section>\n`;
+  const start = original.replace(brand, brand + box(`<b id="cell">One</b>`));
+  const plain = `      <p id="plain">No classes yet</p>\n`;
+  const place = page.locator("[data-handle=place]");
+  const undo = page.getByRole("button", { name: "Undo" });
+  const flat = (code: string) => code.replace(/\s+/g, "");
+  const movedTo = (after: string) =>
+    flat(start.replace(plain, "")).replace(flat(after), flat(after) + flat(plain));
+  const flatSource = async () => flat(await source());
+
+  const drag = async () => {
+    await phone().locator("#plain").click();
+    await place.hover();
+    await page.mouse.down();
+    const to = await centreOf(phone().locator("#cell"));
+    await page.mouse.move(to.x + 10, to.y, { steps: 5 });
+    await page.locator("[data-landing]").waitFor();
+  };
+
+  try {
+    await Bun.sleep(100);
+    await Bun.write(path.join(root, "src/App.tsx"), start);
+    await phone().locator("#cell").waitFor();
+
+    await drag();
+    await page.keyboard.press("Escape");
+    await page.locator("[data-landing]").waitFor({ state: "detached" });
+    await page.mouse.up();
+    expect(await source()).toBe(start);
+
+    await drag();
+    await page.mouse.up();
+    await sourceBecomes(movedTo(`<b id="cell">One</b>`), flatSource);
+    await phone().locator("#box > #plain").waitFor();
+    await page.locator("[data-selection]", { hasText: /^p / }).waitFor();
+    await undo.click();
+    await sourceBecomes(start);
+
+    const row = (tag: string, line: string) =>
+      page.locator("[data-layers] [role=treeitem]", { hasText: `App.tsx:${line}` }).filter({
+        hasText: tag,
+      });
+    const lineOf = (snippet: string) =>
+      String(start.slice(0, start.indexOf(snippet)).split("\n").length);
+    await phone().locator("main > #plain").click();
+    const from = row("p", lineOf(`<p id="plain"`));
+    const onto = row("section", lineOf(`<section`));
+    await from.and(page.locator("[aria-selected=true]")).hover();
+    await page.mouse.down();
+    const middle = await centreOf(onto);
+    // The browser tells a row of the drag only when the pointer moves.
+    for (let x = 0; !(await onto.getAttribute("style"))?.includes("box-shadow"); x = 1 - x) {
+      await page.mouse.move(middle.x + x, middle.y);
+      await Bun.sleep(50);
+    }
+    await page.mouse.up();
+    await sourceBecomes(movedTo(`<b id="cell">One</b>`), flatSource);
+    await undo.click();
+    await sourceBecomes(start);
+  } finally {
+    await Bun.write(path.join(root, "src/App.tsx"), original);
+  }
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();

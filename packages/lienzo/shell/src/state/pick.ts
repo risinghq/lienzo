@@ -1,17 +1,31 @@
 import { ask } from "./bridge.ts";
-import { documents } from "./frames.ts";
-import { select } from "./selection.ts";
+import { pointIn, type Pointer } from "./point.ts";
+import { select, setHovered, type Target } from "./selection.ts";
 
 type Click = Pick<MouseEvent, "clientX" | "clientY" | "shiftKey">;
 
-export async function selectAt(frame: string, { clientX, clientY, shiftKey }: Click) {
-  const iframe = documents.get(frame);
-  if (!iframe) return;
+// What the page has under the pointer, where a handle or a label covers it.
+async function targetUnder(frame: string, pointer: Pointer): Promise<Target | undefined> {
+  const point = pointIn(frame, pointer);
+  const ref = point && (await ask(frame, "nodeAt", point).catch(() => null));
 
-  const outer = iframe.getBoundingClientRect();
-  const scale = outer.width / iframe.offsetWidth;
-  const point = { x: (clientX - outer.x) / scale, y: (clientY - outer.y) / scale };
-  const ref = await ask(frame, "nodeAt", point).catch(() => null);
+  return ref ? { frame, ...ref } : undefined;
+}
 
-  select(ref ? { frame, ...ref } : undefined, shiftKey);
+export async function selectAt(frame: string, click: Click) {
+  select(await targetUnder(frame, click), click.shiftKey);
+}
+
+let pointed: Pointer | undefined;
+
+export async function hoverAt(frame: string, pointer: Pointer) {
+  pointed = pointer;
+  const target = await targetUnder(frame, pointer);
+
+  if (pointed === pointer) setHovered(target);
+}
+
+export function stopHover() {
+  pointed = undefined;
+  setHovered(undefined);
 }

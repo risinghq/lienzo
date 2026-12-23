@@ -205,6 +205,19 @@ list of siblings it stands in. [insert.ts](../src/source/insert.ts) wraps an
 element or adds an empty one from the same reading. It writes only the tags
 `html-tag-names` lists that the page draws.
 
+A move to another parent has to keep the element's code working. Each element
+names its region ([region.ts](../src/source/region.ts)): a stretch of markup
+with no code between its elements. A loop, a condition, a slot or a callback
+starts another region, and holds the names it binds or tests. A move inside one
+region is always safe. A move across regions is refused when the element reads
+one of the names it would leave or enter. The rule does not tell a bound name
+from a tested one, so it refuses some moves that would work.
+
+A drag needs both sides. When it starts, the server lists the places the code
+can take (`element.places`). The page then picks the one for the pointer
+([landing.ts](../src/bridge/landing.ts)), because only the page knows how its
+boxes flow.
+
 There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
 Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`

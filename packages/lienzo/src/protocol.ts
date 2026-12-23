@@ -75,6 +75,10 @@ export type Followed = { moved: Moved[] };
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };
 
+// What `element.places` returns: the locations `element.move` takes as `to`,
+// for `before` and `after`, and for `inside`.
+export type PlacesData = { beside: string[]; inside: string[] };
+
 // One row of `token.list`. `file` is the stylesheet that declares the token.
 export type TokenData = { name: string; value: string; file: string };
 

@@ -19,6 +19,10 @@ example to follow.
      Leave it out where the code holds the element as one value, such as an
      expression or a returned element, because a sibling there breaks the code.
      `element.duplicate` and `element.remove` refuse such an element.
+   - `region` is the stretch of markup the element stands in, with the names
+     that the code around it binds or tests. `inside` is set when a directive of
+     the element itself starts the region of its children. `reads()` returns the
+     names its code uses, children included. A move compares them.
    - `chained` is true for an element whose place among its siblings the
      language fixes, such as Vue's `v-if` chain.
    - `host` is true for an element the browser draws, and false for a component

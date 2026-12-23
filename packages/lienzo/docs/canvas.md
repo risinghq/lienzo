@@ -80,11 +80,20 @@ Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a hand
 selects what is under it. A box too small for the handles shows them when you
 zoom in.
 
-An absolutely positioned element also moves freely: drag its label, which then
-shows a move icon. The drag snaps and cancels as the handles do, and releasing
-writes both axes as one undo step. Each axis changes the side that already
-places the element, so one held by `right` stays held by `right`. An axis with
-both sides set and no size of its own does not move, because it would stretch.
+To put an element somewhere else in the code, drag its label. A red line shows
+where it goes: beside the element nearest to the pointer, or inside an empty
+one, which gets a red outline. Near the edge of an element the line goes beside
+it, and further in, beside what it holds. The line shows only places the code
+can take: in the same source file, and not out of a loop or a condition the
+element uses. Where there is none the pointer says so, and letting go changes
+nothing. Escape cancels.
+
+An absolutely positioned element moves freely instead: drag its label, which
+then shows a move icon. The drag snaps and cancels as the handles do, and
+releasing writes both axes as one undo step. Each axis changes the side that
+already places the element, so one held by `right` stays held by `right`. An
+axis with both sides set and no size of its own does not move, because it would
+stretch.
 
 Hold Alt and point at another element of the same frame to see how far it is
 from the selected one, in the page's pixels. Red lines show the space between
@@ -239,6 +248,10 @@ source line is known for it.
 - A click on a row selects its element, so a parent or a child that the pointer
   cannot reach in the frame is one click away. Shift-click adds it.
 - Pointing at a row outlines its element in the frame.
+- Dragging a row moves its element in the source. The top of another row means
+  before that element, the bottom after it, and the middle inside it, as its
+  last child. A row that cannot take the element shows no line. Only the dragged
+  row moves, however many are selected.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
 - The dot at the end of a row hides every node of that element in the frame. The

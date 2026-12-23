@@ -3,7 +3,7 @@
 // canvas never reads the page's document: it asks the bridge.
 
 import type { Step } from "../project/step.ts";
-import type { HeldRule, ShownVersion } from "../protocol.ts";
+import type { HeldRule, PlacesData, ShownVersion } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";
 
@@ -26,6 +26,12 @@ export type Gap = {
 
 // A line that shows what a drag lines up. It has no width or no height.
 export type Guide = { x: number; y: number; width: number; height: number };
+
+export type Rect = { x: number; y: number; width: number; height: number };
+
+// Where a dragged element would go: what `element.move` takes, and the line to
+// draw there, or the box of the element it would go into.
+export type Landing = { to: string; place: "before" | "after" | "inside"; mark: Rect };
 
 // `others` are the boxes of the other selected nodes. `marks` are those of the
 // nodes with a note or an agent at work, of the ones this page draws.
@@ -121,6 +127,10 @@ export type Methods = {
     params: { ref: Ref; values: Record<string, number> };
     result: Record<string, number[]>;
   };
+  // Where the node would land if it were let go at the point.
+  landing: { params: { x: number; y: number }; result: Landing | null };
+  // Names the node that `landing` answers for, and the places it can go to.
+  carry: { params: { ref: Ref; places: PlacesData }; result: null };
   // Shows the styles on every node of the stamped elements before the source has
   // them. The same `id` replaces what it showed; others stay, the latest on top.
   preview: { params: { id: number; at: string[]; styles: Record<string, string> }; result: null };

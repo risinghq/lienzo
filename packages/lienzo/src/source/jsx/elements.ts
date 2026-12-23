@@ -1,6 +1,8 @@
 import { parseSync } from "oxc-parser";
-import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
+import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import type { Attribute, Element, Span } from "../language.ts";
+import { namesIn } from "../names.ts";
+import type { Region } from "../region.ts";
 
 // A string the source states outright: "a b", {"a b"} or {`a b`}.
 function literal(value: Node): string | undefined {
@@ -69,7 +71,14 @@ const LISTS: Record<string, string> = {
   AstroRoot: "body",
 };
 
-function element(source: string, node: Node, container?: number): Element | undefined {
+const isMarkup = (node: Node) => node.type in LISTS;
+
+function element(
+  source: string,
+  node: Node,
+  container?: number,
+  region?: Region,
+): Element | undefined {
   const opening = node.openingElement;
   if (!isNode(opening) || !isNode(opening.name)) return undefined;
 
@@ -89,6 +98,8 @@ function element(source: string, node: Node, container?: number): Element | unde
     end: node.end,
     attributesEnd: (parts.at(-1) ?? types).end,
     container,
+    region,
+    reads: () => namesIn([node]),
     // React and Solid both read a lowercase tag as a DOM element.
     host: tag.type === "JSXIdentifier" && /^[a-z]/.test(name),
     attributes: parts.flatMap((part) => attribute(part) ?? []),
@@ -112,18 +123,36 @@ export function elementsOf(source: string, root: Node): Element[] {
   const containers = new Map<Node, number>();
   let lists = 0;
 
-  walk(root, (node) => {
+  // `holder` is the code between the markup above and this node: an expression
+  // among the children, an attribute, or a statement of the file.
+  function visit(node: Node, region?: Region, holder?: Node) {
+    let inside = region;
+
     const key = LISTS[node.type];
     if (key) {
+      // Markup that is no child of other markup is a value in code.
+      if (!containers.has(node)) {
+        inside = { within: region, names: () => namesIn(holder ? [holder] : [], isMarkup) };
+      }
       const list = lists++;
       for (const child of node[key] as Node[]) containers.set(child, list);
     }
 
-    if (node.type !== "JSXElement") return;
+    if (node.type === "JSXElement") {
+      const read = element(source, node, containers.get(node), inside);
+      if (read) found.push(read);
+    }
 
-    const read = element(source, node, containers.get(node));
-    if (read) found.push(read);
-  });
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (!isNode(child)) continue;
+        const holds =
+          containers.has(child) || child.type === "JSXAttribute" || node.type === "Program";
+        visit(child, inside, holds ? child : holder);
+      }
+    }
+  }
+  visit(root);
 
   return found;
 }

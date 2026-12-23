@@ -1,6 +1,8 @@
 import { parse as parseSvelte } from "svelte/compiler";
 import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
 import type { Attribute, Element, StyleBlock } from "../language.ts";
+import { namesIn } from "../names.ts";
+import type { Region } from "../region.ts";
 
 // The style blocks `preprocess` in svelte/compiler hands a style
 // preprocessor, with the same expression.
@@ -72,7 +74,45 @@ function attribute(source: string, node: Node): Attribute | undefined {
   return { ...whole, value: { start, end: node.end, literal, member } };
 }
 
-function element(source: string, node: Node, container?: number): Element {
+// The parser gives a component's name as text.
+function readsOf(node: Node): Set<string> {
+  const names = namesIn([node]);
+  walk(node, (each) => {
+    if (each.type === "Component") names.add((each.name as string).split(".")[0]!);
+  });
+
+  return names;
+}
+
+const isFragment = (node: Node) => node.type === "Fragment";
+
+// What a block names in its tags and in the `{@const}` of its branches. The
+// parser gives the index of `{#each}` and the name of a `let:` as text.
+function blockNames(block: Node): Set<string> {
+  const constants = Object.values(block)
+    .filter((value) => isNode(value) && isFragment(value))
+    .flatMap((branch) => (branch as Node & { nodes: Node[] }).nodes)
+    .filter((node) => node.type === "ConstTag");
+  const names = namesIn([block], isFragment).union(namesIn(constants));
+
+  if (typeof block.index === "string") names.add(block.index);
+  for (const part of (block.attributes ?? []) as Node[]) {
+    if (part.type === "LetDirective") names.add(part.name as string);
+  }
+
+  return names;
+}
+
+// A block's branches, and what a component gives a value with `let:`, are
+// regions of their own.
+const startsRegion = (node: Node) =>
+  !isElement(node) || (node.attributes as Node[]).some((part) => part.type === "LetDirective");
+
+function element(
+  source: string,
+  node: Node,
+  place: { container?: number; region?: Region; inside?: Region },
+): Element {
   const name = node.name as string;
   const nameEnd = node.start + 1 + name.length;
   const parts = node.attributes as Node[];
@@ -87,7 +127,8 @@ function element(source: string, node: Node, container?: number): Element {
     start: node.start,
     nameEnd,
     end: node.end,
-    container,
+    ...place,
+    reads: () => readsOf(node),
     host: node.type === "RegularElement" && !UNDRAWN.has(name),
     attributes: parts.flatMap((part) => attribute(source, part) ?? []),
     spread: parts.some((part) => part.type === "SpreadAttribute"),
@@ -108,14 +149,24 @@ export function elements(_file: string, source: string): Element[] {
 
   // A fragment is every list of siblings: the markup's top level, an
   // element's children and each branch of a block.
-  walk(parse(source).fragment, (node) => {
-    if (node.type === "Fragment") {
+  function visit(node: Node, region?: Region) {
+    if (isFragment(node)) {
       const list = lists++;
       for (const child of node.nodes as Node[]) containers.set(child, list);
     }
 
-    if (isElement(node)) found.push(element(source, node, containers.get(node)));
-  });
+    const holds = !isFragment(node) && startsRegion(node);
+    const inside = holds ? { within: region, names: () => blockNames(node) } : region;
+    if (isElement(node)) {
+      found.push(element(source, node, { container: containers.get(node), region, inside }));
+    }
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (isNode(child)) visit(child, isFragment(child) ? inside : region);
+      }
+    }
+  }
+  visit(parse(source).fragment);
 
   return found;
 }
