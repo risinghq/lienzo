@@ -218,19 +218,21 @@ test("revoking a share ends its cookies and agent tokens, and a new link opens i
   const asAgent = () => call(new URL("/__lienzo/mcp", origin), { headers: agent });
   expect((await visitor.get("/")).status).toBe(200);
   expect((await asAgent()).status).toBe(200);
-
+  const mirror = visitor.socket("/__lz/mirror?frame=800x600:/");
+  await event(mirror, "open");
   const revoked = await call(new URL(`https://${UI}/hosts/${id}/revoke`), {
     method: "POST",
     headers: owner,
   });
 
   expect(revoked.status).toBe(200);
+  await until(() => mirror.readyState !== WebSocket.OPEN);
   expect((await visitor.get("/")).status).toBe(403);
   expect((await visitor.get("/", { headers: { "x-lz-epoch": "9" } })).status).toBe(403);
   expect((await visitor.get("/__lz/role")).status).toBe(403);
   expect((await asAgent()).status).toBe(403);
 
-  const fresh = await call(new URL(`https://${UI}/shares/${id}/link`), {
+  const fresh = await call(new URL(`https://${UI}/hosts/${id}/link`), {
     method: "POST",
     headers: owner,
   });

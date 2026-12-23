@@ -154,7 +154,11 @@ async function main(): Promise<number> {
       async (dir) => {
         const { running } = await sandbox(await loadProject(dir, attribute), 8080);
 
-        return { canvas: new URL(running.canvas).pathname, close: running.close };
+        return {
+          site: running.site,
+          canvas: new URL(running.canvas).pathname,
+          close: running.close,
+        };
       },
       params.work ?? os.tmpdir(),
       Number(params.port ?? 8081),
@@ -237,7 +241,7 @@ async function main(): Promise<number> {
       });
       console.log(`share   ${shared.link}`);
       const viewing = await fetch(
-        new URL(`/shares/${shared.id}/link`, params.edge ?? credentials.edge),
+        new URL(`/hosts/${shared.id}/link`, params.edge ?? credentials.edge),
         {
           method: "POST",
           headers: { authorization: `Bearer ${credentials.token}` },

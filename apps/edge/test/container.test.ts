@@ -3,7 +3,19 @@ import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:tes
 // Stands in for @cloudflare/containers: the runtime's container and the
 // library's scheduler, which bun cannot load.
 class FakeContainer {
-  ctx = { container: { running: false } };
+  ctx = {
+    container: { running: false },
+    storage: {
+      kept: new Map<string, unknown>(),
+      async get(key: string) {
+        return this.kept.get(key);
+      },
+      async put(key: string, value: unknown) {
+        this.kept.set(key, value);
+      },
+    },
+  };
+  reached: string[] = [];
   started = 0;
   stopped = 0;
   scheduled: string[] = [];
@@ -16,7 +28,8 @@ class FakeContainer {
     }
   }
 
-  async containerFetch() {
+  async containerFetch(request: Request, port: number) {
+    this.reached.push(`${request.method} ${port} ${new URL(request.url).pathname}`);
     return new Response("from the container");
   }
 
@@ -105,4 +118,25 @@ test("a stream or a poll does not wake a stopped session, and a page load does",
 
   expect(await (await runner.fetch(page())).text()).toBe("from the container");
   expect(runner.started).toBe(1);
+});
+
+test("a viewer's mirror comes from the session server, and revoking the links closes it", async () => {
+  await runner.fetch(page());
+  runner.reached.length = 0;
+
+  await runner.fetch(
+    new Request("http://localhost:8080/__lz/mirror?frame=1x1:/", {
+      headers: { upgrade: "websocket" },
+    }),
+  );
+  await runner.raiseEpoch(1);
+
+  expect(runner.reached).toEqual(["GET 8081 /__lz/mirror", "POST 8081 /dismiss"]);
+});
+
+test("revoking the links of a stopped session does not start it", async () => {
+  await runner.raiseEpoch(1);
+
+  expect(runner.reached).toEqual([]);
+  expect(runner.started).toBe(0);
 });

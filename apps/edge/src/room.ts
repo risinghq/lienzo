@@ -45,8 +45,12 @@ export class ShareRoom extends DurableObject {
     return this.relay.request(request);
   }
 
-  raiseEpoch(epoch: number): Promise<void> {
-    return raise(this.ctx.storage, epoch);
+  // Every socket but the developer's was opened with a link that no longer works.
+  async raiseEpoch(epoch: number): Promise<void> {
+    await raise(this.ctx.storage, epoch);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (this.ctx.getTags(socket).length > 0) socket.close(1008, "revoked");
+    }
   }
 
   private join(request: Request): Response {
@@ -111,6 +115,12 @@ export class ShareRoom extends DurableObject {
       );
   }
 
+  // A socket closed on this side stays listed until the browser answers, and
+  // sending on it throws.
+  private open(tag: string): WebSocket[] {
+    return this.ctx.getWebSockets(tag).filter((socket) => socket.readyState === WebSocket.OPEN);
+  }
+
   private order(order: Order) {
     this.developer()?.send(JSON.stringify(order));
   }
@@ -137,7 +147,7 @@ export class ShareRoom extends DurableObject {
   private hearDeveloper(message: string | ArrayBuffer) {
     if (typeof message === "string") {
       const { frame } = JSON.parse(message) as Delivery;
-      for (const viewer of this.ctx.getWebSockets(viewerTag(frame))) viewer.send(message);
+      for (const viewer of this.open(viewerTag(frame))) viewer.send(message);
 
       return;
     }
@@ -148,7 +158,7 @@ export class ShareRoom extends DurableObject {
   }
 
   private passToPage(frame: Frame<SocketHead>) {
-    for (const socket of this.ctx.getWebSockets(pageTag(frame.head.socket))) {
+    for (const socket of this.open(pageTag(frame.head.socket))) {
       if (frame.head.event === "close") socket.close(1000);
       else socket.send(messageOf(frame));
     }

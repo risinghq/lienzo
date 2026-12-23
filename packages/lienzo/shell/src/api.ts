@@ -5,13 +5,21 @@ type Waiting = { name: string; params: Params; answered: PromiseWithResolvers<Re
 
 let waiting: Waiting[] = [];
 
-async function post<T = Result>(route: string, body: unknown): Promise<T> {
+// lienzo answers in JSON. The edge in front of a shared canvas refuses in
+// text, such as a viewer's command, and that text is the reason.
+async function post<T = Result>(
+  route: string,
+  body: unknown,
+): Promise<T | (Result & { ok: false })> {
   const reply = await fetch(API + route, { method: "POST", body: JSON.stringify(body) });
+  if (reply.headers.get("content-type")?.startsWith("application/json")) {
+    return (await reply.json()) as T;
+  }
 
-  return (await reply.json()) as T;
+  return { ok: false, reason: await reply.text() };
 }
 
-export function run(name: string, params: Params) {
+export function run(name: string, params: Params): Promise<Result> {
   return post("run", { name, params });
 }
 
@@ -22,7 +30,9 @@ async function sendReads() {
   try {
     const calls = sent.map(({ name, params }) => ({ name, params }));
     const results = await post<Result[]>("read", calls);
-    sent.forEach(({ answered }, at) => answered.resolve(results[at]!));
+    sent.forEach(({ answered }, at) =>
+      answered.resolve(Array.isArray(results) ? results[at]! : results),
+    );
   } catch (error) {
     for (const { answered } of sent) answered.reject(error);
   }

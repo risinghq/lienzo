@@ -3,6 +3,7 @@ import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
 import type { Config } from "@risinghq/lienzo/config";
 import { propose } from "./propose.ts";
+import { shareMenu } from "./share-menu.ts";
 import { color } from "./tokens.ts";
 
 export const INSTALL_URL = "https://github.com/apps/lienzo-rising/installations/new";
@@ -111,6 +112,65 @@ const bar = css`
   display: flex;
   gap: 1rem;
   padding: 0.5rem 1rem;
+`;
+
+const quiet = css`
+  background: ${color.surface};
+  border: 1px solid ${color.lineStrong};
+  border-radius: 5px;
+  color: ${color.inkStrong};
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+`;
+
+const menu = css`
+  background: ${color.surface};
+  border: 1px solid ${color.lineStrong};
+  border-radius: 8px;
+  color: ${color.ink};
+  inset: 3.5rem 1rem auto auto;
+  margin: 0;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem;
+  width: 19rem;
+`;
+
+const choice = css`
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: ${color.inkStrong};
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  text-align: start;
+  width: 100%;
+
+  &:hover {
+    background: ${color.line};
+  }
+`;
+
+const ends = css`
+  border-top: 1px solid ${color.line};
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+`;
+
+const report = css`
+  color: ${color.inkMuted};
+  margin: 0;
+  padding: 0 0.6rem;
+
+  &:not(:empty) {
+    padding-block: 0.5rem;
+  }
+`;
+
+const pushed = css`
+  margin-inline-start: auto;
 `;
 
 const embed = css`
@@ -238,6 +298,8 @@ export const ProjectView: FC<{ id: string; repo: string; root: string; config: C
 
 const PROPOSE = `(${propose})(document.getElementById("propose"), document.getElementById("said"), prompt, fetch, () => document.createElement("a"))`;
 
+const SHARE = `(${shareMenu})(document.getElementById("share"), document.getElementById("shared"), fetch, (text) => navigator.clipboard.writeText(text), prompt, confirm, () => location.reload())`;
+
 export const SessionShell: FC<{ id: string; login: string; base: string; frame: string }> = ({
   id,
   login,
@@ -251,8 +313,31 @@ export const SessionShell: FC<{ id: string; login: string; base: string; frame: 
         Propose changes
       </button>
       <span id="said" />
+      <div class={pushed}>
+        <button class={quiet} popovertarget="share">
+          Share
+        </button>
+      </div>
     </header>
+    <div class={menu} id="share" popover="auto" data-id={id} aria-label="Share" role="group">
+      <button class={choice} data-role="viewer">
+        Copy view link
+      </button>
+      <button class={choice} data-role="editor">
+        Copy edit link
+      </button>
+      <button class={choice} data-role="agent">
+        Copy command for Claude Code
+      </button>
+      <p class={report} id="shared" role="status" />
+      <div class={ends}>
+        <button class={choice} data-revoke="">
+          Revoke all links
+        </button>
+      </div>
+    </div>
     <iframe class={embed} src={frame} />
     <script dangerouslySetInnerHTML={{ __html: PROPOSE }} />
+    <script dangerouslySetInnerHTML={{ __html: SHARE }} />
   </>
 );

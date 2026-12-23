@@ -180,6 +180,14 @@ export function shareById(db: D1Database, id: string): Promise<SessionRow | null
     .first<SessionRow>();
 }
 
+// The session or share of `id`, when `owner` owns it.
+export function hostOwnedBy(db: D1Database, id: string, owner: string): Promise<SessionRow | null> {
+  return db
+    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND owner = ?")
+    .bind(id, owner)
+    .first<SessionRow>();
+}
+
 // Ends every claim issued for the host of `id` so far, if `owner` owns it.
 // Returns the host's kind and new epoch, or null when `owner` has no such host.
 export function revokeHost(db: D1Database, id: string, owner: string) {

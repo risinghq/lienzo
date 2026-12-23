@@ -78,6 +78,10 @@ session belongs to the login that opened it, and only that login sees the page.
 The page's "Propose changes" button opens a pull request with what you changed
 in the canvas. The pull request credits your GitHub login.
 
+The page's "Share" menu copies a link for someone who views or edits, or the
+command that connects Claude Code to the session. "Revoke all links" ends every
+one of them, whoever holds it ([roles](#roles-and-revocation)).
+
 The host name is not a secret. The edge opens a session host to two callers:
 
 - A browser holding the host's cookie, `__Host-lz-session`. The session page
@@ -149,8 +153,11 @@ For each frame a viewer has open, the edge tells the `lienzo dev --share 1`
 process to watch it. The process loads the frame's path at the frame's size in
 its own headless Chrome and sends the page as markup: one snapshot, then a batch
 of changes each time the page changes. The edge passes each packet to the
-viewers watching that frame. The viewer's canvas applies the packets to an
-`iframe` with `srcdoc`. A frame nobody watches costs nothing.
+viewers watching that frame. A hosted session does the same in its container,
+and each viewer's socket reaches it there. The viewer's canvas applies the
+packets to an `iframe` with `srcdoc`. A frame nobody watches costs nothing. A
+path that leads to another server is refused, since the machine that draws the
+frame may reach servers the viewer cannot.
 
 The markup holds no script, no `on*` attribute, no frame and no `javascript:`
 URL, and the `iframe` allows scripts only from the canvas's own origin, so a
@@ -165,8 +172,8 @@ A frame is named by `<width>x<height>:<path>`.
 A session host and a shared dev server serve an MCP endpoint at `/__lienzo/mcp`,
 over HTTP. An agent that cannot run a process beside the project connects to it.
 `lienzo dev --share 1` prints the `mcp` address and a `token`. For a hosted
-session, its owner gets the same pair from `GET /__lz/agent` on the host, with
-the CLI token.
+session, "Copy command for Claude Code" in the page's "Share" menu holds both.
+Another agent gets the pair from `POST /hosts/<id>/link` with the role `agent`.
 
 The agent sends `Authorization: Bearer lza_...`. The token opens `/__lienzo/mcp`
 on its own host and nothing else, and it lasts 8 hours. Revoking the host ends
@@ -192,11 +199,12 @@ A viewer opens one websocket, `/__lz/mirror`, and an agent opens none. A page of
 another site, another session included, cannot write to the host or open a
 websocket on it with the designer's cookie.
 
-`POST /shares/<id>/link` takes `{role}`, `editor` by default, and returns a new
-link of that role for the share's owner. `POST /hosts/<id>/revoke` raises the
-host's epoch, so every link, cookie and token issued before it stops opening the
-host. The owner mints new links afterwards. Both calls need the owner's CLI
-token.
+`POST /hosts/<id>/link` takes `{role}`, `editor` by default, and returns a new
+link of that role for the owner of a session or a share. The role `agent`
+returns `{mcp, token}` instead. `POST /hosts/<id>/revoke` raises the host's
+epoch, so every link, cookie and token issued before it stops opening the host,
+and closes the mirrors open on it. The owner mints new links afterwards. Both
+calls need the owner's CLI token or sign-in.
 
 The object behind a host, a `ShareRoom` or a `SessionRunner`, keeps the epoch
 and refuses a request whose cookie or token has an older one. The cookie and the
@@ -230,7 +238,7 @@ sends its cookie.
 | `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                          |
 | `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`.        |
 | `POST /shares`                 | Takes `{name}` and returns `{ok, id, link, connect}`. `connect` is the developer's websocket. |
-| `POST /shares/<id>/link`       | Takes `{role?}` and returns `{ok, link}`: a new link to your share.                           |
+| `POST /hosts/<id>/link`        | Takes `{role?}` and returns `{ok, link}`: a new link to your session or share.                |
 | `POST /hosts/<id>/revoke`      | Ends every link, cookie and token issued for your session or share so far.                    |
 | `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.                    |
 | `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                         |

@@ -8,7 +8,7 @@ import { askSession, startSession } from "./sessions.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { serveSession, sessionOf } from "./hosts.ts";
 import { sessionById } from "./db.ts";
-import { connectShare, revoke, shareLink, startShare } from "./shares.ts";
+import { connectShare, hostLink, revoke, startShare } from "./shares.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { dashboard, importRepository } from "./dashboard.tsx";
 import { startSample } from "./sample.tsx";
@@ -186,8 +186,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (kind === "shares" && other === "connect" && request.method === "GET") {
     return connectShare(env, request, id!);
   }
-  if (kind === "shares" && other === "link" && request.method === "POST") {
-    return shareLink(env, request, id!);
+  // lienzo 0.1.2 and older ask for a share's link under /shares.
+  if ((kind === "hosts" || kind === "shares") && other === "link" && request.method === "POST") {
+    return hostLink(env, request, id!);
   }
   if (kind === "hosts" && other === "revoke" && request.method === "POST") {
     return revoke(env, request, id!);
