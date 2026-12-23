@@ -11,14 +11,35 @@ export function openUntil(signal: AbortSignal, response: Response): Response {
   return response;
 }
 
+// Moves the events one chunk at a time. `pipeTo` hands the runtime a pipe
+// between two of its own streams, and no signal stops one that already runs.
 function eventsUntil(signal: AbortSignal, response: Response, events: ReadableStream): Response {
   const { readable, writable } = new IdentityTransformStream();
-  // The body ends rather than fails, which the runtime would log as an uncaught
-  // error. The pipe also breaks when the reader leaves, with nothing to close.
-  events
-    .pipeTo(writable, { signal, preventAbort: true })
-    .catch(() => writable.close())
-    .catch(() => {});
+  const from = events.getReader();
+  const to = writable.getWriter();
+  // The runtime fails a read that waits when its reader is cancelled.
+  const leave = () => void from.cancel().catch(() => {});
+
+  const move = async () => {
+    for (;;) {
+      const { done, value } = await from.read();
+      if (done) return;
+      await to.write(value);
+    }
+  };
+  // However it stops, the body ends rather than fails, which the runtime would
+  // log as an uncaught error. A reader that has left leaves nothing to close.
+  move()
+    .catch(() => {})
+    .then(() => to.close())
+    .catch(() => {})
+    .finally(() => {
+      signal.removeEventListener("abort", leave);
+      leave();
+    });
+
+  if (signal.aborted) leave();
+  else signal.addEventListener("abort", leave, { once: true });
 
   return new Response(readable, response);
 }
