@@ -25,6 +25,10 @@ export type Server = "config" | "script" | "nuxt" | "next";
 // A character that makes a script run more than one command.
 const SHELL = /[;&|<>()`$]/;
 
+// `next dev` anywhere in a script, and one that is nothing else.
+const NEXT_DEV = /(?:^|\s)next\s+dev(?:\s|$)/;
+const ONLY_NEXT_DEV = /^next\s+dev(?:\s+-[^;&|<>()`$]*)?$/;
+
 // How `dev` serves a project, by its `dev` script and its dependencies. With
 // no script, a Nuxt or Next project gets its framework's CLI and any other
 // project gets a Vite server from its config. Vite's own CLI creates its
@@ -32,8 +36,9 @@ const SHELL = /[;&|<>()`$]/;
 // instead, without the script's options. `nuxt dev` forks a child the preload
 // cannot report from, so `dev` runs Nuxt's CLI itself, unforked, also without
 // the script's options. Next runs no Vite, so `next dev` runs under Node with
-// its options and lienzo's hook. A script on another root, or with more than
-// one command, runs as it is.
+// its options and lienzo's hook, which also reaches a `next dev` among other
+// commands. Any other script on another root, or with more than one command,
+// runs as it is.
 export function serverOf(script: string | undefined, needs: Record<string, string> = {}): Server {
   if (script === undefined) {
     if ("nuxt" in needs) return "nuxt";
@@ -47,7 +52,7 @@ export function serverOf(script: string | undefined, needs: Record<string, strin
 
   const dev = rest[0] === "dev" && options;
   if ("nuxt" in needs && (command === "nuxt" || command === "nuxi") && dev) return "nuxt";
-  if ("next" in needs && command === "next" && dev) return "next";
+  if ("next" in needs && NEXT_DEV.test(script)) return "next";
 
   return "script";
 }
@@ -111,7 +116,9 @@ type Script = { name: string; text?: string };
 // the process that creates the Vite server. A Nuxt app in a monorepo runs from
 // the workspace root with the app as Nuxt's root, as the monorepo's scripts
 // run it, because its server code may resolve paths from the cwd. Next's CLI
-// runs under Node, the runtime Next is built for, with the script's options.
+// runs under Node, the runtime Next is built for, with the script's options. A
+// script that does more than start Next runs whole, and Next reads the port
+// from its environment.
 async function commandOf(
   server: Server,
   root: string,
@@ -132,7 +139,12 @@ async function commandOf(
       return { command, cwd };
     }
     case "next": {
-      const options = (script.text ?? "").trim().split(/\s+/).slice(2);
+      const text = (script.text ?? "next dev").trim();
+      if (!ONLY_NEXT_DEV.test(text)) {
+        return { command: ["bun", "run", "--no-orphans", script.name], cwd: root };
+      }
+
+      const options = text.split(/\s+/).slice(2);
       const cli = Bun.resolveSync("next/dist/bin/next", root);
 
       return { command: ["node", cli, "dev", ...options, ...ported], cwd: root };
@@ -169,6 +181,7 @@ function envOf(project: Project, port?: number, canvas?: string): Record<string,
 
   return {
     ...common,
+    ...(port === undefined ? {} : { PORT: String(port) }),
     [CANVAS]: canvas,
     NODE_OPTIONS: joined(process.env.NODE_OPTIONS, `--import=${HOOK}`),
   };

@@ -179,7 +179,7 @@ that has just read the file leaves it out.
 ## Creating
 
 These commands add files or move code, on the same seam as the edits above. Undo
-of a created file leaves it empty.
+of a created file removes it, and redo writes it again.
 
 - `variant.set` writes `class.set` with `variant:` before the class, so the
   Tailwind rule that one class replaces another of the same variant holds:

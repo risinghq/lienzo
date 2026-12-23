@@ -289,7 +289,9 @@ Next bundles with Turbopack or webpack, not Vite, and runs under Node. `dev`
 runs the project's own Next CLI with `node`, with the options of a `next dev`
 script, and with [hook.ts](../src/serve/next/hook.ts) in `NODE_OPTIONS` as an
 `--import`. `next dev` passes `NODE_OPTIONS` on to the server it forks, so the
-hook runs in that server too.
+hook runs in that server too. A script with other commands around `next dev`
+runs whole, with the same hook and the port in `PORT`. Every Node process of the
+script loads the hook, which leaves the servers that are not Next's alone.
 
 The hook does two things:
 
@@ -319,8 +321,8 @@ The gaps:
 
 - A `NODE_OPTIONS` with its own `--import` loses one of the two: Next keeps one
   value for each option when it forks its server.
-- A dev script that runs more than one command runs as a script, and gets no
-  canvas.
+- A script that sets its own `NODE_OPTIONS` before `next dev` drops the hook,
+  and gets no canvas.
 - Node strips no types under `node_modules`, so lienzo must run from its own
   checkout, not as an installed package.
 - `--experimental-https` serves the pages over a server the hook does not patch.
