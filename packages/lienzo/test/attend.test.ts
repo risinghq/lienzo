@@ -21,7 +21,15 @@ afterAll(async () => {
 // Stands in for the agent: it does what the note's last message says, through
 // the same API the MCP server calls, and logs each start.
 const AGENT = `
-const prompt = await Bun.stdin.text();
+import { agent, methods, ndJsonStream, RequestError } from "${import.meta.resolve("@agentclientprotocol/sdk")}";
+const output = new WritableStream({ write: (chunk) => void process.stdout.write(chunk) });
+
+async function answer({ params, client }) {
+const prompt = params.prompt[0].text;
+const say = (text) => client.notify(methods.client.session.update, {
+  sessionId: params.sessionId,
+  update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },
+});
 const { id, thread } = JSON.parse(prompt.slice(prompt.indexOf("\\n{"), prompt.lastIndexOf("\\n}") + 2));
 const order = thread.at(-1).text;
 require("node:fs").appendFileSync("runs.log", id + " " + order + "\\n");
@@ -31,9 +39,37 @@ const resolve = () => fetch(process.argv[2] + "run", {
   body: JSON.stringify({ name: "note.resolve", params: { id: String(id) } }),
 });
 if (order === "do it") await resolve();
-if (order === "ask") console.log("Which blue?");
+if (order === "ask") {
+  await say("Let me look.");
+  await client.notify(methods.client.session.update, {
+    sessionId: params.sessionId,
+    update: { sessionUpdate: "tool_call", toolCallId: "1", title: "Read A.tsx" },
+  });
+  await say("Which ");
+  await say("blue?");
+}
+if (order.startsWith("{")) {
+  const { announced, asked } = JSON.parse(order);
+  const update = { sessionUpdate: "tool_call", toolCallId: "1", title: "A call", ...announced };
+  await client.notify(methods.client.session.update, { sessionId: params.sessionId, update });
+  const { outcome } = await client.request(methods.client.session.requestPermission, {
+    sessionId: params.sessionId,
+    toolCall: { toolCallId: "1", ...asked },
+    options: ["allow_always", "allow_once", "reject_once"].map((kind) => ({ optionId: kind, name: kind, kind })),
+  });
+  await say(outcome.optionId);
+}
+if (order === "refuse") throw new RequestError(-32000, "out of quota");
 if (order === "fail") { console.error("no quota"); process.exit(3); }
 if (order === "hang") await Bun.sleep(60_000);
+return { stopReason: "end_turn" };
+}
+
+agent({ name: "fake" })
+  .onRequest(methods.agent.initialize, () => ({ protocolVersion: 1, agentCapabilities: {} }))
+  .onRequest(methods.agent.session.new, () => ({ sessionId: "one" }))
+  .onRequest(methods.agent.session.prompt, answer)
+  .connect(ndJsonStream(output, Bun.stdin.stream()));
 `;
 
 let root: string;
@@ -61,12 +97,15 @@ afterEach(async () => {
   server.close();
 });
 
-function start() {
+function start(sandboxed = false) {
   attending = attend({
     canvas: origin + BASE,
     root,
-    name: "fake",
-    command: [process.execPath, path.join(folder, "agent.ts"), origin + API],
+    launch: {
+      name: "fake",
+      command: [process.execPath, path.join(folder, "agent.ts"), origin + API],
+      sandboxed,
+    },
     tell: () => {},
     signal: stop.signal,
   });
@@ -117,8 +156,47 @@ test("an agent that stops without an answer leaves its last words, and a reply s
 
   await call("note.reply", { id: `${id}`, text: "fail" });
   const failed = await noteWhen(id, (note) => note.thread.length === 4 && answered(note));
-  expect(failed.thread.at(-1)!.text).toBe("I stopped with an error (exit code 3).\nno quota");
+  expect(failed.thread.at(-1)!.text).toBe(
+    "I stopped with an error: it exited with code 3\nno quota",
+  );
   expect(failed.state).toBe("taken");
+
+  await call("note.reply", { id: `${id}`, text: "refuse" });
+  const refused = await noteWhen(id, (note) => note.thread.length === 6 && answered(note));
+  expect(refused.thread.at(-1)!.text).toBe("I stopped with an error: out of quota");
+});
+
+const edits = (file: string) => ({
+  announced: {},
+  asked: { kind: "edit", locations: [{ path: file }] },
+});
+const codexCall = (server: string) => ({
+  announced: { kind: "execute", rawInput: { server }, _meta: { is_mcp_tool_call: true } },
+  asked: { kind: "execute" },
+});
+
+test.each([
+  ["a lienzo tool by its name", { announced: {}, asked: { name: "mcp__lienzo__class_set" } }, true],
+  ["a lienzo tool named only when announced", codexCall("lienzo"), true],
+  ["another server's tool", codexCall("mail"), false],
+  ["a file of the project", edits("src/A.tsx"), true],
+  ["a file above the project", edits("../A.tsx"), false],
+  ["a git hook", edits(".git/hooks/pre-commit"), false],
+  ["a shell command", { announced: {}, asked: { kind: "execute", name: "Bash" } }, false],
+  ["a read of no file", { announced: {}, asked: { kind: "read" } }, false],
+])("an agent asks for %s", async (_, asks, allowed) => {
+  start();
+  const { id } = await add(JSON.stringify(asks));
+  const { thread } = await noteWhen(id, answered);
+
+  expect(thread.at(-1)!.text).toBe(allowed ? "allow_once" : "reject_once");
+});
+
+test("an agent with its own sandbox may not leave it for a file", async () => {
+  start(true);
+  const { id } = await add(JSON.stringify(edits("src/A.tsx")));
+
+  expect((await noteWhen(id, answered)).thread.at(-1)!.text).toBe("reject_once");
 });
 
 test("a reply during a run stops it, and the next run reads the reply", async () => {

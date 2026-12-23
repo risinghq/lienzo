@@ -1,71 +1,69 @@
 import path from "node:path";
-import { COMMITTING } from "../protocol.ts";
+import { installed } from "./adapter.ts";
 
-const CLI = path.resolve(import.meta.dir, "../cli.ts");
+// How to start an agent that speaks the Agent Client Protocol on its stdio.
+// `meta` goes with each new session.
+export type Launch = {
+  name: string;
+  command: string[];
+  env?: Record<string, string>;
+  meta?: Record<string, unknown>;
+  // Its own sandbox lets it work in the project, so when it asks to touch a
+  // file it asks to leave the sandbox.
+  sandboxed?: boolean;
+};
 
-// The MCP server gives the agent its name, so that the canvas shows one name
-// for the note it took and for its edits.
-const serverOf = (name: string, canvas: string) => ({
-  command: process.execPath,
-  args: [CLI, "mcp", "--canvas", canvas, "--as", name],
+type Adapted = (cli: string) => Promise<Omit<Launch, "name">>;
+
+// Claude Code without its shell and web tools, and without the user's own
+// settings, which could allow more.
+const CLAUDE_META = {
+  claudeCode: {
+    options: {
+      settingSources: [],
+      strictMcpConfig: true,
+      allowDangerouslySkipPermissions: false,
+      tools: ["Read", "Edit", "Write", "Glob", "Grep"],
+      extraArgs: { restricted: null },
+    },
+  },
+};
+
+const claude: Adapted = async (cli) => ({
+  command: await installed("@agentclientprotocol/claude-agent-acp", "0.119.2"),
+  env: { CLAUDE_CODE_EXECUTABLE: cli },
+  meta: CLAUDE_META,
 });
 
-// A note never commits: that stays with a person.
-const WITHHELD = [...COMMITTING];
+// Codex's sandbox writes only in the project and has no network. In this mode
+// it asks to leave the sandbox, where its default approves some of that itself.
+const codex: Adapted = async (cli) => ({
+  command: await installed("@agentclientprotocol/codex-acp", "2.17.0"),
+  env: { CODEX_PATH: cli, INITIAL_AGENT_MODE: "workspace-write", NO_BROWSER: "1" },
+  sandboxed: true,
+});
 
-// Claude without its shell and web tools. It edits the project's files and
-// calls lienzo, and anything else it asks for is refused.
-function claude(canvas: string): string[] {
-  const servers = { mcpServers: { lienzo: serverOf("claude", canvas) } };
-  const withheld = WITHHELD.map((name) => `mcp__lienzo__${name.replace(".", "_")}`);
+// These speak the protocol through an adapter, which runs the one the user
+// installed.
+const ADAPTED = new Map([
+  ["claude", claude],
+  ["codex", codex],
+]);
 
-  return [
-    "claude",
-    "--print",
-    "--restricted",
-    "--strict-mcp-config",
-    `--mcp-config=${JSON.stringify(servers)}`,
-    "--permission-mode=acceptEdits",
-    "--permission-prompts=none",
-    "--allowedTools=mcp__lienzo",
-    `--disallowedTools=${withheld.join(",")}`,
-  ];
+function found(program: string): string {
+  const file = Bun.which(program);
+  if (file === null) throw new Error(`--agent needs \`${program}\` on the PATH`);
+
+  return file;
 }
 
-// Codex in its own sandbox, which writes only in the project and has no
-// network. The MCP server runs outside it. JSON strings and lists are TOML too.
-function codex(canvas: string): string[] {
-  const server = {
-    ...serverOf("codex", canvas),
-    default_tools_approval_mode: "approve",
-    disabled_tools: WITHHELD,
-  };
+// An agent by its name, or by the command that starts it, such as "goose acp".
+export async function agentCalled(text: string): Promise<Launch> {
+  const [program, ...given] = text.trim().split(/\s+/) as [string, ...string[]];
+  const name = path.basename(program);
 
-  return [
-    "codex",
-    "exec",
-    "--sandbox=workspace-write",
-    "--skip-git-repo-check",
-    ...Object.entries(server).flatMap(([key, value]) => [
-      "-c",
-      `mcp_servers.lienzo.${key}=${JSON.stringify(value)}`,
-    ]),
-    "-",
-  ];
+  const adapted = given.length === 0 ? ADAPTED.get(program) : undefined;
+  if (adapted) return { name, ...(await adapted(found(program))) };
+
+  return { name, command: [found(program), ...given] };
 }
-
-const AGENTS = { claude, codex };
-export type AgentName = keyof typeof AGENTS;
-
-export function agentCalled(name: string): AgentName {
-  if (!Object.hasOwn(AGENTS, name)) {
-    throw new Error(`--agent is ${Object.keys(AGENTS).join(" or ")}, not "${name}"`);
-  }
-  if (Bun.which(name) === null) throw new Error(`--agent ${name} needs \`${name}\` on the PATH`);
-
-  return name as AgentName;
-}
-
-// The command that runs an agent once, from the root of the canvas's project. It reads its prompt on
-// stdin and prints its last message on stdout.
-export const commandOf = (name: AgentName, canvas: string) => AGENTS[name](canvas);
