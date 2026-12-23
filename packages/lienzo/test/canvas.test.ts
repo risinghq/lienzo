@@ -213,7 +213,7 @@ async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
   const at = await centreOf(locator);
   await page.mouse.move(at.x, at.y);
   await page.keyboard.down("Control");
-  for (let turn = 0; turn < turns; turn++) await page.mouse.wheel(0, -120);
+  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
   await page.keyboard.up("Control");
 }
 
@@ -1212,7 +1212,8 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   const before = await source();
   const save = phone().locator("#save");
   await save.click();
-  await zoomInOn(save, 2);
+  // Size handles need a box of 56 px, and the drag has to end inside the canvas.
+  await zoomInOn(save, 2.25);
   const handle = page.locator("[data-handle=width]");
   await handle.waitFor();
 
@@ -1802,6 +1803,63 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
   await phone().locator("h1").getByText("Fixture").waitFor();
   await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
   await page.locator("[data-note]").waitFor({ state: "detached" });
+}, 60_000);
+
+test("a frame goes through its versions in place, and takes any size", async () => {
+  const before = await source();
+  const frame = page.locator("[data-frame=b]");
+  const shown = page.frameLocator("[data-frame=b] iframe").locator("h1:visible");
+  const inside = () =>
+    frame
+      .locator("iframe")
+      .evaluate((node: HTMLIFrameElement) => [
+        node.contentWindow!.innerWidth,
+        node.contentWindow!.innerHeight,
+      ]);
+  const version = (name: string, rest = "") =>
+    `<h1 data-lienzo-variation="title" data-lienzo-version="${name}"${rest}>${name}</h1>`;
+
+  try {
+    const both = version("original") + version("tighter", " hidden");
+    await save(
+      path.join(root, "src/App.tsx"),
+      before.replace("<h1 className={tone}>Fixture</h1>", both),
+    );
+    const row = frame.getByRole("group", { name: "Versions of title" });
+    await row.getByRole("button", { name: "tighter" }).click();
+    await shown.getByText("tighter", { exact: true }).waitFor();
+    expect(await shown.count()).toBe(1);
+    expect(await page.locator("iframe").count()).toBe(2);
+    await row.locator("[aria-pressed=true]").getByText("tighter").waitFor();
+
+    await frame.getByRole("button", { name: "Keep" }).click();
+    await page.locator("[data-note]").getByText('Keep the version "tighter" of "title"').waitFor();
+    await frame.getByRole("button", { name: "Keep" }).waitFor({ state: "detached" });
+  } finally {
+    await save(path.join(root, "src/App.tsx"), before);
+  }
+  await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
+  await page.locator("[data-note]").waitFor({ state: "detached" });
+
+  await frame.getByLabel("Frame width").fill("500*2");
+  await page.keyboard.press("Enter");
+  expect(await inside()).toEqual([1000, 800]);
+
+  await page.getByTitle("Fit to window").click();
+  const corner = (await frame.locator('[data-edge="width height"]').boundingBox())!;
+  await page.mouse.move(corner.x + 4, corner.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - 46, corner.y - 46, { steps: 4 });
+  await page.mouse.up();
+  const [width, height] = await inside();
+  expect(width).toBeLessThan(1000);
+  expect(height).toBeLessThan(800);
+
+  await frame.getByLabel("Frame width").fill("1280");
+  await frame.getByLabel("Frame height").fill("800");
+  await page.keyboard.press("Enter");
+  expect(await inside()).toEqual([1280, 800]);
+  await page.getByTitle("Fit to window").click();
 }, 60_000);
 
 test("a wish dropped in a gap leaves a note, and its versions need no original", async () => {

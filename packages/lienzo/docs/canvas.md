@@ -17,7 +17,9 @@ A frame is one page of the project at one width. The canvas starts with `/` at
 390 and 1280 px. To add one, type a path in the top bar, pick a width and press
 "Add frame". The × above a frame removes it. The browser remembers the frames.
 
-A frame has a fixed height and scrolls inside.
+A page scrolls inside its frame. To change the size of a frame, type over the
+width or the height above it, or drag its right edge, its bottom edge or the
+corner. A field takes a sum too, as `390*2`.
 
 A frame follows the system's light or dark scheme. The menu above it shows its
 page in another theme: light, dark, or one that a stylesheet of the project
@@ -423,7 +425,9 @@ frame you started from then shows the first one.
   other frames close, and the first frame shows your choice until the agent has
   done it. "Keep" on the original turns the others down.
 - "Close versions" closes the frames and leaves the source as it is.
-- "Compare", above any frame whose page holds versions, opens them again.
+- Above any frame whose page holds versions stand their names. Click one to see
+  it in that frame, "Keep" to choose it, or "Compare" to open them all side by
+  side again.
 
 Outside the canvas, the site shows the original, or the first version of
 something new. "Create commit" refuses a file that still holds versions.

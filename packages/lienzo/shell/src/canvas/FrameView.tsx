@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup } from "solid-js";
+import { createEffect, on, onCleanup, type JSX } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
 import { tell } from "../state/bridge.ts";
 import { documents, removeFrames, type Frame } from "../state/frames.ts";
@@ -7,7 +7,9 @@ import { loaded } from "../state/project.ts";
 import { source } from "../state/source.ts";
 import { isLayer, isStill, tierOf } from "../state/tier.ts";
 import { themeOf } from "../state/tokens.ts";
+import { view } from "../state/view.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
+import { Edges, Size } from "./Size.tsx";
 import { Theme } from "./Theme.tsx";
 import { Versions } from "./Versions.tsx";
 
@@ -33,6 +35,24 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
   } catch {
     return;
   }
+}
+
+// What stands above a frame. It keeps its size at every zoom, since a person
+// also works with all the frames in view, and takes no room in the row.
+function Head(props: { frame: Frame; children: JSX.Element }) {
+  return (
+    <div
+      class="absolute bottom-full left-0 flex flex-col gap-1 pb-1.5 focus-within:z-10 hover:z-10"
+      style={{
+        "font-size": "12px",
+        width: `${props.frame.width * view().zoom}px`,
+        transform: `scale(${1 / view().zoom})`,
+        "transform-origin": "0 100%",
+      }}
+    >
+      {props.children}
+    </div>
+  );
 }
 
 export function FrameView(props: { frame: Frame }) {
@@ -68,48 +88,51 @@ export function FrameView(props: { frame: Frame }) {
 
   return (
     <div class="relative shrink-0" data-frame={props.frame.id}>
-      <Versions frame={props.frame} />
-      <div class="group mb-2 flex items-center gap-2 text-muted" style={{ "font-size": "12px" }}>
-        <span class="font-mono text-ink">{props.frame.path}</span>
-        <span>
-          {props.frame.width} × {props.frame.height}
-        </span>
+      <Head frame={props.frame}>
+        <Versions frame={props.frame} />
+        <div class="group relative flex w-full items-center gap-2 overflow-hidden whitespace-nowrap text-muted focus-within:w-max focus-within:min-w-full focus-within:bg-ground hover:w-max hover:min-w-full hover:bg-ground">
+          <span class="font-mono text-ink">{props.frame.path}</span>
+          <Size frame={props.frame} />
 
-        <Theme frame={props.frame} />
+          <Theme frame={props.frame} />
 
-        <button
-          type="button"
-          class="ml-auto rounded px-1 opacity-0 hover:bg-line group-hover:opacity-100"
-          title="Remove frame"
-          aria-label="Remove frame"
-          onClick={() => removeFrames([props.frame.id])}
-        >
-          ×
-        </button>
+          <button
+            type="button"
+            class="ml-auto rounded px-1 opacity-0 hover:bg-line group-hover:opacity-100"
+            title="Remove frame"
+            aria-label="Remove frame"
+            onClick={() => removeFrames([props.frame.id])}
+          >
+            ×
+          </button>
+        </div>
+      </Head>
+
+      <div class="relative">
+        <iframe
+          ref={(element) => {
+            iframe = element;
+            documents.set(props.frame.id, element);
+            stopWatching = tier.watch(element);
+          }}
+          title={`${props.frame.path} ${props.frame.width}`}
+          src={source === "live" ? props.frame.path : undefined}
+          srcdoc={source === "snapshot" ? blankPage() : undefined}
+          onLoad={onFrameLoad}
+          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
+          style={{
+            width: `${props.frame.width}px`,
+            height: `${props.frame.height}px`,
+            border: "0",
+            // A framed page reads it as the system's scheme.
+            "color-scheme": themeOf(props.frame)?.scheme,
+            "content-visibility": tier.isNear() ? "visible" : "hidden",
+            // Its own layer, so moving a still page paints nothing.
+            "will-change": isLayer() ? "transform" : "auto",
+          }}
+        />
+        <Edges frame={props.frame} />
       </div>
-
-      <iframe
-        ref={(element) => {
-          iframe = element;
-          documents.set(props.frame.id, element);
-          stopWatching = tier.watch(element);
-        }}
-        title={`${props.frame.path} ${props.frame.width}`}
-        src={source === "live" ? props.frame.path : undefined}
-        srcdoc={source === "snapshot" ? blankPage() : undefined}
-        onLoad={onFrameLoad}
-        class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
-        style={{
-          width: `${props.frame.width}px`,
-          height: `${props.frame.height}px`,
-          border: "0",
-          // A framed page reads it as the system's scheme.
-          "color-scheme": themeOf(props.frame)?.scheme,
-          "content-visibility": tier.isNear() ? "visible" : "hidden",
-          // Its own layer, so moving a still page paints nothing.
-          "will-change": isLayer() ? "transform" : "auto",
-        }}
-      />
     </div>
   );
 }

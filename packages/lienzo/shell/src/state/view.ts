@@ -2,7 +2,8 @@ import { createSignal } from "solid-js";
 
 export type View = { x: number; y: number; zoom: number };
 
-const MARGIN = 96;
+// Leaves room for what stands above a frame.
+const MARGIN = 120;
 
 export const [view, setView] = createSignal<View>({ x: 40, y: 40, zoom: 0.5 });
 
