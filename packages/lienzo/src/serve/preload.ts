@@ -5,6 +5,7 @@ import type { Project } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
 import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
 import lienzo from "./plugin.ts";
+import { react18 } from "./react18.ts";
 
 // Loaded with `bun --preload` into the process that serves a project's pages:
 // the project's own dev script, or lienzo's `vite.ts`. Every Vite server it
@@ -77,7 +78,7 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
 
   const server = await vite.createServer({
     ...config,
-    plugins: [...(config.plugins ?? []), lienzo(project)],
+    plugins: [...(config.plugins ?? []), lienzo(project), react18()],
     server:
       port === undefined
         ? config.server

@@ -101,7 +101,7 @@ export async function setProp(component: Component, name: string, value: string 
   await applyTogether([
     {
       name: "component.set",
-      params: { at, version, name, ...(value !== undefined && { value }) },
+      params: { at, name, ...(version && { version }), ...(value !== undefined && { value }) },
     },
   ]);
 }

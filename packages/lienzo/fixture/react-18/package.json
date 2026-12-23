@@ -1,0 +1,14 @@
+{
+  "name": "fixture-react-18",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "18",
+    "react-dom": "18",
+    "vite": "8.3.8"
+  }
+}

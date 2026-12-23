@@ -9,6 +9,10 @@ export const ATTRIBUTE = "data-lz";
 // props React holds.
 export const USAGE = "lienzo.usage";
 
+// The symbol of the page-wide map that keeps the same by props, for a React
+// that copies them without their symbols.
+export const PROPS_USAGE = "lienzo.usage.props";
+
 // The prop that carries the same for a Vue component's tag.
 export const VUE_USAGE = "ref_key";
 

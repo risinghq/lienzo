@@ -3,6 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
+    "packages/lienzo/fixture/preact",
+    "packages/lienzo/fixture/react-18",
     "apps/*"
   ],
   "scripts": {
