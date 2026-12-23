@@ -894,8 +894,9 @@ bun src/cli.ts class.set --canvas https://site-k3m9.rising.sh/__lienzo/ --at src
 ```
 
 Each call runs on that canvas, so it joins the canvas's undo history. With
-`--canvas`, `--root` is not read and no local project is needed. Whoever holds a
-session's address holds the session, so treat it as a secret.
+`--canvas`, `--root` is not read and no local project is needed. A session's
+address alone opens nothing: the CLI sends the login `lienzo login` saved, and
+the session opens for its owner.
 
 A running dev server also serves MCP over HTTP at `/__lienzo/mcp`, for an agent
 that cannot start `lienzo mcp`. Calls through either path record as an agent's

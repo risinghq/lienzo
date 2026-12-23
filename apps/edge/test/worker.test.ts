@@ -301,6 +301,32 @@ test("a session's host reaches its dev server as localhost, and its control stay
       }),
       withSessions,
     );
+  // The owner makes a link of each role to a session, and nobody else does.
+  const linkAs = (token: string, role: string) =>
+    handle(
+      new Request(`https://lienzo.rising.sh/hosts/${id}/link`, {
+        method: "POST",
+        body: JSON.stringify({ role }),
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      { ...withSessions, UI_HOST: "lienzo.rising.sh" },
+    );
+  expect((await linkAs(bob, "viewer")).status).toBe(404);
+  expect((await linkAs(ana, "owner")).status).toBe(400);
+  for (const role of ["viewer", "editor"]) {
+    const { link } = (await (await linkAs(ana, role)).json()) as { link: string };
+    const opened = await handle(new Request(link), withSessions);
+    expect(opened.headers.get("location")).toBe("/__lienzo/");
+    const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
+    expect(await (await get("/__lz/role", { cookie })).json()).toEqual({ role });
+  }
+  const access = (await (await linkAs(ana, "agent")).json()) as { mcp: string; token: string };
+  expect(access.mcp).toBe(`${host}/__lienzo/mcp`);
+  const asAgent = { authorization: `Bearer ${access.token}` };
+  expect((await get("/__lienzo/mcp", asAgent)).status).toBe(200);
+  expect((await get("/", asAgent)).status).toBe(403);
+  seen.length = 0;
+
   expect((await revokeAs(bob)).status).toBe(404);
   expect((await get("/", viewer)).status).toBe(200);
   expect((await revokeAs(ana)).status).toBe(200);

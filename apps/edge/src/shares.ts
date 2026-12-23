@@ -1,7 +1,8 @@
 import { identify, type AccountEnv } from "./accounts.ts";
-import { randomHex, recordSession, revokeHost, shareById } from "./db.ts";
+import { BASE } from "@risinghq/lienzo/protocol";
+import { hostOwnedBy, randomHex, recordSession, revokeHost, shareById } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
-import { grantUrl } from "./hosts.ts";
+import { agentAccess, grantUrl } from "./hosts.ts";
 import { DEVELOPER } from "./relay.ts";
 
 export type ShareEnv = AccountEnv & {
@@ -61,25 +62,36 @@ export async function revoke(env: ShareEnv, request: Request, id: string): Promi
   return Response.json({ ok: true });
 }
 
-// POST /shares/<id>/link  body: {role}: a fresh link to the share, for a
-// designer who edits (`editor`, the default) or a reviewer who only looks
-// (`viewer`).
-export async function shareLink(env: ShareEnv, request: Request, id: string): Promise<Response> {
+// POST /hosts/<id>/link  body: {role}: a fresh way into the owner's session or
+// share. A designer who edits (`editor`, the default) and a reviewer who only
+// looks (`viewer`) get a link; an agent (`agent`) gets the MCP address and its
+// token.
+export async function hostLink(env: ShareEnv, request: Request, id: string): Promise<Response> {
   const owner = await identify(request, env);
-  const share = await shareById(env.DB, id);
-  if (!share || !owner || share.owner !== owner) return refuse(404, "no such share of yours");
+  if (!owner) return refuse(401, "sign in with `lienzo login`");
   if (!env.SESSION_SECRET) return refuse(501, "no login");
+
+  const host = await hostOwnedBy(env.DB, id, owner);
+  if (!host) return refuse(404, "no such host of yours");
 
   const body = (await request.json().catch(() => undefined)) as { role?: string } | undefined;
   const role = body?.role ?? "editor";
-  if (role !== "editor" && role !== "viewer") return refuse(400, "role is editor or viewer");
+  const domain = domainOf(new URL(request.url));
+  if (role === "agent") {
+    const access = await agentAccess(env.SESSION_SECRET, `${host.label}.${domain}`, host);
+
+    return Response.json({ ok: true, ...access });
+  }
+  if (role !== "editor" && role !== "viewer") {
+    return refuse(400, "role is editor, viewer or agent");
+  }
 
   const link = await grantUrl(
     env.SESSION_SECRET,
-    share,
+    host,
     role,
-    domainOf(new URL(request.url)),
-    "/__lienzo/",
+    domain,
+    BASE,
     Date.now(),
     LINK_SECONDS,
   );

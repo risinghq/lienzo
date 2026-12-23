@@ -193,7 +193,7 @@ export async function serveSession(
     if (url.pathname === AGENT_PATH) {
       if (held) return refuse(403, "only the owner mints an agent token");
 
-      return Response.json({ ok: true, ...(await agentAccess(secret, url, session)) });
+      return Response.json({ ok: true, ...(await agentAccess(secret, url.host, session)) });
     }
   }
 
@@ -226,8 +226,8 @@ async function holdsAgentToken(secret: string, request: Request, host: Host) {
 
 // What an agent needs to work on a host: the MCP address and a token that opens
 // that address alone, for hours and for this host only.
-async function agentAccess(secret: string, address: URL, session: Session) {
+export async function agentAccess(secret: string, host: string, session: Session) {
   const token = await seal(secret, lastingClaim("agent", session, "agent"), AGENT_SECONDS);
 
-  return { mcp: `https://${address.host}${MCP}`, token: `lza_${token}` };
+  return { mcp: `https://${host}${MCP}`, token: `lza_${token}` };
 }

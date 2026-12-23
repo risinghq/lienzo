@@ -1,5 +1,6 @@
 import { Container } from "@cloudflare/containers";
 import { BASE } from "@risinghq/lienzo/protocol";
+import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { CONTROL } from "./control.ts";
 import { raise, refusal } from "./epoch.ts";
 
@@ -84,8 +85,13 @@ export class SessionRunner extends Container {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
   }
 
-  raiseEpoch(epoch: number): Promise<void> {
-    return raise(this.ctx.storage, epoch);
+  // A mirror already open would go on showing the page to a viewer whose link
+  // was revoked.
+  async raiseEpoch(epoch: number): Promise<void> {
+    await raise(this.ctx.storage, epoch);
+    if (!this.ctx.container?.running) return;
+
+    await this.containerFetch(new Request("http://session/dismiss", { method: "POST" }), 8081);
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -103,6 +109,7 @@ export class SessionRunner extends Container {
       cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
     });
     const url = new URL(request.url);
+    if (url.pathname === MIRROR_PATH) return this.containerFetch(request, 8081);
     if (!url.pathname.startsWith(CONTROL)) return this.containerFetch(request, 8080);
 
     url.pathname = url.pathname.slice(CONTROL.length);

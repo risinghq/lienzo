@@ -25,7 +25,7 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
   const server = sessionServer(
     async (dir) => {
       opened.push(dir);
-      return { canvas: "/__lienzo/", close: async () => {} };
+      return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
     },
     path.join(scratch, "work"),
     0,
@@ -78,7 +78,7 @@ test("a session opens the project's folder, seeds its stored config, and reports
   const server = sessionServer(
     async (dir) => {
       opened.push(dir);
-      return { canvas: "/__lienzo/", close: async () => {} };
+      return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
     },
     path.join(scratch, "work-folder"),
     0,
