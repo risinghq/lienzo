@@ -1,10 +1,10 @@
-export type Source = "live" | "snapshot";
+import { ROLE } from "../../../src/protocol.ts";
 
-export const ROLE_PATH = "/__lz/role";
+export type Source = "live" | "snapshot";
 
 async function sourceOfFrames(): Promise<Source> {
   try {
-    const response = await fetch(ROLE_PATH);
+    const response = await fetch(ROLE);
     if (!response.ok) return "live";
     const { role } = (await response.json()) as { role: string };
 

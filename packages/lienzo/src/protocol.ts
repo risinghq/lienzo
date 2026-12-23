@@ -3,6 +3,11 @@
 
 export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
+
+// Says what the canvas may do. The edge answers it on a hosted canvas, where a
+// caller may be a viewer; a dev server answers that everyone edits.
+export const ROLE = `${API}role`;
+
 export const ATTRIBUTE = "data-lz";
 
 // The symbol under which a React component's tag carries where it is, in the

@@ -50,6 +50,10 @@ test("a page of another site cannot run a command", async () => {
   expect(await from({ "sec-fetch-site": "same-origin", origin: "https://a.rising.sh" })).toBe(200);
 });
 
+test("a dev server reached directly lets the canvas edit, without asking the project", async () => {
+  expect(await (await fetch(`${base}role`)).json()).toEqual({ role: "editor" });
+});
+
 test("a body that is not a command answers why", async () => {
   const send = async (route: string, body: string) => {
     const reply = await fetch(base + route, { method: "POST", body });

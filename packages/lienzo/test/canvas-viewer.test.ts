@@ -21,7 +21,7 @@ function edgeOf(site: string) {
     port: 0,
     fetch(request, serving) {
       const { pathname, search, searchParams } = new URL(request.url);
-      if (pathname === "/__lz/role") return Response.json({ role: "viewer" });
+      if (pathname === "/__lienzo/api/role") return Response.json({ role: "viewer" });
       if (pathname === MIRROR_PATH) {
         serving.upgrade(request, { data: searchParams.get("frame")! });
         return undefined;
