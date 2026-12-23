@@ -454,6 +454,7 @@ State modules and what each owns:
 | `source.ts`     | Whether frames are live pages or snapshots.                |
 | `tier.ts`       | Which frames are near the view, and when pages hold still. |
 | `selection.ts`  | The selected targets and the hovered one.                  |
+| `following.ts`  | Finding the selected elements after an edit made outside.  |
 | `pick.ts`       | Selecting what a page draws at a point of the canvas.      |
 | `read.ts`       | What the source says of the selected element.              |
 | `writing.ts`    | Where a style edit of the selected elements goes.          |
@@ -502,6 +503,11 @@ own tokens and shares nothing with the shell.
   file, selector and condition, and the shell keys rules by property, so a read
   after an edit keeps the field being typed in. A CSS-module class rename
   rebuilds the tree.
+- A location names a line, so an edit made outside the canvas can leave it on
+  another element. When a file changes, the shell asks `api/places` where the
+  selected elements went before any panel reads again. The server keeps the
+  texts it told the canvas of ([places.ts](../src/serve/places.ts)) and compares
+  them with the file. An edit of this canvas says itself where they went.
 - A page that loads again forgets what it was told. The canvas keeps the hidden
   list and sends it again.
 - Boxes are placed every animation frame, because the canvas pans and zooms

@@ -5,12 +5,22 @@ import { history } from "../project/history.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import { API, BASE, BRIDGE, MCP, OVERRIDES, type ProjectInfo, type Result } from "../protocol.ts";
+import {
+  API,
+  BASE,
+  BRIDGE,
+  MCP,
+  OVERRIDES,
+  type ProjectInfo,
+  type Result,
+  type SeenPlace,
+} from "../protocol.ts";
 import { OVERRIDES_FILE } from "../source/overrides.ts";
 import { agentOf, clientOf, editOf, isGuest } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { drawNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
+import { places } from "./places.ts";
 import { sources } from "./sources.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
@@ -122,6 +132,7 @@ export function middleware(
     ask: open.ask,
     session: past.session,
   };
+  const seen = places(served);
   // An edit reads a file, then writes it, and undo checks the file against
   // its record before it writes. Interleaved, two edits lose one and two
   // undos clear the history, so commands and undo/redo run one at a time.
@@ -238,6 +249,13 @@ export function middleware(
       if (!Array.isArray(calls)) return sendStatus(response, 400, "the body is a list of calls");
 
       return sendJson(response, await readAll(request, calls as Called[]));
+    }
+
+    if (route === "places") {
+      const asked = await jsonOf(request);
+      if (!Array.isArray(asked)) return sendStatus(response, 400, "the body is a list of places");
+
+      return sendJson(response, await seen.find(asked as SeenPlace[]));
     }
 
     return sendStatus(response, 404);

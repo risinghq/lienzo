@@ -84,6 +84,11 @@ export type Placed = { at: string | null };
 export type Moved = { from: string; to: string | null };
 export type Followed = { moved: Moved[] };
 
+// An element a canvas follows through edits made outside it. `seen` names the
+// text of its file that the canvas saw it in, as the last answer gave it.
+export type SeenPlace = { at: string; seen?: string };
+export type FoundPlace = Moved & { seen?: string };
+
 // What `element.get` returns. null marks a class list or text the source
 // computes, which no command can set.
 export type ElementData = { tag: string; classes: string | null; text: string | null };

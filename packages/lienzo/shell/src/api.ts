@@ -1,4 +1,10 @@
-import { API, type ProjectInfo, type Result } from "../../src/protocol.ts";
+import {
+  API,
+  type FoundPlace,
+  type ProjectInfo,
+  type Result,
+  type SeenPlace,
+} from "../../src/protocol.ts";
 
 type Params = Record<string, string>;
 type Waiting = { name: string; params: Params; answered: PromiseWithResolvers<Result> };
@@ -47,6 +53,14 @@ export function read(name: string, params: Params): Promise<Result> {
   waiting.push({ name, params, answered });
 
   return answered.promise;
+}
+
+// Where the elements a canvas saw are now, or undefined when the server or the
+// edge in front of it does not tell.
+export async function places(asked: SeenPlace[]): Promise<FoundPlace[] | undefined> {
+  const found = await post<FoundPlace[]>("places", asked);
+
+  return Array.isArray(found) ? found : undefined;
 }
 
 export function undo() {

@@ -455,3 +455,7 @@ started. If a file changed outside lienzo since the edit, undo refuses and
 clears its history, so it never overwrites that change. Undo and redo of a
 duplicate or a removal select the element that edit started from or left. After
 an edit of several elements they stay selected, except the ones it removed.
+
+An edit made outside the canvas, by an agent or in your editor, does not lose
+the selection either. It moves to where the element is now. When the element is
+gone from its file, the inspector says so.
