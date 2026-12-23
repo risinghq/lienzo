@@ -1678,8 +1678,9 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   await note.waitFor({ state: "detached" });
   await page.getByText(`tester finished note ${id}: It is louder.`).waitFor();
   await page.getByRole("button", { name: "Show note" }).click();
-  await note.getByText("Done", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Hide done" }).click();
+  // Other tests leave notes that are done too.
+  await page.locator(`[data-note="${id}"]`).getByText("Done", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Hide done/ }).click();
 }, 30_000);
 
 // The agent writes the versions by hand, as it would in its own editor.
