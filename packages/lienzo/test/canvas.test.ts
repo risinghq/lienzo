@@ -403,6 +403,63 @@ test("a token typed in the panel lands in the stylesheet and in the frame", asyn
   );
 }, 30_000);
 
+test("a theme's value of a token is edited under the token", async () => {
+  const file = path.join(root, "src/style.css");
+  const original = await Bun.file(file).text();
+  const themed = `${original}\n@media (prefers-color-scheme: light) {\n  :root {\n    --color-brand: #00aa00;\n  }\n}\n`;
+
+  await page.getByRole("tab", { name: "Tokens" }).click();
+  await Bun.write(file, themed);
+  const row = page.locator("[data-theme-value]");
+  await row.getByText("light (system)").waitFor();
+
+  await row.locator("input[name^='--color-brand']").fill("#ff0000");
+  await page.keyboard.press("Enter");
+  await framesShow("#brand", "color", "rgb(255, 0, 0)");
+  await sourceBecomes(themed.replace("#00aa00", "#ff0000"), () => Bun.file(file).text());
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(themed, () => Bun.file(file).text());
+  await Bun.write(file, original);
+  await row.waitFor({ state: "detached" });
+}, 30_000);
+
+test("a field keeps what is typed in it while the files change", async () => {
+  const typesThrough = async (scope: string, typed: string, other: string, file: string) => {
+    const at = path.join(root, file);
+    const original = await Bun.file(at).text();
+    const field = page.locator(`${scope} input[name="${typed}"]`);
+    const old = await field.inputValue();
+    const beside = await page.locator(`${scope} input[name="${other}"]`).inputValue();
+
+    await field.fill("");
+    await field.pressSequentially("7");
+    // Both values change, so the typed field has a new one waiting too.
+    await Bun.write(at, original.replace(`: ${old};`, ": 9px;").replace(`: ${beside};`, ": 8px;"));
+    await page.waitForFunction(
+      (selector) => document.querySelector<HTMLInputElement>(selector)?.value === "8px",
+      `${scope} input[name="${other}"]`,
+    );
+    await page.keyboard.type("px");
+    expect(await field.inputValue()).toBe("7px");
+
+    await field.press("Escape");
+    expect(await field.inputValue()).toBe("9px");
+    await Bun.write(at, original);
+    await page.waitForFunction(
+      ([selector, value]) => document.querySelector<HTMLInputElement>(selector!)?.value === value,
+      [`${scope} input[name="${typed}"]`, old],
+    );
+  };
+
+  await page.getByRole("tab", { name: "Tokens" }).click();
+  await typesThrough("[data-tokens]", "--spacing-gutter", "--color-brand", "src/style.css");
+
+  await phone().locator("#module").click();
+  await inspector().locator("input[name=padding]").waitFor();
+  await typesThrough("[data-inspector]", "padding", "color", "src/card.module.css");
+}, 30_000);
+
 test("a token picked for a property is written by name, in a class and in a rule", async () => {
   const before = await source();
   const undo = page.getByRole("button", { name: "Undo" });

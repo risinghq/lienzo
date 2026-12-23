@@ -1,22 +1,11 @@
-import postcss, { type AtRule, type Container, type Declaration, type Document } from "postcss";
+import postcss, { type Container, type Declaration } from "postcss";
 
 // The value of a declaration as the stylesheet states it, and its offsets.
 export type Value = { value: string; start: number; end: number };
 
-const CONDITIONS = ["media", "supports", "container"];
-
 // Throws when the CSS does not parse, with the line that failed.
 export function parseCss(file: string, source: string) {
   return postcss.parse(source, { from: file });
-}
-
-// Inside `@media`, `@supports` or `@container`: a declaration there holds for
-// some screens only.
-export function conditional(node: Container | Document | undefined): boolean {
-  if (!node || node.type === "root" || node.type === "document") return false;
-  if (node.type === "atrule" && CONDITIONS.includes((node as AtRule).name)) return true;
-
-  return conditional(node.parent);
 }
 
 // Everything between the colon and the `;` or the end of the rule, with
