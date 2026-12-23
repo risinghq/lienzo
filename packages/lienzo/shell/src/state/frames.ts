@@ -71,6 +71,25 @@ function insertAfter(origin: string, opened: Frame) {
   persist();
 }
 
+// Smaller than any phone, and larger than any screen.
+const SMALLEST = 120;
+const LARGEST = 8_000;
+
+const sized = (length: number) => Math.round(Math.min(LARGEST, Math.max(SMALLEST, length)));
+
+// Frames opened to compare versions keep the size of the one they came from.
+// A drag calls it on each move, and the browser remembers only the last size.
+export function resize(frame: Frame, size: { width?: number; height?: number }, done = true) {
+  const origin = frame.of ?? frame.id;
+  const { width = frame.width, height = frame.height } = size;
+
+  setFrames(({ id, of }) => id === origin || of === origin, {
+    width: sized(width),
+    height: sized(height),
+  });
+  if (done) persist();
+}
+
 export function setTheme(id: string, theme: string | undefined) {
   setFrames((frame) => frame.id === id, "theme", theme);
   persist();

@@ -4,7 +4,7 @@ import type { PageVariation } from "../../../src/bridge/protocol.ts";
 import { baseOf, type Result, type ShownVersion, type VersionData } from "../../../src/protocol.ts";
 import { tell } from "./bridge.ts";
 import { frames, openBeside, openedFrom, removeFrames, setShows, type Frame } from "./frames.ts";
-import { addNote } from "./notes.ts";
+import { addNote, unresolved } from "./notes.ts";
 import { setNotice } from "./notice.ts";
 import { setPanel } from "./panel.ts";
 import { selected } from "./selection.ts";
@@ -44,6 +44,9 @@ function show(frame: string, version: ShownVersion | undefined) {
 // The version the origin shows when the versions are compared.
 const baseIn = (versions: PageVariation["versions"]) => baseOf(versions.map(({ name }) => name))!;
 
+// Shows a version in the frame itself, in place of the one it shows.
+export const pick = (frame: Frame, version: ShownVersion) => show(frame.id, version);
+
 // Opens a frame for each version beside the origin, which shows the base one.
 // Frames already open stay, and those of versions the page lost go.
 export function compare(origin: Frame, { name, versions }: PageVariation): VersionData[] {
@@ -82,6 +85,13 @@ export function closeVersions(origin: string) {
   show(origin, undefined);
 }
 
+const keepText = ({ variation, version }: ShownVersion) =>
+  `Keep the version "${version}" of "${variation}". Remove the other versions and what only they used, and take the data-lienzo-variation, data-lienzo-version and hidden attributes off the one that stays.`;
+
+// Whether an agent already has a note to keep the version.
+export const isKept = (shows: ShownVersion) =>
+  unresolved().some(({ thread }) => thread[0]?.text === keepText(shows));
+
 // Leaves a note for an agent to make the version the only one. Until it does,
 // the frame the versions were opened from shows the kept one.
 export async function keep(frame: Frame) {
@@ -94,10 +104,7 @@ export async function keep(frame: Frame) {
     return;
   }
 
-  const result = await addNote(
-    [{ frame: frame.id, ...version.ref }],
-    `Keep the version "${shows.version}" of "${shows.variation}". Remove the other versions and what only they used, and take the data-lienzo-variation, data-lienzo-version and hidden attributes off the one that stays.`,
-  );
+  const result = await addNote([{ frame: frame.id, ...version.ref }], keepText(shows));
   if (!result.ok) return;
 
   const origin = frames.find(({ id }) => id === frame.of) ?? frame;
