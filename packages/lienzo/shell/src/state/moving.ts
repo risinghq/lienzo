@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import type { Landing } from "../../../src/bridge/protocol.ts";
 import type { PlacesData } from "../../../src/protocol.ts";
+import { familyOf } from "../../../src/source/family.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
@@ -49,10 +50,10 @@ async function openingsIn(file: string): Promise<PlacesData> {
   return result.ok ? (result.data as PlacesData) : NONE;
 }
 
-const JSX_FILE = /\.[jt]sx$/;
-
 async function openingsFor({ from }: Item, frame: string): Promise<PlacesData> {
-  const files = filesOn(frame).filter((file) => from === undefined || JSX_FILE.test(file));
+  const files = filesOn(frame).filter(
+    (file) => from === undefined || familyOf(file) === familyOf(from),
+  );
   const found = await Promise.all(files.map(openingsIn));
 
   return {

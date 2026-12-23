@@ -1,9 +1,15 @@
 import path from "node:path";
 import MagicString, { type SourceMap } from "magic-string";
-import { ATTRIBUTE, USAGE } from "../protocol.ts";
+import { ATTRIBUTE, USAGE, VUE_USAGE } from "../protocol.ts";
 import type { Element, Language } from "./language.ts";
 import { formatLocation, positionOf } from "./location.ts";
 import { versionOf } from "./version.ts";
+
+// Vue's own tags draw no component, or pass what they hold through.
+const VUE_TAGS = /^(slot|template|component|keep-?alive|transition(-?group)?|teleport|suspense)$/i;
+
+const isVueComponent = ({ name, host, attributes }: Element) =>
+  !host && !VUE_TAGS.test(name) && !attributes.some((one) => /^:?(ref|is)$/.test(one.name));
 
 export type Stamped = { code: string; map: SourceMap };
 
@@ -16,16 +22,22 @@ export type Stamped = { code: string; map: SourceMap };
 // to the page. It goes last: a spread before it may carry the mark of the
 // component around, and React needs `key` before a spread.
 //
+// For Vue the mark is a `ref_key`. Vue reads that prop only beside a `ref`,
+// keeps it on the component and never writes it to the page. A component with a
+// `ref` gets one from the compiler, so it carries no mark.
+//
 // Returns nothing for a file with nothing to mark, and throws on a syntax
 // error.
 export function stamp(
   language: Language,
   file: string,
   source: string,
-  { usages = false } = {},
+  { usages }: { usages?: "react" | "vue" } = {},
 ): Stamped | undefined {
-  const marksUsage = ({ host, attributesEnd }: Element) =>
-    usages && !host && attributesEnd !== undefined;
+  const marksUsage = (element: Element) =>
+    usages === "react"
+      ? !element.host && element.attributesEnd !== undefined
+      : usages === "vue" && isVueComponent(element);
   const marked = language
     .elements(file, source)
     .filter((element) => element.host || marksUsage(element));
@@ -39,6 +51,8 @@ export function stamp(
 
     if (host) {
       out.appendLeft(nameEnd, ` ${ATTRIBUTE}="${at}"`);
+    } else if (usages === "vue") {
+      out.appendLeft(nameEnd, ` ${VUE_USAGE}="${at}"`);
     } else {
       const mark = JSON.stringify([at, version]);
       out.appendLeft(attributesEnd!, ` {...{[Symbol.for("${USAGE}")]: ${mark}}}`);

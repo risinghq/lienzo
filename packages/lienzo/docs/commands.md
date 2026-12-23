@@ -279,8 +279,9 @@ Like a move, a wrap and an insert `before` or `after` need the element in a list
 of siblings. `element.openings` lists the elements of a file that take a new one
 `beside` them and `inside` them.
 
-With `from`, `element.insert` places the component `tag` that the file exports,
-in a JSX file:
+With `from`, `element.insert` places the component `tag` of that file. A JSX
+file takes the components JSX files export, and a `.vue` file takes other `.vue`
+files, each named after its file:
 
 ```sh
 bun src/cli.ts element.insert --root DIR --at src/Page.tsx:12:7 --place after --tag Button --from src/ui/button.tsx
@@ -292,17 +293,21 @@ function, an empty array, or `null` for a node. A component that takes text
 starts with its own name. `component.list` gives each component's `name` and
 `file`, and in `missing` the required props with no such value, such as
 `book: Book`. A component with any is refused. The list leaves out stories,
-tests, and the files Next draws by their name, such as `page.tsx`.
+tests, the files Next draws by their name, such as `page.tsx`, and the pages,
+layouts, `App.vue` and `error.vue` of a Vue app.
 
 The import is written once. A file that already imports the component keeps the
 name it gave it. Otherwise the import comes from where most other files of the
 project take it, as with a barrel file, then by an alias the project uses, then
 by a relative path in the style of the file.
 
-The five return the element to select next as `data.at`: the copy's location,
-the moved element's new location, the wrapper's or the new element's location,
-or `null` after a removal. Their undo and redo return it too: undo gives the
-location the edit started from.
+A `.vue` file takes the import in its `<script setup>`, which is added when the
+file has no script. A component that Nuxt or `unplugin-vue-components` registers
+goes by that name, with no import. lienzo reads the names from the
+`components.d.ts` they write. The five return the element to select next as
+`data.at`: the copy's location, the moved element's new location, the wrapper's
+or the new element's location, or `null` after a removal. Their undo and redo
+return it too: undo gives the location the edit started from.
 
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }
@@ -778,7 +783,8 @@ A command refuses instead of guessing. The reasons:
 | `tag` is not an HTML tag the page draws, such as `Card`, `my-el` or `script`.                                                            | `element.wrap`, `element.insert`                                                        |
 | The new tag would stand in an `<svg>` or a `<math>`, whose children are not HTML.                                                        | `element.wrap`, `element.insert`                                                        |
 | `text` holds `<`, `>`, `{`, `}` or `&`, or `tag` is void.                                                                                | `element.insert`                                                                        |
-| `from` is given and the file of `at` is not JSX, the component needs a prop only code can give, or its name is taken in the file.        | `element.insert`                                                                        |
+| The component of `from` is for another framework's files, needs a prop only code can give, or has a name taken in the file.              | `element.insert`                                                                        |
+| `from` is given and the `.vue` file of `at` has a `<script>` but no `<script setup>`, so an import alone names no component.             | `element.insert`                                                                        |
 | The component draws the file it would go in, itself or through others, so it would draw itself without end.                              | `element.insert`                                                                        |
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                          |
 | `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                        |

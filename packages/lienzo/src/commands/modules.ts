@@ -1,10 +1,10 @@
 import path from "node:path";
 import { ResolverFactory } from "oxc-resolver";
 import type { Project } from "../project/project.ts";
-import { parseModule, type Module } from "../source/component.ts";
+import { readModule, type Module } from "../source/component.ts";
 import { read } from "./file.ts";
 
-const SCRIPT = /\.[cm]?[jt]sx?$/;
+const SCRIPT = /\.([cm]?[jt]sx?|vue)$/;
 
 export type Modules = {
   open(file: string): Promise<Module>;
@@ -36,9 +36,12 @@ export function modulesOf(project: Project): Modules {
   }
 
   async function load(file: string): Promise<Module> {
+    const { source } = await read(project, file);
+
     return {
       file,
-      program: parseModule(file, (await read(project, file)).source),
+      source,
+      ...readModule(file, source),
       async open(specifier) {
         const next = await resolve(file, specifier);
         return next === undefined ? undefined : open(next);

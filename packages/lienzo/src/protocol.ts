@@ -9,6 +9,9 @@ export const ATTRIBUTE = "data-lz";
 // props React holds.
 export const USAGE = "lienzo.usage";
 
+// The prop that carries the same for a Vue component's tag.
+export const VUE_USAGE = "ref_key";
+
 // What the source writes on an element and on each version of it an agent
 // offers: the name they share, and the version's own.
 export const VARIATION = "data-lienzo-variation";

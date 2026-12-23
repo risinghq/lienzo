@@ -96,20 +96,23 @@ export const componentSet: Command = {
 };
 
 // Stories and tests, and the files a Next or file router draws by their name.
-const NOT_PARTS = /\.(stories|story|test|spec)\.[jt]sx$|(^|\/)(__tests__|pages)\//;
+const NOT_PARTS = /\.(stories|story|test|spec)\.\w+$|(^|\/)(__tests__|pages)\//;
 const ROUTE_FILE =
   /(^|\/)app\/(.*\/)?(page|layout|template|loading|error|global-error|not-found|default)\.[jt]sx$/;
 
+// What Vue or Nuxt draws every page in.
+const AROUND_PAGES = /(^|\/)(layouts\/.*|app|error)\.vue$/i;
+
 export const componentList: Command = {
   name: "component.list",
-  does: "Lists the components the project's JSX files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
+  does: "Lists the components the project's JSX and Vue files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
   params: {},
   reads: true,
 
   async run(project): Promise<Result> {
     const modules = modulesOf(project);
-    const files = (await sourceFiles(project.root, ".tsx", ".jsx")).filter(
-      (file) => !NOT_PARTS.test(file) && !ROUTE_FILE.test(file),
+    const files = (await sourceFiles(project.root, ".tsx", ".jsx", ".vue")).filter(
+      (file) => ![NOT_PARTS, ROUTE_FILE, AROUND_PAGES].some((one) => one.test(file)),
     );
 
     const listed = await Promise.all(

@@ -1,6 +1,9 @@
 import { parseSync } from "oxc-parser";
 import { isNode, walk, type Node } from "./estree.ts";
+import { languageOf } from "./language.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
+import { onlyScripts, type Single } from "./single.ts";
+import { vueSignature } from "./vue/signature.ts";
 
 // What a component's source says of the props a person can set: those that
 // take text, a number, true or false, or one of a list.
@@ -15,7 +18,10 @@ type Typed = Omit<Declared, "kind"> & { kind: Kind | null; required: boolean; co
 // a module outside the project.
 export type Module = {
   file: string;
+  source: string;
   program: Node;
+  // Set for a file that is one component; its program is that of its scripts.
+  single?: Single;
   open(specifier: string): Promise<Module | undefined>;
 };
 
@@ -28,6 +34,16 @@ export function parseModule(file: string, source: string): Node {
   if (first) throw new Error(`${file}: ${first.message}`);
 
   return program as unknown as Node;
+}
+
+export function readModule(file: string, source: string): Pick<Module, "program" | "single"> {
+  const found = languageOf(file);
+  const single = found.ok ? found.language.single?.(file, source) : undefined;
+  if (!single) return { program: parseModule(file, source) };
+
+  const lang = single.scripts.find((script) => script.lang)?.lang ?? "js";
+
+  return { program: parseModule(`${file}.${lang}`, onlyScripts(source, single.scripts)), single };
 }
 
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isNode) : []);
@@ -52,6 +68,7 @@ const MAX_HOPS = 8;
 
 export async function exported(module: Module, name: string, hops = 0): Promise<Found | undefined> {
   if (hops > MAX_HOPS) return undefined;
+  if (module.single && name === "default") return { module, node: module.program };
   const stars: string[] = [];
 
   for (const statement of listOf(module.program.body)) {
@@ -124,11 +141,14 @@ const FUNCTIONS = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionEx
 const WRAPPERS = ["memo", "forwardRef"];
 const COMPONENT_TYPES = ["FC", "FunctionComponent"];
 
-type Signature = { type?: Node; pattern?: Node };
+// `stated` are props the code declares by value, and `defaults` the object that
+// gives some of them a value when a tag does not.
+export type Signature = { type?: Node; pattern?: Node; stated?: Node; defaults?: Node };
 
 // The props a component takes: the type, and the pattern that reads them.
 function signatureOf(node: Node): Signature {
   const value = unwrapped(node);
+  if (value.type === "Program") return vueSignature(value);
 
   if (FUNCTIONS.includes(value.type)) {
     const [first] = listOf(value.params);
@@ -338,8 +358,9 @@ function fallbacksOf(pattern: Node | undefined): Map<string, Literal> {
   return found;
 }
 
-async function typedOf(module: Module, { type, pattern }: Signature): Promise<Map<string, Typed>> {
-  const typed = type ? await membersOf(module, type) : [];
+async function typedOf(module: Module, signature: Signature): Promise<Map<string, Typed>> {
+  const { type, pattern, stated } = signature;
+  const typed = type ? await membersOf(module, type) : await statedIn(module, stated);
 
   // A later member of an intersection or an interface narrows an earlier one.
   const props = new Map(typed.map((prop) => [prop.name, prop]));
@@ -349,6 +370,49 @@ async function typedOf(module: Module, { type, pattern }: Signature): Promise<Ma
   }
 
   return props;
+}
+
+const CONSTRUCTORS: Record<string, Kind> = {
+  String: "string",
+  Number: "number",
+  Boolean: "boolean",
+};
+const MADE: Record<string, string> = { Array: "[]", Object: "{}", Function: "() => {}" };
+
+// A prop as `title: String` or `title: { type: String, required: true }` states
+// it, where `as PropType<T>` narrows the type.
+async function statedProp(module: Module, name: string, value: Node): Promise<Typed> {
+  const options = value.type === "ObjectExpression" ? value : undefined;
+  const type = options
+    ? listOf(options.properties).find((one) => keyOf(one) === "type")?.value
+    : value;
+  const isRequired = entryOf(options, "required");
+  const fallback = entryOf(options, "default");
+
+  const cast = isNode(type) && type.type === "TSAsExpression" ? typeOf(type) : undefined;
+  const [narrowed] = cast ? typeArguments(cast) : [];
+  const made = isNode(type) ? unwrapped(type) : undefined;
+  const first = nameOf(made?.type === "ArrayExpression" ? listOf(made.elements)[0] : made) ?? "";
+  const kind = (narrowed && (await kindOf(module, narrowed))) ?? CONSTRUCTORS[first] ?? null;
+
+  return {
+    name,
+    kind,
+    fallback: fallback ? literalOf(fallback) : null,
+    required: isRequired !== undefined && literalOf(isRequired) === true && !fallback,
+    code: kind ? undefined : MADE[first],
+  };
+}
+
+async function statedIn(module: Module, stated: Node | undefined): Promise<Typed[]> {
+  const props = listOf(stated?.properties).flatMap((property) => {
+    const name = keyOf(property);
+    return name !== undefined && isNode(property.value)
+      ? [statedProp(module, name, property.value)]
+      : [];
+  });
+
+  return Promise.all(props);
 }
 
 const isSettable = (prop: Typed): prop is Typed & { kind: Kind } => prop.kind !== null;
@@ -443,7 +507,7 @@ function startValue({ name, kind, code }: Typed): Literal | { code: string } | u
 
 export async function startOf({ module, node }: Found): Promise<Start> {
   const signature = signatureOf(node);
-  const { type, pattern } = signature;
+  const { type, pattern, defaults } = signature;
   const props = await typedOf(module, signature);
   const children = props.get("children");
   props.delete("children");
@@ -451,13 +515,16 @@ export async function startOf({ module, node }: Found): Promise<Start> {
   const start: Start = { props: [], text: false, missing: [] };
   for (const prop of props.values()) {
     if (!prop.required || isDefaulted(pattern, prop.name)) continue;
+    if (entryOf(defaults, prop.name)) continue;
 
     const value = startValue(prop);
     if (value === undefined) start.missing.push(prop.name);
     else start.props.push({ name: prop.name, value });
   }
 
-  if (children) {
+  if (module.single) {
+    start.text = module.single.text;
+  } else if (children) {
     start.text = children.kind === "string" || children.code === "null";
     if (children.required && !start.text) start.missing.push("children");
   } else {
@@ -491,13 +558,18 @@ export type Exported = { name: string; exported: string; node: Node };
 
 const PASCAL = /^[A-Z][\w$]*$/;
 
-function pascal(file: string): string {
-  const base = file.split("/").at(-1)!.replace(/\..*$/, "");
+// A file named `index` goes by its folder.
+export function pascal(file: string): string {
+  const [last = "", folder] = file.split("/").reverse();
+  const base = last.startsWith("index.") && folder ? folder : last.replace(/\..*$/, "");
 
   return base.replace(/(?:^|[^A-Za-z\d]+)([A-Za-z\d])/g, (_, first: string) => first.toUpperCase());
 }
 
 export function componentsIn(module: Module): Exported[] {
+  if (module.single) {
+    return [{ name: pascal(module.file), exported: "default", node: module.program }];
+  }
   const found: Exported[] = [];
   const add = (name: string | undefined, exported: string, node: Node | undefined) => {
     if (name && PASCAL.test(name) && node && isComponent(node))

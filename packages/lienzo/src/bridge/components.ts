@@ -1,4 +1,4 @@
-import { USAGE } from "../protocol.ts";
+import { USAGE, VUE_USAGE } from "../protocol.ts";
 import type { Usage } from "./protocol.ts";
 
 // The part of a React fiber this reads. React keeps two of each, and swaps them
@@ -55,10 +55,23 @@ export function drawnBy(at: string, nodes: Iterable<Element>): Element[] {
 
   for (const node of nodes) {
     if (drawn.at(-1)?.contains(node)) continue;
-    if (componentsOf(node).some((one) => one.at === at)) drawn.push(node);
+    if (componentsOf(node).some((one) => one.at === at) || vueDrew(at, node)) drawn.push(node);
   }
 
   return drawn;
+}
+
+type Instance = { vnode: { props: Record<string, unknown> | null }; parent: Instance | null };
+
+// Vue keeps on each node, while developing, the component that drew it.
+function vueDrew(at: string, node: Element): boolean {
+  let instance = (node as { __vueParentComponent?: Instance | null }).__vueParentComponent;
+
+  for (; instance; instance = instance.parent) {
+    if (instance.vnode.props?.[VUE_USAGE] === at) return true;
+  }
+
+  return false;
 }
 
 // The component tags that drew a node, the nearest first. A component that

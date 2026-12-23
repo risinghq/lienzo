@@ -13,6 +13,7 @@ import {
   type Piece,
 } from "../pieces.ts";
 import type { Region } from "../region.ts";
+import type { Single } from "../single.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
 // ELEMENT=1, TEXT=2, INTERPOLATION=5, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
@@ -20,7 +21,7 @@ const KIND = { ELEMENT: 1, TEXT: 2, INTERPOLATION: 5, ATTRIBUTE: 6, DIRECTIVE: 7
 
 type Span = { offset: number };
 
-type Loc = { start: Span; end: Span };
+type Loc = { start: Span; end: Span; source: string };
 
 type Prop = {
   type: number;
@@ -53,7 +54,8 @@ type Descriptor = {
 };
 
 function sfc(file: string, source: string): Descriptor {
-  const { descriptor, errors } = parseSfc(source, { filename: file });
+  // An empty script still takes an import.
+  const { descriptor, errors } = parseSfc(source, { filename: file, ignoreEmpty: false });
 
   const first = errors[0];
   if (first) throw new Error(`${file}: ${first.message}`);
@@ -317,6 +319,36 @@ export function strings(file: string, source: string): Named[] {
 
     return shifted(stringsIn(program as unknown as Node), block.loc.start.offset);
   });
+}
+
+// `<slot>` with nothing of its own to show is where a tag's text goes.
+function showsText({ tag, props = [], children = [] }: TemplateNode): boolean {
+  const name = props.find((prop) => prop.name === "name" || prop.arg?.content === "name");
+  const isDefault = !name || name.value?.content === "default";
+  const isBare = children.every(({ type, loc }) => type === KIND.TEXT && !loc.source.trim());
+
+  return tag === "slot" && isDefault && isBare;
+}
+
+export function single(file: string, source: string): Single {
+  const { template, script, scriptSetup } = sfc(file, source);
+  const found: Single = { scripts: [], text: false, tags: [] };
+
+  for (const block of [script, scriptSetup]) {
+    if (!block) continue;
+    const { start, end } = block.loc;
+    const registers = block === scriptSetup;
+    found.scripts.push({ start: start.offset, end: end.offset, lang: block.lang, registers });
+  }
+
+  const read = (node: TemplateNode) => {
+    if (node.type !== KIND.ELEMENT) return;
+    found.text ||= showsText(node);
+    if (node.tagType !== KIND.PLAIN) found.tags.push(node.tag!);
+  };
+  walk(template?.ast?.children ?? [], 0, undefined, () => 0, read);
+
+  return found;
 }
 
 // Every `<style>`, scoped, module or global. A block's content is the text
