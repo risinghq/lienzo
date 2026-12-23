@@ -123,8 +123,9 @@ tag, its `file:line:column`, its text and its classes.
 - The text box replaces the element's text when you leave it. An element that
   holds more than text has a box for each piece, the strings in its expressions
   included. Text from data or a prop names the file it is written in, and is
-  edited there. When several places hold the same words, lienzo lists them
-  instead of a box.
+  edited there. When several places hold the same words, a list under the box
+  names them, and the one you choose is edited. lienzo chooses for you when the
+  element's file mentions the name around only one of them.
 - "Duplicate" copies the element right after itself and selects the copy.
   "Delete" removes it and the canvas offers "Restore", which is undo. Undo
   brings it back and selects it again. To judge a removal first, hide the

@@ -1,4 +1,4 @@
-import { isNode, walk, type Node } from "./estree.ts";
+import { childrenOf, isNode, walk, type Node } from "./estree.ts";
 import { keyOf, literalOf, nameOf, unwrapped } from "./literal.ts";
 
 // A run of text the source states, and the offsets a new one overwrites.
@@ -12,7 +12,8 @@ export type Piece = {
 };
 
 // A piece, and the name the code reads it by. An item of a list has none.
-export type Named = Piece & { key?: string };
+// `path` holds the names around it and its own, outermost first.
+export type Named = Piece & { key?: string; path: string[] };
 
 export const isBlank = (text: string) => text.trim() === "";
 
@@ -52,22 +53,32 @@ export function keysRead(expression: Node): string[] {
   return names;
 }
 
-const named = (key: string | undefined, value: unknown): Named[] =>
-  isNode(value) ? stringsOf(value).map((piece) => ({ ...piece, key })) : [];
+// The name a node gives, and the values it holds under it.
+function holding(node: Node): { key?: string; values: unknown[] } {
+  switch (node.type) {
+    case "Property":
+      return { key: keyOf(node), values: [node.value] };
+    case "VariableDeclarator":
+      return { key: nameOf(node.id), values: [node.init] };
+    case "AssignmentPattern":
+      return { key: nameOf(node.left), values: [node.right] };
+    case "ArrayExpression":
+      return { values: node.elements as unknown[] };
+    default:
+      return { values: [] };
+  }
+}
 
 // The strings that code gives a name, or puts in a list.
-export function stringsIn(program: Node): Named[] {
-  const found: Named[] = [];
-  walk(program, (node) => {
-    if (node.type === "Property") found.push(...named(keyOf(node), node.value));
-    if (node.type === "VariableDeclarator") found.push(...named(nameOf(node.id), node.init));
-    if (node.type === "AssignmentPattern") found.push(...named(nameOf(node.left), node.right));
-    if (node.type === "ArrayExpression") {
-      for (const item of node.elements as unknown[]) found.push(...named(undefined, item));
-    }
-  });
+export function stringsIn(node: Node, around: string[] = []): Named[] {
+  const { key, values } = holding(node);
+  const path = key === undefined ? around : [...around, key];
+  const own = values.filter(isNode).flatMap(stringsOf);
 
-  return found;
+  return [
+    ...own.map((piece) => ({ ...piece, key, path })),
+    ...childrenOf(node).flatMap((child) => stringsIn(child, path)),
+  ];
 }
 
 // The pieces moved by an offset, for code read apart from its file.

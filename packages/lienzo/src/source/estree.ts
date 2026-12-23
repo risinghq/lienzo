@@ -9,16 +9,11 @@ export function isNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && "type" in value;
 }
 
+export const childrenOf = (node: Node): Node[] => Object.values(node).flat().filter(isNode);
+
 export function walk(node: Node, visit: (node: Node) => void) {
   visit(node);
-
-  for (const value of Object.values(node)) {
-    if (Array.isArray(value)) {
-      for (const item of value) if (isNode(item)) walk(item, visit);
-    } else if (isNode(value)) {
-      walk(value, visit);
-    }
-  }
+  for (const child of childrenOf(node)) walk(child, visit);
 }
 
 export function memberOf(expression: Node): MemberName | undefined {

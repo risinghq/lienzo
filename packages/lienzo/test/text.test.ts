@@ -23,14 +23,19 @@ async function projectOf(files: Record<string, string>) {
   return {
     at,
     read: (file: string) => Bun.file(path.join(root, file)).text(),
-    set: (at: string, from: string, text: string) => run(project, "text.set", { at, from, text }),
-    async get(at: string, shown: string[]) {
-      const result = await run(project, "text.get", { at, shown: JSON.stringify(shown) });
-      if (!result.ok) throw new Error(result.reason);
-
-      return (result.data as TextData).pieces.map(({ text, places }) => [text, places.length]);
-    },
+    set: (at: string, from: string, text: string, place?: string) =>
+      run(project, "text.set", { at, from, text, ...(place && { place }) }),
+    pieces,
+    get: async (at: string, shown: string[]) =>
+      (await pieces(at, shown)).map(({ text, places }) => [text, places.length]),
   };
+
+  async function pieces(at: string, shown: string[]) {
+    const result = await run(project, "text.get", { at, shown: JSON.stringify(shown) });
+    if (!result.ok) throw new Error(result.reason);
+
+    return (result.data as TextData).pieces;
+  }
 }
 
 // Each says "Hello" beside an element, and "Open" or "Closed" by a condition.
@@ -167,6 +172,39 @@ export const Twice = ({ ok }) => <b>{ok ? "Yes" : "Yes"}</b>;
   });
   expect(await set(at("Card.tsx", "<b>"), "Yes", "New")).toMatchObject({ ok: false });
   expect(await read("Card.tsx")).toBe(card);
+});
+
+test("one of several places is picked by where it is", async () => {
+  const data = `export const menu = { mobile: [{ label: "Docs" }] };
+export const footer = [{ links: [{ label: "Docs" }] }];
+`;
+  const page = `import { footer } from "./data";
+import { Link } from "./Link";
+export const Footer = () => footer[0].links.map(({ label }) => <a>{label}</a>);
+export const Nav = () => <Link label="Docs" />;
+`;
+  const { at, set, pieces, read } = await projectOf({
+    "data.ts": data,
+    "en.json": `{ "nav": { "label": "Docs" } }`,
+    "Footer.tsx": page,
+  });
+  const a = at("Footer.tsx", "<a>");
+  const footer = at("data.ts", `"Docs" }] }];`);
+
+  const [piece] = await pieces(a, ["Docs"]);
+  expect(piece?.places).toEqual([
+    { at: footer, path: ["footer", "links", "label"], likely: true },
+    { at: at("Footer.tsx", `"Docs"`), path: ["<Link>", "label"], likely: false },
+    { at: at("data.ts", `"Docs"`), path: ["menu", "mobile", "label"], likely: false },
+    { at: at("en.json", `"Docs"`), path: ["nav", "label"], likely: false },
+  ]);
+
+  expect(await set(a, "Docs", "Guides", "data.ts:1:1")).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining(footer),
+  });
+  expect(await set(a, "Docs", "Guides", footer)).toMatchObject({ ok: true, changed: ["data.ts"] });
+  expect(await read("data.ts")).toBe(data.replace(`"Docs" }] }];`, `"Guides" }] }];`));
 });
 
 test("the edit says where the element went when text before it changed", async () => {

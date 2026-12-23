@@ -69,6 +69,17 @@ async function trace(
 const placeOf = ({ file, source, piece }: Source & { piece: Piece }) =>
   formatLocation({ file, ...positionOf(source, piece.start) });
 
+const WORD = /[\p{L}\p{N}_$]+/gu;
+
+// The element's own file declares the names of its own strings, so there a name
+// counts from its second mention.
+function isLikely({ file, piece }: Stated, element: Source): boolean {
+  const [name] = piece.path;
+  const mentions = (element.source.match(WORD) ?? []).filter((word) => word === name).length;
+
+  return mentions > (file === element.file ? 1 : 0);
+}
+
 function shownOf(json: string | undefined): string[] {
   const texts: unknown = json === undefined ? [] : JSON.parse(json);
   if (!Array.isArray(texts) || !texts.every((text) => typeof text === "string")) {
@@ -93,14 +104,20 @@ export const textGet: Command = {
     const { element } = found;
     const own = element.pieces.map((piece): TextPiece => ({
       text: flat(piece.value),
-      places: [placeOf({ file: location.file, source, piece })],
+      places: [{ at: placeOf({ file: location.file, source, piece }), path: [], likely: true }],
       own: true,
     }));
     const rest = shownOf(params.shown).filter((text) => !own.some((one) => one.text === text));
     const placesOf = await trace(project, element, rest);
     const traced = rest.map((text): TextPiece => ({
       text,
-      places: placesOf(text).map(placeOf),
+      places: placesOf(text)
+        .map((stated) => ({
+          at: placeOf(stated),
+          path: stated.piece.path,
+          likely: isLikely(stated, { file: location.file, source }),
+        }))
+        .sort((a, b) => Number(b.likely) - Number(a.likely)),
       own: false,
     }));
 
@@ -114,9 +131,12 @@ export const textGet: Command = {
 
 export const textSet: Command = {
   name: "text.set",
-  does: "Replaces the text of an element that holds only text. With `from` it replaces one piece: text beside elements, a string in an expression, or the one string of the project that a prop or data brings to the element.",
+  does: "Replaces the text of an element that holds only text. With `from` it replaces one piece: text beside elements, a string in an expression, or the string of the project that a prop or data brings to the element. When several places state the piece, `place` picks one; text.get lists them.",
   params: { at: AT, text: "the new text" },
-  optional: { from: "the piece to replace, as the page shows it" },
+  optional: {
+    from: "the piece to replace, as the page shows it",
+    place: "where the piece is written, as file:line:column, when several places state it",
+  },
 
   async run(project, params) {
     const at = need(params, "at");
@@ -134,11 +154,21 @@ export const textSet: Command = {
     const own = element.pieces.filter((piece) => flat(piece.value) === from);
     const places: Stated[] =
       own.length > 0
-        ? own.map((piece) => ({ file: location.file, source, piece }))
+        ? own.map((piece) => ({ file: location.file, source, piece: { ...piece, path: [] } }))
         : (await trace(project, element, [from]))(from);
 
-    const [only, ...others] = places;
-    if (!only) return refuse(`"${from}" is no text the source states for <${element.name}>`);
+    if (places.length === 0) {
+      return refuse(`"${from}" is no text the source states for <${element.name}>`);
+    }
+
+    const { place } = params;
+    const chosen = places.filter((stated) => place === undefined || placeOf(stated) === place);
+    const [only, ...others] = chosen;
+    if (!only) {
+      return refuse(
+        `"${from}" is not written at ${place}, but at ${places.map(placeOf).join(", ")}`,
+      );
+    }
     if (others.length > 0) {
       return refuse(
         `"${from}" is written in more than one place: ${places.map(placeOf).join(", ")}`,
