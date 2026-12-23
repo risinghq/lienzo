@@ -49,6 +49,18 @@ function drawnPath(node: Element): Fiber[] {
   return drawn;
 }
 
+// The outermost nodes the component tag at the location drew, in document order.
+export function drawnBy(at: string, nodes: Iterable<Element>): Element[] {
+  const drawn: Element[] = [];
+
+  for (const node of nodes) {
+    if (drawn.at(-1)?.contains(node)) continue;
+    if (componentsOf(node).some((one) => one.at === at)) drawn.push(node);
+  }
+
+  return drawn;
+}
+
 // The component tags that drew a node, the nearest first. A component that
 // hands its props on hands the mark on too, so each counts once. Empty in a
 // page React does not draw.

@@ -1484,6 +1484,55 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   expect(await source()).toBe(before);
 }, 30_000);
 
+test("a component is dragged from the Insert tab onto a page, or put after the selection", async () => {
+  const start = await source();
+  const undo = page.getByRole("button", { name: "Undo" });
+  const badge = page.locator("[data-insert] button", { hasText: "src/Badge.tsx" });
+  const landing = page.locator("[data-landing]");
+
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("input[name=insert]").fill("badge.tsx");
+  await badge.waitFor();
+  expect(await page.locator("[data-insert] button").count()).toBe(1);
+
+  const drag = async () => {
+    await badge.hover();
+    await page.mouse.down();
+    const to = await centreOf(phone().locator("#plain"));
+    await page.mouse.move(to.x, to.y + 2, { steps: 5 });
+    await landing.getByText("src/App.tsx").waitFor();
+  };
+
+  await drag();
+  await page.keyboard.press("Escape");
+  await landing.waitFor({ state: "detached" });
+  await page.mouse.up();
+  expect(await source()).toBe(start);
+
+  await drag();
+  await page.mouse.up();
+  const drawn = phone().locator("[data-lz^='src/Badge.tsx']", { hasText: "Badge" });
+  await drawn.waitFor();
+  const placed = await source();
+  expect(placed).toMatch(/<p id="plain">No classes yet<\/p>\s*<Badge>Badge<\/Badge>/);
+  expect(placed).toMatch(/^import \{ Badge \} from "\.\/Badge(\.tsx)?";$/m);
+
+  // The new tag is selected, so its props are the ones shown.
+  await page.locator("[data-selection]", { hasText: /^span / }).waitFor();
+  await page.locator("[data-component] select[name=tone]").waitFor();
+  await undo.click();
+  await sourceBecomes(start);
+  // Until the page redraws, its locations are those of the longer file.
+  await drawn.waitFor({ state: "detached" });
+
+  await phone().locator("#plain").click();
+  await badge.click();
+  await sourceBecomes(placed);
+  await undo.click();
+  await sourceBecomes(start);
+  await page.getByRole("tab", { name: "Layers" }).click();
+}, 30_000);
+
 test("the inspector sets the props of the component that drew an element", async () => {
   const badges = () => Bun.file(path.join(root, "src/Badges.tsx")).text();
   const before = await badges();

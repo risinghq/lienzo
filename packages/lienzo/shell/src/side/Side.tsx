@@ -2,6 +2,7 @@ import { For, type Component } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Changes } from "../changes/Changes.tsx";
 import { Flow } from "../flow/Flow.tsx";
+import { Insert } from "../insert/Insert.tsx";
 import { Layers } from "../layers/Layers.tsx";
 import { Notes } from "../notes/Notes.tsx";
 import { unresolved } from "../state/notes.ts";
@@ -12,6 +13,7 @@ import { Tokens } from "../tokens/Tokens.tsx";
 
 const PANELS: Record<PanelId, { label: string; view: Component }> = {
   layers: { label: "Layers", view: Layers },
+  insert: { label: "Insert", view: Insert },
   tokens: { label: "Tokens", view: Tokens },
   stories: { label: "Stories", view: Stories },
   flow: { label: "Flow", view: Flow },

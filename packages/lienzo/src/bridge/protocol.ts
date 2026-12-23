@@ -133,8 +133,9 @@ export type Methods = {
   };
   // Where the node would land if it were let go at the point.
   landing: { params: { x: number; y: number }; result: Landing | null };
-  // Names the node that `landing` answers for, and the places it can go to.
-  carry: { params: { ref: Ref; places: PlacesData }; result: null };
+  // Names the node that `landing` answers for, none for a new one, and the
+  // places it can go to.
+  carry: { params: { ref: Ref | null; places: PlacesData }; result: null };
   // Shows the styles on every node of the stamped elements before the source has
   // them. The same `id` replaces what it showed; others stay, the latest on top.
   preview: { params: { id: number; at: string[]; styles: Record<string, string> }; result: null };

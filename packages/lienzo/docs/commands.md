@@ -86,20 +86,21 @@ site, each DOM element carries its location in a `data-lz` attribute.
 
 ## The commands
 
-| Command             | Parameters                      | Does                                                         |
-| ------------------- | ------------------------------- | ------------------------------------------------------------ |
-| `element.get`       | `at`                            | Reads the tag, the class list and the text.                  |
-| `element.duplicate` | `at`                            | Copies the element right after itself.                       |
-| `element.move`      | `at`, `place`, `to`             | Moves the element to another place in its file.              |
-| `element.places`    | `at`                            | Lists where `element.move` can put the element.              |
-| `element.wrap`      | `at`, `tag`                     | Wraps the element in a new tag.                              |
-| `element.insert`    | `at`, `tag`, `place`            | Adds an empty element before, after or inside it.            |
-| `element.remove`    | `at`                            | Removes the element.                                         |
-| `class.set`         | `at`, `class`                   | Adds a class, replacing the classes it overrides.            |
-| `class.remove`      | `at`, `class`                   | Removes a class.                                             |
-| `text.get`          | `at`, `shown?`                  | Lists the pieces of an element's text and where each is.     |
-| `text.set`          | `at`, `text`, `from?`, `place?` | Replaces an element's text, or the piece `from` names.       |
-| `prop.set`          | `at`, `name`, `value`           | Sets an attribute to a plain string; refuses a computed one. |
+| Command             | Parameters                             | Does                                                         |
+| ------------------- | -------------------------------------- | ------------------------------------------------------------ |
+| `element.get`       | `at`                                   | Reads the tag, the class list and the text.                  |
+| `element.duplicate` | `at`                                   | Copies the element right after itself.                       |
+| `element.move`      | `at`, `place`, `to`                    | Moves the element to another place in its file.              |
+| `element.places`    | `at`                                   | Lists where `element.move` can put the element.              |
+| `element.wrap`      | `at`, `tag`                            | Wraps the element in a new tag.                              |
+| `element.insert`    | `at`, `tag`, `place`, `from?`, `text?` | Adds an element or a component before, after or inside it.   |
+| `element.openings`  | `file`                                 | Lists where `element.insert` can put a new element.          |
+| `element.remove`    | `at`                                   | Removes the element.                                         |
+| `class.set`         | `at`, `class`                          | Adds a class, replacing the classes it overrides.            |
+| `class.remove`      | `at`, `class`                          | Removes a class.                                             |
+| `text.get`          | `at`, `shown?`                         | Lists the pieces of an element's text and where each is.     |
+| `text.set`          | `at`, `text`, `from?`, `place?`        | Replaces an element's text, or the piece `from` names.       |
+| `prop.set`          | `at`, `name`, `value`                  | Sets an attribute to a plain string; refuses a computed one. |
 
 | Command             | Parameters               | Does                                                      |
 | ------------------- | ------------------------ | --------------------------------------------------------- |
@@ -108,10 +109,11 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
 | `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |
 
-| Command         | Parameters                         | Does                                                               |
-| --------------- | ---------------------------------- | ------------------------------------------------------------------ |
-| `component.get` | `at`, `version?`                   | Reads the props a component's tag states and the ones it takes.    |
-| `component.set` | `at`, `name`, `value?`, `version?` | Sets a prop of a component's tag, or takes it out without `value`. |
+| Command          | Parameters                         | Does                                                               |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| `component.list` |                                    | Lists the components `element.insert` can place.                   |
+| `component.get`  | `at`, `version?`                   | Reads the props a component's tag states and the ones it takes.    |
+| `component.set`  | `at`, `name`, `value?`, `version?` | Sets a prop of a component's tag, or takes it out without `value`. |
 
 ## Text
 
@@ -269,12 +271,33 @@ out, of an element whose text a new indent would change.
 lines gets the tags on lines of their own at its indent, and moves one indent
 in. The indent unit is the smallest rise between lines in the file. When the
 file has none, or a new indent would change the element's text, the tags go on
-the element's own lines. `element.insert` adds an empty `tag` at `place`:
-`before` or `after` the element, or `inside` it after its last child. A void tag
-is written closed, as `<hr />`. Both write only the HTML tags the page draws:
-not `script`, `style` or `template`, a component or a custom element. Like a
-move, a wrap and an insert `before` or `after` need the element in a list of
-siblings.
+the element's own lines. `element.insert` adds a `tag` that holds `text`, or
+nothing, at `place`: `before` or `after` the element, or `inside` it after its
+last child. A void tag is written closed, as `<hr />`. Both write only the HTML
+tags the page draws: not `script`, `style` or `template`, or a custom element.
+Like a move, a wrap and an insert `before` or `after` need the element in a list
+of siblings. `element.openings` lists the elements of a file that take a new one
+`beside` them and `inside` them.
+
+With `from`, `element.insert` places the component `tag` that the file exports,
+in a JSX file:
+
+```sh
+bun src/cli.ts element.insert --root DIR --at src/Page.tsx:12:7 --place after --tag Button --from src/ui/button.tsx
+```
+
+It writes a value for each prop the component's types require: the first of a
+fixed list, `0`, `false`, `"#"` for a link, the prop's name as text, an empty
+function, an empty array, or `null` for a node. A component that takes text
+starts with its own name. `component.list` gives each component's `name` and
+`file`, and in `missing` the required props with no such value, such as
+`book: Book`. A component with any is refused. The list leaves out stories,
+tests, and the files Next draws by their name, such as `page.tsx`.
+
+The import is written once. A file that already imports the component keeps the
+name it gave it. Otherwise the import comes from where most other files of the
+project take it, as with a barrel file, then by an alias the project uses, then
+by a relative path in the style of the file.
 
 The five return the element to select next as `data.at`: the copy's location,
 the moved element's new location, the wrapper's or the new element's location,
@@ -754,6 +777,9 @@ A command refuses instead of guessing. The reasons:
 | The move changes the element's indent, and it holds a `<pre>`, a `<textarea>`, a template literal, or a line indented less than its tag. | `element.move`                                                                          |
 | `tag` is not an HTML tag the page draws, such as `Card`, `my-el` or `script`.                                                            | `element.wrap`, `element.insert`                                                        |
 | The new tag would stand in an `<svg>` or a `<math>`, whose children are not HTML.                                                        | `element.wrap`, `element.insert`                                                        |
+| `text` holds `<`, `>`, `{`, `}` or `&`, or `tag` is void.                                                                                | `element.insert`                                                                        |
+| `from` is given and the file of `at` is not JSX, the component needs a prop only code can give, or its name is taken in the file.        | `element.insert`                                                                        |
+| The component draws the file it would go in, itself or through others, so it would draw itself without end.                              | `element.insert`                                                                        |
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                          |
 | `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                        |
 | `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`                                                                        |

@@ -1,11 +1,15 @@
 import { parseSync } from "oxc-parser";
-import { isNode, type Node } from "./estree.ts";
+import { isNode, walk, type Node } from "./estree.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
 
 // What a component's source says of the props a person can set: those that
 // take text, a number, true or false, or one of a list.
 export type Kind = "string" | "number" | "boolean" | Literal[];
 export type Declared = { name: string; kind: Kind; fallback: Literal | null };
+
+// A prop as the types declare it. `kind` is null for one a person cannot set.
+// `code` is an empty value of its type, for a kind of null that has one.
+type Typed = Omit<Declared, "kind"> & { kind: Kind | null; required: boolean; code?: string };
 
 // A parsed file, and how to reach the ones it imports. `open` gives nothing for
 // a module outside the project.
@@ -16,7 +20,7 @@ export type Module = {
 };
 
 // Where a name is declared, once imports and re-exports are followed.
-type Found = { module: Module; node: Node };
+export type Found = { module: Module; node: Node };
 
 export function parseModule(file: string, source: string): Node {
   const { program, errors } = parseSync(file, source);
@@ -46,7 +50,7 @@ function declared(module: Module, name: string): Node | undefined {
 // Files that re-export each other in a ring end here.
 const MAX_HOPS = 8;
 
-async function exported(module: Module, name: string, hops: number): Promise<Found | undefined> {
+export async function exported(module: Module, name: string, hops = 0): Promise<Found | undefined> {
   if (hops > MAX_HOPS) return undefined;
   const stars: string[] = [];
 
@@ -83,7 +87,7 @@ async function exported(module: Module, name: string, hops: number): Promise<Fou
   return undefined;
 }
 
-async function find(module: Module, name: string, hops = 0): Promise<Found | undefined> {
+export async function find(module: Module, name: string, hops = 0): Promise<Found | undefined> {
   const node = declared(module, name);
   if (node) return { module, node };
 
@@ -205,7 +209,7 @@ async function kindOf(module: Module, type: Node, hops = 0): Promise<Kind | unde
 }
 
 // The variants of `cva("base", { variants, defaultVariants })`.
-async function variantsOf(module: Module, name: string): Promise<Declared[]> {
+async function variantsOf(module: Module, name: string): Promise<Typed[]> {
   const found = await find(module, name);
   const call = found && isNode(found.node.init) ? unwrapped(found.node.init) : undefined;
   const config = call?.type === "CallExpression" ? listOf(call.arguments)[1] : undefined;
@@ -225,19 +229,51 @@ async function variantsOf(module: Module, name: string): Promise<Declared[]> {
       : values;
     const fallback = entryOf(defaults, variant);
 
-    return [{ name: variant, kind, fallback: fallback ? literalOf(fallback) : null }];
+    const held = fallback ? literalOf(fallback) : null;
+
+    return [{ name: variant, kind, fallback: held, required: false }];
   });
 }
 
-async function memberOf(module: Module, member: Node): Promise<Declared[]> {
-  const name = member.type === "TSPropertySignature" ? nameOf(member.key) : undefined;
-  const type = innerType(typeOf(member));
-  const kind = type && (await kindOf(module, type));
+const DRAWN = ["ReactNode", "ReactElement", "ReactChild", "Element"];
+const LISTS = ["Array", "ReadonlyArray"];
 
-  return name !== undefined && kind ? [{ name, kind, fallback: null }] : [];
+// Code for an empty value of a type a person cannot set, where there is one.
+function emptyOf(type: Node): string | undefined {
+  if (type.type === "TSFunctionType") return "() => {}";
+  if (type.type === "TSArrayType") return "[]";
+  if (type.type === "TSTypeOperator" || type.type === "TSParenthesizedType") {
+    const inner = typeOf(type);
+    return inner && emptyOf(inner);
+  }
+  if (type.type === "TSUnionType") {
+    return listOf(type.types).flatMap((member) => emptyOf(member) ?? [])[0];
+  }
+
+  const name = lastName(type.typeName) ?? "";
+  if (LISTS.includes(name)) return "[]";
+
+  return DRAWN.includes(name) ? "null" : undefined;
 }
 
-const each = async (nodes: Node[], read: (node: Node) => Promise<Declared[]>) =>
+async function memberOf(module: Module, member: Node): Promise<Typed[]> {
+  const name = nameOf(member.key);
+  if (name === undefined) return [];
+
+  const required = !member.optional;
+  if (member.type === "TSMethodSignature") {
+    return [{ name, kind: null, fallback: null, required, code: "() => {}" }];
+  }
+
+  const type = innerType(typeOf(member));
+  if (member.type !== "TSPropertySignature" || !type) return [];
+
+  const kind = (await kindOf(module, type)) ?? null;
+
+  return [{ name, kind, fallback: null, required, code: kind ? undefined : emptyOf(type) }];
+}
+
+const each = async (nodes: Node[], read: (node: Node) => Promise<Typed[]>) =>
   (await Promise.all(nodes.map(read))).flat();
 
 // Types that hold the props of their first argument.
@@ -249,7 +285,7 @@ async function namesIn(module: Module, type: Node | undefined): Promise<Literal[
   return isList(kind) ? kind : [];
 }
 
-async function membersOf(module: Module, type: Node, hops = 0): Promise<Declared[]> {
+async function membersOf(module: Module, type: Node, hops = 0): Promise<Typed[]> {
   if (hops > MAX_HOPS) return [];
   const into = (node: Node) => membersOf(module, node, hops + 1);
 
@@ -277,6 +313,7 @@ async function membersOf(module: Module, type: Node, hops = 0): Promise<Declared
     const inner = await into(first);
     const names = await namesIn(module, second);
     if (name === "Omit") return inner.filter((prop) => !names.includes(prop.name));
+    if (name === "Partial") return inner.map((prop) => ({ ...prop, required: false }));
     return name === "Pick" ? inner.filter((prop) => names.includes(prop.name)) : inner;
   }
 
@@ -301,6 +338,21 @@ function fallbacksOf(pattern: Node | undefined): Map<string, Literal> {
   return found;
 }
 
+async function typedOf(module: Module, { type, pattern }: Signature): Promise<Map<string, Typed>> {
+  const typed = type ? await membersOf(module, type) : [];
+
+  // A later member of an intersection or an interface narrows an earlier one.
+  const props = new Map(typed.map((prop) => [prop.name, prop]));
+  for (const [prop, fallback] of fallbacksOf(pattern)) {
+    const kind = props.get(prop)?.kind ?? (type ? undefined : (typeof fallback as Kind));
+    if (kind) props.set(prop, { name: prop, kind, fallback, required: false });
+  }
+
+  return props;
+}
+
+const isSettable = (prop: Typed): prop is Typed & { kind: Kind } => prop.kind !== null;
+
 // The props of the component a file knows by a name, as its source types them.
 // Nothing when the component comes from outside the project.
 export async function propsOf(
@@ -310,19 +362,171 @@ export async function propsOf(
   const found = await find(module, name);
   if (!found) return undefined;
 
-  const { type, pattern } = signatureOf(found.node);
-  const fallbacks = fallbacksOf(pattern);
-  const typed = type ? await membersOf(found.module, type) : [];
-
-  // A later member of an intersection or an interface narrows an earlier one.
-  const props = new Map(typed.map((prop) => [prop.name, prop]));
-  for (const [prop, fallback] of fallbacks) {
-    const kind = props.get(prop)?.kind ?? (type ? undefined : (typeof fallback as Kind));
-    if (kind) props.set(prop, { name: prop, kind, fallback });
-  }
+  const props = await typedOf(found.module, signatureOf(found.node));
 
   // The tag's body holds these.
   props.delete("children");
 
-  return { file: found.module.file, props: [...props.values()] };
+  return { file: found.module.file, props: [...props.values()].filter(isSettable) };
+}
+
+const HOLDS_NOTHING = /^(input|img|br|hr|textarea|select)$|^(Input|Img|TextArea|Select)/i;
+const OF_AN_ELEMENT = /^(ComponentProps(With(out)?Ref)?|\w*HTMLAttributes|HTMLProps)$/;
+
+// Whether the props are those of an element or another component that shows
+// what its tag holds, as `ComponentProps<"button">` says and that of "input"
+// does not.
+async function wrapsText(module: Module, type: Node | undefined, hops = 0): Promise<boolean> {
+  if (!type || hops > MAX_HOPS) return false;
+  const into = (node: Node | undefined) => wrapsText(module, node, hops + 1);
+  const some = async (nodes: Node[]) => (await Promise.all(nodes.map(into))).includes(true);
+
+  if (type.type === "TSIntersectionType") return some(listOf(type.types));
+  if (type.type === "TSTypeAliasDeclaration") return into(typeOf(type));
+  if (type.type === "TSInterfaceDeclaration") return some(listOf(type.extends));
+
+  const named = type.type === "TSInterfaceHeritage" ? type.expression : type.typeName;
+  const name = lastName(named);
+  const [first] = typeArguments(type);
+  if (name === undefined) return false;
+  if (name === "PropsWithChildren") return true;
+  if (AROUND.includes(name)) return into(first);
+
+  if (OF_AN_ELEMENT.test(name)) {
+    const query = first?.type === "TSTypeQuery" ? (first.exprName as Node) : undefined;
+    const query0 = query?.type === "TSQualifiedName" ? query.left : query;
+    const tag = isNode(first?.literal) ? literalOf(first.literal) : lastName(query0);
+    const element = lastName(first?.typeName)?.replace(/^HTML/, "");
+    return ![name, String(tag ?? ""), element ?? ""].some((one) => HOLDS_NOTHING.test(one));
+  }
+
+  const found = nameOf(named) === undefined ? undefined : await find(module, name);
+  return found ? wrapsText(found.module, found.node, hops + 1) : false;
+}
+
+const destructures = (pattern: Node | undefined, name: string) =>
+  listOf(pattern?.properties).some((property) => keyOf(property) === name);
+
+const isDefaulted = (pattern: Node | undefined, name: string) =>
+  listOf(pattern?.properties).some(
+    (property) =>
+      keyOf(property) === name &&
+      isNode(property.value) &&
+      property.value.type === "AssignmentPattern",
+  );
+
+// What a new tag of a component states so that it draws: a value for each prop
+// its types require, whether it shows text, and the required props with no
+// value lienzo can make up.
+export type Start = {
+  props: { name: string; value: Literal | { code: string } }[];
+  text: boolean;
+  missing: string[];
+};
+
+const LINKS = ["href", "to", "url"];
+
+function worded(name: string): string {
+  const words = name.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase();
+
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function startValue({ name, kind, code }: Typed): Literal | { code: string } | undefined {
+  if (kind === null) return code === undefined ? undefined : { code };
+  if (Array.isArray(kind)) return kind[0];
+  if (kind === "number") return 0;
+  if (kind === "boolean") return false;
+
+  return LINKS.includes(name) ? "#" : worded(name);
+}
+
+export async function startOf({ module, node }: Found): Promise<Start> {
+  const signature = signatureOf(node);
+  const { type, pattern } = signature;
+  const props = await typedOf(module, signature);
+  const children = props.get("children");
+  props.delete("children");
+
+  const start: Start = { props: [], text: false, missing: [] };
+  for (const prop of props.values()) {
+    if (!prop.required || isDefaulted(pattern, prop.name)) continue;
+
+    const value = startValue(prop);
+    if (value === undefined) start.missing.push(prop.name);
+    else start.props.push({ name: prop.name, value });
+  }
+
+  if (children) {
+    start.text = children.kind === "string" || children.code === "null";
+    if (children.required && !start.text) start.missing.push("children");
+  } else {
+    start.text = destructures(pattern, "children") || (await wrapsText(module, type));
+  }
+
+  return start;
+}
+
+const drawsJsx = (node: Node) => {
+  let found = false;
+  walk(node, ({ type }) => (found ||= type === "JSXElement" || type === "JSXFragment"));
+
+  return found;
+};
+
+// A function, a class or a `memo` or `forwardRef` call, with JSX in it.
+function isComponent(node: Node): boolean {
+  const value = unwrapped(
+    node.type === "VariableDeclarator" && isNode(node.init) ? node.init : node,
+  );
+  const wraps = value.type === "CallExpression" && WRAPPERS.includes(lastName(value.callee) ?? "");
+  const isClass = value.type === "ClassDeclaration" || value.type === "ClassExpression";
+
+  return (wraps || isClass || FUNCTIONS.includes(value.type)) && drawsJsx(value);
+}
+
+// A component a file declares and exports. `exported` is the name it exports it
+// under, or "default".
+export type Exported = { name: string; exported: string; node: Node };
+
+const PASCAL = /^[A-Z][\w$]*$/;
+
+function pascal(file: string): string {
+  const base = file.split("/").at(-1)!.replace(/\..*$/, "");
+
+  return base.replace(/(?:^|[^A-Za-z\d]+)([A-Za-z\d])/g, (_, first: string) => first.toUpperCase());
+}
+
+export function componentsIn(module: Module): Exported[] {
+  const found: Exported[] = [];
+  const add = (name: string | undefined, exported: string, node: Node | undefined) => {
+    if (name && PASCAL.test(name) && node && isComponent(node))
+      found.push({ name, exported, node });
+  };
+
+  for (const statement of listOf(module.program.body)) {
+    if (statement.type === "ExportDefaultDeclaration") {
+      const node = statement.declaration as Node;
+      const local = nameOf(node);
+      if (local) add(local, "default", declared(module, local));
+      else add(nameOf(node.id) ?? pascal(module.file), "default", node);
+    }
+    if (statement.type !== "ExportNamedDeclaration" || statement.source) continue;
+
+    for (const specifier of listOf(statement.specifiers)) {
+      const local = nameOf(specifier.local);
+      const exported = nameOf(specifier.exported);
+      if (!local || !exported) continue;
+      add(exported === "default" ? local : exported, exported, declared(module, local));
+    }
+    if (!isNode(statement.declaration)) continue;
+
+    const { declaration } = statement;
+    for (const node of [declaration, ...listOf(declaration.declarations)]) {
+      const name = nameOf(node.id);
+      if (name) add(name, name, node);
+    }
+  }
+
+  return found;
 }

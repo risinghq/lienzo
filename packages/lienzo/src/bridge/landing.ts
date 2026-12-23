@@ -71,10 +71,11 @@ function isNearEdge(node: Element, siblings: Element[], point: Point): boolean {
   return point[along] - box[start] < reach || box[end] - point[along] < reach;
 }
 
-// The element being dragged and the places the server lists for it.
-let carried: { at: string; beside: Set<string>; inside: Set<string> } | undefined;
+// The element being dragged, unless it is a new one, and the places the server
+// lists for it.
+let carried: { at?: string; beside: Set<string>; inside: Set<string> } | undefined;
 
-export function carry(at: string, places: PlacesData) {
+export function carry(at: string | undefined, places: PlacesData) {
   carried = { at, beside: new Set(places.beside), inside: new Set(places.inside) };
 }
 
@@ -90,7 +91,7 @@ export function landingAt(point: Point): Landing | null {
     [...(node?.children ?? [])].filter((child) => isPlace(child) && isShown(child));
 
   const under = document.elementFromPoint(point.x, point.y);
-  if (under?.closest(`[${ATTRIBUTE}="${CSS.escape(at)}"]`)) return null;
+  if (at !== undefined && under?.closest(`[${ATTRIBUTE}="${CSS.escape(at)}"]`)) return null;
 
   for (let over = under; over; over = over.parentElement) {
     const siblings = placesIn(over.parentElement);

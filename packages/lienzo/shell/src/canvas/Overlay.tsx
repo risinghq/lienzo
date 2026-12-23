@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
+import { parseLocation } from "../../../src/source/location.ts";
 import { agentOn } from "../state/agents.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
@@ -153,10 +154,10 @@ function bandsOf(target: Target | undefined): Bands | undefined {
 }
 
 // The line or the box where a dragged element would go.
-function landingShown(): (Rect & { inside: boolean }) | undefined {
-  const { target, landing } = moving() ?? {};
-  const iframe = target && documents.get(target.frame);
-  if (!iframe || !landing) return undefined;
+function landingShown(): (Rect & { inside: boolean; file?: string }) | undefined {
+  const { cargo, frame, landing } = moving() ?? {};
+  const iframe = frame === undefined ? undefined : documents.get(frame);
+  if (!cargo || !iframe || !landing) return undefined;
 
   const outer = iframe.getBoundingClientRect();
   const mark = scaled(landing.mark, outer.width / iframe.offsetWidth);
@@ -166,6 +167,8 @@ function landingShown(): (Rect & { inside: boolean }) | undefined {
     x: outer.x + mark.x,
     y: outer.y + mark.y,
     inside: landing.place === "inside",
+    // An element that moves stays in its file.
+    file: "item" in cargo ? parseLocation(landing.to).file : undefined,
   };
 }
 
@@ -385,7 +388,18 @@ export function Overlay() {
             }}
             data-landing
             style={place(mark())}
-          />
+          >
+            <Show when={mark().file}>
+              {(file) => (
+                <span
+                  class="absolute left-0 bg-red-500 px-1 font-mono whitespace-nowrap text-ground"
+                  style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
+                >
+                  {file()}
+                </span>
+              )}
+            </Show>
+          </div>
         )}
       </Show>
 

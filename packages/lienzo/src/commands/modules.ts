@@ -1,0 +1,57 @@
+import path from "node:path";
+import { ResolverFactory } from "oxc-resolver";
+import type { Project } from "../project/project.ts";
+import { parseModule, type Module } from "../source/component.ts";
+import { read } from "./file.ts";
+
+const SCRIPT = /\.[cm]?[jt]sx?$/;
+
+export type Modules = {
+  open(file: string): Promise<Module>;
+
+  // The project file a specifier names in a file. Nothing for a module outside
+  // the project, or in node_modules.
+  resolve(file: string, specifier: string): Promise<string | undefined>;
+};
+
+// The project's modules as one command reads them, each parsed once.
+export function modulesOf(project: Project): Modules {
+  const parsed = new Map<string, Promise<Module>>();
+  const resolver = new ResolverFactory({
+    tsconfig: "auto",
+    extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs"],
+    // TypeScript lets an import name the file it compiles to.
+    extensionAlias: { ".js": [".ts", ".tsx", ".js"], ".jsx": [".tsx", ".jsx"] },
+    conditionNames: ["import", "browser", "development", "default"],
+  });
+
+  async function resolve(file: string, specifier: string) {
+    const from = path.join(project.root, file);
+    const { path: found } = await resolver.resolveFileAsync(from, specifier);
+    if (!found || !SCRIPT.test(found) || found.includes("/node_modules/")) return undefined;
+
+    const next = path.relative(project.root, found).split(path.sep).join("/");
+
+    return next.startsWith("..") ? undefined : next;
+  }
+
+  async function load(file: string): Promise<Module> {
+    return {
+      file,
+      program: parseModule(file, (await read(project, file)).source),
+      async open(specifier) {
+        const next = await resolve(file, specifier);
+        return next === undefined ? undefined : open(next);
+      },
+    };
+  }
+
+  function open(file: string) {
+    const held = parsed.get(file) ?? load(file);
+    parsed.set(file, held);
+
+    return held;
+  }
+
+  return { open, resolve };
+}

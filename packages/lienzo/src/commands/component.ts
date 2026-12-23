@@ -1,49 +1,13 @@
-import path from "node:path";
-import { ResolverFactory } from "oxc-resolver";
-import type { Project } from "../project/project.ts";
-import type { ComponentData, PropData, Result } from "../protocol.ts";
-import { parseModule, propsOf, type Declared, type Module } from "../source/component.ts";
+import { sourceFiles } from "../project/files.ts";
+import type { ComponentData, InsertableData, PropData, Result } from "../protocol.ts";
+import { componentsIn, propsOf, startOf, type Declared } from "../source/component.ts";
 import { patchUsage, usageAt, type Usage } from "../source/jsx/usage.ts";
 import { parseLiteral } from "../source/literal.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { versionOf } from "../source/version.ts";
 import { need, type Command, type Params } from "./command.ts";
-import { edit, open, read } from "./file.ts";
-
-const SCRIPT = /\.[cm]?[jt]sx?$/;
-
-// The file and what it imports. A module outside the project, or in
-// node_modules, is not opened.
-function moduleOf(
-  project: Project,
-  file: string,
-  source: string,
-  resolver: ResolverFactory,
-): Module {
-  return {
-    file,
-    program: parseModule(file, source),
-    async open(specifier) {
-      const from = path.join(project.root, file);
-      const { path: found } = await resolver.resolveFileAsync(from, specifier);
-      if (!found || !SCRIPT.test(found) || found.includes("/node_modules/")) return undefined;
-
-      const next = path.relative(project.root, found).split(path.sep).join("/");
-      if (next.startsWith("..")) return undefined;
-
-      return moduleOf(project, next, (await read(project, next)).source, resolver);
-    },
-  };
-}
-
-const resolverOf = () =>
-  new ResolverFactory({
-    tsconfig: "auto",
-    extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs"],
-    // TypeScript lets an import name the file it compiles to.
-    extensionAlias: { ".js": [".ts", ".tsx", ".js"], ".jsx": [".tsx", ".jsx"] },
-    conditionNames: ["import", "browser", "development", "default"],
-  });
+import { edit, open } from "./file.ts";
+import { modulesOf } from "./modules.ts";
 
 function propsData(stated: Usage["props"], declared: Declared[]): PropData[] {
   const held = new Map(stated.map((prop) => [prop.name, prop.value]));
@@ -101,7 +65,7 @@ export const componentGet: Command = {
     const usage = usageAt(source, location);
     if (!usage.ok) return usage;
 
-    const found = await propsOf(moduleOf(project, location.file, source, resolverOf()), usage.name);
+    const found = await propsOf(await modulesOf(project).open(location.file), usage.name);
     const data: ComponentData = {
       name: usage.name,
       file: found?.file ?? null,
@@ -128,5 +92,42 @@ export const componentSet: Command = {
       (source, location) =>
         outdated(params, location.file, source) ?? patchUsage(source, location, name, value),
     );
+  },
+};
+
+// Stories and tests, and the files a Next or file router draws by their name.
+const NOT_PARTS = /\.(stories|story|test|spec)\.[jt]sx$|(^|\/)(__tests__|pages)\//;
+const ROUTE_FILE =
+  /(^|\/)app\/(.*\/)?(page|layout|template|loading|error|global-error|not-found|default)\.[jt]sx$/;
+
+export const componentList: Command = {
+  name: "component.list",
+  does: "Lists the components the project's JSX files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
+  params: {},
+  reads: true,
+
+  async run(project): Promise<Result> {
+    const modules = modulesOf(project);
+    const files = (await sourceFiles(project.root, ".tsx", ".jsx")).filter(
+      (file) => !NOT_PARTS.test(file) && !ROUTE_FILE.test(file),
+    );
+
+    const listed = await Promise.all(
+      files.map(async (file): Promise<InsertableData[]> => {
+        // A file that does not parse has nothing to place, and hides no other.
+        const module = await modules.open(file).catch(() => undefined);
+        if (!module) return [];
+
+        return Promise.all(
+          componentsIn(module).map(async ({ name, node }) => {
+            const { missing } = await startOf({ module, node });
+            return { name, file, missing };
+          }),
+        );
+      }),
+    );
+    const data = listed.flat().sort((one, other) => one.name.localeCompare(other.name));
+
+    return { ok: true, changed: [], data };
   },
 };

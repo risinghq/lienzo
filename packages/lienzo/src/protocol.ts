@@ -196,6 +196,10 @@ export type PropData = {
 // it comes from outside the project.
 export type ComponentData = { name: string; file: string | null; props: PropData[] };
 
+// One row of `component.list`: a component `element.insert` can place, the file
+// that exports it, and the required props that keep it from being placed.
+export type InsertableData = { name: string; file: string; missing: string[] };
+
 // One row of `change.list`: a file lienzo wrote that differs from the last
 // commit, and its diff. `foreign` says why the file holds changes lienzo did
 // not make, which `change.commit` leaves to a person.
