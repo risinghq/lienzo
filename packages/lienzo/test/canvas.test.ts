@@ -213,7 +213,7 @@ async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
   const at = await centreOf(locator);
   await page.mouse.move(at.x, at.y);
   await page.keyboard.down("Control");
-  for (let turn = 0; turn < turns; turn++) await page.mouse.wheel(0, -120);
+  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
   await page.keyboard.up("Control");
 }
 
@@ -1212,7 +1212,8 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   const before = await source();
   const save = phone().locator("#save");
   await save.click();
-  await zoomInOn(save, 2);
+  // Size handles need a box of 56 px, and the drag has to end inside the canvas.
+  await zoomInOn(save, 2.25);
   const handle = page.locator("[data-handle=width]");
   await handle.waitFor();
 
