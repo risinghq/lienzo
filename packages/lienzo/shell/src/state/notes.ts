@@ -5,6 +5,7 @@ import { read } from "../api.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice } from "./notice.ts";
+import { setPanel } from "./panel.ts";
 import { selection, setSelection, type Target } from "./selection.ts";
 
 async function listed(): Promise<NoteData[]> {
@@ -35,6 +36,15 @@ export const notesOn = (ref: Ref) =>
 // The note the panel brings into view.
 export const [shownNote, setShownNote] = createSignal<number>();
 
+// Whether the panel lists the resolved notes too.
+export const [showsDone, setShowsDone] = createSignal(false);
+
+export function showNote(id: number) {
+  if (notes().find((note) => note.id === id)?.state === "resolved") setShowsDone(true);
+  setPanel("notes");
+  setShownNote(id);
+}
+
 export const noted = () => selection().filter(({ at }) => at !== "");
 
 export function addNote(
@@ -58,6 +68,8 @@ export function addNote(
 }
 
 export const reply = (id: number, text: string) => send("note.reply", { id: `${id}`, text });
+
+export const stop = (id: number) => send("note.stop", { id: `${id}` });
 
 export const resolve = (id: number) => send("note.resolve", { id: `${id}` });
 

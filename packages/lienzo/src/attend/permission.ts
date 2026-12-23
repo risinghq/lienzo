@@ -5,6 +5,7 @@ import type {
   ToolCallUpdate,
   ToolKind,
 } from "@agentclientprotocol/sdk";
+import { ownCallOf } from "./tool.ts";
 
 const TOUCHES_FILES = new Set<ToolKind | null | undefined>([
   "read",
@@ -22,16 +23,6 @@ function isInside(root: string, file: string): boolean {
   return names[0] !== ".." && !names.includes(".git") && !path.isAbsolute(relative);
 }
 
-// Claude names the tool. Codex marks the call as one to an MCP server and gives
-// the server's name.
-function isOwnTool({ name, rawInput, _meta }: ToolCallUpdate): boolean {
-  if (name?.startsWith("mcp__lienzo__")) return true;
-
-  return (
-    _meta?.is_mcp_tool_call === true && (rawInput as { server?: unknown })?.server === "lienzo"
-  );
-}
-
 type Asked = {
   root: string;
   sandboxed: boolean;
@@ -45,7 +36,7 @@ export function permit({ root, sandboxed, call, options }: Asked): RequestPermis
   const { kind, locations } = call;
   const files = (locations ?? []).map((location) => location.path);
   const allowed =
-    isOwnTool(call) ||
+    ownCallOf(call) !== undefined ||
     (!sandboxed &&
       TOUCHES_FILES.has(kind) &&
       files.length > 0 &&

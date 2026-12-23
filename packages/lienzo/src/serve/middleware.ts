@@ -198,6 +198,15 @@ export function middleware(
       return sendStatus(response, 204);
     }
 
+    if (route === "working") {
+      const agent = agentOf(request);
+      if (agent === undefined || isGuest(request)) return sendStatus(response, 403);
+
+      const { note, doing } = await bodyOf(request);
+      open.works({ note: Number(note), agent, doing: String(doing ?? "") });
+      return sendStatus(response, 204);
+    }
+
     if (route === "run") {
       const { name, params } = await bodyOf(request);
       const agent = agentOf(request);

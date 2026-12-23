@@ -3,6 +3,7 @@ import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.t
 import { agentHeaders } from "../serve/agent.ts";
 import { runOn } from "../serve/running.ts";
 import type { Launch } from "./agents.ts";
+import { doingOf } from "./doing.ts";
 import { promptOf } from "./prompt.ts";
 import { runAgent, type Run } from "./session.ts";
 
@@ -51,6 +52,21 @@ function listen({ canvas, launch, signal }: Options) {
   return { next: () => news.promise };
 }
 
+// Tells the canvas what the agent does on a note, in the order it does it.
+function reporter({ canvas, launch }: Options, note: number) {
+  const headers = agentHeaders(launch.name);
+  let last = "";
+  let sent: Promise<unknown> = Promise.resolve();
+
+  return function report(doing: string) {
+    if (doing === last) return;
+    last = doing;
+    const body = JSON.stringify({ note, doing });
+    const send = () => fetch(new URL(`${API}working`, canvas), { method: "POST", headers, body });
+    sent = sent.then(send).catch(() => {});
+  };
+}
+
 // Starts the agent on each note that waits for one, oldest first, until the
 // signal. It does one at a time, so a person can undo the work of each.
 export async function attend(options: Options): Promise<void> {
@@ -69,7 +85,7 @@ export async function attend(options: Options): Promise<void> {
   }
 
   // Watches a run until it ends. A person's reply opens the note again, which
-  // stops the run that has not read it.
+  // stops the run that has not read it, and so does note.stop.
   async function supervise(id: number, { said, stop }: Run) {
     let late: ReturnType<typeof setTimeout> | undefined;
     signal.addEventListener("abort", stop);
@@ -93,8 +109,17 @@ export async function attend(options: Options): Promise<void> {
   }
 
   async function run(note: TakenData): Promise<Ended> {
-    const agent = runAgent({ launch, root, canvas, prompt: promptOf(note) });
+    const report = reporter(options, note.id);
+    report("Starting");
+    const agent = runAgent({
+      launch,
+      root,
+      canvas,
+      prompt: promptOf(note),
+      heard: (call) => report(doingOf(call)),
+    });
     await supervise(note.id, agent);
+    report("");
 
     return agent.said.then(
       (said) => ({ said: said.slice(-LONGEST) }),
@@ -108,7 +133,9 @@ export async function attend(options: Options): Promise<void> {
   async function close(id: number, ended: Ended) {
     const note = (await unresolved())?.find((one) => one.id === id);
     if (!note) return tell(`note ${id}  done`);
-    if (note.state === "open") return tell(`note ${id}  has a new reply`);
+    if (note.state === "open") {
+      return tell(`note ${id}  ${waitsForAgent(note) ? "has a new reply" : "stopped"}`);
+    }
 
     if (note.thread.at(-1)?.by !== "agent") {
       const words = "failed" in ended ? `I stopped with an error: ${ended.failed}` : ended.said;

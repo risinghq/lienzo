@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { stepBack } from "../state/edits.ts";
-import { notice } from "../state/notice.ts";
+import { showNote } from "../state/notes.ts";
+import { clearNotice, notice } from "../state/notice.ts";
 import { Handoff } from "./Handoff.tsx";
 
 const onInk = "rounded bg-ground/15 px-2 py-0.5 hover:bg-ground/25";
@@ -18,6 +19,20 @@ export function Notice() {
             <button type="button" class={`ml-3 ${onInk}`} onClick={() => void stepBack()}>
               Restore
             </button>
+          </Show>
+          <Show when={shown().note}>
+            {(id) => (
+              <button
+                type="button"
+                class={`ml-3 ${onInk}`}
+                onClick={() => {
+                  showNote(id());
+                  clearNotice();
+                }}
+              >
+                Show note
+              </button>
+            )}
           </Show>
           <Show when={shown().handoff} keyed>
             {(text) => <Handoff text={text} at={shown().at} />}

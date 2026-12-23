@@ -1,7 +1,7 @@
 import { place, type Rect } from "./spacing.ts";
 
 // An element an agent works on. Its outline leaves room for the selection's.
-export function AgentBox(props: { agent: string; box: Rect }) {
+export function AgentBox(props: { agent: string; doing?: string; box: Rect }) {
   return (
     <div
       class="absolute outline-2 outline-offset-2 outline-agent"
@@ -17,7 +17,7 @@ export function AgentBox(props: { agent: string; box: Rect }) {
           "line-height": "16px",
         }}
       >
-        {props.agent}
+        {props.doing ? `${props.agent}: ${props.doing}` : props.agent}
       </span>
     </div>
   );

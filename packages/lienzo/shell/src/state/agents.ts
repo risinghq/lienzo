@@ -1,12 +1,18 @@
 import { createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import type { AgentEdit, NoteData } from "../../../src/protocol.ts";
+import type { AgentEdit, AgentWork, NoteData } from "../../../src/protocol.ts";
 import { notesOn, pins } from "./notes.ts";
 
 const SHOWN_MS = 4_000;
 
 // The agents that start on a note by themselves.
 export const [listening, setListening] = createSignal<string[]>([]);
+
+const [working, setWorking] = createSignal<AgentWork[]>([]);
+export { setWorking };
+
+// What an agent that lienzo started does on a note now.
+export const doingOn = (id: number) => working().find(({ note }) => note === id)?.doing;
 
 const [edits, setEdits] = createSignal<AgentEdit[]>([]);
 
@@ -20,12 +26,14 @@ export function showEdit(edit: AgentEdit) {
 // The agent at work on a node: it just edited its element, or has a note on it
 // and did not reply last, which it does to ask something and wait.
 // An edit names no node, so it shows on the first one its element draws.
-export function agentOn(ref: Ref): string | undefined {
+export function agentOn(ref: Ref): { agent: string; doing?: string } | undefined {
   const edit = ref.index === 0 && edits().find(({ at }) => at.includes(ref.at));
-  if (edit) return edit.agent;
+  const isAtWork = ({ agent, thread }: NoteData) => agent !== null && thread.at(-1)?.by !== "agent";
+  const note = notesOn(ref).find(isAtWork);
+  const agent = edit ? edit.agent : note?.agent;
+  if (!agent) return undefined;
 
-  const working = ({ agent, thread }: NoteData) => agent !== null && thread.at(-1)?.by !== "agent";
-  return notesOn(ref).find(working)?.agent ?? undefined;
+  return { agent, doing: note?.agent === agent ? doingOn(note.id) : undefined };
 }
 
 // The nodes to mark, for a note on them or an agent's edit, each once.

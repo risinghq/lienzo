@@ -381,11 +381,18 @@ and signed in on the machine that runs `lienzo dev`. The first start downloads a
 small adapter for it into `~/.cache/lienzo`. The "Notes" tab says which agent is
 ready, which note it has and what it answered.
 
+While the agent works, the note and the label on its elements say what it is
+doing, for example "claude: Editing Nav.tsx". "Stop" ends the run and keeps what
+it changed. When it finishes or asks something, a message appears on the canvas,
+with "Show note" to open the thread, and a dot marks the browser tab if you are
+in another one.
+
 Another agent works by the command that starts it, when it speaks the
 [Agent Client Protocol](https://agentclientprotocol.com): `--agent "goose acp"`.
 
 - When the agent asks something, your reply starts it again.
 - A reply while it works stops it, and it starts over with what you added.
+- After "Stop", it leaves the note alone until you reply.
 - It starts on a guest's note only after you reply to it.
 - When it fails, the thread says why.
 
