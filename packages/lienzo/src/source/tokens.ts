@@ -74,8 +74,24 @@ export function tokens(file: string, source: string): Token[] {
   return found;
 }
 
+// Declares a token after the last one the stylesheet gives the theme.
+function addToken(file: string, source: string, name: string, value: string, theme: string): Patch {
+  let last: Declaration | undefined;
+  parseCss(file, source).walkDecls(/^--/, (declaration) => {
+    if (settingOf(declaration)?.theme === theme) last = declaration;
+  });
+  if (!last) return { ok: false, reason: `${file} sets no token for ${theme}` };
+
+  const end = last.source!.end!.offset;
+  const before = /^\s*/.exec(last.raws.before ?? "")![0].replace(/^(\s*\n)(?=[^\n]*$)/, "\n");
+  const out = new MagicString(source);
+  out.appendLeft(end, `${source[end - 1] === ";" ? "" : ";"}${before || " "}${name}: ${value};`);
+
+  return { ok: true, code: out.toString() };
+}
+
 // Replaces the value of the one declaration of a token, for a theme when one is
-// given.
+// given. A theme that gives the token no value gets one.
 export function patchToken(
   file: string,
   source: string,
@@ -85,14 +101,17 @@ export function patchToken(
 ): Patch {
   const held = tokens(file, source).filter((token) => token.name === name && token.theme === theme);
   const token = theme === undefined ? name : `${name} for ${theme}`;
-
-  if (held.length === 0) return { ok: false, reason: `${file} declares no token ${token}` };
   if (held.length > 1) {
     return { ok: false, reason: `${file} declares ${token} ${held.length} times` };
   }
 
   const next = cleanValue(value);
   if (next === undefined) return { ok: false, reason: `"${value}" cannot be a token value` };
+  if (held.length === 0) {
+    return theme === undefined
+      ? { ok: false, reason: `${file} declares no token ${name}` }
+      : addToken(file, source, name, next, theme);
+  }
 
   const out = new MagicString(source);
   out.overwrite(held[0]!.start, held[0]!.end, next);

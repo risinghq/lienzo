@@ -299,6 +299,9 @@ A theme gives a token another value. `token.list` returns that value with its
 - the system's scheme, as `@media (prefers-color-scheme: dark)`
 - a Tailwind variant, as `@variant dark`
 
+`token.set` with a `theme` that gives the token no value adds one, after the
+last token that the stylesheet gives the theme.
+
 A declaration inside any other `@media`, `@supports` or `@container` is an
 override for some screens. It is not listed.
 
@@ -318,12 +321,12 @@ These commands read what only the canvas knows, so an agent can act on what the
 person points at. They need `lienzo dev` serving the root and one canvas open on
 it. The dev server asks the canvas and waits up to 5 seconds for its answer.
 
-| Command            | Parameters | Does                                                                                                    |
-| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------- |
-| `selection.get`    | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes. |
-| `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px.              |
-| `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and writes a PNG. `data.file` is its path.                   |
-| `variation.open`   | `name`     | Opens each version of an element in its own frame. `data` lists each `version` and its `frame`.         |
+| Command            | Parameters | Does                                                                                                        |
+| ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `selection.get`    | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes.     |
+| `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px, and its `theme`. |
+| `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and theme and writes a PNG. `data.file` is its path.             |
+| `variation.open`   | `name`     | Opens each version of an element in its own frame. `data` lists each `version` and its `frame`.             |
 
 ```sh
 bun src/cli.ts selection.get --root ../your-project

@@ -24,7 +24,7 @@ export const selectionGet: Command = {
 
 export const frameList: Command = {
   name: "frame.list",
-  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height, and the version it shows when variation.open opened it.",
+  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height, the theme it shows when it has one of its own, and the version it shows when variation.open opened it.",
   params: {},
   run: (project) => asked(project, "frames"),
 };

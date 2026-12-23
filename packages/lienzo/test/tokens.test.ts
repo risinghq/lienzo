@@ -62,6 +62,19 @@ test.each([
 });
 
 test.each([
+  [".dark {\n  --ink: #fff;\n}\n", ".dark {\n  --ink: #fff;\n  --gap: 3rem;\n}\n"],
+  [".dark {\n  --ink: #fff\n}\n", ".dark {\n  --ink: #fff;\n  --gap: 3rem;\n}\n"],
+  [".dark { --ink: #fff; }\n", ".dark { --ink: #fff; --gap: 3rem; }\n"],
+])("adds a token to a theme that gives it no value: %j", (rule, next) => {
+  const css = ":root { --gap: 1rem; --ink: #000; }\n\n";
+
+  expect(patchToken("a.css", css + rule, "--gap", "3rem", ".dark")).toEqual({
+    ok: true,
+    code: css + next,
+  });
+});
+
+test.each([
   ".card { --gap: 2rem; }",
   ".dark .card { --gap: 2rem; }",
   "@media (max-width: 640px) { :root { --gap: 2rem; } }",
@@ -177,7 +190,7 @@ test("token.set writes the value of one theme", async () => {
   const params = { name: "--gap", value: "3rem" };
   expect(await run(project, "token.set", { ...params, theme: ".light" })).toEqual({
     ok: false,
-    reason: "no token --gap for .light in any stylesheet",
+    reason: "no values for the theme .light in any stylesheet",
   });
   await run(project, "token.set", { ...params, theme: ".dark" });
   expect(await Bun.file(file).text()).toBe(css.replace("2rem", "3rem"));

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { markRoot } from "../bridge/theme.ts";
 import { revealVariation, showVersion, showing } from "../bridge/version.ts";
 import { ATTRIBUTE, VARIATION, type FrameData, type NoteElement } from "../protocol.ts";
 
@@ -43,7 +44,7 @@ async function settle() {
 // system's temporary directory. The page is drawn at the top, around the version
 // the frame shows, or around the first of the marked elements.
 export async function screenshot(
-  { id, url, width, height, shows }: Omit<FrameData, "path">,
+  { id, url, width, height, shows, theme }: Omit<FrameData, "path">,
   marked: Refs = [],
 ): Promise<string> {
   const file = path.join(SCREENSHOTS, `${id}-${Date.now()}.png`);
@@ -53,8 +54,9 @@ export async function screenshot(
   const { chromium } = await import("playwright-core");
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme?.scheme });
     await page.goto(url, { waitUntil: "load" });
+    if (theme) await page.evaluate(markRoot, theme);
     if (shows) {
       const name = shows.variation;
       await page.waitForSelector(`[${VARIATION}="${name}"]`, { state: "attached", timeout: 5_000 });

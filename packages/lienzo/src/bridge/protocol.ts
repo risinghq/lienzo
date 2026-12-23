@@ -3,7 +3,7 @@
 // canvas never reads the page's document: it asks the bridge.
 
 import type { Step } from "../project/step.ts";
-import type { HeldRule, PlacesData, ShownVersion } from "../protocol.ts";
+import type { HeldRule, PageTheme, PlacesData, ShownVersion } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";
 
@@ -121,6 +121,8 @@ export type Methods = {
   // Shows this version of its variation, and the original of every other one.
   // `reveal` scrolls to it once the page holds it.
   show: { params: { version: ShownVersion | null; reveal: boolean }; result: null };
+  // Shows the page in a theme, or in its own again. Only the open page changes.
+  theme: { params: { theme: PageTheme | null }; result: null };
   // The sides to change to move the node. Empty when it cannot move freely.
   insets: { params: { ref: Ref }; result: Insets };
   // For each property, given what it is now in px, the values that line the node

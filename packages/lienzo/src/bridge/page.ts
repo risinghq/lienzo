@@ -9,6 +9,7 @@ import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import { nextFrame, setStill, wireStill } from "./still.ts";
+import { themeIn } from "./theme.ts";
 import { variationsIn } from "./variations.ts";
 import {
   CHANNEL,
@@ -289,6 +290,7 @@ function hide({ at, hidden }: Methods["hide"]["params"]): null {
 }
 
 const recording = record((step) => tell("step", step));
+const setTheme = themeIn();
 const variations = variationsIn(refOf, (held) => tell("variations", held));
 
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
@@ -317,6 +319,12 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   track,
   hide,
+  theme: ({ theme }) => {
+    setTheme(theme);
+    notify();
+
+    return null;
+  },
   show: ({ version, reveal }) => {
     variations.show(version, reveal);
 

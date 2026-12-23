@@ -15,6 +15,7 @@ import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
+import { themeOf } from "./state/tokens.ts";
 import { openVariation } from "./state/variations.ts";
 
 const RECONNECT_MS = 2_000;
@@ -31,13 +32,14 @@ async function selection(): Promise<Result> {
 }
 
 function frameList(): Result {
-  const data: FrameData[] = frames.map(({ id, path, width, height, shows }) => ({
+  const data: FrameData[] = frames.map(({ id, path, width, height, shows, theme }) => ({
     id,
     path,
     url: new URL(path, location.origin).href,
     width,
     height,
     shows,
+    theme: themeOf({ theme }),
   }));
 
   return { ok: true, changed: [], data };

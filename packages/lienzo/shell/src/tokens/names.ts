@@ -24,5 +24,5 @@ export function themeLabel(theme: string): string {
   const system = /\(prefers-[\w-]+: ?([\w-]+)\)/.exec(theme)?.[1];
   const variant = /^@variant ([\w-]+)/.exec(theme)?.[1];
 
-  return system ? `${system} (system)` : (variant ?? selectorLabel(theme) ?? theme);
+  return system ? `system ${system}` : (variant ?? selectorLabel(theme) ?? theme);
 }
