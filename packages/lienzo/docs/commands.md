@@ -280,8 +280,8 @@ of siblings. `element.openings` lists the elements of a file that take a new one
 `beside` them and `inside` them.
 
 With `from`, `element.insert` places the component `tag` of that file. A JSX
-file takes the components JSX files export, and a `.vue` file takes other `.vue`
-files, each named after its file:
+file takes the components JSX files export. A `.vue` or `.svelte` file takes
+other files of its kind, each named after its file:
 
 ```sh
 bun src/cli.ts element.insert --root DIR --at src/Page.tsx:12:7 --place after --tag Button --from src/ui/button.tsx
@@ -294,7 +294,8 @@ starts with its own name. `component.list` gives each component's `name` and
 `file`, and in `missing` the required props with no such value, such as
 `book: Book`. A component with any is refused. The list leaves out stories,
 tests, the files Next draws by their name, such as `page.tsx`, and the pages,
-layouts, `App.vue` and `error.vue` of a Vue app.
+layouts, `App.vue` and `error.vue` of a Vue app. It also leaves out `App.svelte`
+and SvelteKit's route files, such as `+page.svelte`.
 
 The import is written once. A file that already imports the component keeps the
 name it gave it. Otherwise the import comes from where most other files of the
@@ -304,10 +305,13 @@ by a relative path in the style of the file.
 A `.vue` file takes the import in its `<script setup>`, which is added when the
 file has no script. A component that Nuxt or `unplugin-vue-components` registers
 goes by that name, with no import. lienzo reads the names from the
-`components.d.ts` they write. The five return the element to select next as
-`data.at`: the copy's location, the moved element's new location, the wrapper's
-or the new element's location, or `null` after a removal. Their undo and redo
-return it too: undo gives the location the edit started from.
+`components.d.ts` they write. A `.svelte` file takes the import in its instance
+script, never in `<script module>`, and gets one when it has none.
+
+The five return the element to select next as `data.at`: the copy's location,
+the moved element's new location, the wrapper's or the new element's location,
+or `null` after a removal. Their undo and redo return it too: undo gives the
+location the edit started from.
 
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }

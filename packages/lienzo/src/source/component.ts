@@ -3,7 +3,6 @@ import { isNode, walk, type Node } from "./estree.ts";
 import { languageOf } from "./language.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
 import { onlyScripts, type Single } from "./single.ts";
-import { vueSignature } from "./vue/signature.ts";
 
 // What a component's source says of the props a person can set: those that
 // take text, a number, true or false, or one of a list.
@@ -148,7 +147,6 @@ export type Signature = { type?: Node; pattern?: Node; stated?: Node; defaults?:
 // The props a component takes: the type, and the pattern that reads them.
 function signatureOf(node: Node): Signature {
   const value = unwrapped(node);
-  if (value.type === "Program") return vueSignature(value);
 
   if (FUNCTIONS.includes(value.type)) {
     const [first] = listOf(value.params);
@@ -175,6 +173,9 @@ function signatureOf(node: Node): Signature {
 
   return {};
 }
+
+const signatureIn = ({ module, node }: Found) =>
+  module.single ? module.single.signature(node) : signatureOf(node);
 
 const EMPTY = ["TSUndefinedKeyword", "TSNullKeyword"];
 const KEYWORDS: Record<string, Kind> = {
@@ -426,7 +427,7 @@ export async function propsOf(
   const found = await find(module, name);
   if (!found) return undefined;
 
-  const props = await typedOf(found.module, signatureOf(found.node));
+  const props = await typedOf(found.module, signatureIn(found));
 
   // The tag's body holds these.
   props.delete("children");
@@ -505,12 +506,14 @@ function startValue({ name, kind, code }: Typed): Literal | { code: string } | u
   return LINKS.includes(name) ? "#" : worded(name);
 }
 
-export async function startOf({ module, node }: Found): Promise<Start> {
-  const signature = signatureOf(node);
+export async function startOf(found: Found): Promise<Start> {
+  const { module } = found;
+  const signature = signatureIn(found);
   const { type, pattern, defaults } = signature;
   const props = await typedOf(module, signature);
-  const children = props.get("children");
-  props.delete("children");
+  const body = module.single ? module.single.body : "children";
+  const children = body === undefined ? undefined : props.get(body);
+  if (body !== undefined) props.delete(body);
 
   const start: Start = { props: [], text: false, missing: [] };
   for (const prop of props.values()) {

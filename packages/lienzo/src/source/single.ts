@@ -1,13 +1,22 @@
+import type { Signature } from "./component.ts";
+import type { Node } from "./estree.ts";
+
 // A script of a single-file component: the offsets of its text, and whether the
 // names it imports are components in the template.
 export type Script = { start: number; end: number; lang?: string; registers: boolean };
 
-// A file that is one component, as `.vue` files are.
+// A file that is one component, as `.vue` and `.svelte` files are.
 export type Single = {
   scripts: Script[];
 
+  // Its props, from the program of its scripts.
+  signature(program: Node): Signature;
+
   // Whether the component shows what its tag holds.
   text: boolean;
+
+  // The prop that holds it, for a framework that has one.
+  body?: string;
 
   // The components its template names.
   tags: string[];

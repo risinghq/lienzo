@@ -4,7 +4,7 @@ import type { Project } from "../project/project.ts";
 import { readModule, type Module } from "../source/component.ts";
 import { read } from "./file.ts";
 
-const SCRIPT = /\.([cm]?[jt]sx?|vue)$/;
+const SCRIPT = /\.([cm]?[jt]sx?|vue|svelte)$/;
 
 export type Modules = {
   open(file: string): Promise<Module>;

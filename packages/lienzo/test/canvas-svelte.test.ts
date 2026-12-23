@@ -33,6 +33,35 @@ test("a class added to a Svelte component's element lands in source and in the f
   );
 }, 30_000);
 
+// Svelte records which tag drew each node, at the tag's place in the stamped
+// source.
+test("a Svelte component dragged onto a page is imported, drawn and outlined", async () => {
+  const { page, root } = canvas;
+  const app = path.join(root, "src/App.svelte");
+  const before = await Bun.file(app).text();
+  const frame = page.frameLocator("iframe").first();
+  const save = frame.locator("#save");
+
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("[data-insert] button", { hasText: "src/Card.svelte" }).hover();
+  await page.mouse.down();
+  const box = (await save.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2, { steps: 5 });
+  await page.locator("[data-landing]").getByText("src/App.svelte").waitFor();
+  await page.mouse.up();
+
+  const placed = frame.locator("#card", { hasText: "Title" });
+  await placed.waitFor();
+  expect(await Bun.file(app).text()).toBe(
+    before.replace("</button>\n", `</button>\n  <Card title="Title" />\n`),
+  );
+  await page.locator("[data-selection]", { hasText: /^section / }).waitFor();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await placed.waitFor({ state: "detached" });
+  expect(await Bun.file(app).text()).toBe(before);
+}, 30_000);
+
 // The compiler serves `h1.svelte-…`; the rule is the `h1` the component's
 // style block writes.
 test("a Svelte component's scoped rule is found in the page and written in its style block", async () => {

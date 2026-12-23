@@ -1,5 +1,5 @@
 import type { Language } from "../language.ts";
-import { defaultImports, elements, strings, styles } from "./elements.ts";
+import { defaultImports, elements, single, strings, styles } from "./elements.ts";
 
 // Svelte components in `.svelte` files.
 export const svelte: Language = {
@@ -8,5 +8,6 @@ export const svelte: Language = {
   elements,
   defaultImports,
   strings,
+  single,
   styles,
 };

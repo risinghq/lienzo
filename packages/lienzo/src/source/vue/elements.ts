@@ -14,6 +14,7 @@ import {
 } from "../pieces.ts";
 import type { Region } from "../region.ts";
 import type { Single } from "../single.ts";
+import { vueSignature } from "./signature.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
 // ELEMENT=1, TEXT=2, INTERPOLATION=5, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
@@ -332,7 +333,7 @@ function showsText({ tag, props = [], children = [] }: TemplateNode): boolean {
 
 export function single(file: string, source: string): Single {
   const { template, script, scriptSetup } = sfc(file, source);
-  const found: Single = { scripts: [], text: false, tags: [] };
+  const found: Single = { scripts: [], signature: vueSignature, text: false, tags: [] };
 
   for (const block of [script, scriptSetup]) {
     if (!block) continue;
