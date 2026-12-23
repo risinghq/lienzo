@@ -151,17 +151,17 @@ selected element. A component gets its import and a value for each prop it
 requires, and is selected, so its props are edited next. One that needs data
 only code can give, such as `book`, is listed but cannot be placed. Components
 go into files of their own framework, in React, Solid, Vue and Svelte; the basic
-elements go into any file lienzo edits. In Solid, and in a file Next draws on the
-server, the new component is selected but has no outline on the page.
+elements go into any file lienzo edits. In Solid, and in a file Next draws on
+the server, the new component is selected but has no outline on the page.
 
-In React, Preact and Next, "Props of" shows the component that drew the
-element: a list for a prop with fixed values, such as a variant, a checkbox for
-true or false, and a field for text or a number. The first choice of a list
-takes the prop out, and names the default when the component has one. A prop the
-code computes shows as "computed". When several components drew the element, a
-list picks one, the nearest first. The edit reaches everything that tag draws.
-After an edit, a memoized component in the same file may ask you to reload the
-canvas before you edit it.
+In React, Preact and Next, "Props of" shows the component that drew the element:
+a list for a prop with fixed values, such as a variant, a checkbox for true or
+false, and a field for text or a number. The first choice of a list takes the
+prop out, and names the default when the component has one. A prop the code
+computes shows as "computed". When several components drew the element, a list
+picks one, the nearest first. The edit reaches everything that tag draws. After
+an edit, a memoized component in the same file may ask you to reload the canvas
+before you edit it.
 
 Below them, the inspector shows each rule of the project's stylesheets that
 applies to the element, in the order the page holds them: its selector, its
