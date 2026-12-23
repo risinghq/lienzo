@@ -130,11 +130,17 @@ project's repository and leaves its index, refs and stash alone.
 
 `lienzo dev --agent` starts an agent on each note
 ([attend.ts](../src/attend/attend.ts)). It listens on the event stream as a
-canvas does, takes the note, and runs the agent's own command line once with the
-note in the prompt. The thread holds what the next run needs, so no agent stays
-open between notes. A tool that waits for the next note would work with any
-agent, but costs a turn each time it runs out, and pushing into a session that
-is already open works with one agent only and cannot tell when it is ignored.
+canvas does, takes the note, and runs the agent once with the note in the prompt
+([session.ts](../src/attend/session.ts)). It talks to every agent over the Agent
+Client Protocol, so one rule answers what an agent may do
+([permission.ts](../src/attend/permission.ts)). Claude and Codex speak it
+through adapters, which lienzo installs in its cache
+([adapter.ts](../src/attend/adapter.ts)). They are not dependencies, because
+most projects start no agent. The thread holds what the next run needs, so no
+agent stays open between notes. A tool that waits for the next note would work
+with any agent, but costs a turn each time it runs out, and pushing into a
+session that is already open works with one agent only and cannot tell when it
+is ignored.
 
 Starting an agent turns a note into work on the developer's machine, so two
 checks stand before it. A share marks each request it relays

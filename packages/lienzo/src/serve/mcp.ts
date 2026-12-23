@@ -6,7 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { z } from "zod";
 import type { Command, Params } from "../commands/command.ts";
 import { commands } from "../commands/registry.ts";
-import type { Result } from "../protocol.ts";
+import { COMMITTING, type Result } from "../protocol.ts";
 import { agentNamed } from "./agent.ts";
 import { SCREENSHOTS } from "./screenshot.ts";
 
@@ -44,13 +44,14 @@ async function imageOf(result: Result) {
   return [{ type: "image" as const, data, mimeType: "image/png" }];
 }
 
-function serverOf(runner: Runner): McpServer {
+function serverOf(runner: Runner, commits = true): McpServer {
   const server = new McpServer(
     { name: "lienzo", version: "0.0.0" },
     { instructions: INSTRUCTIONS },
   );
 
   for (const command of commands) {
+    if (!commits && COMMITTING.has(command.name)) continue;
     const config = { description: command.does, inputSchema: schemaOf(command) };
 
     server.registerTool(command.name, config, async (params) => {
@@ -70,9 +71,10 @@ function serverOf(runner: Runner): McpServer {
 
 // Serves every command in the registry as an MCP tool on stdio, so an agent
 // reaches exactly what the CLI and the canvas reach. `runner` says where a call
-// runs: this project's canvas, or a canvas at an address.
-export async function serve(runner: Runner): Promise<void> {
-  await serverOf(runner).connect(new StdioServerTransport());
+// runs: this project's canvas, or a canvas at an address. `commits` is whether
+// the agent may commit and propose changes.
+export async function serve(runner: Runner, commits: boolean): Promise<void> {
+  await serverOf(runner, commits).connect(new StdioServerTransport());
 }
 
 // Answers one MCP request over HTTP with the same tools. It keeps no session:

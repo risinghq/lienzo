@@ -2,7 +2,9 @@ import type { Params } from "../commands/command.ts";
 import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.ts";
 import { agentHeaders } from "../serve/agent.ts";
 import { runOn } from "../serve/running.ts";
+import type { Launch } from "./agents.ts";
 import { promptOf } from "./prompt.ts";
+import { runAgent, type Run } from "./session.ts";
 
 // How long to wait before listening again to a dev server that restarts.
 const RETRY_MS = 1_000;
@@ -15,18 +17,16 @@ const LONGEST = 2_000;
 type Options = {
   canvas: string;
   root: string;
-  name: string;
-  // The command that runs the agent once.
-  command: string[];
+  launch: Launch;
   tell: (line: string) => void;
   signal: AbortSignal;
 };
 
-type Ended = { code: number; said: string };
+type Ended = { said: string } | { failed: string };
 
 // Hears the canvas's files and notes change. `next` settles at the first change
 // after the call, so call it before reading the notes.
-function listen({ canvas, name, signal }: Options) {
+function listen({ canvas, launch, signal }: Options) {
   let news = Promise.withResolvers<void>();
   const heard = () => {
     news.resolve();
@@ -35,7 +35,7 @@ function listen({ canvas, name, signal }: Options) {
   signal.addEventListener("abort", heard);
 
   async function follow() {
-    const headers = agentHeaders(name);
+    const headers = agentHeaders(launch.name);
     const { body } = await fetch(new URL(`${API}events`, canvas), { headers, signal });
     for await (const _ of body ?? []) heard();
   }
@@ -51,12 +51,11 @@ function listen({ canvas, name, signal }: Options) {
   return { next: () => news.promise };
 }
 
-const wordsOf = (text: string) => text.trim().slice(-LONGEST);
-
 // Starts the agent on each note that waits for one, oldest first, until the
 // signal. It does one at a time, so a person can undo the work of each.
 export async function attend(options: Options): Promise<void> {
-  const { canvas, root, name, command, tell, signal } = options;
+  const { canvas, root, launch, tell, signal } = options;
+  const { name } = launch;
   const news = listen(options);
 
   const call = (command: string, params: Params = {}) =>
@@ -69,20 +68,24 @@ export async function attend(options: Options): Promise<void> {
     return result?.ok ? (result.data as NoteData[]) : undefined;
   }
 
-  // Watches a run until the agent exits. A person's reply opens the note
-  // again, which stops the run that has not read it.
-  async function supervise(id: number, agent: Bun.Subprocess) {
+  // Watches a run until it ends. A person's reply opens the note again, which
+  // stops the run that has not read it.
+  async function supervise(id: number, { said, stop }: Run) {
     let late: ReturnType<typeof setTimeout> | undefined;
-    const stop = () => agent.kill();
     signal.addEventListener("abort", stop);
 
-    while (agent.exitCode === null && agent.signalCode === null) {
+    let over = false;
+    const ended = said.then(
+      () => (over = true),
+      () => (over = true),
+    );
+    while (!over) {
       const next = news.next();
       const notes = await unresolved();
       const note = notes?.find((one) => one.id === id);
       if (signal.aborted || note?.state === "open") stop();
       if (notes && !note) late ??= setTimeout(stop, GRACE_MS);
-      await Promise.race([agent.exited, next]);
+      await Promise.race([ended, next]);
     }
 
     clearTimeout(late);
@@ -90,31 +93,26 @@ export async function attend(options: Options): Promise<void> {
   }
 
   async function run(note: TakenData): Promise<Ended> {
-    const agent = Bun.spawn(command, {
-      cwd: root,
-      stdin: new Blob([promptOf(note)]),
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const output = Promise.all([
-      new Response(agent.stdout).text(),
-      new Response(agent.stderr).text(),
-    ]);
+    const agent = runAgent({ launch, root, canvas, prompt: promptOf(note) });
     await supervise(note.id, agent);
-    const [said, failed] = await output;
 
-    return { code: await agent.exited, said: wordsOf(said) || wordsOf(failed) };
+    return agent.said.then(
+      (said) => ({ said: said.slice(-LONGEST) }),
+      (error: unknown) => ({
+        failed: (error instanceof Error ? error.message : String(error)).slice(-LONGEST),
+      }),
+    );
   }
 
   // Leaves an answer in the thread when the agent gave none.
-  async function close(id: number, { code, said }: Ended) {
+  async function close(id: number, ended: Ended) {
     const note = (await unresolved())?.find((one) => one.id === id);
     if (!note) return tell(`note ${id}  done`);
     if (note.state === "open") return tell(`note ${id}  has a new reply`);
 
     if (note.thread.at(-1)?.by !== "agent") {
-      const failure = `I stopped with an error (exit code ${code}).\n${said}`;
-      await reply(id, code === 0 ? said || "I stopped without an answer." : failure);
+      const words = "failed" in ended ? `I stopped with an error: ${ended.failed}` : ended.said;
+      await reply(id, words || "I stopped without an answer.");
     }
     tell(`note ${id}  waits for your reply`);
   }

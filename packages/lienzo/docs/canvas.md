@@ -377,17 +377,24 @@ bunx @risinghq/lienzo dev --agent claude
 
 Claude Code then starts on each note as you leave it, one note at a time, on
 your own account. `--agent codex` starts Codex. The agent has to be installed
-and signed in on the machine that runs `lienzo dev`. The "Notes" tab says which
-agent is ready, which note it has and what it answered.
+and signed in on the machine that runs `lienzo dev`. The first start downloads a
+small adapter for it into `~/.cache/lienzo`. The "Notes" tab says which agent is
+ready, which note it has and what it answered.
+
+Another agent works by the command that starts it, when it speaks the
+[Agent Client Protocol](https://agentclientprotocol.com): `--agent "goose acp"`.
 
 - When the agent asks something, your reply starts it again.
 - A reply while it works stops it, and it starts over with what you added.
 - It starts on a guest's note only after you reply to it.
 - When it fails, the thread says why.
 
-The agent changes files in the project and never commits. Claude runs without a
-shell and without your Claude Code settings. Codex runs in its sandbox, which
-writes only in the project and has no network.
+lienzo answers when the agent asks for permission: it allows lienzo's own tools
+and the project's files, except those in `.git`, and refuses the rest. It gives
+the agent no tool that commits. Claude runs without a shell and without your
+Claude Code settings. Codex runs in its sandbox, which writes only in the
+project and has no network. Another agent follows its own settings and may run
+commands without asking, so check them first.
 
 ## Versions
 

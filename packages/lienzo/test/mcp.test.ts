@@ -8,16 +8,18 @@ import { commands } from "../src/commands/registry.ts";
 const repo = path.resolve(import.meta.dir, "..");
 const root = path.join(repo, ".tmp", `mcp-${process.pid}`);
 const client = new Client({ name: "test", version: "0" });
+const connected = (to: Client, ...flags: string[]) =>
+  to.connect(
+    new StdioClientTransport({
+      command: "bun",
+      args: [path.join(repo, "src/cli.ts"), "mcp", "--root", root, ...flags],
+    }),
+  );
 
 beforeAll(async () => {
   await mkdir(root, { recursive: true });
   await cp(path.join(repo, "fixture", "react"), root, { recursive: true });
-  await client.connect(
-    new StdioClientTransport({
-      command: "bun",
-      args: [path.join(repo, "src/cli.ts"), "mcp", "--root", root],
-    }),
-  );
+  await connected(client);
 }, 60_000);
 
 afterAll(async () => {
@@ -34,6 +36,19 @@ async function call(name: string, args: Record<string, string>) {
 test("the server lists every command", async () => {
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual(commands.map((one) => one.name).sort());
+});
+
+test("a server told to leave commits out lists no command that commits", async () => {
+  const other = new Client({ name: "test", version: "0" });
+  await connected(other, "--commits", "no");
+  const { tools } = await other.listTools();
+  await other.close();
+
+  const all = commands.map((one) => one.name);
+  expect(all.filter((name) => !tools.some((tool) => tool.name === name)).sort()).toEqual([
+    "change.commit",
+    "change.propose",
+  ]);
 });
 
 test("an agent reads an element, edits it, and reads the edit back", async () => {

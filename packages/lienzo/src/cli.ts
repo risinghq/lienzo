@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import os from "node:os";
 import path from "node:path";
-import { agentCalled, commandOf, type AgentName } from "./attend/agents.ts";
+import { agentCalled, type Launch } from "./attend/agents.ts";
 import { attend } from "./attend/attend.ts";
 import { bench } from "./bench/bench.ts";
 import { askOnTerminal } from "./share/ask.ts";
@@ -37,7 +37,7 @@ function usage(): string {
     "",
     "  dev  Starts the project's dev server and the canvas. [--share 1] also opens it to a designer at a link on the edge.",
     "      --port  port to listen on",
-    "      [--agent]  claude or codex, started on each note left on the canvas",
+    "      [--agent]  claude, codex or the command of another ACP agent, started on each note left on the canvas",
     "  bench  Opens frames of a page on the canvas, pans and zooms, and prints the frame rate and the work the browser did.",
     "      [--frames]  frames to open, 12 by default",
     "      [--path]  page to open, / by default",
@@ -64,6 +64,7 @@ function usage(): string {
     "      [--yes]  1 to skip the confirmation",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     "      [--as]  the name the canvas shows for the agent, its client's own by default",
+    "      [--commits]  no leaves out the commands that commit",
     ...listed,
   ].join("\n");
 }
@@ -88,18 +89,17 @@ function untilClosed(stream: NodeJS.ReadStream): Promise<void> {
 
 // Serves until the dev server stops, with an agent on its notes. A signal stops
 // the server first, so that the agent never outlives it.
-async function withAgent(running: Running, root: string, name: AgentName): Promise<number> {
+async function withAgent(running: Running, root: string, launch: Launch): Promise<number> {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
     process.on(signal, () => void running.close());
   }
 
   const stop = new AbortController();
-  console.log(`agent   ${name} does the notes you leave on the canvas`);
+  console.log(`agent   ${launch.name} does the notes you leave on the canvas`);
   const attending = attend({
     canvas: running.canvas,
     root,
-    name,
-    command: commandOf(name, running.canvas),
+    launch,
     tell: console.log,
     signal: stop.signal,
   });
@@ -200,8 +200,9 @@ async function main(): Promise<number> {
 
   if (canvas !== undefined) {
     if (name === "mcp") {
-      await serve((command, given, agent) =>
-        runOn(canvas, command, given, undefined, params.as ?? agent),
+      await serve(
+        (command, given, agent) => runOn(canvas, command, given, undefined, params.as ?? agent),
+        params.commits !== "no",
       );
       await untilClosed(process.stdin);
       return 0;
@@ -219,13 +220,16 @@ async function main(): Promise<number> {
   const project = await loadProject(root, attribute);
 
   if (name === "mcp") {
-    await serve((command, given, agent) => runCommand(project, command, given, params.as ?? agent));
+    await serve(
+      (command, given, agent) => runCommand(project, command, given, params.as ?? agent),
+      params.commits !== "no",
+    );
     await untilClosed(process.stdin);
     return 0;
   }
 
   if (name === "dev") {
-    const agent = params.agent === undefined ? undefined : agentCalled(params.agent);
+    const agent = params.agent === undefined ? undefined : await agentCalled(params.agent);
     const running = await dev(project, params.port ? Number(params.port) : undefined);
     console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
 

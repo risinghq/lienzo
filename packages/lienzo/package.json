@@ -36,6 +36,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "^2.15.0",
     "@astrojs/compiler-rs": "^0.5.3",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/node": "^4.3.5",
