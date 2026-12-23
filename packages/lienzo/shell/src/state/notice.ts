@@ -2,7 +2,13 @@ import { createSignal } from "solid-js";
 import { info } from "./project.ts";
 
 // `at` is the element a refused edit was to, when it named one.
-export type Notice = { text: string; handoff?: string; at?: string; undoable?: true };
+export type Notice = {
+  text: string;
+  handoff?: string;
+  at?: string;
+  undoable?: true;
+  note?: number;
+};
 
 export type Edit = { name: string; params: Record<string, string> };
 
@@ -20,6 +26,12 @@ export function clearNotice() {
 
 export function offerRestore(text: string) {
   setShown({ text, undoable: true });
+}
+
+// Leaves a notice that holds something to act on.
+export function offerNote(text: string, note: number) {
+  const now = shown();
+  if (!now?.undoable && !now?.handoff) setShown({ text, note });
 }
 
 export function showRefusal(reason: string, edit?: Edit) {

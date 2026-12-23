@@ -1,7 +1,6 @@
 import { For, Index } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import { notesOn, setShownNote } from "../state/notes.ts";
-import { setPanel } from "../state/panel.ts";
+import { notesOn, showNote } from "../state/notes.ts";
 
 const SIZE = 18;
 
@@ -31,10 +30,7 @@ export function Pins(props: { pins: Pin[] }) {
                 title={note.thread[0]?.text}
                 aria-label={`Note ${note.id}`}
                 data-pin={note.id}
-                onClick={() => {
-                  setPanel("notes");
-                  setShownNote(note.id);
-                }}
+                onClick={() => showNote(note.id)}
               >
                 {note.id}
               </button>

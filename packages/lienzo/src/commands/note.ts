@@ -5,6 +5,7 @@ import {
   readNote,
   replyTo,
   resolveNote,
+  stopNote,
   takeNote,
 } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
@@ -213,6 +214,18 @@ export const noteResolve: Command = {
 
   async run(project, params): Promise<Result> {
     const data = await resolveNote(project, idOf(params), params.text?.trim());
+
+    return { ok: true, changed: [], data };
+  },
+};
+
+export const noteStop: Command = {
+  name: "note.stop",
+  does: "Stops the agent that lienzo started on a note. What it changed stays, and a person's reply starts it again.",
+  params: { id: ID },
+
+  async run(project, params): Promise<Result> {
+    const data = await stopNote(project, idOf(params));
 
     return { ok: true, changed: [], data };
   },

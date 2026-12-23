@@ -80,14 +80,14 @@ function pinsShown(): Pin[] {
   });
 }
 
-type AtWork = { agent: string; box: Box };
+type AtWork = { agent: string; doing?: string; box: Box };
 
 function agentsShown(): AtWork[] {
   return [...documents.keys()].flatMap((frame) =>
     (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
-      const agent = agentOn(ref);
+      const work = agentOn(ref);
       const shown = clipped(frame, box);
-      return agent !== undefined && shown ? { agent, box: shown } : [];
+      return work && shown ? { ...work, box: shown } : [];
     }),
   );
 }
@@ -403,7 +403,7 @@ export function Overlay() {
         )}
       </Show>
 
-      <For each={agents()}>{({ agent, box }) => <AgentBox agent={agent} box={box} />}</For>
+      <For each={agents()}>{(work) => <AgentBox {...work} />}</For>
 
       <Pins pins={pins()} />
     </div>

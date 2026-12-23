@@ -437,6 +437,7 @@ canvas, and an agent does it.
 | `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.                         |
 | `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                 |
 | `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                            |
+| `note.stop`       | `id`               | Stops the agent lienzo started on a note, until a person replies.                                                            |
 | `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                                                |
 | `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                                        |
 

@@ -563,6 +563,8 @@ test("a token picked for a property is written by name, in a class and in a rule
   await page.keyboard.press("Escape");
   await undo.click();
   await sourceBecomes(before);
+  // The elements below move as the page takes the undo.
+  await framesShow("#save", "paddingTop", "8px");
 
   const stylesheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
   const original = await stylesheet();
@@ -1653,9 +1655,34 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   await call("note.take", { id });
   await note.getByText("tester has it").waitFor();
   await outlined(2);
-  await call("note.resolve", { id });
+
+  const works = (doing: string) =>
+    fetch(new URL("/__lienzo/api/working", page.url()), {
+      method: "POST",
+      headers: { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" },
+      body: JSON.stringify({ note: Number(id), doing }),
+    });
+  await works("Editing App.tsx");
+  await note.getByText("tester: Editing App.tsx").waitFor();
+  await outlines.first().getByText("tester: Editing App.tsx").waitFor();
+  await note.getByRole("button", { name: "Stop" }).click();
+  await note.getByText("Waits for your reply").waitFor();
+  await works("");
+  await outlined(0);
+
+  await note.getByRole("textbox").fill("go on");
+  await note.getByRole("textbox").press("Enter");
+  await note.getByText("Waits for an agent").waitFor();
+  await call("note.take", { id });
+  await note.getByText("tester has it").waitFor();
+  await call("note.resolve", { id, text: "It is louder." });
   await outlined(0);
   await note.waitFor({ state: "detached" });
+  await page.getByText(`tester finished note ${id}: It is louder.`).waitFor();
+  await page.getByRole("button", { name: "Show note" }).click();
+  // Other tests leave notes that are done too.
+  await page.locator(`[data-note="${id}"]`).getByText("Done", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Hide done/ }).click();
 }, 30_000);
 
 // The agent writes the versions by hand, as it would in its own editor.

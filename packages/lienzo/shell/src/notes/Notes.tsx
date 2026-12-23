@@ -3,14 +3,17 @@ import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/pro
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { listening } from "../state/agents.ts";
+import { doingOn, listening } from "../state/agents.ts";
 import {
   flipChanges,
   notes,
   reply,
   resolve,
   selectNote,
+  setShowsDone,
   shownNote,
+  showsDone,
+  stop,
   unresolved,
 } from "../state/notes.ts";
 
@@ -25,10 +28,14 @@ function waitOf(note: NoteData): string {
 
 function stateOf(note: NoteData): string {
   if (note.state === "resolved") return "Done";
-  if (note.state === "open") return waitOf(note);
+  const isAnswered = note.thread.at(-1)?.by === "agent";
+  if (note.state === "open") return isAnswered ? "Waits for your reply" : waitOf(note);
 
   const agent = note.agent ?? "An agent";
-  return note.thread.at(-1)?.by === "agent" ? `${agent} replied` : `${agent} has it`;
+  if (isAnswered) return `${agent} replied`;
+
+  const doing = doingOn(note.id);
+  return doing ? `${agent}: ${doing}` : `${agent} has it`;
 }
 
 function placeOf({ at, lost }: NoteElement, { place }: NoteData): string {
@@ -122,7 +129,12 @@ function Note(props: { note: NoteData }) {
           onInput={(event) => setText(event.currentTarget.value)}
         />
         <Show when={props.note.state !== "resolved"}>
-          <Button onClick={() => void resolve(props.note.id)}>Done</Button>
+          <Show
+            when={doingOn(props.note.id)}
+            fallback={<Button onClick={() => void resolve(props.note.id)}>Done</Button>}
+          >
+            <Button onClick={() => void stop(props.note.id)}>Stop</Button>
+          </Show>
         </Show>
       </form>
     </section>
@@ -130,8 +142,7 @@ function Note(props: { note: NoteData }) {
 }
 
 export function Notes() {
-  const [all, setAll] = createSignal(false);
-  const ids = () => (all() ? notes() : unresolved()).map(({ id }) => id);
+  const ids = () => (showsDone() ? notes() : unresolved()).map(({ id }) => id);
   const resolved = () => notes().length - unresolved().length;
 
   return (
@@ -152,8 +163,8 @@ export function Notes() {
 
       <Show when={resolved() > 0}>
         <div class="px-3 py-3">
-          <Button onClick={() => setAll((on) => !on)}>
-            {all() ? "Hide" : "Show"} done ({resolved()})
+          <Button onClick={() => setShowsDone((on) => !on)}>
+            {showsDone() ? "Hide" : "Show"} done ({resolved()})
           </Button>
         </div>
       </Show>

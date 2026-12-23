@@ -2,8 +2,10 @@ import type { ServerResponse } from "node:http";
 import {
   AGENT_EDITED,
   AGENTS_LISTENING,
+  AGENTS_WORKING,
   FILES_CHANGED,
   type AgentEdit,
+  type AgentWork,
   type Question,
   type Result,
 } from "../protocol.ts";
@@ -17,6 +19,7 @@ const PATIENCE = 5_000;
 export function canvases() {
   const open = new Set<ServerResponse>();
   const listening = new Map<ServerResponse, string>();
+  const working = new Map<number, AgentWork>();
   const waiting = new Map<string, (result: Result) => void>();
 
   function stream(response: ServerResponse) {
@@ -31,15 +34,18 @@ export function canvases() {
   const listeners = () =>
     `event: ${AGENTS_LISTENING}\ndata: ${JSON.stringify([...new Set(listening.values())])}\n\n`;
 
+  const work = () => `event: ${AGENTS_WORKING}\ndata: ${JSON.stringify([...working.values()])}\n\n`;
+
   function connect(response: ServerResponse) {
     stream(response);
     response.write(listeners());
+    response.write(work());
     open.add(response);
     response.on("close", () => open.delete(response));
   }
 
-  function announce() {
-    for (const canvas of open) canvas.write(listeners());
+  function announce(event: string) {
+    for (const canvas of open) canvas.write(event);
   }
 
   // An agent that waits for notes. It hears of changes as a canvas does, but
@@ -47,11 +53,20 @@ export function canvases() {
   function attend(response: ServerResponse, agent: string) {
     stream(response);
     listening.set(response, agent);
-    announce();
+    announce(listeners());
     response.on("close", () => {
       listening.delete(response);
-      announce();
+      announce(listeners());
+      for (const one of working.values()) if (one.agent === agent) working.delete(one.note);
+      announce(work());
     });
+  }
+
+  // `doing` is empty once the agent stops.
+  function works(one: AgentWork) {
+    if (one.doing) working.set(one.note, one);
+    else working.delete(one.note);
+    announce(work());
   }
 
   // One canvas answers. Two would hold two selections, and the question would
@@ -95,9 +110,8 @@ export function canvases() {
   }
 
   function edited(edit: AgentEdit) {
-    const event = `event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`;
-    for (const canvas of open) canvas.write(event);
+    announce(`event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`);
   }
 
-  return { connect, attend, ask, answer, changed, edited };
+  return { connect, attend, ask, answer, changed, edited, works };
 }

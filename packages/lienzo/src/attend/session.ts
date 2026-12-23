@@ -22,7 +22,14 @@ const CLOSING_MS = 500;
 
 const LOG_LINES = 3;
 
-type Start = { launch: Launch; root: string; canvas: string; prompt: string };
+type Start = {
+  launch: Launch;
+  root: string;
+  canvas: string;
+  prompt: string;
+  // Hears each tool call the agent makes, with all it told of it so far.
+  heard: (call: ToolCallUpdate) => void;
+};
 
 export type Run = {
   // The agent's last message. Rejects with what went wrong.
@@ -59,7 +66,7 @@ function lastWords() {
 
 // What the agent told of each tool call. A request for permission can name the
 // call by its id alone.
-function toolCalls() {
+function toolCalls(heard: Start["heard"]) {
   const calls = new Map<string, ToolCallUpdate>();
   const merged = (update: ToolCallUpdate): ToolCallUpdate => ({
     ...calls.get(update.toolCallId),
@@ -72,13 +79,15 @@ function toolCalls() {
     hear(update: SessionUpdate) {
       if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")
         return;
-      calls.set(update.toolCallId, merged(update));
+      const call = merged(update);
+      calls.set(update.toolCallId, call);
+      if (call.status !== "completed" && call.status !== "failed") heard(call);
     },
   };
 }
 
 // Runs an agent for one prompt, from the root of the project.
-export function runAgent({ launch, root, canvas, prompt }: Start): Run {
+export function runAgent({ launch, root, canvas, prompt, heard }: Start): Run {
   const agent = Bun.spawn(launch.command, {
     cwd: root,
     env: { ...process.env, ...launch.env },
@@ -101,7 +110,7 @@ export function runAgent({ launch, root, canvas, prompt }: Start): Run {
   }
 
   const words = lastWords();
-  const calls = toolCalls();
+  const calls = toolCalls(heard);
   const talk = client({ name: "lienzo" })
     .onNotification(methods.client.session.update, ({ params }) => {
       words.hear(params.update);

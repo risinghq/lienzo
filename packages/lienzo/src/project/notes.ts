@@ -196,6 +196,18 @@ export function replyTo(project: Project, id: number, text: string): Promise<Not
   });
 }
 
+// Opens a taken note with an agent's word last, so that nothing starts on it
+// until a person replies.
+export function stopNote(project: Project, id: number): Promise<NoteData> {
+  return changeNote(project, id, (note) => {
+    if (note.state !== "taken") throw new Error(`no agent has note ${id}`);
+
+    note.thread.push(messageOf({ ...project, by: "agent", guest: false }, "Stopped."));
+    note.state = "open";
+    delete note.agent;
+  });
+}
+
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
   return changeNote(project, id, async (note, { notes }) => {
     if (text) note.thread.push(messageOf(project, text));

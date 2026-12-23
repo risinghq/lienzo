@@ -142,12 +142,17 @@ with any agent, but costs a turn each time it runs out, and pushing into a
 session that is already open works with one agent only and cannot tell when it
 is ignored.
 
-Starting an agent turns a note into work on the developer's machine, so two
-checks stand before it. A share marks each request it relays
-([exchange.ts](../src/share/exchange.ts)), and a note whose last message is a
-guest's starts nothing. The API refuses a request from another site's page
-([middleware.ts](../src/serve/middleware.ts)), which a browser would otherwise
-send to a dev server on localhost.
+The runner posts what the agent does to `api/working`, in lienzo's words
+([doing.ts](../src/attend/doing.ts)), because an agent's own title for a call
+can be a whole shell command. The server holds it in memory, sends it to every
+canvas, and drops it when the runner's stream closes. `note.stop` opens the note
+with the agent's word last: the runner stops an agent whose note is open, and
+starts none until a person's message is last. Starting an agent turns a note
+into work on the developer's machine, so two checks stand before it. A share
+marks each request it relays ([exchange.ts](../src/share/exchange.ts)), and a
+note whose last message is a guest's starts nothing. The API refuses a request
+from another site's page ([middleware.ts](../src/serve/middleware.ts)), which a
+browser would otherwise send to a dev server on localhost.
 
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's

@@ -53,6 +53,11 @@ export const AGENTS_LISTENING = "agents-listening";
 export const AGENT_EDITED = "agent-edited";
 export type AgentEdit = { agent: string; at: string[] };
 
+// The event that tells a canvas what each agent is doing on the note it was
+// started on. An agent that a person runs reports nothing.
+export const AGENTS_WORKING = "agents-working";
+export type AgentWork = { note: number; agent: string; doing: string };
+
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 

@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { attend } from "../src/attend/attend.ts";
 import { loadProject } from "../src/project/project.ts";
-import { API, BASE, GUEST, type NoteData } from "../src/protocol.ts";
+import {
+  AGENTS_WORKING,
+  API,
+  BASE,
+  GUEST,
+  type AgentWork,
+  type NoteData,
+} from "../src/protocol.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "attend-"));
@@ -61,7 +68,13 @@ if (order.startsWith("{")) {
 }
 if (order === "refuse") throw new RequestError(-32000, "out of quota");
 if (order === "fail") { console.error("no quota"); process.exit(3); }
-if (order === "hang") await Bun.sleep(60_000);
+if (order === "hang") {
+  await client.notify(methods.client.session.update, {
+    sessionId: params.sessionId,
+    update: { sessionUpdate: "tool_call", toolCallId: "1", title: "Patch", kind: "edit", locations: [{ path: "src/A.tsx" }] },
+  });
+  await Bun.sleep(60_000);
+}
 return { stopReason: "end_turn" };
 }
 
@@ -207,6 +220,43 @@ test("a reply during a run stops it, and the next run reads the reply", async ()
   await noteWhen(id, ({ state }) => state === "resolved");
 
   expect(await runs()).toEqual([`${id} hang`, `${id} do it`]);
+});
+
+// What the canvas hears the agents do, one list for each change.
+async function* workOf(signal: AbortSignal): AsyncGenerator<string[]> {
+  const { body } = await fetch(`${origin}${API}events`, { signal });
+  let text = "";
+  for await (const chunk of body!.pipeThrough(new TextDecoderStream())) {
+    const events = (text + chunk).split("\n\n");
+    text = events.pop()!;
+    for (const event of events) {
+      const data = event.split(`event: ${AGENTS_WORKING}\ndata: `)[1];
+      if (data) yield (JSON.parse(data) as AgentWork[]).map(({ doing }) => doing);
+    }
+  }
+}
+
+test("a canvas hears what the agent does until a person stops it for good", async () => {
+  const work = workOf(stop.signal);
+  const next = async () => (await work.next()).value;
+  expect(await next()).toEqual([]);
+  start();
+  const { id } = await add("hang");
+  expect(await next()).toEqual(["Starting"]);
+  expect(await next()).toEqual(["Editing A.tsx"]);
+
+  const late = workOf(stop.signal);
+  expect((await late.next()).value).toEqual(["Editing A.tsx"]);
+
+  await call("note.stop", { id: `${id}` });
+  expect(await next()).toEqual([]);
+  const other = await add("do it");
+  const { state } = await noteWhen(other.id, (note) => note.state === "resolved");
+  expect(state).toBe("resolved");
+  expect(await runs()).toEqual([`${id} hang`, `${other.id} do it`]);
+
+  await call("note.reply", { id: `${id}`, text: "do it" });
+  await noteWhen(id, (note) => note.state === "resolved");
 });
 
 test("a guest's note starts nothing until the developer replies", async () => {
