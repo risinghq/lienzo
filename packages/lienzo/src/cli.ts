@@ -87,6 +87,26 @@ function untilClosed(stream: NodeJS.ReadStream): Promise<void> {
   return new Promise((resolve) => stream.on("close", resolve));
 }
 
+// A container ends only when its first process does, and that process gets no
+// default handling of a signal: unheard, a SIGTERM leaves the container running.
+function untilStopped(): Promise<void> {
+  return new Promise((resolve) => {
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => resolve());
+  });
+}
+
+const QUIET_MS = 3_000;
+
+// The caller reads a job's capture out after the job has answered, so an answer
+// alone does not end the work.
+async function untilQuiet(server: { pendingRequests: number }): Promise<void> {
+  let busy = Date.now();
+  while (Date.now() - busy < QUIET_MS) {
+    if (server.pendingRequests > 0) busy = Date.now();
+    await Bun.sleep(100);
+  }
+}
+
 // Serves until the dev server stops, with an agent on its notes. A signal stops
 // the server first, so that the agent never outlives it.
 async function withAgent(running: Running, root: string, launch: Launch): Promise<number> {
@@ -145,14 +165,18 @@ async function main(): Promise<number> {
       Number(params.port ?? 8080),
     );
     console.log(`jobs  ${server.url.href}`);
+    await untilStopped();
+    await untilQuiet(server);
 
-    return await new Promise<number>(() => {});
+    return 0;
   }
 
   if (name === "session") {
+    let close = async () => {};
     const server = sessionServer(
       async (dir) => {
         const { running } = await sandbox(await loadProject(dir, attribute), 8080);
+        close = running.close;
 
         return {
           site: running.site,
@@ -164,8 +188,10 @@ async function main(): Promise<number> {
       Number(params.port ?? 8081),
     );
     console.log(`session  ${server.url.href}`);
+    await untilStopped();
+    await close();
 
-    return await new Promise<number>(() => {});
+    return 0;
   }
 
   if (name === "login") {
