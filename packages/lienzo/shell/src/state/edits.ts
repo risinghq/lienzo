@@ -4,21 +4,34 @@ import { redo, run, undo } from "../api.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
 import { follow, followMoved, isFollowed, isPlaced, locations } from "./selection.ts";
 
-export const [revision, setRevision] = createSignal(0);
+const [revision, setRevision] = createSignal(0);
+export { revision };
+export const bumpRevision = () => setRevision((count) => count + 1);
+
+let sent = 0;
+let answers = 0;
+
+export const isEditing = () => sent > 0;
+// How many edits of this canvas were answered. Each can move the selection.
+export const answered = () => answers;
 
 let lastSent: Promise<unknown> = Promise.resolve();
 
 // Requests in flight together can reach the server in any order, and the older
 // of two values would then be the one that stays.
 function inOrder(send: () => Promise<Result>): Promise<Result> {
-  const answered = lastSent.then(send);
-  lastSent = answered.catch(() => null);
+  const answer = lastSent.then(send);
+  lastSent = answer.catch(() => null);
 
-  return answered;
+  return answer;
 }
 
 async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result> {
-  const result = await inOrder(send);
+  sent++;
+  const result = await inOrder(send).finally(() => {
+    sent--;
+    answers++;
+  });
 
   if (result.ok && isPlaced(result.data)) follow(result.data);
   if (result.ok && isFollowed(result.data)) followMoved(result.data);
@@ -27,7 +40,7 @@ async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result>
   else if (edit?.name === "element.remove") offerRestore("Element deleted.");
   else clearNotice();
 
-  setRevision((count) => count + 1);
+  bumpRevision();
 
   return result;
 }

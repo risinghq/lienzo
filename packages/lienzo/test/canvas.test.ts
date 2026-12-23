@@ -110,6 +110,37 @@ async function until(holds: () => Promise<boolean>) {
   throw new Error(`never held: ${holds}`);
 }
 
+test("the selection stays on its element when another editor changes the file", async () => {
+  const before = await source();
+  const app = path.join(root, "src/App.tsx");
+  const place = inspector().getByText(/^src\/App\.tsx:\d+:\d+$/);
+
+  await phone().locator("#save").click();
+  await inspector().getByText("<button>").waitFor();
+  const [file, line, column] = (await place.innerText()).split(":");
+  try {
+    await save(app, `// one\n// two\n// three\n${before}`);
+    await inspector()
+      .getByText(`${file}:${Number(line) + 3}:${column}`)
+      .waitFor();
+    await inspector().getByText("<button>").waitFor();
+    await save(app, before);
+    await inspector().getByText(`${file}:${line}:${column}`).waitFor();
+
+    const button = /<button[^]*?<\/button>/.exec(
+      before
+        .split("\n")
+        .slice(Number(line) - 1)
+        .join("\n"),
+    )!;
+    await save(app, before.replace(button[0], ""));
+    await inspector().getByText("The selected element is no longer in its file.").waitFor();
+  } finally {
+    await save(app, before);
+  }
+  await framesShow("#save", "paddingTop", "8px");
+});
+
 test("a click in a frame selects the element and does not reach the page", async () => {
   await phone().locator("#save").click();
   await expect(inspector().getByText("<button>").waitFor()).resolves.toBeUndefined();
@@ -1803,7 +1834,6 @@ test("a wish dropped in a gap leaves a note, and its versions need no original",
   try {
     const both = version("card") + version("row", " hidden");
     await save(path.join(root, "src/App.tsx"), before.replace(heading, `${heading}\n${both}`));
-    await inspector().getByText("The code around this element changed.").waitFor();
     expect(await page.locator("[role=status]").allInnerTexts()).toEqual([]);
     const opened = cli("variation.open", "--name", "price") as {
       data: { version: string; frame: string }[];

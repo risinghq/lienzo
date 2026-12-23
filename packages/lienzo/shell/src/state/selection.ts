@@ -38,7 +38,11 @@ export function gap() {
   return chosen && isSame(chosen.target, selected()) ? chosen : undefined;
 }
 
+// Whether an edit made outside the canvas took the selected element away.
+export const [isGone, setIsGone] = createSignal(false);
+
 export function setSelected(target: Target | undefined) {
+  setIsGone(false);
   setSelection(target ? [target] : []);
 }
 
