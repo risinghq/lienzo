@@ -230,3 +230,28 @@ test("a breakpoint that is no width, or a value that spills, changes nothing", a
 
   expect(await file("card.module.css")).toBe(card);
 });
+
+// Last in the file: it leaves other stylesheets behind.
+test("the design is read again when a stylesheet the entry imports changes, and only then", async () => {
+  const write = (name: string, source: string) => Bun.write(path.join(root, "src", name), source);
+  const systemNow = async () => (await designOf(project, "src/Page.tsx"))!.system;
+  const theme = (width: string) =>
+    write("theme.css", `@theme {\n  --breakpoint-wide: ${width};\n}\n`);
+  const classAt = async (breakpoint: string) => {
+    const params = { at: main, property: "gap", value: "4px", breakpoint };
+    const result = await run(project, "style.set", params);
+    return result.ok && result.data;
+  };
+
+  const held = await systemNow();
+  await write("card.module.css", `${card}\n.other {\n  gap: 1px;\n}\n`);
+  expect((await systemNow()) === held).toBe(true);
+
+  await theme("100rem");
+  await write("base.css", `@import "./theme.css";\n`);
+  await write("style.css", `@import "./base.css";\n${css}`);
+  expect(await classAt("1600")).toEqual({ class: "wide:gap-1" });
+
+  await theme("110rem");
+  expect(await classAt("1760")).toEqual({ class: "wide:gap-1" });
+}, 30_000);

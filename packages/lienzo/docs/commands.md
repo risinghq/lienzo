@@ -697,9 +697,9 @@ For a CSS module rule, `data` is the rule's `file`, `selector` and
 are the widths of the `min-width` queries in the project's stylesheets, or 640,
 768, 1024 and 1280 when they have none.
 
-The first edit after the server starts, or after a stylesheet changes, takes
-about three seconds while Tailwind indexes its utilities. The next ones take
-milliseconds.
+The first edit after the server starts, or after the stylesheet that imports
+Tailwind or one it imports changes, takes about three seconds while Tailwind
+indexes its utilities. The next ones take milliseconds.
 
 ## Results
 

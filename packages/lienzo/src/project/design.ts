@@ -32,13 +32,34 @@ export type Design = { system: DesignSystem } & Pick<Canonicalizer, "warm" | "ca
 
 type Loaded = { stamp: string; system: Promise<DesignSystem>; names: Canonicalizer };
 
-// Kept until any stylesheet of the project changes, since an entry can import
-// the theme from another file.
+const IMPORT = /@(?:import|reference)\s+["']([^"']+)["']/g;
+
+const nameOf = (file: string) => path.posix.basename(file, ".css");
+
+// The entry and the stylesheets it can import, through others too. An import is
+// matched by its file's name alone, so one through an alias counts, and a
+// stylesheet that only shares the name costs a reload and nothing else.
+function importedFrom(entry: Stylesheet, all: Stylesheet[]): Set<Stylesheet> {
+  const reached = new Set([entry]);
+
+  for (const { source } of reached) {
+    const names = new Set([...source.matchAll(IMPORT)].map(([, file]) => nameOf(file!)));
+    for (const sheet of all) if (names.has(nameOf(sheet.file))) reached.add(sheet);
+  }
+
+  return reached;
+}
+
+// Kept until the entry or a stylesheet it imports changes. An edit in any other
+// stylesheet, such as a CSS module, must not throw away Tailwind's index, which
+// takes seconds to build.
 const loaded = new Map<string, Loaded>();
 
 function load(project: Project, entry: Stylesheet, all: Stylesheet[]): Loaded {
   const absolute = path.join(project.root, entry.file);
-  const stamp = all.map((sheet) => `${sheet.file}\n${sheet.source}`).join("\n");
+  const stamp = [...importedFrom(entry, all)]
+    .map((sheet) => `${sheet.file}\n${sheet.source}`)
+    .join("\n");
 
   const held = loaded.get(absolute);
   if (held?.stamp === stamp) return held;
