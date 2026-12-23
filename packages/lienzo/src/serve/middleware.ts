@@ -9,6 +9,7 @@ import { API, BASE, BRIDGE, MCP, OVERRIDES, type ProjectInfo, type Result } from
 import { OVERRIDES_FILE } from "../source/overrides.ts";
 import { agentOf, clientOf, editOf, isGuest } from "./agent.ts";
 import { canvases } from "./canvases.ts";
+import { drawNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
 
@@ -187,6 +188,14 @@ export function middleware(
       return;
     }
 
+    if (route.startsWith("picture/")) {
+      const file = await pictureFile(project, route.slice("picture/".length));
+      if (!file) return sendStatus(response, 404);
+
+      response.setHeader("content-type", "image/png");
+      return void response.end(Buffer.from(await Bun.file(file).arrayBuffer()));
+    }
+
     if (request.method !== "POST") return sendStatus(response, 405);
 
     if (route === "undo") return sendJson(response, await queue(past.undo));
@@ -205,6 +214,16 @@ export function middleware(
       const { note, doing } = await bodyOf(request);
       open.works({ note: Number(note), agent, doing: String(doing ?? "") });
       return sendStatus(response, 204);
+    }
+
+    if (route === "draw") {
+      if (agentOf(request) === undefined || isGuest(request)) return sendStatus(response, 403);
+
+      const { note, when } = await bodyOf(request);
+      if (when !== "before" && when !== "after") return sendStatus(response, 400);
+      const file = await drawNote({ ...served, site: siteOf(request) }, Number(note), when, queue);
+
+      return sendJson(response, { file: file ?? null });
     }
 
     if (route === "run") {

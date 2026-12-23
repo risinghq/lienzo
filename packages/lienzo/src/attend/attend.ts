@@ -67,6 +67,20 @@ function reporter({ canvas, launch }: Options, note: number) {
   };
 }
 
+// Has the canvas draw how a note's elements look now, and returns the picture's
+// file. Work on the note goes on without one.
+async function draw({ canvas, launch, signal }: Options, note: number, when: "before" | "after") {
+  const reply = await fetch(new URL(`${API}draw`, canvas), {
+    method: "POST",
+    headers: agentHeaders(launch.name),
+    body: JSON.stringify({ note, when }),
+    signal,
+  }).catch(() => undefined);
+  if (!reply?.ok) return undefined;
+
+  return ((await reply.json()) as { file: string | null }).file ?? undefined;
+}
+
 // Starts the agent on each note that waits for one, oldest first, until the
 // signal. It does one at a time, so a person can undo the work of each.
 export async function attend(options: Options): Promise<void> {
@@ -116,6 +130,7 @@ export async function attend(options: Options): Promise<void> {
       root,
       canvas,
       prompt: promptOf(note),
+      picture: draw(options, note.id, "before"),
       heard: (call) => report(doingOf(call)),
     });
     await supervise(note.id, agent);
@@ -132,7 +147,10 @@ export async function attend(options: Options): Promise<void> {
   // Leaves an answer in the thread when the agent gave none.
   async function close(id: number, ended: Ended) {
     const note = (await unresolved())?.find((one) => one.id === id);
-    if (!note) return tell(`note ${id}  done`);
+    if (!note) {
+      await draw(options, id, "after");
+      return tell(`note ${id}  done`);
+    }
     if (note.state === "open") {
       return tell(`note ${id}  ${waitsForAgent(note) ? "has a new reply" : "stopped"}`);
     }

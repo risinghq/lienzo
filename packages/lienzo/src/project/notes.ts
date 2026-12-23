@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
 import type { NoteData, NoteElement, NoteMessage } from "../protocol.ts";
+import type { Region } from "../serve/screenshot.ts";
 import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
@@ -11,10 +12,12 @@ import { endTurn, flipTurn, startTurn, type Turn } from "./turn.ts";
 // An element as a note keeps it: its location in the text whose digest is
 // `source`, the last one that held it.
 type Anchor = { at: string; index: number; source: string };
-type Stored = Omit<NoteData, "elements" | "changed" | "agent"> & {
+type Pictures = { before: string; region: Region; after?: string };
+type Stored = Omit<NoteData, "elements" | "changed" | "agent" | "pictures"> & {
   elements: Anchor[];
   agent?: string;
   turn?: Turn;
+  pictures?: Pictures;
 };
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
 
@@ -79,8 +82,9 @@ async function placed(project: Project, book: Book, anchor: Anchor): Promise<Not
 }
 
 async function shown(project: Project, book: Book, note: Stored): Promise<NoteData> {
-  const { turn, agent = null, ...kept } = note;
-  const rest = { ...kept, agent };
+  const { turn, agent = null, pictures: drawn, ...kept } = note;
+  const pictures = drawn?.after ? { before: drawn.before, after: drawn.after } : null;
+  const rest = { ...kept, agent, pictures };
   const changed = turn?.files.length ? { files: turn.files, undone: turn.undone } : null;
 
   // What a resolved note was about can be gone, and nothing acts on it.
@@ -181,8 +185,21 @@ export function takeNote(project: Project, id: number): Promise<NoteData> {
 
     note.state = "taken";
     note.agent = project.agent;
-    // A note opened again before it was resolved goes on with the same turn.
+    // A note opened again before it was resolved goes on with the same turn,
+    // and with the picture of how it began.
     if (!note.turn || note.turn.after !== undefined) note.turn = await startTurn(project);
+    if (note.pictures?.after) delete note.pictures;
+  });
+}
+
+// The pictures drawn of a note so far.
+export async function picturesOf(project: Project, id: number): Promise<Pictures | undefined> {
+  return noteOf(await load(project), id).pictures;
+}
+
+export function keepPictures(project: Project, id: number, pictures: Pictures): Promise<NoteData> {
+  return changeNote(project, id, (note) => {
+    note.pictures = pictures;
   });
 }
 
@@ -209,8 +226,11 @@ export function stopNote(project: Project, id: number): Promise<NoteData> {
 }
 
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
-  return changeNote(project, id, async (note, { notes }) => {
+  return changeNote(project, id, async (note, book) => {
+    const { notes } = book;
     if (text) note.thread.push(messageOf(project, text));
+    // Its elements are not followed from here on, so this is their last place.
+    for (const anchor of note.elements) await placed(project, book, anchor);
     note.state = "resolved";
     delete note.agent;
     if (!note.turn || note.turn.after !== undefined) return;

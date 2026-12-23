@@ -147,12 +147,18 @@ The runner posts what the agent does to `api/working`, in lienzo's words
 can be a whole shell command. The server holds it in memory, sends it to every
 canvas, and drops it when the runner's stream closes. `note.stop` opens the note
 with the agent's word last: the runner stops an agent whose note is open, and
-starts none until a person's message is last. Starting an agent turns a note
-into work on the developer's machine, so two checks stand before it. A share
-marks each request it relays ([exchange.ts](../src/share/exchange.ts)), and a
-note whose last message is a guest's starts nothing. The API refuses a request
-from another site's page ([middleware.ts](../src/serve/middleware.ts)), which a
-browser would otherwise send to a dev server on localhost.
+starts none until a person's message is last.
+
+The runner also has the server draw the note's elements before and after the
+work ([pictures.ts](../src/serve/pictures.ts)). The prompt waits for the first
+picture and carries it, so the agent sees the element and cannot change it
+before it is drawn. The note names its pictures, and taking it again after it
+was done drops them. Starting an agent turns a note into work on the developer's
+machine, so two checks stand before it. A share marks each request it relays
+([exchange.ts](../src/share/exchange.ts)), and a note whose last message is a
+guest's starts nothing. The API refuses a request from another site's page
+([middleware.ts](../src/serve/middleware.ts)), which a browser would otherwise
+send to a dev server on localhost.
 
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's

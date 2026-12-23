@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   client,
+  type ContentBlock,
   methods,
   ndJsonStream,
   PROTOCOL_VERSION,
@@ -27,6 +28,9 @@ type Start = {
   root: string;
   canvas: string;
   prompt: string;
+  // The file of a PNG of what the prompt is about. The prompt waits for it, so
+  // that the agent changes nothing before it is drawn.
+  picture: Promise<string | undefined>;
   // Hears each tool call the agent makes, with all it told of it so far.
   heard: (call: ToolCallUpdate) => void;
 };
@@ -86,8 +90,17 @@ function toolCalls(heard: Start["heard"]) {
   };
 }
 
+async function shownTo(file: string): Promise<ContentBlock[]> {
+  const data = Buffer.from(await Bun.file(file).arrayBuffer()).toString("base64");
+
+  return [
+    { type: "text", text: "This is how it looks now:" },
+    { type: "image", mimeType: "image/png", data },
+  ];
+}
+
 // Runs an agent for one prompt, from the root of the project.
-export function runAgent({ launch, root, canvas, prompt, heard }: Start): Run {
+export function runAgent({ launch, root, canvas, prompt, picture, heard }: Start): Run {
   const agent = Bun.spawn(launch.command, {
     cwd: root,
     env: { ...process.env, ...launch.env },
@@ -125,7 +138,7 @@ export function runAgent({ launch, root, canvas, prompt, heard }: Start): Run {
       }),
     )
     .connectWith(ndJsonStream(input, agent.stdout), async (peer) => {
-      await peer.request(methods.agent.initialize, {
+      const { agentCapabilities } = await peer.request(methods.agent.initialize, {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: {},
         clientInfo: { name: "lienzo", version: "0.0.0" },
@@ -136,9 +149,11 @@ export function runAgent({ launch, root, canvas, prompt, heard }: Start): Run {
         _meta: launch.meta,
       };
       const { sessionId } = await peer.request(methods.agent.session.new, session);
+      const file = await picture;
+      const seen = file && agentCapabilities?.promptCapabilities?.image ? await shownTo(file) : [];
       await peer.request(methods.agent.session.prompt, {
         sessionId,
-        prompt: [{ type: "text", text: prompt }],
+        prompt: [{ type: "text", text: prompt }, ...seen],
       });
     });
 

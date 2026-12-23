@@ -263,7 +263,12 @@ export type NoteData = {
   agent: string | null;
   thread: NoteMessage[];
   changed: { files: string[]; undone: boolean } | null;
+  pictures: NotePictures | null;
 };
+
+// How a note's elements looked before an agent that lienzo started worked on
+// them and after, each as a file name under `api/picture/`.
+export type NotePictures = { before: string; after: string };
 
 // Whether a note may start an agent on the developer's machine. A guest's words
 // do not, until the developer answers them.

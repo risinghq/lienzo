@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
+import { API, waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -45,6 +45,19 @@ function placeOf({ at, lost }: NoteElement, { place }: NoteData): string {
 }
 
 const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
+
+function Picture(props: { name: string; file: string }) {
+  const url = () => `${API}picture/${props.file}`;
+
+  return (
+    <figure>
+      <figcaption class="text-muted">{props.name}</figcaption>
+      <a href={url()} target="_blank" title="Open at full size">
+        <img class="mt-1 block max-w-full border border-line" src={url()} alt={props.name} />
+      </a>
+    </figure>
+  );
+}
 
 function Note(props: { note: NoteData }) {
   const [text, setText] = createSignal("");
@@ -105,6 +118,15 @@ function Note(props: { note: NoteData }) {
           </p>
         )}
       </For>
+
+      <Show when={props.note.pictures} keyed>
+        {(pictures) => (
+          <div class="mt-2 flex flex-col gap-2" data-note-pictures>
+            <Picture name="Before" file={pictures.before} />
+            <Picture name="After" file={pictures.after} />
+          </div>
+        )}
+      </Show>
 
       <Show when={props.note.changed}>
         {(changed) => (
