@@ -1,8 +1,10 @@
-import { createResource } from "solid-js";
+import { createMemo, createResource, createRoot } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import type { TokenData } from "../../../src/protocol.ts";
+import { choiceOf, choicesOf, pageTheme } from "../tokens/themes.ts";
 import { read } from "../api.ts";
 import { revision } from "./edits.ts";
+import { frames, type Frame } from "./frames.ts";
 
 type Held = TokenData & { id: string };
 
@@ -29,18 +31,55 @@ async function declared() {
 
 const [list] = createResource(revision, declared);
 
+// Every declaration of each name, and the themes each stylesheet holds.
+const byName = createRoot(() => createMemo(() => Map.groupBy(held.all, ({ name }) => name)));
+const themed = createRoot(() =>
+  createMemo(() => {
+    const found = new Map<string, { theme: string; file: string }>();
+    for (const { theme, file } of held.all) {
+      if (theme !== undefined) found.set(`${file}\n${theme}`, { theme, file });
+    }
+
+    return found;
+  }),
+);
+
+const themes = () => [...new Set([...themed().values()].map(({ theme }) => theme))];
+
 // The value of each token without a theme.
 export const tokens = () => held.all.filter(({ theme }) => theme === undefined);
 
 // The values themes give a token. They stand under its declaration in the same
 // file, or under its first one when that file holds only the theme's.
 export function themesOf(token: TokenData): TokenData[] {
-  const bases = tokens().filter(({ name }) => name === token.name);
+  const all = byName().get(token.name) ?? [];
+  const bases = all.filter(({ theme }) => theme === undefined);
   const homeOf = (file: string) => bases.find((base) => base.file === file) ?? bases[0];
 
-  return held.all.filter(
-    ({ name, theme, file }) => name === token.name && theme !== undefined && homeOf(file) === token,
-  );
+  return all.filter(({ theme, file }) => theme !== undefined && homeOf(file) === token);
 }
+
+// The themes a frame on the canvas shows that give the token no value, each as
+// the key `placeOf` reads: a key keeps its row while the files change.
+export function missingFor(token: TokenData): string[] {
+  const open = new Set(frames.map(({ theme }) => theme));
+  const all = byName().get(token.name) ?? [];
+  if (all.find(({ theme }) => theme === undefined) !== token) return [];
+
+  const given = new Set(all.map(({ theme }) => theme));
+  const wanted = [...themed()].filter(
+    ([, { theme }]) => open.has(choiceOf(theme)) && choiceOf(theme) && !given.has(theme),
+  );
+  const beside = wanted.filter(([, { file }]) => file === token.file);
+
+  return (beside.length > 0 ? beside : wanted).map(([key]) => key);
+}
+
+export const placeOf = (key: string) => themed().get(key);
+
+export const themeChoices = () => choicesOf(themes());
+
+export const themeOf = ({ theme }: Pick<Frame, "theme">) =>
+  theme === undefined ? undefined : pageTheme(theme, themes());
 
 export const readingTokens = () => list.loading;

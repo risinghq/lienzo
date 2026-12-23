@@ -19,6 +19,14 @@ A frame is one page of the project at one width. The canvas starts with `/` at
 
 A frame has a fixed height and scrolls inside.
 
+A frame follows the system's light or dark scheme. The menu above it shows its
+page in another theme: light, dark, or one that a stylesheet of the project
+gives token values, as `density compact`. "Open in dark" opens the same page in
+dark beside it. The page reads the theme as the system's scheme, and its root
+gets the class or attribute the stylesheets look for, such as `.dark`. Nothing
+is written to the source, and a theme the page chose itself comes back when the
+menu returns to "system theme".
+
 A frame more than half a screen outside the canvas is hidden: the browser stops
 painting it and recalculating its styles until it comes near.
 
@@ -275,8 +283,11 @@ their name. `--color-brand` shows as `brand` under `color`.
   when you leave the field.
 - A hex colour has a swatch that opens the browser's colour picker.
 - The value a theme gives a token has its own field under the token, as `dark`
-  for `.dark` and `dark (system)` for a page that follows the system. Every
+  for `.dark` and `system dark` for a page that follows the system. Every
   element that uses the token changes in every frame.
+- While a frame shows a theme that gives a token no value, the token's row
+  offers "+ dark". It opens an empty field, and what you type there becomes the
+  theme's value.
 
 ## Stories
 

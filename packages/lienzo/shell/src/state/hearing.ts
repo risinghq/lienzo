@@ -10,6 +10,7 @@ import { addStep, recording } from "./recorder.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
+import { themeOf } from "./tokens.ts";
 import { forgetDrawn, setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
@@ -50,7 +51,8 @@ function heard(frame: string, notice: Notice) {
     if (isStill()) tell(frame, "still", { on: true });
     if (recording() === frame) void ask(frame, "record", { on: true });
 
-    const shows = frames.find(({ id }) => id === frame)?.shows;
+    const { shows, theme } = frames.find(({ id }) => id === frame) ?? {};
+    if (theme) tell(frame, "theme", { theme: themeOf({ theme })! });
     if (shows) tell(frame, "show", { version: { ...shows }, reveal: true });
   }
 

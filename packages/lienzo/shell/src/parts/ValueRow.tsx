@@ -28,7 +28,7 @@ export function ValueRow(props: {
 
       {props.children}
 
-      <Show when={hexOf(props.value)}>
+      <Show when={hexOf(props.value || (props.placeholder ?? ""))}>
         {(hex) => (
           <input
             type="color"

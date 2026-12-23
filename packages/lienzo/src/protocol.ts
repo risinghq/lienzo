@@ -146,6 +146,16 @@ export const FILES_CHANGED = "files";
 // element's location, and how many nodes that element draws in the frame.
 export type SelectionData = { frame: string; at: string; index: number; count: number };
 
+// The theme a frame shows its page in. `scheme` is what the page reads as the
+// system's. The rest is what the project's stylesheets look for on the root: an
+// attribute's value, or null to take it off, and whether each class is on.
+export type PageTheme = {
+  name: string;
+  scheme?: "light" | "dark";
+  attributes: Record<string, string | null>;
+  classes: Record<string, boolean>;
+};
+
 // One row of `frame.list`: a page of the site, drawn at a device size, in px.
 // `url` is the page on the origin the canvas serves it from.
 export type FrameData = {
@@ -155,6 +165,7 @@ export type FrameData = {
   width: number;
   height: number;
   shows?: ShownVersion;
+  theme?: PageTheme;
 };
 
 // One row of what `variation.open` returns: a version, and the id of the frame

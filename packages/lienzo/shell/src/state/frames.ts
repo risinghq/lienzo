@@ -3,6 +3,7 @@ import type { ShownVersion } from "../../../src/protocol.ts";
 import { selected, setSelected } from "./selection.ts";
 
 // `of` is the frame this one was opened from, to compare a version with it.
+// `theme` names the theme it shows; without it the page follows the system.
 export type Frame = {
   id: string;
   path: string;
@@ -10,6 +11,7 @@ export type Frame = {
   height: number;
   shows?: ShownVersion;
   of?: string;
+  theme?: string;
 };
 
 const KEY = "lienzo.frames";
@@ -49,11 +51,28 @@ export const openedFrom = (origin: string) => frames.filter(({ of }) => of === o
 // Adds a frame beside its origin, after the ones already opened from it, on the
 // same page at the same size.
 export function openBeside(origin: Frame, shows: ShownVersion) {
-  const { id: of, path, width, height } = origin;
-  const last = frames.findLastIndex((frame) => frame.id === of || frame.of === of);
-  const opened: Frame = { id: crypto.randomUUID(), path, width, height, shows, of };
+  const { id: of, path, width, height, theme } = origin;
+  insertAfter(of, { id: crypto.randomUUID(), path, width, height, theme, shows, of });
+}
+
+// Adds a frame on the same page in another theme, after the origin's versions.
+export function openInTheme(origin: Frame, theme: string): string {
+  const { path, width, height } = origin;
+  const id = crypto.randomUUID();
+  insertAfter(origin.of ?? origin.id, { id, path, width, height, theme });
+
+  return id;
+}
+
+function insertAfter(origin: string, opened: Frame) {
+  const last = frames.findLastIndex((frame) => frame.id === origin || frame.of === origin);
 
   setFrames((list) => list.toSpliced(last + 1, 0, opened));
+  persist();
+}
+
+export function setTheme(id: string, theme: string | undefined) {
+  setFrames((frame) => frame.id === id, "theme", theme);
   persist();
 }
 

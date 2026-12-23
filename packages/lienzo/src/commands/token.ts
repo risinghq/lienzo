@@ -36,7 +36,7 @@ export const tokenList: Command = {
 
 export const tokenSet: Command = {
   name: "token.set",
-  does: "Sets the value of a design token where a stylesheet declares it, for one theme when `theme` names it.",
+  does: "Sets the value of a design token where a stylesheet declares it, for one theme when `theme` names it. A theme that gives the token no value gets one.",
   params: { name: "the token, for example --color-brand", value: "the new value" },
   optional: {
     file: "the stylesheet, when more than one declares the token",
@@ -47,16 +47,29 @@ export const tokenSet: Command = {
     const name = need(params, "name");
     const value = need(params, "value");
 
-    const holders = (await declared(project))
-      .filter((token) => token.name === name && token.theme === params.theme)
-      .map((token) => token.file)
-      .filter((file) => params.file === undefined || file === params.file);
-    const files = [...new Set(holders)];
+    const { theme } = params;
+
+    const all = await declared(project);
+    const filesOf = (tokens: TokenData[]) => [
+      ...new Set(
+        tokens
+          .map(({ file }) => file)
+          .filter((file) => params.file === undefined || file === params.file),
+      ),
+    ];
+    const bases = all.filter((token) => token.name === name && token.theme === undefined);
+    if (bases.length === 0) return { ok: false, reason: `no token ${name} in any stylesheet` };
+
+    let files = filesOf(all.filter((token) => token.name === name && token.theme === theme));
+    if (files.length === 0 && theme !== undefined) {
+      const holding = filesOf(all.filter((token) => token.theme === theme));
+      const beside = holding.filter((file) => bases.some((base) => base.file === file));
+      files = beside.length > 0 ? beside : holding;
+    }
 
     if (files.length === 0) {
-      const where = params.file ?? "any stylesheet";
-      const token = params.theme === undefined ? name : `${name} for ${params.theme}`;
-      return { ok: false, reason: `no token ${token} in ${where}` };
+      const what = theme === undefined ? `no token ${name}` : `no values for the theme ${theme}`;
+      return { ok: false, reason: `${what} in ${params.file ?? "any stylesheet"}` };
     }
     if (files.length > 1) {
       return { ok: false, reason: `${name} is declared in ${files.join(" and ")}; pass file` };

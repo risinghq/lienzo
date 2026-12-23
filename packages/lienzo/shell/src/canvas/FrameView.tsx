@@ -6,7 +6,9 @@ import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
 import { source } from "../state/source.ts";
 import { isLayer, isStill, tierOf } from "../state/tier.ts";
+import { themeOf } from "../state/tokens.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
+import { Theme } from "./Theme.tsx";
 import { Versions } from "./Versions.tsx";
 
 const MARK = "data-lienzo-bridge";
@@ -49,6 +51,14 @@ export function FrameView(props: { frame: Frame }) {
     on(isStill, (still) => tell(props.frame.id, "still", { on: still }), { defer: true }),
   );
 
+  createEffect(
+    on(
+      () => JSON.stringify(themeOf(props.frame) ?? null),
+      (theme) => tell(props.frame.id, "theme", { theme: JSON.parse(theme) }),
+      { defer: true },
+    ),
+  );
+
   onCleanup(() => {
     stopWatching?.();
     documents.delete(props.frame.id);
@@ -64,6 +74,8 @@ export function FrameView(props: { frame: Frame }) {
         <span>
           {props.frame.width} × {props.frame.height}
         </span>
+
+        <Theme frame={props.frame} />
 
         <button
           type="button"
@@ -86,11 +98,13 @@ export function FrameView(props: { frame: Frame }) {
         src={source === "live" ? props.frame.path : undefined}
         srcdoc={source === "snapshot" ? blankPage() : undefined}
         onLoad={onFrameLoad}
-        class="block bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
+        class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
         style={{
           width: `${props.frame.width}px`,
           height: `${props.frame.height}px`,
           border: "0",
+          // A framed page reads it as the system's scheme.
+          "color-scheme": themeOf(props.frame)?.scheme,
           "content-visibility": tier.isNear() ? "visible" : "hidden",
           // Its own layer, so moving a still page paints nothing.
           "will-change": isLayer() ? "transform" : "auto",

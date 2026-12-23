@@ -1,13 +1,14 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show, type JSX } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply } from "../state/edits.ts";
-import { readingTokens, themesOf, tokens } from "../state/tokens.ts";
+import { missingFor, placeOf, readingTokens, themesOf, tokens } from "../state/tokens.ts";
 import { labelOf, namespaceOf, themeLabel } from "./names.ts";
+import { choiceOf } from "./themes.ts";
 
-function Value(props: { token: TokenData; label: string }) {
+function Value(props: { token: TokenData; label: string; children?: JSX.Element }) {
   const theme = () => props.token.theme;
   const name = () => [props.token.name, theme()].filter(Boolean).join(" for ");
   const set = (value: string) =>
@@ -25,14 +26,50 @@ function Value(props: { token: TokenData; label: string }) {
       value={props.token.value}
       title={`${name()} in ${props.token.file}`}
       set={set}
+    >
+      {props.children}
+    </ValueRow>
+  );
+}
+
+// A theme on the canvas that gives the token no value shows the one it falls
+// back to. What is typed there becomes the theme's own.
+function Missing(props: { token: TokenData; place: string }) {
+  const place = () => placeOf(props.place);
+  const name = () => `${props.token.name} for ${place()?.theme}`;
+
+  return (
+    <ValueRow
+      name={name()}
+      label={themeLabel(place()?.theme ?? "")}
+      value=""
+      placeholder={props.token.value}
+      title={`${name()}, not set. A value is added to ${place()?.file}`}
+      set={(value) => apply("token.set", { name: props.token.name, value, ...place() })}
     />
   );
 }
 
 function Row(props: { token: TokenData }) {
+  const [adding, setAdding] = createSignal(false);
+  const missing = () => missingFor(props.token);
+  const names = () => [...new Set(missing().map((key) => choiceOf(placeOf(key)?.theme ?? "")))];
+
   return (
-    <>
-      <Value token={props.token} label={labelOf(props.token.name)} />
+    <div class="group">
+      <Value token={props.token} label={labelOf(props.token.name)}>
+        <Show when={missing().length > 0 && !adding()}>
+          <button
+            type="button"
+            class="hidden shrink-0 rounded px-1 text-muted hover:bg-line hover:text-ink group-focus-within:block group-hover:block"
+            style={{ "font-size": "11px" }}
+            aria-label={`Add a value of ${props.token.name} for ${names().join(", ")}`}
+            onClick={() => setAdding(true)}
+          >
+            + {names().join(", ")}
+          </button>
+        </Show>
+      </Value>
       <For each={themesOf(props.token)}>
         {(token) => (
           <div class="pl-3 text-muted" data-theme-value>
@@ -40,7 +77,14 @@ function Row(props: { token: TokenData }) {
           </div>
         )}
       </For>
-    </>
+      <For each={adding() ? missing() : []}>
+        {(place) => (
+          <div class="pl-3 text-muted" data-theme-missing>
+            <Missing token={props.token} place={place} />
+          </div>
+        )}
+      </For>
+    </div>
   );
 }
 

@@ -96,6 +96,13 @@ async function sourceBecomes(expected: string, read = source) {
   });
 }
 
+async function until(holds: () => Promise<boolean>) {
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
+    if (await holds()) return;
+  }
+  throw new Error(`never held: ${holds}`);
+}
+
 test("a click in a frame selects the element and does not reach the page", async () => {
   await phone().locator("#save").click();
   await expect(inspector().getByText("<button>").waitFor()).resolves.toBeUndefined();
@@ -411,7 +418,7 @@ test("a theme's value of a token is edited under the token", async () => {
   await page.getByRole("tab", { name: "Tokens" }).click();
   await Bun.write(file, themed);
   const row = page.locator("[data-theme-value]");
-  await row.getByText("light (system)").waitFor();
+  await row.getByText("system light").waitFor();
 
   await row.locator("input[name^='--color-brand']").fill("#ff0000");
   await page.keyboard.press("Enter");
@@ -423,6 +430,59 @@ test("a theme's value of a token is edited under the token", async () => {
   await Bun.write(file, original);
   await row.waitFor({ state: "detached" });
 }, 30_000);
+
+test("a page opens in dark beside itself, and dark gets a value from there", async () => {
+  const file = path.join(root, "src/style.css");
+  const original = await Bun.file(file).text();
+  const themed = `${original}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --color-brand: #00aa00;\n  }\n}\n\n.dark {\n  --spacing-gutter: 2rem;\n}\n`;
+  const frames = page.locator("[data-frame]");
+  const count = await frames.count();
+
+  // Without it, Chrome tells every page the scheme the test asks for.
+  await page.emulateMedia({ colorScheme: null });
+  await Bun.write(file, themed);
+  await page.getByRole("tab", { name: "Tokens" }).click();
+  await page.locator("[data-theme-value]").first().waitFor();
+
+  await frames.first().hover();
+  await frames.first().getByRole("button", { name: "Open in dark" }).click();
+  await until(async () => (await frames.count()) === count + 1);
+  const dark = frames.nth(1);
+  // Vite sends no update to a page that is still loading.
+  await dark.locator("iframe").contentFrame().locator("html[data-hot]").waitFor();
+  const brand = dark.locator("iframe").contentFrame().locator("#brand");
+  const color = () => brand.evaluate((node) => getComputedStyle(node).color).catch(() => "");
+  await until(async () => (await color()) === "rgb(0, 170, 0)");
+  expect(
+    await dark
+      .locator("iframe")
+      .contentFrame()
+      .locator("html")
+      .evaluate((node) => node.classList.contains("dark")),
+  ).toBe(true);
+
+  const missing = page.locator(
+    "[data-theme-missing] input[name^='--color-brand']:not([type=color])",
+  );
+  await page.locator("[data-tokens]").getByText("brand", { exact: true }).hover();
+  await page.getByRole("button", { name: "Add a value of --color-brand for dark" }).click();
+  await missing.fill("#ff0000");
+  await page.keyboard.press("Enter");
+  await until(async () => (await color()) === "rgb(255, 0, 0)");
+  await sourceBecomes(
+    themed.replace("gutter: 2rem;", "gutter: 2rem;\n  --color-brand: #ff0000;"),
+    () => Bun.file(file).text(),
+  );
+
+  await dark.getByLabel("Theme").selectOption("light");
+  await until(async () => !["rgb(255, 0, 0)", "rgb(0, 170, 0)", ""].includes(await color()));
+
+  await dark.hover();
+  await dark.getByRole("button", { name: "Remove frame" }).click();
+  await until(async () => (await frames.count()) === count);
+  await Bun.write(file, original);
+  await page.emulateMedia({ colorScheme: "light" });
+}, 40_000);
 
 test("a field keeps what is typed in it while the files change", async () => {
   const typesThrough = async (scope: string, typed: string, other: string, file: string) => {
