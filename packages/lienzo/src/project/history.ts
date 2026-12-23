@@ -1,22 +1,33 @@
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { Followed, Moved, Placed, Result } from "../protocol.ts";
 import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session, Written } from "./project.ts";
 
 type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
-type Step = { file: string; expected: string; wanted: string };
+
+// A text that is undefined is a file that is not there.
+type Step = { file: string; expected?: string; wanted?: string };
 
 // What a run of changes comes to: one change per file, from its text before
 // the first to its text after the last.
 export function perFile(changes: Change[]): Change[] {
   const files = new Map<string, Change>();
 
-  for (const { file, before, after } of changes) {
-    files.set(file, { file, before: files.get(file)?.before ?? before, after });
+  for (const { file, before, after, created } of changes) {
+    const first = files.get(file) ?? { before, created };
+    files.set(file, {
+      file,
+      before: first.before,
+      after,
+      ...(first.created && { created: true }),
+    });
   }
 
   return [...files.values()];
 }
+
+const textBefore = ({ before, created }: Change) => (created ? undefined : before);
 
 function selectedBefore({ changes, moved }: Edit): Placed | Followed | undefined {
   if (moved) return { moved: movedBack(moved) };
@@ -62,8 +73,14 @@ export function history(project: Project, written: (file: string) => void = () =
     }
 
     for (const { file, expected, wanted } of steps) {
-      await Bun.write(path.join(project.root, file), wanted);
-      wrote(file, expected, wanted, "human");
+      const whole = path.join(project.root, file);
+      if (wanted === undefined) {
+        await rm(whole);
+        removed(file);
+      } else {
+        await Bun.write(whole, wanted);
+        wrote(file, expected ?? "", wanted, "human");
+      }
     }
 
     return { ok: true, changed: steps.map(({ file }) => file), data: select };
@@ -77,6 +94,11 @@ export function history(project: Project, written: (file: string) => void = () =
     if (by === "human") people.set(file, Date.now());
     writes.set(file, { file, base: known?.base ?? before, wrote: after });
     written(path.join(project.root, file));
+  }
+
+  function removed(file: string) {
+    writes.delete(file);
+    people.set(file, Date.now());
   }
 
   // Forgets an agent's edits to these files, whose texts are no longer theirs.
@@ -134,10 +156,10 @@ export function history(project: Project, written: (file: string) => void = () =
       const edit = done.at(-1);
       if (!edit) return { ok: false, reason: "nothing to undo" };
 
-      const steps = perFile(edit.changes).map(({ file, before, after }) => ({
-        file,
-        expected: after,
-        wanted: before,
+      const steps = perFile(edit.changes).map((change) => ({
+        file: change.file,
+        expected: change.after,
+        wanted: textBefore(change),
       }));
       const result = await write(steps, selectedBefore(edit));
       if (result.ok) undone.push(done.pop()!);
@@ -149,10 +171,10 @@ export function history(project: Project, written: (file: string) => void = () =
       const edit = undone.at(-1);
       if (!edit) return { ok: false, reason: "nothing to redo" };
 
-      const steps = perFile(edit.changes).map(({ file, before, after }) => ({
-        file,
-        expected: before,
-        wanted: after,
+      const steps = perFile(edit.changes).map((change) => ({
+        file: change.file,
+        expected: textBefore(change),
+        wanted: change.after,
       }));
       const result = await write(steps, selectedAfter(edit));
       if (result.ok) done.push(undone.pop()!);

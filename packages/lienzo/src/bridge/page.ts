@@ -33,7 +33,8 @@ declare global {
   var __lienzoCanvas: string | undefined;
 }
 
-const canvas = globalThis.__lienzoCanvas ?? location.origin;
+// A mirrored page is a `srcdoc`, whose location has no origin of its own.
+const canvas = globalThis.__lienzoCanvas ?? globalThis.origin;
 
 function tell<K extends keyof Events>(event: K, data: Events[K]) {
   parent.postMessage({ channel: CHANNEL, event, data }, canvas);

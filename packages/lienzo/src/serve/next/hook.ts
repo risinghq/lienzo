@@ -44,6 +44,10 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse) {
   request.pipe(out);
 }
 
+// A dev script can start other Node servers beside Next's, and every one of
+// them loads this file.
+const isNext = /[\\/]next[\\/]dist[\\/]|[\\/]\.bin[\\/]next$/.test(process.argv[1] ?? "");
+
 function report(server: http.Server) {
   const address = server.address();
   if (typeof address !== "object" || !address) return;
@@ -60,6 +64,7 @@ function report(server: http.Server) {
 const emit = http.Server.prototype.emit;
 
 http.Server.prototype.emit = function (this: http.Server, event: string, ...args: unknown[]) {
+  if (!isNext) return emit.call(this, event, ...args);
   if (event === "listening") report(this);
 
   if (event === "request") {

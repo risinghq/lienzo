@@ -34,13 +34,11 @@ and the canvas. It does not change your Vite config. It serves the script named
 flags. A Nuxt project whose script is `nuxt dev`, or that has no script, gets
 the project's own Nuxt CLI, also without the script's flags. A Next project
 whose script is `next dev`, or that has no script, gets the project's own Next
-under Node, with the script's flags, so Turbopack and `--webpack` both work. Any
-other `dev` script renders the pages itself, and lienzo runs it with Bun. An
-Astro project's `astro dev` is such a script, and Astro's server gets lienzo
-through it. lienzo cannot reach Next through such a script, so a Next script
-that runs more than one command, such as a migration before `next dev`, fails
-after 60 seconds. Run the other commands first and give the project a plain
-`next dev`.
+under Node, with the script's flags, so Turbopack and `--webpack` both work. A
+Next script that runs more than one command, such as a migration before
+`next dev`, runs whole. Any other `dev` script renders the pages itself, and
+lienzo runs it with Bun. An Astro project's `astro dev` is such a script, and
+Astro's server gets lienzo through it.
 
 ## Edit from a terminal
 

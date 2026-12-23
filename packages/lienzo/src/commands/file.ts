@@ -68,7 +68,7 @@ export async function exists(project: Project, relative: string): Promise<boolea
 }
 
 // Writes a file the project does not have and records it for undo, which
-// leaves it empty.
+// removes it.
 export async function createFile(
   project: Project,
   relative: string,
@@ -79,7 +79,7 @@ export async function createFile(
   const file = path.resolve(project.root, relative);
   if (project.staged) project.staged.set(file, code);
   else await Bun.write(file, code);
-  project.record?.([{ file: relative, before: "", after: code }]);
+  project.record?.([{ file: relative, before: "", after: code, created: true }]);
 
   return { ok: true, changed: [relative] };
 }

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -48,6 +48,41 @@ test("a page of another site cannot run a command", async () => {
   expect(await from({ origin: "http://evil.test" })).toBe(403);
   expect(await from({ origin: new URL(base).origin })).toBe(200);
   expect(await from({ "sec-fetch-site": "same-origin", origin: "https://a.rising.sh" })).toBe(200);
+});
+
+test("a body that is not a command answers why", async () => {
+  const send = async (route: string, body: string) => {
+    const reply = await fetch(base + route, { method: "POST", body });
+    return { status: reply.status, text: await reply.text() };
+  };
+
+  expect(await send("run", "{")).toEqual({ status: 400, text: "the body is not JSON" });
+  expect(await send("answer", "null")).toEqual({ status: 400, text: "the body is not an object" });
+  expect(await send("read", "{")).toEqual({ status: 400, text: "the body is not JSON" });
+});
+
+test("undo of a created file removes it, and redo writes it again", async () => {
+  await writeFile(path.join(root, "package.json"), `{"dependencies":{"next":"16.0.0"}}`);
+  await mkdir(path.join(root, "app"));
+  // A handle keeps the size it first read, so each look opens a new one.
+  const file = () => Bun.file(path.join(root, "app/pricing/page.tsx"));
+  const create = { name: "page.create", params: { route: "/pricing" } };
+
+  expect(await post("run", create)).toMatchObject({ ok: true });
+  const code = await file().text();
+
+  expect(await post("undo")).toMatchObject({ ok: true });
+  expect(await file().exists()).toBe(false);
+  expect(await post("redo")).toMatchObject({ ok: true });
+  expect(await file().text()).toBe(code);
+
+  // The same inside a transaction, whose calls are staged first.
+  await post("undo");
+  const calls = JSON.stringify([create]);
+  expect(await post("run", { name: "transaction", params: { calls } })).toMatchObject({ ok: true });
+  expect(await file().text()).toBe(code);
+  await post("undo");
+  expect(await file().exists()).toBe(false);
 });
 
 test("edits and undos sent at once apply one after another", async () => {

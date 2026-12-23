@@ -40,9 +40,11 @@ export async function commitStaged(
 ): Promise<Result> {
   const files = perFile(changes);
 
-  for (const { file, before } of files) {
-    const now = await Bun.file(path.join(project.root, file)).text();
-    if (now !== before) return { ok: false, reason: `${file} changed while the edit was staged` };
+  for (const { file, before, created } of files) {
+    const source = Bun.file(path.join(project.root, file));
+    const now = (await source.exists()) ? await source.text() : undefined;
+    if (now !== (created ? undefined : before))
+      return { ok: false, reason: `${file} changed while the edit was staged` };
   }
 
   for (const { file, after } of files) await Bun.write(path.join(project.root, file), after);

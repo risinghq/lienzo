@@ -16,16 +16,26 @@ const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
 type Called = { name?: unknown; params?: unknown };
 
+class BadBody extends Error {}
+
 async function jsonOf(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk as Buffer);
   const text = Buffer.concat(chunks).toString();
 
-  return text ? JSON.parse(text) : {};
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new BadBody("the body is not JSON");
+  }
 }
 
-const bodyOf = async (request: IncomingMessage) =>
-  (await jsonOf(request)) as Record<string, unknown>;
+async function bodyOf(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const body = await jsonOf(request);
+  if (typeof body !== "object" || body === null) throw new BadBody("the body is not an object");
+
+  return body as Record<string, unknown>;
+}
 
 function sendJson(response: ServerResponse, value: unknown) {
   response.setHeader("content-type", "application/json");
@@ -225,6 +235,9 @@ export function middleware(
     }
     if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
 
-    return api(url.slice(API.length), request, response);
+    return api(url.slice(API.length), request, response).catch((error: unknown) => {
+      const text = error instanceof Error ? error.message : String(error);
+      sendStatus(response, error instanceof BadBody ? 400 : 500, text);
+    });
   };
 }

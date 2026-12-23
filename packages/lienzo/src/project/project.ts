@@ -10,6 +10,9 @@ export type Change = {
   before: string;
   after: string;
   at?: { before: string; after: string | null };
+
+  // Whether the edit created the file. `before` is then empty.
+  created?: boolean;
 };
 
 // Who made an edit: a person at the canvas, or an agent through MCP.

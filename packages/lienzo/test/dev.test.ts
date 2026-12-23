@@ -47,7 +47,7 @@ test.each([
     name: "Next's dev command after a migration",
     script: "bun run db:migrate && next dev",
     needs: next,
-    server: "script",
+    server: "next",
   },
   { name: "Next's start command", script: "next start", needs: next, server: "script" },
 ])("$name is served from $server", ({ script, needs, server }) => {
@@ -127,10 +127,13 @@ test("an Astro project's pages carry data-lz", async () => {
   }
 }, 120_000);
 
-// Turbopack by default, and webpack when the script asks for it.
+// Turbopack by default, and webpack when the script asks for it. The last
+// script runs another Node server beside Next's, which serves no canvas.
+const beside = `node -e "require('http').createServer().listen(0)"`;
 test.each([
   { bundler: "Turbopack", script: "next dev" },
   { bundler: "webpack", script: "next dev --webpack" },
+  { bundler: "a script of several commands", script: `echo migrated && ${beside} & next dev` },
 ])(
   "a Next project's pages carry data-lz under $bundler",
   async ({ script }) => {
