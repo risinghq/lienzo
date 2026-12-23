@@ -1,6 +1,6 @@
 import { createResource, createRoot, createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import type { FlippedData, NoteData, Result } from "../../../src/protocol.ts";
+import type { FlippedData, NoteData, NotePlace, Result } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
@@ -37,7 +37,11 @@ export const [shownNote, setShownNote] = createSignal<number>();
 
 export const noted = () => selection().filter(({ at }) => at !== "");
 
-export function addNote(targets: Target[], text: string): Promise<Result> {
+export function addNote(
+  targets: Target[],
+  text: string,
+  wish: { place?: NotePlace; versions?: string } = {},
+): Promise<Result> {
   const frame = frames.find(({ id }) => id === targets[0]?.frame);
   const page = frame && {
     page: frame.path,
@@ -48,6 +52,7 @@ export function addNote(targets: Target[], text: string): Promise<Result> {
   return send("note.add", {
     elements: JSON.stringify(targets.map(({ at, index }) => ({ at, index }))),
     text,
+    ...wish,
     ...page,
   });
 }

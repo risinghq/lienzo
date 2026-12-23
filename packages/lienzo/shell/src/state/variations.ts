@@ -1,12 +1,7 @@
 import { batch } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { PageVariation } from "../../../src/bridge/protocol.ts";
-import {
-  ORIGINAL,
-  type Result,
-  type ShownVersion,
-  type VersionData,
-} from "../../../src/protocol.ts";
+import { baseOf, type Result, type ShownVersion, type VersionData } from "../../../src/protocol.ts";
 import { tell } from "./bridge.ts";
 import { frames, openBeside, openedFrom, removeFrames, setShows, type Frame } from "./frames.ts";
 import { addNote } from "./notes.ts";
@@ -46,10 +41,14 @@ function show(frame: string, version: ShownVersion | undefined) {
   tell(frame, "show", { version: version ?? null, reveal: version !== undefined });
 }
 
-// Opens a frame for each version beside the origin, which shows the original.
+// The version the origin shows when the versions are compared.
+const baseIn = (versions: PageVariation["versions"]) => baseOf(versions.map(({ name }) => name))!;
+
+// Opens a frame for each version beside the origin, which shows the base one.
 // Frames already open stay, and those of versions the page lost go.
 export function compare(origin: Frame, { name, versions }: PageVariation): VersionData[] {
-  const others = versions.filter((version) => version.name !== ORIGINAL);
+  const base = baseIn(versions);
+  const others = versions.filter((version) => version.name !== base);
   const open = openedFrom(origin.id);
   const isOf = (version: string) => (frame: Frame) =>
     frame.shows?.variation === name && frame.shows.version === version;
@@ -58,7 +57,7 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
   batch(() => {
     const stale = open.filter((frame) => !others.some((version) => isOf(version.name)(frame)));
     removeFrames(stale.map(({ id }) => id));
-    show(origin.id, { variation: name, version: ORIGINAL });
+    show(origin.id, { variation: name, version: base });
 
     for (const version of unopened) openBeside(origin, { variation: name, version: version.name });
   });
@@ -73,7 +72,7 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
   }
 
   return compared.map((frame) => ({
-    version: frame === origin ? ORIGINAL : frame.shows!.version,
+    version: frame === origin ? base : frame.shows!.version,
     frame: frame.id,
   }));
 }
@@ -156,10 +155,6 @@ export async function openVariation(name: string): Promise<Result> {
   }
 
   const variation = variationIn(origin.id, name)!;
-  if (!variation.versions.some((version) => version.name === ORIGINAL)) {
-    return { ok: false, reason: `no version of "${name}" is named "${ORIGINAL}"` };
-  }
-
   const data = compare(origin, variation);
   setNotice(`${data.length} versions of ${name} are open to compare.`);
 

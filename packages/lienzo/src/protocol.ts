@@ -18,6 +18,11 @@ export const VARIATION = "data-lienzo-variation";
 export const VERSION = "data-lienzo-version";
 export const ORIGINAL = "original";
 
+// The version that shows where none is chosen, of all in document order: the
+// original, or the first one when they are versions of something new.
+export const baseOf = (versions: string[]) =>
+  versions.includes(ORIGINAL) ? ORIGINAL : versions[0];
+
 // The version a frame shows in place of the original.
 export type ShownVersion = { variation: string; version: string };
 
@@ -227,6 +232,9 @@ export type ProposeData = {
 // is the last place it was.
 export type NoteElement = { at: string; index: number; lost?: true };
 
+// Where something new goes, as `element.insert` has it.
+export type NotePlace = "before" | "after" | "inside";
+
 // The page a note's elements were seen on, and its size in px.
 export type NotePage = { path: string; width: number; height: number };
 
@@ -236,12 +244,16 @@ export type NoteMessage = { by: "human" | "agent"; text: string; time: number; g
 // One row of `note.list`. An open note waits for an agent, and a taken one has
 // an agent at work, which `agent` names. The first message of the thread is the
 // note's own text.
+// `place` marks a note about something new there, and not about the element
+// itself. `versions` is how many to write for a person to choose from.
 // `changed` is what the source files went through between the last `note.take`
 // and `note.resolve`, or null when no file did.
 export type NoteData = {
   id: number;
   state: "open" | "taken" | "resolved";
   elements: NoteElement[];
+  place?: NotePlace;
+  versions?: number;
   page: NotePage | null;
   agent: string | null;
   thread: NoteMessage[];
@@ -261,8 +273,10 @@ export function waitsForAgent({ state, thread }: NoteData): boolean {
 export type FlippedData = { note: NoteData; left: string[] };
 
 // What `note.take` returns: the note, and what the source says of each of its
-// elements it can find. null marks what no command can read.
+// elements it can find. null marks what no command can read. `how` says how to
+// write what the note's place and versions ask for.
 export type TakenData = NoteData & {
+  how: string | null;
   details: { at: string; element: ElementData | null; style: StyleData | null }[];
 };
 

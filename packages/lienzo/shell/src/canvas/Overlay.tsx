@@ -168,7 +168,7 @@ function landingShown(): (Rect & { inside: boolean; file?: string }) | undefined
     y: outer.y + mark.y,
     inside: landing.place === "inside",
     // An element that moves stays in its file.
-    file: "item" in cargo ? parseLocation(landing.to).file : undefined,
+    file: "target" in cargo ? undefined : parseLocation(landing.to).file,
   };
 }
 

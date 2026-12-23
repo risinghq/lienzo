@@ -59,6 +59,39 @@ test("a note follows its element through edits made outside lienzo", async () =>
   expect(await elements()).toEqual([{ at: "A.tsx:7:5", index: 0 }]);
 });
 
+const add = (params: Record<string, string>) =>
+  call("note.add", { elements: `[{"at":"A.tsx:4:5"}]`, text: "a table", ...params });
+
+test("a taken note says how to write what it asks for, versions included", async () => {
+  await add({ place: "after", versions: "3" });
+  await add({ versions: "1" });
+  await add({ place: "inside", versions: "1" });
+
+  const take = async (id: string) =>
+    (await call("note.take", { id }, "agent")) as Record<string, unknown>;
+  expect((await take("1")).how).toBeNull();
+  expect(await take("2")).toMatchObject({
+    place: "after",
+    versions: 3,
+    how: expect.stringMatching(/^Write 3 versions of something new right after .*"note-2"/),
+  });
+  expect((await take("3")).how).toMatch(/^Write 1 version of the element .*"note-3"/);
+  const once = await take("4");
+  expect(once.versions).toBeUndefined();
+  expect(once.how).toMatch(/^Write something new as the last child of the element/);
+});
+
+test.each([
+  ["a place it does not know", { place: "over" }],
+  ["more than three versions", { versions: "4" }],
+  [
+    "versions of two elements",
+    { elements: `[{"at":"A.tsx:3:5"},{"at":"A.tsx:4:5"}]`, versions: "2" },
+  ],
+])("note.add refuses %s", async (_, params: Record<string, string>) => {
+  await expect(add(params)).rejects.toThrow();
+});
+
 const inRoot = (name: string) => path.join(project.root, name);
 const textIn = (name: string) => readFile(inRoot(name), "utf8").catch(() => null);
 

@@ -1,5 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
-import type { Followed, Moved, Placed } from "../../../src/protocol.ts";
+import type { Followed, Moved, NotePlace, Placed } from "../../../src/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 
 export type Target = { frame: string; at: string; index: number };
@@ -25,6 +25,18 @@ export const [hovered, setHovered] = createSignal<Target | undefined>(undefined,
 export type Reach = { at: string; everywhere: boolean };
 
 export const [chosenReach, setChosenReach] = createSignal<Reach>();
+
+// Where the user wants something new, beside or in the selected element.
+// Another selection leaves it behind.
+export type Gap = { target: Target; place: NotePlace };
+const [chosenGap, setGap] = createSignal<Gap>();
+export { setGap };
+
+export function gap() {
+  const chosen = chosenGap();
+
+  return chosen && isSame(chosen.target, selected()) ? chosen : undefined;
+}
 
 export function setSelected(target: Target | undefined) {
   setSelection(target ? [target] : []);
@@ -87,6 +99,10 @@ export function followMoved({ moved }: Followed) {
         return at === null ? [] : [{ ...target, at }];
       }),
     );
+    setGap((chosen) => {
+      const at = chosen && placeIn(moved, chosen.target.at);
+      return chosen && at ? { ...chosen, target: { ...chosen.target, at } } : undefined;
+    });
     setChosenReach((chosen) => {
       const at = chosen && placeIn(moved, chosen.at);
       return chosen && at ? { ...chosen, at } : undefined;

@@ -1496,7 +1496,7 @@ test("a component is dragged from the Insert tab onto a page, or put after the s
   await page.getByRole("tab", { name: "Insert" }).click();
   await page.locator("input[name=insert]").fill("badge.tsx");
   await badge.waitFor();
-  expect(await page.locator("[data-insert] button").count()).toBe(1);
+  expect(await page.locator("[data-insert] button", { hasText: "src/" }).count()).toBe(1);
 
   const drag = async () => {
     await badge.hover();
@@ -1698,6 +1698,56 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
   await phone().locator("h1").getByText("Fixture").waitFor();
   await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
   await page.locator("[data-note]").waitFor({ state: "detached" });
+}, 60_000);
+
+test("a wish dropped in a gap leaves a note, and its versions need no original", async () => {
+  const before = await source();
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("[data-insert] button", { hasText: "Ask an agent" }).hover();
+  await page.mouse.down();
+  // The frame whose layers the Layers tab does not show.
+  const wide = page.frameLocator("iframe").last();
+  const box = (await wide.locator("#save").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2, { steps: 5 });
+  await page.locator("[data-landing]").getByText("src/App.tsx").waitFor();
+  await page.mouse.up();
+
+  const wish = page.locator("[data-wish]");
+  await wish.getByLabel("Versions").selectOption("2");
+  await wish.getByLabel("What should go here?").fill("a price");
+  await page.keyboard.press("Enter");
+  await wish.waitFor({ state: "detached" });
+  expect(await source()).toBe(before);
+
+  await page.getByRole("tab", { name: "Notes" }).click();
+  const note = page.locator("[data-note]");
+  await note.getByText("2 versions").waitFor();
+  await note.getByText(/^(before|after|inside) src\/App\.tsx:/).waitFor();
+
+  const version = (name: string, rest = "") =>
+    `<b data-lienzo-variation="price" data-lienzo-version="${name}"${rest}>${name}</b>`;
+  const heading = "<h1 className={tone}>Fixture</h1>";
+  try {
+    const both = version("card") + version("row", " hidden");
+    await save(path.join(root, "src/App.tsx"), before.replace(heading, `${heading}\n${both}`));
+    await inspector().getByText("The code around this element changed.").waitFor();
+    expect(await page.locator("[role=status]").allInnerTexts()).toEqual([]);
+    const opened = cli("variation.open", "--name", "price") as {
+      data: { version: string; frame: string }[];
+    };
+    expect(opened.data.map(({ version }) => version)).toEqual(["card", "row"]);
+    for (const { version, frame } of opened.data) {
+      const drawn = page.frameLocator(`[data-frame="${frame}"] iframe`).locator("b:visible");
+      await drawn.getByText(version, { exact: true }).waitFor();
+      expect(await drawn.count()).toBe(1);
+    }
+    await page.getByRole("button", { name: "Close versions" }).click();
+  } finally {
+    await save(path.join(root, "src/App.tsx"), before);
+  }
+
+  await note.getByRole("button", { name: "Done" }).click();
+  await note.waitFor({ state: "detached" });
 }, 60_000);
 
 // The widget a page would have: a loop of its own, an endless animation, and

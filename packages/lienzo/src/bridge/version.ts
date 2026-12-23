@@ -3,10 +3,10 @@ import { ORIGINAL, VARIATION, VERSION, type ShownVersion } from "../protocol.ts"
 // Both functions below run in the page. A screenshot sends each one's text
 // alone, so what it needs comes as arguments.
 
-// Shows the named version of its variation and the original of every other
-// one, and hides the rest.
+// Shows the named version of its variation and the base of every other one, as
+// `baseOf` has it, and hides the rest.
 //
-// A version that is not the original is `hidden` in source, and a class such as
+// A version that is not the base is `hidden` in source, and a class such as
 // `flex` would show it anyway, so the page also gets a rule that wins.
 export function showVersion({
   shown,
@@ -34,9 +34,17 @@ export function showVersion({
     node.getAttribute(version) === shown.version;
   const exists = nodes.some(isShown);
 
+  const bases = new Map<string, string>();
   for (const node of nodes) {
-    const chosen = exists && node.getAttribute(variation) === shown?.variation;
-    const show = chosen ? isShown(node) : node.getAttribute(version) === original;
+    const name = node.getAttribute(variation)!;
+    const own = node.getAttribute(version)!;
+    if (!bases.has(name) || own === original) bases.set(name, own);
+  }
+
+  for (const node of nodes) {
+    const name = node.getAttribute(variation)!;
+    const chosen = exists && name === shown?.variation;
+    const show = chosen ? isShown(node) : node.getAttribute(version) === bases.get(name);
     if (node.hasAttribute("hidden") === show) node.toggleAttribute("hidden", !show);
   }
 }

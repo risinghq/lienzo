@@ -13,7 +13,7 @@ type Shortcut = Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" |
 };
 
 function isTyping(event: KeyboardEvent): boolean {
-  return Boolean((event.target as Element | null)?.closest("input, textarea"));
+  return Boolean((event.target as Element | null)?.closest("input, textarea, select"));
 }
 
 export function onWindowKeyDown(event: KeyboardEvent) {

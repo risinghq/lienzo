@@ -31,7 +31,11 @@ function stateOf(note: NoteData): string {
   return note.thread.at(-1)?.by === "agent" ? `${agent} replied` : `${agent} has it`;
 }
 
-const placeOf = ({ at, lost }: NoteElement) => (lost ? `${at} (gone)` : at);
+function placeOf({ at, lost }: NoteElement, { place }: NoteData): string {
+  const where = place ? `${place} ${at}` : at;
+
+  return lost ? `${where} (gone)` : where;
+}
 
 const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
 
@@ -66,11 +70,16 @@ function Note(props: { note: NoteData }) {
         onClick={() => selectNote(props.note)}
       >
         <span class="font-semibold">{props.note.id}</span>{" "}
-        <span class="text-muted">{stateOf(props.note)}</span>
+        <span class="text-muted">
+          {stateOf(props.note)}
+          <Show when={props.note.versions}>
+            {(count) => `, ${count()} ${count() === 1 ? "version" : "versions"}`}
+          </Show>
+        </span>
         <For each={props.note.elements}>
           {(element) => (
             <span class="mt-1 block font-mono break-all text-muted" style={{ "font-size": "11px" }}>
-              {placeOf(element)}
+              {placeOf(element, props.note)}
             </span>
           )}
         </For>

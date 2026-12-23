@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
-import type { NoteData, NoteElement, NoteMessage, NotePage } from "../protocol.ts";
+import type { NoteData, NoteElement, NoteMessage } from "../protocol.ts";
 import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
@@ -129,7 +129,7 @@ export async function addNote(
   project: Project,
   elements: NoteElement[],
   text: string,
-  page: NotePage | null,
+  rest: Pick<NoteData, "page" | "place" | "versions">,
 ): Promise<NoteData> {
   const book = await load(project);
 
@@ -147,7 +147,7 @@ export async function addNote(
     id: book.next++,
     state: "open",
     elements: anchors,
-    page,
+    ...rest,
     thread: [messageOf(project, text)],
   };
   book.notes.push(note);
