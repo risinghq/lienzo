@@ -3,7 +3,10 @@ import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.t
 import type { Attribute, Element, StyleBlock } from "../language.ts";
 import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
+import { keyOf } from "../literal.ts";
 import type { Region } from "../region.ts";
+import type { Script, Single } from "../single.ts";
+import { svelteSignature } from "./signature.ts";
 
 // The style blocks `preprocess` in svelte/compiler hands a style
 // preprocessor, with the same expression.
@@ -29,8 +32,8 @@ function blankStyles(source: string): string {
 
 type Root = {
   fragment: Node;
-  instance?: { content: Node };
-  module?: { content: Node };
+  instance?: { content: Node; attributes: Node[] } | null;
+  module?: { content: Node; attributes: Node[] } | null;
   css?: { attributes: Node[]; content: { start: number; end: number } } | null;
 };
 
@@ -219,6 +222,40 @@ export function strings(_file: string, source: string): Named[] {
   const { instance, module } = parse(source);
 
   return [module, instance].flatMap((script) => (script ? stringsIn(script.content) : []));
+}
+
+const isDefaultSlot = (node: Node) =>
+  node.type === "SlotElement" &&
+  !(node.attributes as Node[]).some((part) => part.name === "name") &&
+  (node.fragment as Node & { nodes: Node[] }).nodes.every(
+    (child) => child.type === "Text" && isBlank(child.raw as string),
+  );
+
+const readsChildren = (program: Node) =>
+  ((svelteSignature(program).pattern?.properties ?? []) as Node[]).some(
+    (property) => keyOf(property) === "children",
+  );
+
+export function single(_file: string, source: string): Single {
+  const { fragment, instance, module } = parse(source);
+  const scripts: Script[] = [];
+
+  // Markup sees the names of both. The last one takes a new import.
+  for (const script of [module, instance]) {
+    if (!script) continue;
+    const { start, end } = script.content;
+    const lang = script.attributes.find((one) => one.type === "Attribute" && one.name === "lang");
+    scripts.push({ start, end, lang: lang && written(source, lang), registers: true });
+  }
+
+  const tags: string[] = [];
+  let text = instance !== undefined && instance !== null && readsChildren(instance.content);
+  walk(fragment, (node) => {
+    if (node.type === "Component") tags.push(node.name as string);
+    text ||= isDefaultSlot(node);
+  });
+
+  return { scripts, signature: svelteSignature, text, body: "children", tags };
 }
 
 // The value of an attribute as the source writes it, without quotes.

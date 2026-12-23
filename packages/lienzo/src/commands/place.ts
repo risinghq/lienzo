@@ -199,13 +199,13 @@ function withImport(
   { code, select }: { code: string; select?: number | null },
   like: Module,
 ) {
-  const script = into.single?.scripts.find(({ registers }) => registers);
+  const script = into.single?.scripts.findLast(({ registers }) => registers);
 
   if (into.single && !script) {
     const lang = like.single?.scripts.find((one) => one.lang)?.lang;
     const { text } = importEdit("", { ...into.program, body: [] }, wanted, { like: like.source });
-    const opening = lang ? `<script setup lang="${lang}">` : "<script setup>";
-    const block = `${opening}\n${text.trim()}\n</script>\n\n`;
+    const tag = familyOf(into.file) === "vue" ? "script setup" : "script";
+    const block = `<${tag}${lang ? ` lang="${lang}"` : ""}>\n${text.trim()}\n</script>\n\n`;
 
     return { ok: true as const, code: block + code, select: shifted(select, block.length) };
   }
@@ -296,7 +296,7 @@ async function importOf(
     return refuse(`${into.file} already uses the name ${name} for something else`);
   }
   if (registered) return { from: "", exported: "default", name, present: true };
-  const files = await sourceFiles(project.root, ".tsx", ".jsx", ".ts", ".vue");
+  const files = await sourceFiles(project.root, ".tsx", ".jsx", ".ts", ".vue", ".svelte");
   const used = await usedElsewhere(modules, files, part);
   if (used && (await modules.resolve(into.file, used.from))) return { ...used, present: false };
 
