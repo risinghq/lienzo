@@ -13,6 +13,7 @@ import type {
   NoteData,
   NoteElement,
   NotePage,
+  NotePlace,
   Result,
   StyleData,
   TakenData,
@@ -69,6 +70,53 @@ function pageOf(params: Params): NotePage | null {
   return { path: page, width: sizeOf(params, "width"), height: sizeOf(params, "height") };
 }
 
+const PLACES: NotePlace[] = ["before", "after", "inside"];
+
+function placeOf({ place }: Params): NotePlace | undefined {
+  if (place === undefined) return undefined;
+  const known = PLACES.find((one) => one === place);
+  if (!known) throw new Error(`place is ${PLACES.join(", ")}, not "${place}"`);
+
+  return known;
+}
+
+function versionsOf({ versions }: Params): number | undefined {
+  if (versions === undefined) return undefined;
+  if (!/^[1-3]$/.test(versions)) throw new Error(`versions is 1, 2 or 3, not "${versions}"`);
+
+  return Number(versions);
+}
+
+// What the note asks for beyond its text. One version of something new leaves
+// nothing to choose, so it is a plain note.
+function wishOf(params: Params, elements: NoteElement[]): Pick<NoteData, "place" | "versions"> {
+  const place = placeOf(params);
+  const versions = versionsOf(params);
+  if ((place || versions) && elements.length > 1) {
+    throw new Error("place and versions take a note on one element");
+  }
+
+  return {
+    ...(place && { place }),
+    ...(versions && !(place && versions === 1) && { versions }),
+  };
+}
+
+const WHERE = { before: "right before", after: "right after", inside: "as the last child of" };
+
+// How to write what the note asks for, so that every agent does it the same way.
+function howOf({ id, place, versions }: NoteData): string | null {
+  const where = place && `${WHERE[place]} the element, and leave the element itself as it is`;
+  if (!versions) return where ? `Write something new ${where}.` : null;
+
+  const count = `${versions} ${versions === 1 ? "version" : "versions"}`;
+  const what = where
+    ? `Write ${count} of something new ${where}. None of them is "original": hide all but the first.`
+    : `Write ${count} of the element beside it, and keep the element as the original.`;
+
+  return `${what} Mark them the way variation.open says, with "note-${id}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. Then call variation.open, and look at each with frame.screenshot. When they are in the source already, change them as the last message says.`;
+}
+
 export const noteAdd: Command = {
   name: "note.add",
   does: "Leaves a note on one or more elements, for an agent or a person to act on. Give the page and its size so that note.screenshot can draw it.",
@@ -81,11 +129,15 @@ export const noteAdd: Command = {
     page: "the path of the page the elements were seen on, such as /pricing; needs width and height",
     width: "the page's width in px",
     height: "the page's height in px",
+    place:
+      '"before", "after" or "inside", for a note that asks for something new there and not for a change to the element',
+    versions: "from 1 to 3: how many versions to write, for a person to choose one",
   },
 
   async run(project, params): Promise<Result> {
     const elements = elementsOf(need(params, "elements"));
-    const data = await addNote(project, elements, textOf(params), pageOf(params));
+    const rest = { page: pageOf(params), ...wishOf(params, elements) };
+    const data = await addNote(project, elements, textOf(params), rest);
 
     return { ok: true, changed: [], data };
   },
@@ -126,12 +178,16 @@ async function detailsOf(project: Project, { elements }: NoteData) {
 
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. When the note asks for something new or for versions, data.how says how to write them. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
     const note = await takeNote(project, idOf(params));
-    const data: TakenData = { ...note, details: await detailsOf(project, note) };
+    const data: TakenData = {
+      ...note,
+      how: howOf(note),
+      details: await detailsOf(project, note),
+    };
 
     return { ok: true, changed: [], data };
   },

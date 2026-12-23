@@ -6,18 +6,18 @@ import { parseLocation } from "../../../src/source/location.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { apply } from "./edits.ts";
-import { filesOn } from "./layers.ts";
+import { filesOn, setLayers } from "./layers.ts";
 import { setNotice } from "./notice.ts";
 import { frameUnder, pointIn, type Pointer } from "./point.ts";
-import { setSelected, type Target } from "./selection.ts";
+import { setGap, setSelected, type Target } from "./selection.ts";
 
 // A new element or component to put on a page. `from` is the file that exports
 // the component.
 export type Item = { tag: string; text?: string; from?: string };
 
-// What a drag carries to another place on a page: an element of the page, or a
-// new one.
-export type Cargo = { target: Target } | { item: Item };
+// What a drag carries to another place on a page: an element of the page, a new
+// one, or a wish for an agent to write something there.
+export type Cargo = { target: Target } | { item: Item } | { wish: true };
 
 // `landing` is where the cargo would go now in `frame`, and is missing where
 // the code cannot take it.
@@ -50,7 +50,10 @@ async function openingsIn(file: string): Promise<PlacesData> {
   return result.ok ? (result.data as PlacesData) : NONE;
 }
 
-async function openingsFor({ from }: Item, frame: string): Promise<PlacesData> {
+async function openingsFor(from: string | undefined, frame: string): Promise<PlacesData> {
+  // Only the frame the Layers tab shows has its layers kept up to date.
+  setLayers(frame, await ask(frame, "layers", {}));
+
   const files = filesOn(frame).filter(
     (file) => from === undefined || familyOf(file) === familyOf(from),
   );
@@ -63,11 +66,12 @@ async function openingsFor({ from }: Item, frame: string): Promise<PlacesData> {
 }
 
 async function carry(cargo: Cargo, frame: string): Promise<boolean> {
-  const isNew = "item" in cargo;
-  const places = await (isNew ? openingsFor(cargo.item, frame) : placesFor(cargo.target.at));
+  const target = "target" in cargo ? cargo.target : null;
+  const from = "item" in cargo ? cargo.item.from : undefined;
+  const places = await (target ? placesFor(target.at) : openingsFor(from, frame));
   if (!places) return false;
 
-  await ask(frame, "carry", { ref: isNew ? null : cargo.target, places });
+  await ask(frame, "carry", { ref: target, places });
   carriedIn = frame;
 
   return true;
@@ -80,7 +84,7 @@ async function findLanding() {
     const pointer = latest;
     latest = undefined;
 
-    const frame = "item" in cargo ? frameUnder(pointer) : cargo.target.frame;
+    const frame = "target" in cargo ? cargo.target.frame : frameUnder(pointer);
     if (frame === undefined) {
       setMoving({ cargo });
       continue;
@@ -131,17 +135,26 @@ export async function letGoThere() {
     return;
   }
 
+  const target = { frame, at: landing.to, index: 0 };
+  setSelected(target);
+  if ("wish" in cargo) {
+    setGap({ target, place: landing.place });
+    return;
+  }
+
   // An edit selects the new element in the frame of the selected one.
-  setSelected({ frame, at: landing.to, index: 0 });
   await insert(cargo.item, landing.to, landing.place);
 }
 
-// Puts a new element after the one at the location, or in it where the code
-// takes nothing beside it, as with the root of a component.
-export async function insertBy(item: Item, at: string) {
+// Puts a new element, or a wish for one, after the target, or in it where the
+// code takes nothing beside it, as with the root of a component.
+export async function putBy(cargo: { item: Item } | { wish: true }, target: Target) {
+  const { at } = target;
   const { beside, inside } = await openingsIn(parseLocation(at).file);
+  const place = !beside.includes(at) && inside.includes(at) ? "inside" : "after";
 
-  await insert(item, at, !beside.includes(at) && inside.includes(at) ? "inside" : "after");
+  if ("wish" in cargo) setGap({ target, place });
+  else await insert(cargo.item, at, place);
 }
 
 export function cancelMoving() {

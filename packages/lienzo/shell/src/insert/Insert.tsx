@@ -6,7 +6,7 @@ import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { revision } from "../state/edits.ts";
-import { insertBy, moving, type Item } from "../state/moving.ts";
+import { moving, putBy, type Item } from "../state/moving.ts";
 import { setNotice } from "../state/notice.ts";
 import { selected } from "../state/selection.ts";
 
@@ -28,20 +28,22 @@ async function listed(): Promise<InsertableData[]> {
   return result.ok ? (result.data as InsertableData[]) : [];
 }
 
-function place(item: Item) {
+type New = { item: Item } | { wish: true };
+
+function place(cargo: New) {
   const target = selected();
-  if (target && target.at !== "") void insertBy(item, target.at);
+  if (target && target.at !== "") void putBy(cargo, target);
   else setNotice("Select an element to put it after, or drag it onto a page.");
 }
 
-function Row(props: { item: Item; note?: string; missing?: string[] }) {
+function Row(props: { cargo: New; note?: string; missing?: string[] }) {
   const missing = () => props.missing ?? [];
   const isOff = () => missing().length > 0;
 
   function press(event: PointerEvent) {
     if (event.button !== 0 || isOff()) return;
     const row = event.currentTarget as HTMLElement;
-    carryFrom(event, row, { item: props.item }, () => place(props.item));
+    carryFrom(event, row, props.cargo, () => place(props.cargo));
   }
 
   return (
@@ -52,9 +54,14 @@ function Row(props: { item: Item; note?: string; missing?: string[] }) {
       aria-disabled={isOff()}
       onPointerDown={press}
       // A pointer places the item when it comes up. A key has no pointer.
-      onClick={(event) => event.detail === 0 && !isOff() && place(props.item)}
+      onClick={(event) => event.detail === 0 && !isOff() && place(props.cargo)}
     >
-      <span class="block truncate font-mono">{props.item.tag}</span>
+      <Show
+        when={"item" in props.cargo && props.cargo.item}
+        fallback={<span class="block">Ask an agent</span>}
+      >
+        {(item) => <span class="block truncate font-mono">{item().tag}</span>}
+      </Show>
       <Show when={props.note}>
         <span class="block truncate text-muted" style={{ "font-size": "11px" }} title={props.note}>
           {isOff() ? `Needs ${missing().join(", ")} from code` : props.note}
@@ -87,18 +94,21 @@ export function Insert() {
         <p class="mt-2 text-muted">Drag onto a page, or click to put it after the selection.</p>
       </div>
 
+      <Field label="Something new">
+        <Row cargo={{ wish: true }} note="Say what goes there" />
+      </Field>
       <Show when={found().length > 0}>
         <Field label="Components">
           <For each={found()}>
             {({ name, file, missing }) => (
-              <Row item={{ tag: name, from: file }} note={file} missing={missing} />
+              <Row cargo={{ item: { tag: name, from: file } }} note={file} missing={missing} />
             )}
           </For>
         </Field>
       </Show>
       <Show when={elements().length > 0}>
         <Field label="Elements">
-          <For each={elements()}>{(item) => <Row item={item} />}</For>
+          <For each={elements()}>{(item) => <Row cargo={{ item }} />}</For>
         </Field>
       </Show>
       <Show when={!components.loading && found().length + elements().length === 0}>

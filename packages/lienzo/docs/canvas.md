@@ -391,10 +391,14 @@ writes only in the project and has no network.
 
 ## Versions
 
-To choose between looks, ask for them in a note, such as "Show me three versions
-of this". The agent writes each version in the source beside the element, and
-each opens in its own frame, scrolled to it. The frame you started from shows
-the original.
+To choose between looks, select an element, write what you want in "Note for an
+agent" and choose "Write 3 versions to compare", or 1 or 2. The agent writes
+each version in the source beside the element, and each opens in its own frame,
+scrolled to it. The frame you started from shows the original.
+
+For something that is not on the page yet, drag "Ask an agent" from the "Insert"
+tab to where it goes, say what it is, and choose how many versions to see. The
+frame you started from then shows the first one.
 
 - "Keep" leaves a note for the agent to make that version the only one. The
   other frames close, and the first frame shows your choice until the agent has
@@ -402,8 +406,8 @@ the original.
 - "Close versions" closes the frames and leaves the source as it is.
 - "Compare", above any frame whose page holds versions, opens them again.
 
-Outside the canvas, the site shows the original. "Create commit" refuses a file
-that still holds versions.
+Outside the canvas, the site shows the original, or the first version of
+something new. "Create commit" refuses a file that still holds versions.
 
 ## Agents
 

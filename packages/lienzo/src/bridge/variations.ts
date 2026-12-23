@@ -1,8 +1,6 @@
-import { ORIGINAL, VARIATION, VERSION, type ShownVersion } from "../protocol.ts";
+import { baseOf, VARIATION, VERSION, type ShownVersion } from "../protocol.ts";
 import type { PageVariation, Ref } from "./protocol.ts";
 import { revealVariation, showVersion, showing } from "./version.ts";
-
-const COVERED = `[${VARIATION}][${VERSION}="${ORIGINAL}"][hidden]`;
 
 // Shows one version of each variation the page holds, and tells the canvas what
 // it holds. A hot update brings back what the source says, so `refresh` runs
@@ -15,7 +13,7 @@ export function variationsIn(
   let revealing = false;
   let last: string | undefined;
 
-  // The originals hidden here and not in source. A framework that keeps the
+  // The base versions, hidden here and not in source. A framework that keeps the
   // node when the versions go does not know of the attribute, so it would stay.
   let covered: Element[] = [];
 
@@ -38,10 +36,24 @@ export function variationsIn(
     return [...found.values()];
   }
 
+  function coveredNow(): Element[] {
+    const nodes = [...document.querySelectorAll(`[${VARIATION}][${VERSION}]`)];
+    const versionsOf = (name: string) =>
+      nodes
+        .filter((node) => node.getAttribute(VARIATION) === name)
+        .map((node) => node.getAttribute(VERSION)!);
+
+    return nodes.filter(
+      (node) =>
+        node.hasAttribute("hidden") &&
+        node.getAttribute(VERSION) === baseOf(versionsOf(node.getAttribute(VARIATION)!)),
+    );
+  }
+
   function refresh() {
     for (const node of covered) if (!node.hasAttribute(VARIATION)) node.removeAttribute("hidden");
     showVersion(showing(shown));
-    covered = [...document.querySelectorAll(COVERED)];
+    covered = coveredNow();
 
     if (revealing && shown) {
       revealing = !revealVariation({ variation: VARIATION, name: shown.variation });

@@ -391,9 +391,11 @@ first, as siblings after the element:
 ```
 
 Names are lowercase letters, digits and dashes. Every version but the original
-is `hidden`, so the site shows the original outside the canvas. The canvas waits
-up to 4 seconds for the page to draw them. Call it again after you add or remove
-a version: it opens the new ones and closes the frames of the ones that went.
+is `hidden`, so the site shows the original outside the canvas. Versions of
+something new have no `original`: the first one is not `hidden`, and takes its
+place. The canvas waits up to 4 seconds for the page to draw them. Call it again
+after you add or remove a version: it opens the new ones and closes the frames
+of the ones that went.
 
 ```json
 { "ok": true, "changed": ["src/style.css"] }
@@ -427,16 +429,16 @@ undoable.
 A note asks for a change to one or more elements. A person leaves it on the
 canvas, and an agent does it.
 
-| Command           | Parameters         | Does                                                                                                    |
-| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`. |
-| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.              |
-| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.   |
-| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.    |
-| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.            |
-| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                       |
-| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                           |
-| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                   |
+| Command           | Parameters         | Does                                                                                                                         |
+| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`. |
+| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                   |
+| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                        |
+| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.                         |
+| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                 |
+| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                            |
+| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                                                |
+| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                                        |
 
 ```json
 {
@@ -460,6 +462,12 @@ that edit finds it again.
 `agent` names the agent that has a taken note, as its MCP client calls itself,
 and is `null` for any other note. A message with `"guest": true` came through a
 share.
+
+`note.add` also takes `versions`, from 1 to 3, to ask for versions of the
+element to choose from, and `place`, which is `before`, `after` or `inside`, to
+ask for something new there. Each needs a note on one element, and the note
+shows them. `note.take` then returns `data.how`, which says how to write them,
+and is `null` for any other note.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
@@ -837,7 +845,7 @@ A command refuses instead of guessing. The reasons:
 | Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
-| No frame draws two versions of the name, or none of them is `original`.                                                                  | `variation.open`                                                                        |
+| No frame draws two versions of the name.                                                                                                 | `variation.open`                                                                        |
 | There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
 | The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
 | The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |

@@ -109,6 +109,11 @@ frame's bridge moves the `hidden` attribute to show the version the shell names
 callback, before the browser paints, because a hot update puts back what the
 source says.
 
+A note keeps the place and the number of versions it asks for as fields, not as
+words in its text, and [note.ts](../src/commands/note.ts) turns them into the
+steps an agent follows. So every agent writes versions the same way, whether
+`--agent` started it or a person did.
+
 A note keeps, for each element, its location and the text of the file that held
 it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
 file now ([anchor.ts](../src/project/anchor.ts)) and moves the location along.

@@ -77,6 +77,9 @@ export async function detailOf(target: Target): Promise<Detail | undefined> {
   return known && detailFrom(known, page);
 }
 
+// The last element whose source was read.
+let known: string | undefined;
+
 const [answer] = createResource(
   () => {
     const target = selected();
@@ -84,8 +87,17 @@ const [answer] = createResource(
   },
   // The page tells of a changed file before the edit's own answer says where
   // the element went, so a read of its old place can fail after that.
-  ({ at }) => sourceOf(at, () => selected()?.at === at),
+  async ({ at }) => {
+    const read = await sourceOf(at, () => selected()?.at === at && known !== at);
+    if (read) known = at;
+
+    return read;
+  },
 );
+
+// Whether an edit made outside the canvas left nothing at the selected
+// element's place.
+export const isLost = () => answer.state === "ready" && !answer() && known === selected()?.at;
 
 const [found] = createResource(
   () => {
