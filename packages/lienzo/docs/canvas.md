@@ -274,8 +274,9 @@ their name. `--color-brand` shows as `brand` under `color`.
 - The field holds the value as the stylesheet states it. A new value is written
   when you leave the field.
 - A hex colour has a swatch that opens the browser's colour picker.
-
-Every element that uses the token changes in every frame.
+- The value a theme gives a token has its own field under the token, as `dark`
+  for `.dark` and `dark (system)` for a page that follows the system. Every
+  element that uses the token changes in every frame.
 
 ## Stories
 

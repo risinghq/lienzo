@@ -1,23 +1,61 @@
 import MagicString from "magic-string";
-import type { AtRule, Declaration, Rule } from "postcss";
-import { cleanValue, conditional, parseCss, valueOf, type Value } from "./css.ts";
+import type { AtRule, Container, Declaration, Document, Rule } from "postcss";
+import { cleanValue, parseCss, valueOf, type Value } from "./css.ts";
 import type { Patch } from "./patch.ts";
 
 // A design token: a custom property a stylesheet declares for the whole
-// project. `start` and `end` are the offsets of its value.
-export type Token = Value & { name: string };
+// project. `theme` says when the value holds, as the stylesheet writes it, and
+// is absent for the value that holds without a theme. `start` and `end` are the
+// offsets of the value.
+export type Token = Value & { name: string; theme?: string };
 
-// Tailwind reads tokens from `@theme`; plain CSS declares them on `:root`.
-// A variable set under any other selector belongs to that selector, and one
-// inside a condition overrides the token for some screens.
-function projectWide(declaration: Declaration): boolean {
-  const parent = declaration.parent;
-  if (conditional(parent)) return false;
+const QUALIFIERS = ["media", "supports", "container", "variant"];
+const EVERY_SCREEN = /^@media (screen|not print)$/;
+const SCHEME = /^@media \(prefers-(color-scheme|contrast): ?[\w-]+\)$/;
+const THEMED = /\b(dark|light|theme|mode|scheme|contrast)\b/i;
 
-  if (parent?.type === "atrule") return (parent as AtRule).name === "theme";
-  if (parent?.type === "rule") return (parent as Rule).selectors.includes(":root");
+// `:root` or `html` with a class, an attribute or `:not()` on it.
+const ON_ROOT = /^(:root|html)([.[]|:not\()[^\s>+~]*$/;
+const ONE_NAME = /^(\.[\w-]+|\[[^\]\s]+\])$/;
 
-  return false;
+const namesTheme = (selector: string) =>
+  ON_ROOT.test(selector) || (ONE_NAME.test(selector) && THEMED.test(selector));
+
+const isScheme = (condition: string) =>
+  SCHEME.test(condition) || (condition.startsWith("@variant ") && THEMED.test(condition));
+
+function around(node: Container | Document | undefined): Container[] {
+  return !node || node.type === "root" || node.type === "document"
+    ? []
+    : [...around(node.parent), node as Container];
+}
+
+// Where a declaration sets its variable: for the whole project, for a theme of
+// it, or, as `undefined`, for less. Tailwind reads tokens from `@theme`, and
+// plain CSS declares them on `:root`. A variable under any other selector
+// belongs to that selector, and one under a screen's width to those screens.
+function settingOf(declaration: Declaration): { theme?: string } | undefined {
+  const parents = around(declaration.parent);
+  const rules = parents.filter((node): node is Rule => node.type === "rule");
+  const atRules = parents.filter((node): node is AtRule => node.type === "atrule");
+  const conditions = atRules
+    .filter(({ name }) => QUALIFIERS.includes(name))
+    .map(({ name, params }) => `@${name} ${params}`);
+
+  const [rule, ...nested] = rules;
+  if (nested.length > 0) return undefined;
+  const wide = rule
+    ? rule.selectors.includes(":root")
+    : atRules.length > 0 && atRules.at(-1)!.name === "theme";
+
+  if (conditions.length === 0 && wide) return {};
+  if (!rule || !conditions.every((one) => isScheme(one) || EVERY_SCREEN.test(one))) {
+    return undefined;
+  }
+  if (!wide && !rule.selectors.some(namesTheme)) return undefined;
+  if (wide && !conditions.some(isScheme)) return undefined;
+
+  return { theme: [...conditions, ...(wide ? [] : [rule.selectors.join(", ")])].join(" ") };
 }
 
 // Every token in a stylesheet, in source order. Throws when the CSS does not
@@ -29,21 +67,28 @@ export function tokens(file: string, source: string): Token[] {
     // `--color-*: initial` clears a namespace. It is not a token.
     const named = declaration.prop.startsWith("--") && !declaration.prop.includes("*");
 
-    if (named && projectWide(declaration)) {
-      found.push({ name: declaration.prop, ...valueOf(declaration) });
-    }
+    const setting = named && settingOf(declaration);
+    if (setting) found.push({ name: declaration.prop, ...setting, ...valueOf(declaration) });
   });
 
   return found;
 }
 
-// Replaces the value of the one declaration of a token.
-export function patchToken(file: string, source: string, name: string, value: string): Patch {
-  const held = tokens(file, source).filter((token) => token.name === name);
+// Replaces the value of the one declaration of a token, for a theme when one is
+// given.
+export function patchToken(
+  file: string,
+  source: string,
+  name: string,
+  value: string,
+  theme?: string,
+): Patch {
+  const held = tokens(file, source).filter((token) => token.name === name && token.theme === theme);
+  const token = theme === undefined ? name : `${name} for ${theme}`;
 
-  if (held.length === 0) return { ok: false, reason: `${file} declares no token ${name}` };
+  if (held.length === 0) return { ok: false, reason: `${file} declares no token ${token}` };
   if (held.length > 1) {
-    return { ok: false, reason: `${file} declares ${name} ${held.length} times` };
+    return { ok: false, reason: `${file} declares ${token} ${held.length} times` };
   }
 
   const next = cleanValue(value);

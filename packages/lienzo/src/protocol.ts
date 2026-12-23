@@ -90,7 +90,9 @@ export type TextData = { pieces: TextPiece[] };
 export type PlacesData = { beside: string[]; inside: string[] };
 
 // One row of `token.list`. `file` is the stylesheet that declares the token.
-export type TokenData = { name: string; value: string; file: string };
+// `theme`, as `.dark`, says when the value holds, and is absent for the value
+// that holds without a theme.
+export type TokenData = { name: string; value: string; file: string; theme?: string };
 
 // What `rule.get` returns: the rule a CSS module class names. `file` is the
 // stylesheet; `condition` is the at-rules around the rule, outermost first, as

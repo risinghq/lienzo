@@ -3,6 +3,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
+import type { TokenData } from "../src/protocol.ts";
 import { patchToken, tokens } from "../src/source/tokens.ts";
 
 const sheet = `@import "tailwindcss";
@@ -23,14 +24,50 @@ const sheet = `@import "tailwindcss";
 }
 `;
 
-test("reads the tokens of @theme and :root, and no other variable", () => {
-  const found = tokens("style.css", sheet).map(({ name, value }) => [name, value]);
+test("reads the tokens of @theme and :root, and what a theme gives them", () => {
+  const found = tokens("style.css", sheet).map(({ name, value, theme }) =>
+    theme ? [name, value, theme] : [name, value],
+  );
 
   expect(found).toEqual([
     ["--color-brand", "#0f172a"],
     ["--font-body", `"Inter",\n    sans-serif`],
     ["--gap", "1rem"],
+    ["--gap", "2rem", ".dark"],
   ]);
+});
+
+const system = "@media (prefers-color-scheme: dark)";
+
+test.each([
+  [`:root[data-theme="dark"] { --gap: 2rem; }`, `:root[data-theme="dark"]`],
+  [`.dark, .dark-theme { --gap: 2rem; }`, ".dark, .dark-theme"],
+  [`${system} { :root { --gap: 2rem; } }`, system],
+  [`:root { ${system} { --gap: 2rem; } }`, system],
+  [`:root { @variant dark { --gap: 2rem; } }`, "@variant dark"],
+  [`${system} { :root:not(.light) { --gap: 2rem; } }`, `${system} :root:not(.light)`],
+  [`@media screen { .dark { --gap: 2rem; } }`, "@media screen .dark"],
+])("sets the value a theme gives a token: %s", (rule, theme) => {
+  const css = `:root { --gap: 1rem; }\n${rule}\n`;
+
+  expect(tokens("a.css", css).map((token) => token.theme)).toEqual([undefined, theme]);
+  expect(patchToken("a.css", css, "--gap", "3rem", theme)).toEqual({
+    ok: true,
+    code: css.replace("2rem", "3rem"),
+  });
+  expect(patchToken("a.css", css, "--gap", "3rem")).toEqual({
+    ok: true,
+    code: css.replace("1rem", "3rem"),
+  });
+});
+
+test.each([
+  ".card { --gap: 2rem; }",
+  ".dark .card { --gap: 2rem; }",
+  "@media (max-width: 640px) { :root { --gap: 2rem; } }",
+  "@media (max-width: 640px) { .dark { --gap: 2rem; } }",
+])("a variable set for less than a theme is no token: %s", (rule) => {
+  expect(tokens("a.css", rule)).toEqual([]);
 });
 
 test("an override inside a condition is not a second token", () => {
@@ -123,6 +160,28 @@ test("token.set writes the stylesheet that declares the token", async () => {
   expect(await Bun.file(path.join(root, "src/base.css")).text()).toBe(
     ":root {\n  --gap: 2rem;\n}\n",
   );
+});
+
+test("token.set writes the value of one theme", async () => {
+  const file = path.join(root, "src/base.css");
+  const before = await Bun.file(file).text();
+  const css = `:root {\n  --gap: 1rem;\n}\n\n.dark {\n  --gap: 2rem;\n  --only-dark: 1;\n}\n`;
+  await Bun.write(file, css);
+
+  const { data } = (await run(project, "token.list", {})) as { data: TokenData[] };
+  expect(data.filter((token) => token.file === "src/base.css")).toEqual([
+    { name: "--gap", value: "1rem", file: "src/base.css" },
+    { name: "--gap", value: "2rem", file: "src/base.css", theme: ".dark" },
+  ]);
+
+  const params = { name: "--gap", value: "3rem" };
+  expect(await run(project, "token.set", { ...params, theme: ".light" })).toEqual({
+    ok: false,
+    reason: "no token --gap for .light in any stylesheet",
+  });
+  await run(project, "token.set", { ...params, theme: ".dark" });
+  expect(await Bun.file(file).text()).toBe(css.replace("2rem", "3rem"));
+  await Bun.write(file, before);
 });
 
 test("token.set asks for the file when two declare the token", async () => {

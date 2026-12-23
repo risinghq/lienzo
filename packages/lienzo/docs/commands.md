@@ -288,18 +288,28 @@ location the edit started from.
 ## Tokens
 
 A token is a custom property that a stylesheet declares in `@theme` or on
-`:root`. A declaration inside `@media`, `@supports` or `@container` is an
-override for some screens, not a token. The token commands read every `.css`
-file of the project, outside `node_modules`, build folders and folders whose
-name starts with a dot.
+`:root`. The token commands read every `.css` file of the project, outside
+`node_modules`, build folders and folders whose name starts with a dot.
 
-| Command      | Parameters                | Does                                            |
-| ------------ | ------------------------- | ----------------------------------------------- |
-| `token.list` | none                      | Lists each token with its value and its file.   |
-| `token.set`  | `name`, `value`, `[file]` | Replaces the value where the token is declared. |
+A theme gives a token another value. `token.list` returns that value with its
+`theme`, written as in the stylesheet:
+
+- a class or attribute on `:root` or `html`, as `:root[data-theme="dark"]`
+- a class or attribute that names a theme by itself, as `.dark`
+- the system's scheme, as `@media (prefers-color-scheme: dark)`
+- a Tailwind variant, as `@variant dark`
+
+A declaration inside any other `@media`, `@supports` or `@container` is an
+override for some screens. It is not listed.
+
+| Command      | Parameters                           | Does                                            |
+| ------------ | ------------------------------------ | ----------------------------------------------- |
+| `token.list` | none                                 | Lists each token with its value and its file.   |
+| `token.set`  | `name`, `value`, `[file]`, `[theme]` | Replaces the value where the token is declared. |
 
 ```sh
 bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#ff0000'
+bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#ff0000' --theme .dark
 ```
 
 ## The open canvas
