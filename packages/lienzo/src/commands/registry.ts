@@ -5,13 +5,14 @@ import { frameAdd } from "./frame.ts";
 import { changeCommit, changeList, changePropose, editsList } from "./change.ts";
 import { classRemove, classSet, variantSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
-import { componentGet, componentSet } from "./component.ts";
+import { componentGet, componentList, componentSet } from "./component.ts";
 import { componentExtract, pageCreate, storyCreate } from "./create.ts";
 import {
   elementDuplicate,
   elementGet,
   elementInsert,
   elementMove,
+  elementOpenings,
   elementPlaces,
   elementRemove,
   elementWrap,
@@ -45,6 +46,7 @@ export const commands: Command[] = [
   elementMove,
   elementWrap,
   elementInsert,
+  elementOpenings,
   elementPlaces,
   elementRemove,
   classSet,
@@ -53,6 +55,7 @@ export const commands: Command[] = [
   pageCreate,
   storyCreate,
   componentExtract,
+  componentList,
   componentGet,
   componentSet,
   textGet,

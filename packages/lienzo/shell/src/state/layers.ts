@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
+import { parseLocation } from "../../../src/source/location.ts";
 import { frames } from "./frames.ts";
 import { selected, type Target } from "./selection.ts";
 
@@ -36,6 +37,18 @@ export function layerFrame(): string | undefined {
 
 export function layersOf(frame: string): Layer[] {
   return trees[frame] ?? [];
+}
+
+// The source files that draw a frame's page.
+export function filesOn(frame: string): string[] {
+  const files = new Set<string>();
+  const add = ({ target, children }: Layer) => {
+    if (target.at !== "") files.add(parseLocation(target.at).file);
+    children.forEach(add);
+  };
+  layersOf(frame).forEach(add);
+
+  return [...files];
 }
 
 export function pathTo(layers: Layer[], target: Target): Layer[] {

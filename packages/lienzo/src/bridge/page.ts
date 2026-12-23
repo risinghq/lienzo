@@ -1,5 +1,5 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
-import { componentsOf } from "./components.ts";
+import { componentsOf, drawnBy } from "./components.ts";
 import { queriesHold, type Queried } from "./containers.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
@@ -48,8 +48,23 @@ const UNSTAMPED = "";
 
 const domNodes = () => [...document.body.querySelectorAll("*")];
 
+// A component's tag stamps no node, so its location stands for what it drew.
+// Finding that reads every node, and a tracked node is looked up each animation
+// frame, so it is kept until the page changes.
+const drawn = new Map<string, Element[]>();
+
+function drawnAt(at: string): Element[] {
+  const held = drawn.get(at) ?? drawnBy(at, document.body.querySelectorAll("*"));
+  drawn.set(at, held);
+
+  return held;
+}
+
 function nodesOf(at: string): Element[] {
-  return at === UNSTAMPED ? domNodes() : [...document.querySelectorAll(slot(at))];
+  if (at === UNSTAMPED) return domNodes();
+  const stamped = document.querySelectorAll(slot(at));
+
+  return stamped.length > 0 ? [...stamped] : drawnAt(at);
 }
 
 function nodeOf(ref: Ref): Element | undefined {
@@ -349,7 +364,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     return node ? snapsOf(node, slot(ref.at), values) : {};
   },
   carry: ({ ref, places }) => {
-    carry(ref.at, places);
+    carry(ref?.at, places);
 
     return null;
   },
@@ -466,6 +481,7 @@ function wire() {
   // The versions are set before the browser paints, so no frame flashes the
   // original.
   const watch = new MutationObserver(() => {
+    drawn.clear();
     variations.refresh();
     notify();
   });

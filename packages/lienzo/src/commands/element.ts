@@ -1,7 +1,7 @@
 import type { ElementData, PlacesData } from "../protocol.ts";
-import { insertElement, wrapElement, type Spot } from "../source/insert.ts";
+import { insertElement, openingsOf, wrapElement, type Spot } from "../source/insert.ts";
 import { tagAt } from "../source/language.ts";
-import { formatLocation, parseLocation } from "../source/location.ts";
+import { formatLocation, parseLocation, type Location } from "../source/location.ts";
 import {
   duplicateElement,
   moveElement,
@@ -10,7 +10,8 @@ import {
   type Place,
 } from "../source/structure.ts";
 import { AT, need, type Command } from "./command.ts";
-import { edit, open } from "./file.ts";
+import { edit, open, read } from "./file.ts";
+import { placeComponent } from "./place.ts";
 
 export const elementRemove: Command = {
   name: "element.remove",
@@ -51,6 +52,11 @@ export const elementMove: Command = {
   },
 };
 
+const placesData = (places: { beside: Location[]; inside: Location[] }): PlacesData => ({
+  beside: places.beside.map(formatLocation),
+  inside: places.inside.map(formatLocation),
+});
+
 export const elementPlaces: Command = {
   name: "element.places",
   does: "Lists the elements that element.move can put an element beside, and those it can put it inside.",
@@ -63,12 +69,7 @@ export const elementPlaces: Command = {
     const places = placesOf(source, location);
     if (!places.ok) return places;
 
-    const data: PlacesData = {
-      beside: places.beside.map(formatLocation),
-      inside: places.inside.map(formatLocation),
-    };
-
-    return { ok: true, changed: [], data };
+    return { ok: true, changed: [], data: placesData(places) };
   },
 };
 
@@ -98,16 +99,37 @@ function spotOf(spot: string): Spot {
 
 export const elementInsert: Command = {
   name: "element.insert",
-  does: "Adds an empty element next to an element or as its last child, and returns its location as `at`.",
-  params: { at: AT, tag: TAG, place: SPOTS.join(", ") },
+  does: "Adds an element or one of the project's components next to an element or as its last child, and returns its location as `at`. A component gets its import, and a value for each prop it requires.",
+  params: { at: AT, tag: `${TAG}, or a component's name`, place: SPOTS.join(", ") },
+  optional: {
+    from: "the file that exports the component, as component.list gives it. JSX only",
+    text: "the text the new HTML element holds",
+  },
 
   run(project, params) {
+    const at = need(params, "at");
     const tag = need(params, "tag");
     const spot = spotOf(need(params, "place"));
+    if (params.from !== undefined) return placeComponent(project, at, spot, tag, params.from);
 
-    return edit(project, need(params, "at"), (source, location) =>
-      insertElement(source, location, tag, spot),
+    return edit(project, at, (source, location) =>
+      insertElement(source, location, tag, spot, params.text),
     );
+  },
+};
+
+export const elementOpenings: Command = {
+  name: "element.openings",
+  does: "Lists the elements of a file that element.insert can put a new one beside, and those it can put it inside.",
+  params: { file: "a source file, relative to the root" },
+  reads: true,
+
+  async run(project, params) {
+    const file = need(params, "file");
+    const openings = openingsOf(file, (await read(project, file)).source);
+    if (!openings.ok) return openings;
+
+    return { ok: true, changed: [], data: placesData(openings) };
   },
 };
 

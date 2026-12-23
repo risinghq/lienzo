@@ -144,6 +144,16 @@ tag, its `file:line:column`, its text and its classes.
   adds one after the element. The new element is selected, so its text and
   classes are edited next.
 
+The "Insert" tab lists the components the project exports and the basic
+elements, with a search. Drag one onto any page: the line shows where it goes,
+and the label names the file it is written in. A click puts it after the
+selected element. A component gets its import and a value for each prop it
+requires, and is selected, so its props are edited next. One that needs data
+only code can give, such as `book`, is listed but cannot be placed. Components
+go into JSX files only; the basic elements go into any file lienzo edits.
+Outside React 19 on Vite the new component is selected but has no outline on the
+page.
+
 In a React 19 project on Vite, "Props of" shows the component that drew the
 element: a list for a prop with fixed values, such as a variant, a checkbox for
 true or false, and a field for text or a number. The first choice of a list
@@ -245,12 +255,12 @@ Neither changes the source, so nothing reaches Changes.
 
 ## Layers
 
-The panel on the left has six tabs: "Layers", "Tokens", "Stories", "Flow",
-"Notes" and "Changes". "Layers" shows the page of the selected element's frame,
-or of the first frame, as a tree. A row is one element that a source tag drew,
-with its tag and its `file:line`. Nodes that no tag of the project drew, such as
-a library component's own markup, are left out, and their children move up to
-the nearest drawn element.
+The panel on the left has seven tabs: "Layers", "Insert", "Tokens", "Stories",
+"Flow", "Notes" and "Changes". "Layers" shows the page of the selected element's
+frame, or of the first frame, as a tree. A row is one element that a source tag
+drew, with its tag and its `file:line`. Nodes that no tag of the project drew,
+such as a library component's own markup, are left out, and their children move
+up to the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its

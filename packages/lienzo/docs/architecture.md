@@ -217,7 +217,15 @@ from a tested one, so it refuses some moves that would work.
 A drag needs both sides. When it starts, the server lists the places the code
 can take (`element.places`). The page then picks the one for the pointer
 ([landing.ts](../src/bridge/landing.ts)), because only the page knows how its
-boxes flow.
+boxes flow. A new element works the same way, with the places of every file on
+the page (`element.openings`).
+
+A component to insert is read from its source, like its props
+([component.ts](../src/source/component.ts)), and
+[place.ts](../src/commands/place.ts) writes its tag and its import in one edit.
+The page stamps no node with the location of a component's tag, so the bridge
+finds what the tag drew by the mark React keeps in its fibers. That is how the
+new component is selected.
 
 There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with

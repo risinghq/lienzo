@@ -2,6 +2,13 @@ import { documents } from "./frames.ts";
 
 export type Pointer = Pick<MouseEvent, "clientX" | "clientY">;
 
+// The frame whose page is under the pointer, and not a panel over it.
+export function frameUnder({ clientX, clientY }: Pointer): string | undefined {
+  const under = document.elementFromPoint(clientX, clientY);
+
+  return [...documents].find(([, iframe]) => iframe === under)?.[0];
+}
+
 // The pointer in the page of a frame, in the page's own px.
 export function pointIn(frame: string, { clientX, clientY }: Pointer) {
   const iframe = documents.get(frame);

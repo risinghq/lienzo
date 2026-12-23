@@ -1,9 +1,18 @@
 import { htmlTagNames } from "html-tag-names";
-import { elementAt, type Element } from "./language.ts";
-import type { Location } from "./location.ts";
+import { elementAt, languageOf, type Element } from "./language.ts";
+import { positionsIn, type Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
-import { childAt, foreignAt, linesOf, reindent, slotInside, unitOf } from "./structure.ts";
+import {
+  childAt,
+  closed,
+  fixedIn,
+  foreignAt,
+  linesOf,
+  reindent,
+  slotInside,
+  unitOf,
+} from "./structure.ts";
 import { VOID } from "./tag.ts";
 
 // Tags whose content the page does not draw as HTML: the document's frame,
@@ -27,26 +36,28 @@ const UNDRAWN = new Set([
 
 const WRITABLE = new Set(htmlTagNames.filter((name) => !UNDRAWN.has(name)));
 
-// Why lienzo does not write `name` next to the element, or inside it when
-// `inside` is set, if it does not.
-function unwritable(
-  name: string,
-  element: Element,
-  elements: Element[],
-  inside: boolean,
-): Refusal | undefined {
-  if (!WRITABLE.has(name)) return refuse(`"${name}" is not an HTML tag the page draws`);
+const unwritable = (name: string): Refusal | undefined =>
+  WRITABLE.has(name) ? undefined : refuse(`"${name}" is not an HTML tag the page draws`);
 
+// Why the page would not draw a new tag next to the element, or inside it when
+// `inside` is set, if it would not.
+function undrawnAt(element: Element, elements: Element[], inside: boolean): Refusal | undefined {
   const foreign = foreignAt(element, elements, inside);
-  if (foreign) {
-    return refuse(`the new tag would be in an <${foreign.name}>, whose children are not HTML`);
-  }
+  if (!foreign) return undefined;
 
-  return undefined;
+  return refuse(`the new tag would be in an <${foreign.name}>, whose children are not HTML`);
 }
 
-function blank(name: string): string {
-  return VOID.has(name) ? `<${name} />` : `<${name}></${name}>`;
+// Characters that JSX or a template would read as code.
+const MARKUP = /[<>{}&]/;
+
+function tagOf(name: string, text: string): string | Refusal {
+  const wrong = unwritable(name);
+  if (wrong) return wrong;
+  if (MARKUP.test(text)) return refuse("the text of a new element cannot hold <, >, {, } or &");
+  if (!VOID.has(name)) return `<${name}>${text}</${name}>`;
+
+  return text ? refuse(`<${name}> has no content, so it takes no text`) : `<${name} />`;
 }
 
 // Puts the element in a new `name` element, which is selected. An element on
@@ -57,7 +68,7 @@ export function wrapElement(source: string, at: Location, name: string): Patch {
   if (!found.ok) return found;
 
   const { element, elements } = found;
-  const wrong = unwritable(name, element, elements, false);
+  const wrong = unwritable(name) ?? undrawnAt(element, elements, false);
   if (wrong) return wrong;
   if (VOID.has(name)) return refuse(`<${name}> has no content, so it wraps nothing`);
 
@@ -82,38 +93,50 @@ export function wrapElement(source: string, at: Location, name: string): Patch {
 
 export type Spot = "before" | "after" | "inside";
 
-// Adds an empty `name` element next to the element, or as its last child,
-// and selects it.
-export function insertElement(source: string, at: Location, name: string, spot: Spot): Patch {
-  if (spot === "inside") return insertInside(source, at, name);
+// Adds a `name` element that holds `text`, by default nothing, next to the
+// element or as its last child, and selects it.
+export function insertElement(
+  source: string,
+  at: Location,
+  name: string,
+  spot: Spot,
+  text = "",
+): Patch {
+  const tag = tagOf(name, text);
+
+  return typeof tag === "string" ? insertTag(source, at, tag, spot) : tag;
+}
+
+// Adds a tag written as code, and selects it.
+export function insertTag(source: string, at: Location, tag: string, spot: Spot): Patch {
+  if (spot === "inside") return insertInside(source, at, tag);
 
   const found = childAt(source, at);
   if (!found.ok) return found;
 
   const { element, elements } = found;
-  const wrong = unwritable(name, element, elements, false);
+  const wrong = undrawnAt(element, elements, false);
   if (wrong) return wrong;
 
-  const fresh = blank(name);
   const lines = linesOf(source, element);
   const gap = lines ? `\n${lines.indent}` : "";
 
   if (spot === "before") {
     return {
       ok: true,
-      code: source.slice(0, element.start) + fresh + gap + source.slice(element.start),
+      code: source.slice(0, element.start) + tag + gap + source.slice(element.start),
       select: element.start,
     };
   }
 
   return {
     ok: true,
-    code: source.slice(0, element.end) + gap + fresh + source.slice(element.end),
+    code: source.slice(0, element.end) + gap + tag + source.slice(element.end),
     select: element.end + gap.length,
   };
 }
 
-function insertInside(source: string, at: Location, name: string): Patch {
+function insertInside(source: string, at: Location, tag: string): Patch {
   const found = elementAt(source, at);
   if (!found.ok) return found;
 
@@ -121,12 +144,33 @@ function insertInside(source: string, at: Location, name: string): Patch {
   const slot = slotInside(source, element, false);
   if (!slot.ok) return slot;
 
-  const wrong = unwritable(name, element, elements, true);
+  const wrong = undrawnAt(element, elements, true);
   if (wrong) return wrong;
 
   return {
     ok: true,
-    code: source.slice(0, slot.at) + slot.before + blank(name) + slot.after + source.slice(slot.at),
+    code: source.slice(0, slot.at) + slot.before + tag + slot.after + source.slice(slot.at),
     select: slot.at + slot.before.length,
+  };
+}
+
+// The elements of a file that a new element can go next to, and those it can
+// go inside.
+export function openingsOf(
+  file: string,
+  source: string,
+): { ok: true; beside: Location[]; inside: Location[] } | Refusal {
+  const found = languageOf(file);
+  if (!found.ok) return found;
+
+  const elements = found.language.elements(file, source);
+  const position = positionsIn(source);
+  const locate = (element: Element) => ({ file, ...position(element.start) });
+  const draws = (element: Element, inside: boolean) => !undrawnAt(element, elements, inside);
+
+  return {
+    ok: true,
+    beside: elements.filter((each) => !fixedIn(each) && draws(each, false)).map(locate),
+    inside: elements.filter((each) => !closed(source, each) && draws(each, true)).map(locate),
   };
 }

@@ -96,6 +96,13 @@ async function sourceBecomes(expected: string, read = source) {
   });
 }
 
+// Writes a file as an editor would. The watcher of Vite drops a change that
+// lands within 50 ms of the one before, and lienzo covers only its own writes.
+async function save(file: string, text: string) {
+  await Bun.sleep(100);
+  await Bun.write(file, text);
+}
+
 async function until(holds: () => Promise<boolean>) {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
     if (await holds()) return;
@@ -416,7 +423,7 @@ test("a theme's value of a token is edited under the token", async () => {
   const themed = `${original}\n@media (prefers-color-scheme: light) {\n  :root {\n    --color-brand: #00aa00;\n  }\n}\n`;
 
   await page.getByRole("tab", { name: "Tokens" }).click();
-  await Bun.write(file, themed);
+  await save(file, themed);
   const row = page.locator("[data-theme-value]");
   await row.getByText("system light").waitFor();
 
@@ -427,7 +434,7 @@ test("a theme's value of a token is edited under the token", async () => {
 
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(themed, () => Bun.file(file).text());
-  await Bun.write(file, original);
+  await save(file, original);
   await row.waitFor({ state: "detached" });
 }, 30_000);
 
@@ -440,7 +447,7 @@ test("a page opens in dark beside itself, and dark gets a value from there", asy
 
   // Without it, Chrome tells every page the scheme the test asks for.
   await page.emulateMedia({ colorScheme: null });
-  await Bun.write(file, themed);
+  await save(file, themed);
   await page.getByRole("tab", { name: "Tokens" }).click();
   await page.locator("[data-theme-value]").first().waitFor();
 
@@ -480,7 +487,7 @@ test("a page opens in dark beside itself, and dark gets a value from there", asy
   await dark.hover();
   await dark.getByRole("button", { name: "Remove frame" }).click();
   await until(async () => (await frames.count()) === count);
-  await Bun.write(file, original);
+  await save(file, original);
   await page.emulateMedia({ colorScheme: "light" });
 }, 40_000);
 
@@ -495,7 +502,7 @@ test("a field keeps what is typed in it while the files change", async () => {
     await field.fill("");
     await field.pressSequentially("7");
     // Both values change, so the typed field has a new one waiting too.
-    await Bun.write(at, original.replace(`: ${old};`, ": 9px;").replace(`: ${beside};`, ": 8px;"));
+    await save(at, original.replace(`: ${old};`, ": 9px;").replace(`: ${beside};`, ": 8px;"));
     await page.waitForFunction(
       (selector) => document.querySelector<HTMLInputElement>(selector)?.value === "8px",
       `${scope} input[name="${other}"]`,
@@ -505,7 +512,7 @@ test("a field keeps what is typed in it while the files change", async () => {
 
     await field.press("Escape");
     expect(await field.inputValue()).toBe("9px");
-    await Bun.write(at, original);
+    await save(at, original);
     await page.waitForFunction(
       ([selector, value]) => document.querySelector<HTMLInputElement>(selector!)?.value === value,
       [`${scope} input[name="${typed}"]`, old],
@@ -639,12 +646,12 @@ test("a declaration being typed survives a read that changes its rule", async ()
   const add = inspector().locator("input[name=declaration]");
   await add.fill("gap: 4px");
 
-  await Bun.write(file, original.replace("color: #0f172a;", "color: #00ff00;"));
+  await save(file, original.replace("color: #0f172a;", "color: #00ff00;"));
   await colorShows("#00ff00");
   expect(await add.inputValue()).toBe("gap: 4px");
 
   await add.fill("");
-  await Bun.write(file, original);
+  await save(file, original);
   await colorShows("#0f172a");
 }, 30_000);
 
@@ -671,7 +678,7 @@ test("the dev server tells the canvas when a file a command read is written", as
     { events: `${API}events`, name: FILES_CHANGED },
   );
 
-  await Bun.write(file, await Bun.file(file).text());
+  await save(file, await Bun.file(file).text());
   await page.evaluate(() => (globalThis as Listening).heard);
 }, 30_000);
 
@@ -785,7 +792,7 @@ body {
   const shows = (condition: string) => conditions.getByText(condition, { exact: true }).waitFor();
 
   try {
-    await Bun.write(file, start);
+    await save(file, start);
     await framesShow("#plain", "wordSpacing", "1px", "3px");
 
     await phone().locator("#plain").click();
@@ -805,7 +812,7 @@ body {
     await page.getByRole("button", { name: "Undo" }).click();
     await framesShow("#plain", "wordSpacing", "1px", "3px");
   } finally {
-    await Bun.write(file, original);
+    await save(file, original);
   }
   await page.reload();
   await page.locator("iframe").first().waitFor();
@@ -1221,9 +1228,7 @@ test("an absolutely positioned element is moved by its label, on both axes at on
       'id="brand" className="text-brand"',
       `id="brand" className="${classes}"`,
     );
-    // Vite's watcher drops a change within 50 ms of the file's last one.
-    await Bun.sleep(100);
-    await Bun.write(path.join(root, "src/App.tsx"), placed);
+    await save(path.join(root, "src/App.tsx"), placed);
     return placed;
   };
   const grip = page.locator("[data-handle=position]");
@@ -1272,7 +1277,7 @@ test("an absolutely positioned element is moved by its label, on both axes at on
     await undo.click();
     await sourceBecomes(right);
   } finally {
-    await Bun.write(path.join(root, "src/App.tsx"), original);
+    await save(path.join(root, "src/App.tsx"), original);
   }
   await page.reload();
   await page.locator("iframe").first().waitFor();
@@ -1298,8 +1303,7 @@ test("text beside an expression, and text from data, are edited in the inspector
   };
 
   try {
-    await Bun.sleep(100);
-    await Bun.write(path.join(root, "src/App.tsx"), start);
+    await save(path.join(root, "src/App.tsx"), start);
     await phone().locator("b").nth(1).click();
     await inspector().getByText("Written in src/App.tsx:").waitFor();
     expect(await pieces.inputValue()).toBe("Two");
@@ -1312,7 +1316,7 @@ test("text beside an expression, and text from data, are edited in the inspector
 
     const twice = start.replace("const items", `const other = [{ name: "Two" }]; const items`);
     const place = inspector().locator("select[name=place]");
-    await Bun.write(path.join(root, "src/App.tsx"), twice);
+    await save(path.join(root, "src/App.tsx"), twice);
     await phone().locator("b").nth(1).click();
     await place.waitFor();
     expect(await place.locator("option:checked").textContent()).toStartWith("items › name");
@@ -1321,7 +1325,7 @@ test("text beside an expression, and text from data, are edited in the inspector
     await sourceBecomes(twice.replace(`"Two"`, `"Second"`));
     await undo.click();
     await sourceBecomes(twice);
-    await Bun.write(path.join(root, "src/App.tsx"), start);
+    await save(path.join(root, "src/App.tsx"), start);
 
     await phone().locator("#save").click();
     await page.waitForFunction(
@@ -1332,7 +1336,7 @@ test("text beside an expression, and text from data, are edited in the inspector
     await undo.click();
     await sourceBecomes(start);
   } finally {
-    await Bun.write(path.join(root, "src/App.tsx"), original);
+    await save(path.join(root, "src/App.tsx"), original);
   }
   await page.reload();
   await page.locator("iframe").first().waitFor();
@@ -1362,8 +1366,7 @@ test("an element is dragged into another parent, by its label and in Layers", as
   };
 
   try {
-    await Bun.sleep(100);
-    await Bun.write(path.join(root, "src/App.tsx"), start);
+    await save(path.join(root, "src/App.tsx"), start);
     await phone().locator("#cell").waitFor();
 
     await drag();
@@ -1402,7 +1405,7 @@ test("an element is dragged into another parent, by its label and in Layers", as
     await undo.click();
     await sourceBecomes(start);
   } finally {
-    await Bun.write(path.join(root, "src/App.tsx"), original);
+    await save(path.join(root, "src/App.tsx"), original);
   }
   await page.reload();
   await page.locator("iframe").first().waitFor();
@@ -1482,6 +1485,55 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   await page.getByRole("button", { name: "Undo" }).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   expect(await source()).toBe(before);
+}, 30_000);
+
+test("a component is dragged from the Insert tab onto a page, or put after the selection", async () => {
+  const start = await source();
+  const undo = page.getByRole("button", { name: "Undo" });
+  const badge = page.locator("[data-insert] button", { hasText: "src/Badge.tsx" });
+  const landing = page.locator("[data-landing]");
+
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("input[name=insert]").fill("badge.tsx");
+  await badge.waitFor();
+  expect(await page.locator("[data-insert] button").count()).toBe(1);
+
+  const drag = async () => {
+    await badge.hover();
+    await page.mouse.down();
+    const to = await centreOf(phone().locator("#plain"));
+    await page.mouse.move(to.x, to.y + 2, { steps: 5 });
+    await landing.getByText("src/App.tsx").waitFor();
+  };
+
+  await drag();
+  await page.keyboard.press("Escape");
+  await landing.waitFor({ state: "detached" });
+  await page.mouse.up();
+  expect(await source()).toBe(start);
+
+  await drag();
+  await page.mouse.up();
+  const drawn = phone().locator("[data-lz^='src/Badge.tsx']", { hasText: "Badge" });
+  await drawn.waitFor();
+  const placed = await source();
+  expect(placed).toMatch(/<p id="plain">No classes yet<\/p>\s*<Badge>Badge<\/Badge>/);
+  expect(placed).toMatch(/^import \{ Badge \} from "\.\/Badge(\.tsx)?";$/m);
+
+  // The new tag is selected, so its props are the ones shown.
+  await page.locator("[data-selection]", { hasText: /^span / }).waitFor();
+  await page.locator("[data-component] select[name=tone]").waitFor();
+  await undo.click();
+  await sourceBecomes(start);
+  // Until the page redraws, its locations are those of the longer file.
+  await drawn.waitFor({ state: "detached" });
+
+  await phone().locator("#plain").click();
+  await badge.click();
+  await sourceBecomes(placed);
+  await undo.click();
+  await sourceBecomes(start);
+  await page.getByRole("tab", { name: "Layers" }).click();
 }, 30_000);
 
 test("the inspector sets the props of the component that drew an element", async () => {
@@ -1617,7 +1669,7 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
     page.frameLocator(`[data-frame="${frame}"] iframe`).locator("h1:visible");
 
   try {
-    await Bun.write(path.join(root, "src/App.tsx"), before.replace(heading, all.join("")));
+    await save(path.join(root, "src/App.tsx"), before.replace(heading, all.join("")));
     const opened = cli("variation.open", "--name", "title") as {
       data: { version: string; frame: string }[];
     };
@@ -1640,7 +1692,7 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
     expect(await page.locator("iframe").count()).toBe(2);
     await shown(opened.data[0]!.frame).getByText("tighter", { exact: true }).waitFor();
   } finally {
-    await Bun.write(path.join(root, "src/App.tsx"), before);
+    await save(path.join(root, "src/App.tsx"), before);
   }
 
   await phone().locator("h1").getByText("Fixture").waitFor();

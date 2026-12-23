@@ -67,6 +67,9 @@ function textOf(value: Literal): string {
   return NEEDS_BRACES.test(value) ? `{${JSON.stringify(value)}}` : `"${value}"`;
 }
 
+export const attributeOf = (name: string, value: Literal): string =>
+  value === true ? name : `${name}=${textOf(value)}`;
+
 // Sets a prop of a component to a literal, or takes it out. A new prop goes
 // last, so it overrides any spread before it.
 export function patchUsage(
@@ -90,7 +93,7 @@ export function patchUsage(
     const before = source.slice(0, prop.node.start).trimEnd().length;
     out.remove(before, prop.node.end);
   } else {
-    const written = value === true ? name : `${name}=${textOf(value)}`;
+    const written = attributeOf(name, value);
     if (prop) out.overwrite(prop.node.start, prop.node.end, written);
     else out.appendLeft(usage.end, ` ${written}`);
   }

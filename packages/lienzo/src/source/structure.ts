@@ -37,7 +37,7 @@ export function childAt(
 }
 
 // Why an element cannot gain or lose a neighbour, if it cannot.
-function fixedIn(element: Element): Refusal | undefined {
+export function fixedIn(element: Element): Refusal | undefined {
   const tag = `<${element.name}>`;
 
   if (element.container === undefined) {
@@ -304,7 +304,7 @@ function closingOf(source: string, element: Element): number | undefined {
 }
 
 // Why the element cannot take a child, if it cannot.
-function closed(source: string, element: Element): Refusal | undefined {
+export function closed(source: string, element: Element): Refusal | undefined {
   const tag = `<${element.name}>`;
   if (!element.host) {
     return refuse(`${tag} is a component, whose code decides what its children do`);
