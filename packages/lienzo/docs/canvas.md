@@ -308,7 +308,8 @@ Leave a note where you want an agent to change something:
 1. Select one or more elements.
 2. Write what should change in "Note for an agent" and press Enter.
 3. Tell your agent to do the notes. It needs lienzo's MCP server
-   ([commands.md](commands.md#mcp)).
+   ([commands.md](commands.md#mcp)). Or have one
+   [start by itself](#start-an-agent-on-each-note).
 
 Each note has a number, pinned to its elements in every frame that draws them.
 The "Notes" tab lists the notes with their threads. Press a pin to find its note
@@ -326,7 +327,28 @@ the agent worked. A file you edited elsewhere in that time counts as the
 agent's. This needs the project to be in a git repository.
 
 On a shared canvas, everyone with an editor link can leave notes, and your agent
-reads them. Read a guest's notes before you send an agent to do them.
+reads them. A guest's messages say "Guest". Read them before you send an agent
+to do the notes.
+
+### Start an agent on each note
+
+```sh
+bunx @risinghq/lienzo dev --agent claude
+```
+
+Claude Code then starts on each note as you leave it, one note at a time, on
+your own account. `--agent codex` starts Codex. The agent has to be installed
+and signed in on the machine that runs `lienzo dev`. The "Notes" tab says which
+agent is ready, which note it has and what it answered.
+
+- When the agent asks something, your reply starts it again.
+- A reply while it works stops it, and it starts over with what you added.
+- It starts on a guest's note only after you reply to it.
+- When it fails, the thread says why.
+
+The agent changes files in the project and never commits. Claude runs without a
+shell and without your Claude Code settings. Codex runs in its sandbox, which
+writes only in the project and has no network.
 
 ## Versions
 
@@ -355,9 +377,9 @@ selection you mean. The commands are in
 
 A teal outline with the agent's name shows where an agent works, in every frame
 that draws the element. It stays on the elements of a note while an agent has
-the note, and shows for four seconds on an element an agent edits with a
-command. Edits an agent makes to the files itself, without a note, show no
-outline.
+the note and has not replied, and shows for four seconds on an element an agent
+edits with a command. Edits an agent makes to the files itself, without a note,
+show no outline.
 
 An agent edit runs on the canvas, so it joins the same undo history and shows in
 "Changes" beside yours. You can check it there, undo it, or refine it by hand.

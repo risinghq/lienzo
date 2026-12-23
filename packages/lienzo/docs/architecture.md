@@ -123,6 +123,21 @@ files that differ between the two ([turn.ts](../src/project/turn.ts)). The trees
 are in a git store in lienzo's state folder, which borrows the objects of the
 project's repository and leaves its index, refs and stash alone.
 
+`lienzo dev --agent` starts an agent on each note
+([attend.ts](../src/attend/attend.ts)). It listens on the event stream as a
+canvas does, takes the note, and runs the agent's own command line once with the
+note in the prompt. The thread holds what the next run needs, so no agent stays
+open between notes. A tool that waits for the next note would work with any
+agent, but costs a turn each time it runs out, and pushing into a session that
+is already open works with one agent only and cannot tell when it is ignored.
+
+Starting an agent turns a note into work on the developer's machine, so two
+checks stand before it. A share marks each request it relays
+([exchange.ts](../src/share/exchange.ts)), and a note whose last message is a
+guest's starts nothing. The API refuses a request from another site's page
+([middleware.ts](../src/serve/middleware.ts)), which a browser would otherwise
+send to a dev server on localhost.
+
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's
 name, and the event stream tells every canvas which elements an agent's command

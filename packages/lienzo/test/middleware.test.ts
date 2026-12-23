@@ -35,6 +35,21 @@ const post = (route: string, body: unknown = {}) =>
 const classSet = (name: string) =>
   post("run", { name: "class.set", params: { at: "A.tsx:1:1", class: name } });
 
+test("a page of another site cannot run a command", async () => {
+  const from = (headers: Record<string, string>) =>
+    fetch(`${base}run`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "element.get", params: { at: "A.tsx:1:1" } }),
+    }).then(({ status }) => status);
+
+  expect(await from({ "sec-fetch-site": "cross-site" })).toBe(403);
+  expect(await from({ "sec-fetch-site": "same-site" })).toBe(403);
+  expect(await from({ origin: "http://evil.test" })).toBe(403);
+  expect(await from({ origin: new URL(base).origin })).toBe(200);
+  expect(await from({ "sec-fetch-site": "same-origin", origin: "https://a.rising.sh" })).toBe(200);
+});
+
 test("edits and undos sent at once apply one after another", async () => {
   const edits = await Promise.all([classSet("p-4"), classSet("m-2")]);
   expect(edits.map((edit) => edit.ok)).toEqual([true, true]);

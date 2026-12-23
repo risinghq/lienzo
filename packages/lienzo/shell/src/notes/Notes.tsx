@@ -1,8 +1,9 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import type { NoteData, NoteElement } from "../../../src/protocol.ts";
+import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import { listening } from "../state/agents.ts";
 import {
   flipChanges,
   notes,
@@ -13,13 +14,22 @@ import {
   unresolved,
 } from "../state/notes.ts";
 
-const STATES: Record<NoteData["state"], string> = {
-  open: "Waits for an agent",
-  taken: "Taken",
-  resolved: "Done",
-};
+const listeners = () => listening().join(" and ");
 
-const stateOf = ({ state, agent }: NoteData) => (agent ? `${agent} has it` : STATES[state]);
+function waitOf(note: NoteData): string {
+  if (listening().length === 0) return "Waits for an agent";
+  if (waitsForAgent(note)) return `Next for ${listeners()}`;
+
+  return note.thread.at(-1)?.guest ? "Waits for the developer's reply" : "Waits for a reply";
+}
+
+function stateOf(note: NoteData): string {
+  if (note.state === "resolved") return "Done";
+  if (note.state === "open") return waitOf(note);
+
+  const agent = note.agent ?? "An agent";
+  return note.thread.at(-1)?.by === "agent" ? `${agent} replied` : `${agent} has it`;
+}
 
 const placeOf = ({ at, lost }: NoteElement) => (lost ? `${at} (gone)` : at);
 
@@ -72,6 +82,9 @@ function Note(props: { note: NoteData }) {
             <Show when={message.by === "agent"}>
               <span class="text-accent">Agent: </span>
             </Show>
+            <Show when={message.by === "human" && message.guest}>
+              <span class="text-muted">Guest: </span>
+            </Show>
             {message.text}
           </p>
         )}
@@ -118,8 +131,10 @@ export function Notes() {
         when={ids().length > 0}
         fallback={
           <Hint>
-            No open notes. Select an element, write what should change, then tell your agent to do
-            the notes.
+            No open notes. Select an element and write what should change.{" "}
+            {listening().length > 0
+              ? `It goes to ${listeners()}.`
+              : "Then tell your agent to do the notes."}
           </Hint>
         }
       >

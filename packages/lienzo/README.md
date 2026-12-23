@@ -75,7 +75,8 @@ because Tailwind does not let one override the other.
   or add a declaration.
 - Change a design token, a variable in `@theme` or `:root`, and see every
   element that uses it change.
-- Leave notes on elements, for an agent to read, do and answer.
+- Leave notes on elements, for an agent to read, do and answer. With
+  `--agent claude` or `--agent codex`, each note starts the agent.
 - Undo and redo.
 - The same edits as CLI commands and as MCP tools.
 

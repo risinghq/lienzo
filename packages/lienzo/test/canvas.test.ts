@@ -1274,9 +1274,21 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
 
-  await call("note.add", { elements: `[{"at":"src/App.tsx:18:7"}]`, text: "louder" });
+  const left = { elements: `[{"at":"src/App.tsx:18:7"}]`, text: "louder" };
+  await fetch(new URL("/__lienzo/api/run", page.url()), {
+    method: "POST",
+    body: JSON.stringify({ name: "note.add", params: left }),
+  });
   const note = page.locator("[data-note]");
   await page.getByRole("tab", { name: "Notes" }).click();
+  await note.getByText("Waits for an agent").waitFor();
+  const waits = new AbortController();
+  await fetch(new URL("/__lienzo/api/events", page.url()), {
+    headers: { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" },
+    signal: waits.signal,
+  });
+  await note.getByText("Next for tester").waitFor();
+  waits.abort();
   await note.getByText("Waits for an agent").waitFor();
   expect(await outlines.count()).toBe(0);
   const id = (await note.getAttribute("data-note"))!;

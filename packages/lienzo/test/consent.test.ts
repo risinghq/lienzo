@@ -1,12 +1,15 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
+import { GUEST } from "../src/protocol.ts";
 import { exchange } from "../src/share/exchange.ts";
 import { bytesOf, type Frame, type ResponseHead } from "../src/share/frame.ts";
 
 let reached: string[] = [];
+let guest: string | null = null;
 const site = Bun.serve({
   port: 0,
   fetch(request) {
     reached.push(new URL(request.url).pathname);
+    guest = request.headers.get(GUEST);
     return Response.json({ ok: true, changed: [] });
   },
 });
@@ -78,10 +81,11 @@ test("a commit among an agent's other calls holds all of them back", async () =>
   expect(reached).toEqual([]);
 });
 
-test("an edit asks nothing", async () => {
+test("an edit asks nothing, and reaches the dev server as a guest's", async () => {
   const edit = await relay(RUN, { name: "text.set", params: { message: "x" } }, false);
   const agent = await relay(MCP, toolCall(1, "text.set", ""), false);
 
   expect([...edit.asked, ...agent.asked]).toEqual([]);
   expect(reached).toEqual([RUN, MCP]);
+  expect(guest).toBe("1");
 });
