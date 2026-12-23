@@ -1193,6 +1193,19 @@ test("text beside an expression, and text from data, are edited in the inspector
     await sourceBecomes(start);
     await phone().getByText("Two", { exact: true }).waitFor();
 
+    const twice = start.replace("const items", `const other = [{ name: "Two" }]; const items`);
+    const place = inspector().locator("select[name=place]");
+    await Bun.write(path.join(root, "src/App.tsx"), twice);
+    await phone().locator("b").nth(1).click();
+    await place.waitFor();
+    expect(await place.locator("option:checked").textContent()).toStartWith("items › name");
+    await place.selectOption({ index: 1 });
+    await change("Second");
+    await sourceBecomes(twice.replace(`"Two"`, `"Second"`));
+    await undo.click();
+    await sourceBecomes(twice);
+    await Bun.write(path.join(root, "src/App.tsx"), start);
+
     await phone().locator("#save").click();
     await page.waitForFunction(
       () => document.querySelector<HTMLTextAreaElement>("textarea[name=piece]")?.value === "Saved",

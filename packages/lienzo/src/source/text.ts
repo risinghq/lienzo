@@ -46,15 +46,18 @@ export function patchPiece(source: string, piece: Piece, text: string, selected?
 // What a component gets between its tags and through its attributes.
 function given(element: Element): Named[] {
   if (element.host) return [];
-
+  const tag = `<${element.name}>`;
   const attributes = element.attributes.flatMap(({ name, value }): Named[] => {
     if (value?.literal === undefined) return [];
     const { start, end, literal } = value;
 
-    return [{ key: name, start, end, value: literal, form: "attribute" }];
+    return [{ key: name, path: [tag, name], start, end, value: literal, form: "attribute" }];
   });
 
-  return [...element.pieces.map((piece) => ({ ...piece, key: "children" })), ...attributes];
+  return [
+    ...element.pieces.map((piece) => ({ ...piece, key: "children", path: [tag] })),
+    ...attributes,
+  ];
 }
 
 const CODE = [".ts", ".js", ".mts", ".mjs"];

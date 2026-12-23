@@ -86,20 +86,20 @@ site, each DOM element carries its location in a `data-lz` attribute.
 
 ## The commands
 
-| Command             | Parameters            | Does                                                         |
-| ------------------- | --------------------- | ------------------------------------------------------------ |
-| `element.get`       | `at`                  | Reads the tag, the class list and the text.                  |
-| `element.duplicate` | `at`                  | Copies the element right after itself.                       |
-| `element.move`      | `at`, `place`, `to`   | Moves the element to another place in its file.              |
-| `element.places`    | `at`                  | Lists where `element.move` can put the element.              |
-| `element.wrap`      | `at`, `tag`           | Wraps the element in a new tag.                              |
-| `element.insert`    | `at`, `tag`, `place`  | Adds an empty element before, after or inside it.            |
-| `element.remove`    | `at`                  | Removes the element.                                         |
-| `class.set`         | `at`, `class`         | Adds a class, replacing the classes it overrides.            |
-| `class.remove`      | `at`, `class`         | Removes a class.                                             |
-| `text.get`          | `at`, `shown?`        | Lists the pieces of an element's text and where each is.     |
-| `text.set`          | `at`, `text`, `from?` | Replaces an element's text, or the piece `from` names.       |
-| `prop.set`          | `at`, `name`, `value` | Sets an attribute to a plain string; refuses a computed one. |
+| Command             | Parameters                      | Does                                                         |
+| ------------------- | ------------------------------- | ------------------------------------------------------------ |
+| `element.get`       | `at`                            | Reads the tag, the class list and the text.                  |
+| `element.duplicate` | `at`                            | Copies the element right after itself.                       |
+| `element.move`      | `at`, `place`, `to`             | Moves the element to another place in its file.              |
+| `element.places`    | `at`                            | Lists where `element.move` can put the element.              |
+| `element.wrap`      | `at`, `tag`                     | Wraps the element in a new tag.                              |
+| `element.insert`    | `at`, `tag`, `place`            | Adds an empty element before, after or inside it.            |
+| `element.remove`    | `at`                            | Removes the element.                                         |
+| `class.set`         | `at`, `class`                   | Adds a class, replacing the classes it overrides.            |
+| `class.remove`      | `at`, `class`                   | Removes a class.                                             |
+| `text.get`          | `at`, `shown?`                  | Lists the pieces of an element's text and where each is.     |
+| `text.set`          | `at`, `text`, `from?`, `place?` | Replaces an element's text, or the piece `from` names.       |
+| `prop.set`          | `at`, `name`, `value`           | Sets an attribute to a plain string; refuses a computed one. |
 
 | Command             | Parameters               | Does                                                      |
 | ------------------- | ------------------------ | --------------------------------------------------------- |
@@ -126,8 +126,8 @@ With `from`, the text as the page shows it, it replaces one piece:
 For the last, lienzo reads the project's components, `.ts`, `.js` and `.json`
 files, except tests and stories. It looks for the same words under a name the
 element's expressions read: a property, a variable, an attribute, or the text
-between a component's tags. When no name matches, an item of a list counts. It
-edits the place only when there is one.
+between a component's tags. When no name matches, an item of a list counts. When
+several places hold the words, it refuses and names them. `place` picks one.
 
 ```sh
 bun src/cli.ts text.set --root DIR --at src/Card.tsx:8:5 --from "Fast setup" --text "Quick setup"
@@ -136,6 +136,14 @@ bun src/cli.ts text.set --root DIR --at src/Card.tsx:8:5 --from "Fast setup" --t
 `text.get` returns `pieces`, each with its `text`, its `places`, and `own`,
 which is true when the element holds the text itself. Text from data or a prop
 is listed when `shown`, a JSON list of what the page shows, names it.
+
+Each place has:
+
+- `at`: where the text is written, which `text.set` takes as `place`.
+- `path`: the names around the text, outermost first, as `footer`, `links`,
+  `label`. It is empty for text the element holds.
+- `likely`: whether the element's file mentions the outermost name. These places
+  come first.
 
 ## Component props
 
@@ -721,7 +729,7 @@ A command refuses instead of guessing. The reasons:
 | The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                                                             |
 | The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                                                             |
 | The element holds elements or expressions, not only text.                                                                                | `text.set`                                                                              |
-| `from` is no text the source states for the element, or several places state it.                                                         | `text.set`                                                                              |
+| `from` is no text the source states for the element, several places state it and no `place` is given, or `place` is not one of them.     | `text.set`                                                                              |
 | The element is void, such as `<img>`, and has no content.                                                                                | `text.set`                                                                              |
 | The new text holds `{`, `}`, `<` or `>`.                                                                                                 | `text.set`                                                                              |
 | The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert` |

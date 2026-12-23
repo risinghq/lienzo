@@ -76,9 +76,13 @@ export type Followed = { moved: Moved[] };
 export type ElementData = { tag: string; classes: string | null; text: string | null };
 
 // What `text.get` returns. `text` is as a page shows it. `own` marks text the
-// element itself holds; the rest comes from data or a prop, and `text.set`
-// takes it only when one place states it.
-export type TextPiece = { text: string; places: string[]; own: boolean };
+// element itself holds; the rest comes from data or a prop. When several places
+// state it, `text.set` takes one of them as `place`.
+export type TextPiece = { text: string; places: TextPlace[]; own: boolean };
+
+// `path` holds the names around the text in its file, outermost first. `likely`
+// marks a place whose outermost name the element's file mentions.
+export type TextPlace = { at: string; path: string[]; likely: boolean };
 export type TextData = { pieces: TextPiece[] };
 
 // What `element.places` returns: the locations `element.move` takes as `to`,

@@ -39,7 +39,7 @@ body {
 /* In this layer so that a utility on the element always wins. */
 @layer components {
   .field {
-    @apply w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent;
+    @apply w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent disabled:opacity-50;
   }
 
   .button {
