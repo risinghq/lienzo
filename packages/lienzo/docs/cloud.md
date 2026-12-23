@@ -147,7 +147,7 @@ An editor's browser runs your page's JavaScript. A viewer's browser does not.
 ## Viewer frames
 
 A viewer's canvas draws each frame from a mirror of the page, not from the page.
-`GET /__lz/role` tells the canvas its role, and a viewer gets mirrors.
+`GET /__lienzo/api/role` tells the canvas its role, and a viewer gets mirrors.
 
 For each frame a viewer has open, the edge tells the `lienzo dev --share 1`
 process to watch it. The process loads the frame's path at the frame's size in
@@ -203,8 +203,8 @@ websocket on it with the designer's cookie.
 link of that role for the owner of a session or a share. The role `agent`
 returns `{mcp, token}` instead. `POST /hosts/<id>/revoke` raises the host's
 epoch, so every link, cookie and token issued before it stops opening the host,
-and closes the mirrors open on it. The owner mints new links afterwards. Both
-calls need the owner's CLI token or sign-in.
+and ends every websocket and event stream open on it. The owner mints new links
+afterwards. Both calls need the owner's CLI token or sign-in.
 
 The object behind a host, a `ShareRoom` or a `SessionRunner`, keeps the epoch
 and refuses a request whose cookie or token has an older one. The cookie and the

@@ -48,6 +48,7 @@ export class ShareRoom extends DurableObject {
   // Every socket but the developer's was opened with a link that no longer works.
   async raiseEpoch(epoch: number): Promise<void> {
     await raise(this.ctx.storage, epoch);
+    this.relay.revoke();
     for (const socket of this.ctx.getWebSockets()) {
       if (this.ctx.getTags(socket).length > 0) socket.close(1008, "revoked");
     }

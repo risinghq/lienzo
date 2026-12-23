@@ -1,5 +1,5 @@
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { ACTOR, MCP } from "@risinghq/lienzo/protocol";
+import { ACTOR, MCP, ROLE } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
@@ -17,7 +17,6 @@ const COOKIE = "__Host-lz-session";
 const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
 const AGENT_PATH = "/__lz/agent";
-const ROLE_PATH = "/__lz/role";
 const AGENT_SECONDS = 8 * 60 * 60;
 const READS = ["GET", "HEAD"];
 
@@ -60,7 +59,7 @@ export type HostEnv = AccountEnv & {
 };
 
 // The edge answers these itself, so no object behind the host checks their epoch.
-const ANSWERED_HERE = [ENTER, ROLE_PATH, AGENT_PATH];
+const ANSWERED_HERE = [ENTER, ROLE, AGENT_PATH];
 
 // The session a request's host names: from the claim the request carries, or
 // from the registry when it carries none. The object behind the host refuses a
@@ -188,7 +187,7 @@ export async function serveSession(
     // mcp` sends its commands as an agent's.
     if (held) headers.delete(ACTOR);
 
-    if (url.pathname === ROLE_PATH) return Response.json({ role: held ?? "editor" });
+    if (url.pathname === ROLE) return Response.json({ role: held ?? "editor" });
 
     if (url.pathname === AGENT_PATH) {
       if (held) return refuse(403, "only the owner mints an agent token");

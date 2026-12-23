@@ -115,6 +115,18 @@ export class Relay {
     for (const id of [...this.#bodies.keys()]) this.finish(id);
   }
 
+  // The links these requests came with stopped working. `answer` drops what the
+  // developer still sends for a request refused here.
+  revoke(): void {
+    for (const id of this.#waiting.keys()) {
+      this.settle(id, new Response("this link was revoked", { status: 403 }));
+    }
+    for (const [id, body] of this.#bodies) {
+      this.cancel(id);
+      body.close();
+    }
+  }
+
   private settle(id: number, response: Response): void {
     const waiting = this.#waiting.get(id);
     if (!waiting) return;

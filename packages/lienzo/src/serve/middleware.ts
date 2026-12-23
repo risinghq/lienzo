@@ -190,6 +190,8 @@ export function middleware(
       return sendJson(response, info);
     }
 
+    if (route === "role") return sendJson(response, { role: "editor" });
+
     if (route === "events") {
       const agent = agentOf(request);
       if (agent !== undefined) return open.attend(response, agent);

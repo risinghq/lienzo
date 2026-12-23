@@ -318,7 +318,7 @@ test("a session's host reaches its dev server as localhost, and its control stay
     const opened = await handle(new Request(link), withSessions);
     expect(opened.headers.get("location")).toBe("/__lienzo/");
     const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
-    expect(await (await get("/__lz/role", { cookie })).json()).toEqual({ role });
+    expect(await (await get("/__lienzo/api/role", { cookie })).json()).toEqual({ role });
   }
   const access = (await (await linkAs(ana, "agent")).json()) as { mcp: string; token: string };
   expect(access.mcp).toBe(`${host}/__lienzo/mcp`);

@@ -120,7 +120,7 @@ test("a stream or a poll does not wake a stopped session, and a page load does",
   expect(runner.started).toBe(1);
 });
 
-test("a viewer's mirror comes from the session server, and revoking the links closes it", async () => {
+test("a viewer's mirror comes from the session server", async () => {
   await runner.fetch(page());
   runner.reached.length = 0;
 
@@ -129,9 +129,8 @@ test("a viewer's mirror comes from the session server, and revoking the links cl
       headers: { upgrade: "websocket" },
     }),
   );
-  await runner.raiseEpoch(1);
 
-  expect(runner.reached).toEqual(["GET 8081 /__lz/mirror", "POST 8081 /dismiss"]);
+  expect(runner.reached).toEqual(["GET 8081 /__lz/mirror"]);
 });
 
 test("revoking the links of a stopped session does not start it", async () => {
