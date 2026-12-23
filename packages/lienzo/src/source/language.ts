@@ -4,6 +4,7 @@ import type { MemberName } from "./estree.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import type { Region } from "./region.ts";
 import { svelte } from "./svelte/svelte.ts";
 import { tagOf } from "./tag.ts";
 import { vue } from "./vue/vue.ts";
@@ -92,6 +93,13 @@ export type Element = {
   // chain the template fixes.
   chained?: boolean;
 
+  // The region the element stands in, and every variable it names, those of
+  // what it holds included.
+  region?: Region;
+  reads(): Set<string>;
+
+  // The region of its children, when a directive of the element starts one.
+  inside?: Region;
   // An element the browser draws, as opposed to a component or a tag the
   // framework consumes.
   host: boolean;

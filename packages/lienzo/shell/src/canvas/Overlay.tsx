@@ -5,6 +5,7 @@ import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
+import { moving } from "../state/moving.ts";
 import { notesOn } from "../state/notes.ts";
 import { recording } from "../state/recorder.ts";
 import { hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
@@ -13,6 +14,7 @@ import { writable } from "../state/writing.ts";
 import { AgentBox } from "./AgentBox.tsx";
 import { distancesBetween, type Distances } from "./distances.ts";
 import { Grip, Handles } from "./Handles.tsx";
+import { MoveGrip } from "./MoveGrip.tsx";
 import { Pins, type Pin } from "./Pins.tsx";
 import { Ruler } from "./Ruler.tsx";
 import {
@@ -150,6 +152,23 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   };
 }
 
+// The line or the box where a dragged element would go.
+function landingShown(): (Rect & { inside: boolean }) | undefined {
+  const { target, landing } = moving() ?? {};
+  const iframe = target && documents.get(target.frame);
+  if (!iframe || !landing) return undefined;
+
+  const outer = iframe.getBoundingClientRect();
+  const mark = scaled(landing.mark, outer.width / iframe.offsetWidth);
+
+  return {
+    ...mark,
+    x: outer.x + mark.x,
+    y: outer.y + mark.y,
+    inside: landing.place === "inside",
+  };
+}
+
 type Measurement = { frame: Rect; scale: number; found: Distances };
 
 // From the selection to the element under the pointer, in the page's own px.
@@ -236,11 +255,19 @@ export function Overlay() {
   onCleanup(() => cancelAnimationFrame(handle));
 
   const cursor = () => {
+    if (moving()) return moving()?.landing ? "grabbing" : "no-drop";
     if (!drag()) return undefined;
 
     const spot = draggedSpot();
     if (!spot) return "move";
     return isVertical(spot.side) ? "ns-resize" : "ew-resize";
+  };
+
+  const movable = () => {
+    const target = selected();
+    if (!target || target.at === "" || selection().length > 1) return false;
+
+    return !holding() && recording() !== target.frame;
   };
 
   const grip = () => {
@@ -280,7 +307,14 @@ export function Overlay() {
               class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
               style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
             >
-              <Show when={grip()} fallback={box().label}>
+              <Show
+                when={grip()}
+                fallback={
+                  <Show when={movable()} fallback={box().label}>
+                    <MoveGrip surface={root}>{box().label}</MoveGrip>
+                  </Show>
+                }
+              >
                 {(shown) => (
                   <Grip insets={shown().insets} scale={shown().scale} surface={root}>
                     {isDragging() && !draggedSpot() ? placed(shown().insets) : box().label}
@@ -339,6 +373,20 @@ export function Overlay() {
 
       <Show when={measured()}>
         {(shown) => <Ruler frame={shown().frame} scale={shown().scale} found={shown().found} />}
+      </Show>
+
+      <Show when={landingShown()}>
+        {(mark) => (
+          <div
+            class="absolute min-h-0.5 min-w-0.5"
+            classList={{
+              "bg-red-500": !mark().inside,
+              "bg-red-500/15 outline outline-2 outline-red-500": mark().inside,
+            }}
+            data-landing
+            style={place(mark())}
+          />
+        )}
       </Show>
 
       <For each={agents()}>{({ agent, box }) => <AgentBox agent={agent} box={box} />}</For>

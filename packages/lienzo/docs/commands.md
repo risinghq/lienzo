@@ -90,7 +90,8 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | ------------------- | --------------------- | ------------------------------------------------------------ |
 | `element.get`       | `at`                  | Reads the tag, the class list and the text.                  |
 | `element.duplicate` | `at`                  | Copies the element right after itself.                       |
-| `element.move`      | `at`, `place`, `to`   | Moves the element among its siblings.                        |
+| `element.move`      | `at`, `place`, `to`   | Moves the element to another place in its file.              |
+| `element.places`    | `at`                  | Lists where `element.move` can put the element.              |
 | `element.wrap`      | `at`, `tag`           | Wraps the element in a new tag.                              |
 | `element.insert`    | `at`, `tag`, `place`  | Adds an empty element before, after or inside it.            |
 | `element.remove`    | `at`                  | Removes the element.                                         |
@@ -218,13 +219,18 @@ copied alone. The copy is the whole element as the source writes it, attributes,
 children and comments inside it included.
 
 `element.move` takes `place`. `earlier` and `later` step the element past its
-previous or next sibling. `before` and `after` put it next to the sibling at
-`to`, a location in the same file. A sibling stands in the same list of
-children: the same parent, and the same block or callback. A move into another
-list could take the element out of the scope its code reads, as out of a loop,
-so it refuses. An element alone on its lines moves with them and takes the
+previous or next sibling. `before` and `after` put it next to the element at
+`to`, a location anywhere in the same file, and `inside` makes it the last child
+of that element. An element alone on its lines moves with them and takes the
 indent of the lines it moves to. An element that shares a line takes the blanks
 that part it from its neighbour along.
+
+A move may take an element into or out of a loop, a condition, a slot or a
+callback. It refuses when the element uses a name that this code binds or tests:
+`<b>{item.name}</b>` stays in the loop over `item`, and `<i>{user.name}</i>`
+stays behind `{user && …}`. `element.places` lists the elements a move accepts
+as `to`: `beside` for `before` and `after`, and `inside`. It leaves one refusal
+out, of an element whose text a new indent would change.
 
 `element.wrap` puts the element inside a new `tag`. An element alone on its
 lines gets the tags on lines of their own at its indent, and moves one indent
@@ -695,12 +701,14 @@ A command refuses instead of guessing. The reasons:
 | The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert` |
 | The element, or the sibling a move passes, has `v-if`, `v-else-if` or `v-else`, whose order the template fixes.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert` |
 | The element is already the first or last of its siblings.                                                                                | `element.move`                                                                          |
-| `to` is in another file, or is not a sibling of the element.                                                                             | `element.move`                                                                          |
+| `to` is in another file, or is the element itself or something in it.                                                                    | `element.move`                                                                          |
+| The element uses a name that a loop, condition, slot or callback around its old or new place binds or tests.                             | `element.move`                                                                          |
+| The move goes into or out of an `<svg>` or a `<math>`.                                                                                   | `element.move`                                                                          |
 | The move changes the element's indent, and it holds a `<pre>`, a `<textarea>`, a template literal, or a line indented less than its tag. | `element.move`                                                                          |
 | `tag` is not an HTML tag the page draws, such as `Card`, `my-el` or `script`.                                                            | `element.wrap`, `element.insert`                                                        |
 | The new tag would stand in an `<svg>` or a `<math>`, whose children are not HTML.                                                        | `element.wrap`, `element.insert`                                                        |
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                          |
-| `place` is `inside`, and the element is a component or has no closing tag.                                                               | `element.insert`                                                                        |
+| `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                        |
 | `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`                                                                        |
 | The class is not exactly `{name.member}` or `{name["member"]}`.                                                                          | `rule.get`, `rule.set`                                                                  |
 | `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                                                      | `rule.get`, `rule.set`                                                                  |

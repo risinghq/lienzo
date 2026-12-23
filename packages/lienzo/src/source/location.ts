@@ -22,6 +22,26 @@ export function positionOf(source: string, offset: number): Position {
   return { line, column: offset - before.lastIndexOf("\n") };
 }
 
+// `positionOf` for many offsets of one source, which it reads once.
+export function positionsIn(source: string): (offset: number) => Position {
+  const starts = [0];
+  for (let at = source.indexOf("\n"); at >= 0; at = source.indexOf("\n", at + 1)) {
+    starts.push(at + 1);
+  }
+
+  return (offset) => {
+    let low = 0;
+    let high = starts.length;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (starts[middle]! <= offset) low = middle;
+      else high = middle;
+    }
+
+    return { line: low + 1, column: offset - starts[low]! + 1 };
+  };
+}
+
 export function offsetOf(source: string, at: Position): number {
   const lines = source.split("\n");
 

@@ -2,10 +2,12 @@ import { parse as parseSfc } from "@vue/compiler-sfc";
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type MemberName, type Node } from "../estree.ts";
 import type { Attribute, Element, StyleBlock } from "../language.ts";
+import { namesInText } from "../names.ts";
+import type { Region } from "../region.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
-// ELEMENT=1, TEXT=2, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
-const KIND = { ELEMENT: 1, TEXT: 2, ATTRIBUTE: 6, DIRECTIVE: 7, PLAIN: 0 };
+// ELEMENT=1, TEXT=2, INTERPOLATION=5, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
+const KIND = { ELEMENT: 1, TEXT: 2, INTERPOLATION: 5, ATTRIBUTE: 6, DIRECTIVE: 7, PLAIN: 0 };
 
 type Span = { offset: number };
 
@@ -27,6 +29,8 @@ type TemplateNode = {
   tagType?: number;
   props?: Prop[];
   children?: TemplateNode[];
+  // The expression of a `{{ }}`.
+  content?: string | { content: string };
   loc: Loc;
 };
 
@@ -135,7 +139,33 @@ function attribute(source: string, prop: Prop): Attribute | "spread" | undefined
 // Directives that chain an element to its neighbours.
 const CHAIN = new Set(["if", "else-if", "else"]);
 
-function element(source: string, node: TemplateNode, container: number): Element {
+// Directives that bind names for what the element holds, or decide whether it
+// is drawn.
+const HOLDING = new Set([...CHAIN, "for", "slot"]);
+
+const directives = (node: TemplateNode) =>
+  (node.props ?? []).filter((prop) => prop.type === KIND.DIRECTIVE);
+
+// `:x` with no value reads `x`.
+const namesOf = (props: Prop[]) =>
+  props.flatMap((prop) => [
+    ...namesInText(prop.exp?.content ?? (prop.name === "bind" ? (prop.arg?.content ?? "") : "")),
+    ...(prop.arg && !prop.arg.isStatic ? namesInText(prop.arg.content) : []),
+  ]);
+
+function readsOf(node: TemplateNode): string[] {
+  const content = typeof node.content === "object" ? node.content.content : "";
+
+  return [
+    ...(node.type === KIND.INTERPOLATION ? namesInText(content) : []),
+    ...namesOf(directives(node)),
+    ...(node.children ?? []).flatMap(readsOf),
+  ];
+}
+
+type Place = { container: number; region?: Region; inside?: Region };
+
+function element(source: string, node: TemplateNode, place: Place): Element {
   const name = node.tag!;
   const start = node.loc.start.offset;
   const nameEnd = start + 1 + name.length;
@@ -157,7 +187,8 @@ function element(source: string, node: TemplateNode, container: number): Element
     start,
     nameEnd,
     end: node.loc.end.offset,
-    container,
+    ...place,
+    reads: () => new Set(readsOf(node)),
     chained: props.some((prop) => prop.type === KIND.DIRECTIVE && CHAIN.has(prop.name)),
     // tagType ELEMENT is a tag the browser draws. Components, `<slot>`,
     // `<template>`, `<component>` and the built-ins are the other tag types.
@@ -168,18 +199,30 @@ function element(source: string, node: TemplateNode, container: number): Element
   };
 }
 
-// Every node's children are one list of siblings; `list` numbers the one that
-// holds the node.
+// Every node's children are one list of siblings; `container` numbers the one
+// that holds the node.
 function walk(
-  node: TemplateNode,
-  list: number,
+  nodes: TemplateNode[],
+  container: number,
+  region: Region | undefined,
   next: () => number,
-  visit: (node: TemplateNode, list: number) => void,
+  visit: (node: TemplateNode, place: Place) => void,
 ) {
-  visit(node, list);
+  // A `v-else` is drawn by the tests of the elements before it.
+  let tests: Prop[] = [];
 
-  const children = next();
-  for (const child of node.children ?? []) walk(child, children, next, visit);
+  for (const node of nodes) {
+    const holding = directives(node).filter((prop) => HOLDING.has(prop.name));
+    const chain = holding.filter((prop) => CHAIN.has(prop.name));
+    if (chain.some((prop) => prop.name === "if")) tests = [];
+    tests = [...tests, ...chain];
+
+    const held = [...holding, ...(chain.length > 0 ? tests : [])];
+    const inside =
+      held.length > 0 ? { within: region, names: () => new Set(namesOf(held)) } : region;
+    visit(node, { container, region, inside });
+    walk(node.children ?? [], next(), inside, next, visit);
+  }
 }
 
 // Every element of the template, in source order. Throws on a syntax error,
@@ -196,11 +239,9 @@ export function elements(file: string, source: string): Element[] {
   const next = () => lists++;
 
   // List 0 is the template's top level.
-  for (const child of template.ast.children) {
-    walk(child, 0, next, (node, list) => {
-      if (node.type === KIND.ELEMENT) found.push(element(source, node, list));
-    });
-  }
+  walk(template.ast.children, 0, undefined, next, (node, place) => {
+    if (node.type === KIND.ELEMENT) found.push(element(source, node, place));
+  });
 
   return found;
 }

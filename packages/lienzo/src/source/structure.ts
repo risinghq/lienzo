@@ -1,7 +1,8 @@
 import { elementAt, type Element } from "./language.ts";
-import type { Location } from "./location.ts";
+import { offsetOf, positionsIn, type Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { nameLost } from "./region.ts";
 
 // The lines an element fills when nothing else stands on them, and their
 // indent. Such an element is removed with its lines, and a copy of it gets
@@ -59,15 +60,14 @@ export function removeElement(source: string, at: Location): Patch {
   return { ok: true, code: source.slice(0, start) + source.slice(end), select: null };
 }
 
-// Where a move puts the element: next to a sibling `to`, or one place earlier
-// or later among its siblings.
+// Where a move puts the element: next to the element `to` or inside it as its
+// last child, or one place earlier or later among its siblings.
 export type Place =
-  | { side: "before" | "after"; to: Location }
+  | { side: "before" | "after" | "inside"; to: Location }
   | { side: "earlier" | "later"; to?: undefined };
 
-// Moves the element among the siblings it stands with, and selects it. A
-// move into another list could take it out of the scope its code reads, as
-// out of a loop, so it stays within its list.
+// Moves the element and selects it. A move out of a loop or a condition, or
+// into one, can change what its code reads, so it refuses then.
 export function moveElement(source: string, at: Location, place: Place): Patch {
   const found = childAt(source, at);
   if (!found.ok) return found;
@@ -79,10 +79,84 @@ export function moveElement(source: string, at: Location, place: Place): Patch {
     return { ok: true, code: source, select: element.start };
   }
 
-  return move(source, element, elements, target.element, target.side);
+  const slot =
+    target.side === "inside"
+      ? slotInside(source, target.element, linesOf(source, element) !== undefined)
+      : slotBeside(source, target.element, target.side);
+  if (!slot.ok) return slot;
+
+  return move(source, element, elements, slot);
 }
 
-type Target = { ok: true; element: Element; side: "before" | "after" };
+// The elements that `moveElement` takes as `to`: those the element can go next
+// to, and those it can go inside. A new indent can still refuse a move, when
+// the element holds text that an indent would change.
+export function placesOf(
+  source: string,
+  at: Location,
+): { ok: true; beside: Location[]; inside: Location[] } | Refusal {
+  const found = childAt(source, at);
+  if (!found.ok) return found;
+
+  const { elements } = found;
+  const reads = found.element.reads();
+  const position = positionsIn(source);
+  const locate = (to: Element) => ({ file: at.file, ...position(to.start) });
+  const fits = (to: Element, inside: boolean) =>
+    to !== found.element && !misplaced(found.element, elements, to, inside, reads);
+
+  return {
+    ok: true,
+    beside: elements.filter((to) => !fixedIn(to) && fits(to, false)).map(locate),
+    inside: elements.filter((to) => !closed(source, to) && fits(to, true)).map(locate),
+  };
+}
+
+type Target = { ok: true; element: Element; side: "before" | "after" | "inside" };
+
+const holds = (outer: Element, inner: Element) =>
+  outer.start <= inner.start && inner.end <= outer.end;
+
+// Their children are SVG or MathML, where an HTML tag draws nothing.
+const FOREIGN = new Set(["svg", "math"]);
+
+// The `<svg>` or `<math>` whose child an element next to this one is, or one
+// inside it when `inside` is set.
+export function foreignAt(
+  element: Element,
+  elements: Element[],
+  inside: boolean,
+): Element | undefined {
+  return elements.findLast(
+    (each) => FOREIGN.has(each.name) && holds(each, element) && (inside || each !== element),
+  );
+}
+
+// Why the element would not be the same in the target's list or, when `inside`
+// is set, among its children.
+function misplaced(
+  element: Element,
+  elements: Element[],
+  to: Element,
+  inside: boolean,
+  reads = element.reads(),
+): Refusal | undefined {
+  const tag = `<${element.name}>`;
+  if (holds(element, to)) return refuse(`${tag} cannot move into itself`);
+
+  const foreign = foreignAt(to, elements, inside);
+  const from = foreignAt(element, elements, false);
+  if (foreign !== from) {
+    return refuse(`${tag} cannot move into or out of an <${(foreign ?? from)!.name}>`);
+  }
+
+  const lost = nameLost(element.region, reads, inside ? (to.inside ?? to.region) : to.region);
+  if (lost !== undefined) {
+    return refuse(`${tag} uses \`${lost}\`, which the code around its old or new place sets`);
+  }
+
+  return undefined;
+}
 
 function targetOf(
   source: string,
@@ -113,19 +187,15 @@ function targetOf(
     return refuse(`${tag} moves within its file; ${place.to.file} is another`);
   }
 
-  const to = elementAt(source, place.to);
-  if (!to.ok) return to;
+  const to = elements.find((each) => each.start === offsetOf(source, place.to));
+  if (!to) return refuse(`no element starts at ${place.to.line}:${place.to.column}`);
+  if (to === element) return { ok: true, element, side: "before" };
 
-  const fixed = fixedIn(to.element);
-  if (fixed) return fixed;
+  const inside = place.side === "inside";
+  const wrong = (inside ? undefined : fixedIn(to)) ?? misplaced(element, elements, to, inside);
+  if (wrong) return wrong;
 
-  if (to.element.container !== element.container) {
-    return refuse(
-      `<${to.element.name}> is not a sibling of ${tag}; an element moves within its list`,
-    );
-  }
-
-  return { ok: true, element: to.element, side: place.side };
+  return { ok: true, element: to, side: place.side };
 }
 
 // Tags whose text the page shows as written, so a new indent changes it.
@@ -189,37 +259,115 @@ function indentOf(source: string, offset: number): string {
   return /^[ \t]*/.exec(source.slice(start, offset))![0];
 }
 
-// Takes the element out and puts it next to the target: on lines of its own
-// when the target has them, or else on the target's line, parted from it as
-// the target is from its neighbour.
-function move(
-  source: string,
-  element: Element,
-  elements: Element[],
-  target: Element,
-  side: "before" | "after",
-): Patch {
+// A place for one more element: the offset, what parts it from the text before
+// and after, and its indent when it gets lines of its own.
+export type Slot = { ok: true; at: number; before: string; after: string; indent?: string };
+
+// On lines of its own when the target has them, or else on the target's line,
+// parted from it as the target is from its neighbour.
+function slotBeside(source: string, target: Element, side: "before" | "after"): Slot {
+  const indent = linesOf(source, target)?.indent;
+  const gap = indent === undefined ? spaceOf(source, target).gap : `\n${indent}`;
+
+  return side === "before"
+    ? { ok: true, at: target.start, before: "", after: gap, indent }
+    : { ok: true, at: target.end, before: gap, after: "", indent };
+}
+
+// The step the file indents a child by: the smallest rise from one line to
+// the next. Comment lines that start with `*` align to their opener instead.
+export function unitOf(source: string): string | undefined {
+  let unit: string | undefined;
+  let last = "";
+
+  for (const line of source.split("\n")) {
+    const trimmed = line.trimStart();
+    if (!trimmed || trimmed.startsWith("*")) continue;
+
+    const indent = line.slice(0, line.length - trimmed.length);
+    if (indent.length > last.length && indent.startsWith(last)) {
+      const rise = indent.slice(last.length);
+      if (!unit || rise.length < unit.length) unit = rise;
+    }
+    last = indent;
+  }
+
+  return unit;
+}
+
+// Offset of the element's closing tag, when it has one.
+function closingOf(source: string, element: Element): number | undefined {
+  const close = source.lastIndexOf("</", element.end - 1);
+  if (close <= element.start || source[element.end - 1] !== ">") return undefined;
+
+  return source.slice(close + 2, element.end - 1).trim() === element.name ? close : undefined;
+}
+
+// Why the element cannot take a child, if it cannot.
+function closed(source: string, element: Element): Refusal | undefined {
+  const tag = `<${element.name}>`;
+  if (!element.host) {
+    return refuse(`${tag} is a component, whose code decides what its children do`);
+  }
+  if (closingOf(source, element) === undefined) {
+    return refuse(`${tag} has no closing tag to hold a child`);
+  }
+
+  return undefined;
+}
+
+// The place after the element's last child. A closing tag on its own line gets
+// the child on a line before it, one indent in. Otherwise the child goes right
+// before the closing tag, or, with `onLines` and nothing there yet, on a line
+// between the two tags.
+export function slotInside(source: string, element: Element, onLines: boolean): Slot | Refusal {
+  const wrong = closed(source, element);
+  if (wrong) return wrong;
+
+  const close = closingOf(source, element)!;
+  const line = source.lastIndexOf("\n", close - 1) + 1;
+  const indent = source.slice(line, close);
+  const unit = unitOf(source);
+
+  if (line > element.start && unit && /^[ \t]*$/.test(indent)) {
+    const child = indent + unit;
+    return { ok: true, at: line, before: child, after: "\n", indent: child };
+  }
+
+  const lines = linesOf(source, element);
+  if (onLines && lines && unit && element.text?.start === close) {
+    const child = lines.indent + unit;
+    return {
+      ok: true,
+      at: close,
+      before: `\n${child}`,
+      after: `\n${lines.indent}`,
+      indent: child,
+    };
+  }
+
+  return { ok: true, at: close, before: "", after: "" };
+}
+
+// Takes the element out and puts it in the slot.
+function move(source: string, element: Element, elements: Element[], slot: Slot): Patch {
   const from = linesOf(source, element);
-  const onto = linesOf(source, target);
   const cut = from ?? spaceOf(source, element);
 
   let text = source.slice(element.start, element.end);
-  let gap = spaceOf(source, target).gap;
-
-  if (onto) {
+  if (slot.indent !== undefined) {
     const indent = from?.indent ?? indentOf(source, element.start);
-    const shifted = reindent(text, indent, onto.indent, element, elements);
+    const shifted = reindent(text, indent, slot.indent, element, elements);
     if (!shifted.ok) return shifted;
 
     text = shifted.text;
-    gap = `\n${onto.indent}`;
   }
 
-  const at = side === "before" ? target.start : target.end;
-  const insert = side === "before" ? text + gap : gap + text;
-  const lead = side === "before" ? 0 : gap.length;
+  const { at } = slot;
+  const insert = slot.before + text + slot.after;
+  const lead = slot.before.length;
 
-  // Siblings never overlap, so the insert lies wholly before or after the cut.
+  // The slot is never in the element, so it lies wholly before or after the cut.
   if (at <= cut.start) {
     return {
       ok: true,

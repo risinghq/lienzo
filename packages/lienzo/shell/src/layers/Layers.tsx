@@ -1,9 +1,11 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import type { PlacesData } from "../../../src/protocol.ts";
 import { Hint } from "../parts/Hint.tsx";
 import { ask } from "../state/bridge.ts";
 import { frames } from "../state/frames.ts";
 import { isHidden, remember } from "../state/hidden.ts";
 import { keyOf, layerFrame, layersOf, pathTo, sameTarget, type Layer } from "../state/layers.ts";
+import { moveTo, placesFor } from "../state/moving.ts";
 import { setNotice } from "../state/notice.ts";
 import { hovered, select, selected, selection, setHovered } from "../state/selection.ts";
 
@@ -13,6 +15,45 @@ function placeOf(at: string): string {
   const file = parts.slice(0, -2).join(":");
 
   return `${file.split("/").pop()}:${parts.at(-2)}`;
+}
+
+type Place = "before" | "after" | "inside";
+
+// Drawn in the row, so no row moves while an element is dragged over it.
+const MARKS: Record<Place, string> = {
+  before: "inset 0 2px var(--color-red-500)",
+  after: "inset 0 -2px var(--color-red-500)",
+  inside: "inset 0 0 0 2px var(--color-red-500)",
+};
+
+const [dragged, setDragged] = createSignal<string>();
+const [places, setPlaces] = createSignal<PlacesData>();
+const [over, setOver] = createSignal<{ key: string; place: Place }>();
+
+async function startDrag(at: string) {
+  setDragged(at);
+  const found = await placesFor(at);
+  if (dragged() === at) setPlaces(found);
+}
+
+function endDrag() {
+  setDragged(undefined);
+  setPlaces(undefined);
+  setOver(undefined);
+}
+
+// The top and the bottom of a row are beside its element, the middle is in it.
+// Where the code takes only one of the two, the whole row means that one.
+function placeIn(row: HTMLElement, at: string, { clientY }: DragEvent): Place | undefined {
+  const beside = places()?.beside.includes(at);
+  const inside = places()?.inside.includes(at);
+  const { top, height } = row.getBoundingClientRect();
+  const part = (clientY - top) / height;
+
+  if (inside && (!beside || (part >= 0.3 && part <= 0.7))) return "inside";
+  if (!beside) return undefined;
+
+  return part < 0.5 ? "before" : "after";
 }
 
 type Folding = { isOpen(key: string): boolean; toggle(key: string): void };
@@ -38,6 +79,27 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
     }
   }
 
+  const place = () => {
+    const now = over();
+    return now?.key === key() ? now.place : undefined;
+  };
+
+  function dragOver(event: DragEvent) {
+    const to = placeIn(row, props.layer.target.at, event);
+    if (!to) return;
+    event.preventDefault();
+    setOver({ key: key(), place: to });
+  }
+
+  function dropHere(event: DragEvent) {
+    const from = dragged();
+    const { at } = props.layer.target;
+    const to = placeIn(row, at, event);
+    if (from === undefined || !to) return;
+    event.preventDefault();
+    void moveTo(from, { to: at, place: to });
+  }
+
   createEffect(() => {
     if (sameTarget(selected(), props.layer.target)) row.scrollIntoView({ block: "nearest" });
   });
@@ -55,7 +117,20 @@ function Row(props: { layer: Layer; depth: number; folding: Folding }) {
           "bg-accent text-on-accent": isSelected(),
           "bg-line": !isSelected() && sameTarget(hovered(), props.layer.target),
         }}
-        style={{ "padding-left": `${8 + props.depth * 12}px`, "font-size": "12px" }}
+        style={{
+          "padding-left": `${8 + props.depth * 12}px`,
+          "font-size": "12px",
+          "box-shadow": MARKS[place()!],
+        }}
+        draggable={props.layer.target.at !== ""}
+        onDragStart={(event) => {
+          event.dataTransfer?.setData("text/plain", props.layer.target.at);
+          void startDrag(props.layer.target.at);
+        }}
+        onDragOver={dragOver}
+        onDragLeave={() => place() && setOver(undefined)}
+        onDrop={dropHere}
+        onDragEnd={endDrag}
         onClick={(event) => select(props.layer.target, event.shiftKey)}
         onMouseEnter={() => setHovered(props.layer.target)}
         onMouseLeave={() => setHovered(undefined)}

@@ -24,14 +24,14 @@ async function styleOf(at: string): Promise<StyleData | undefined> {
   return result.ok ? (result.data as StyleData) : undefined;
 }
 
-async function sourceOf(at: string): Promise<Read | undefined> {
+async function sourceOf(at: string, matters = () => true): Promise<Read | undefined> {
   const [result, style, module] = await Promise.all([
     read("element.get", { at }),
     styleOf(at),
     moduleRuleOf(at),
   ]);
   if (!result.ok) {
-    setNotice(result.reason);
+    if (matters()) setNotice(result.reason);
     return undefined;
   }
 
@@ -82,7 +82,9 @@ const [answer] = createResource(
     const target = selected();
     return target?.at ? { at: target.at, revision: revision() } : undefined;
   },
-  ({ at }) => sourceOf(at),
+  // The page tells of a changed file before the edit's own answer says where
+  // the element went, so a read of its old place can fail after that.
+  ({ at }) => sourceOf(at, () => selected()?.at === at),
 );
 
 const [found] = createResource(

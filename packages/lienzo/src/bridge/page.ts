@@ -2,6 +2,7 @@ import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../prot
 import { componentsOf } from "./components.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
+import { carry, landingAt } from "./landing.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
@@ -321,6 +322,12 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return node ? snapsOf(node, slot(ref.at), values) : {};
   },
+  carry: ({ ref, places }) => {
+    carry(ref.at, places);
+
+    return null;
+  },
+  landing: (point) => landingAt(point),
   endPreview: async ({ id, ref, landing }) => {
     await endPreview(id, () => nodeOf(ref), landing);
     tell("changed", null);
