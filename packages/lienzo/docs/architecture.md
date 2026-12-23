@@ -274,11 +274,22 @@ Solid and Vue and `className` otherwise.
 A component draws no node of its own, and an attribute on its tag could reach
 the page. So on a React project's dev server the stamp ends each component's tag
 with a spread of one symbol, which holds the tag's location and the version of
-its file. React 19 keeps a symbol in a component's props and never writes it to
-the page.
+its file. React 19 and Preact keep a symbol in a component's props and never
+write it to the page. React 18 copies the props without it, so for a project on
+it [react18.ts](../src/serve/react18.ts) wraps the JSX runtime and keeps each
+mark in a page-wide `WeakMap`, by the props React made.
 
-[components.ts](../src/bridge/components.ts) reads the marks from the React
-fibers over the selected node, the nearest first.
+Under Next, only the modules the browser runs carry marks: React warns of a
+symbol on props a server component hands to a client one. For a tag a server
+component wrote, React keeps the stack of the call, and
+[next.ts](../src/bridge/next.ts) asks the dev server's
+`__nextjs_original-stack-frames` where that is in the source. Such a location
+has no version.
+
+[components.ts](../src/bridge/components.ts) reads the tags over the selected
+node, the nearest first: from the React fibers
+([react.ts](../src/bridge/react.ts)) or from the tree Preact keeps on the
+element it drew into ([preact.ts](../src/bridge/preact.ts)).
 [component.ts](../src/source/component.ts) reads the props the component takes
 from its source, and [usage.ts](../src/source/jsx/usage.ts) reads and writes the
 tag.
@@ -290,10 +301,12 @@ asks for a reload.
 
 The gaps:
 
-- React 18 and Preact copy props without their symbols, so the inspector shows
-  no component there.
-- The Next loader does not mark components yet.
-- A component drawn only on the server has no fiber in the page.
+- React 18 with the classic JSX transform, or with another library's JSX
+  runtime, copies the props without the mark, so the inspector shows no
+  component there.
+- The page only knows a tag that a Next server component wrote through its
+  stack, so a frame does not outline what that tag drew when the tag itself is
+  selected, as it is after `element.insert`.
 
 ## Nuxt
 

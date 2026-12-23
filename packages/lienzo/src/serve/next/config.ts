@@ -20,7 +20,7 @@ type WebpackConfig = {
   module: { rules: unknown[] };
 };
 
-type Webpack = (config: WebpackConfig, context: unknown) => WebpackConfig;
+type Webpack = (config: WebpackConfig, context: { isServer: boolean }) => WebpackConfig;
 
 type Config = {
   turbopack?: { rules?: Record<string, Rule | unknown[]> };
@@ -29,15 +29,26 @@ type Config = {
 
 type LoadConfig = (phase: string, ...rest: unknown[]) => Promise<Config>;
 
-function withLoader(config: Config, options: Options): Config {
-  const loader = { loader: LOADER, options };
+// Only what the browser runs marks its components. React warns of a symbol on
+// the props a server component hands to a client one.
+function loaderFor(root: string, usages: boolean) {
+  return { loader: LOADER, options: { root, usages } satisfies Options };
+}
+
+function withLoader(config: Config, root: string): Config {
   const rules = { ...config.turbopack?.rules };
 
   // `foreign` is Next's name for node_modules and its own internals.
-  const rule: Rule = { condition: { not: "foreign" }, loaders: [loader] };
+  const ours: Rule[] = [
+    { condition: { all: [{ not: "foreign" }, "browser"] }, loaders: [loaderFor(root, true)] },
+    {
+      condition: { all: [{ not: "foreign" }, { not: "browser" }] },
+      loaders: [loaderFor(root, false)],
+    },
+  ];
   for (const glob of SOURCES) {
-    const held = rules[glob];
-    rules[glob] = held === undefined ? rule : [rule, ...(Array.isArray(held) ? held : [held])];
+    const held = rules[glob] ?? [];
+    rules[glob] = [...ours, ...(Array.isArray(held) ? held : [held])];
   }
 
   const webpack: Webpack = (webpackConfig, context) => {
@@ -46,7 +57,7 @@ function withLoader(config: Config, options: Options): Config {
       test: /\.[jt]sx$/,
       exclude: /[\\/]node_modules[\\/]/,
       enforce: "pre",
-      use: [loader],
+      use: [loaderFor(root, !context.isServer)],
     });
 
     return out;
@@ -63,6 +74,6 @@ export function withLienzo(loadConfig: LoadConfig): LoadConfig {
   return async (phase, ...rest) => {
     const config = await loadConfig(phase, ...rest);
 
-    return phase === DEVELOPMENT ? withLoader(config, { root }) : config;
+    return phase === DEVELOPMENT ? withLoader(config, root) : config;
   };
 }

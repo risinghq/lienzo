@@ -6,7 +6,8 @@ import { stamp } from "../../source/stamp.ts";
 // plugin does. Turbopack runs it in a Node process of its own, so it imports
 // nothing that needs Bun.
 
-export type Options = { root: string };
+// `usages` marks the components too.
+export type Options = { root: string; usages: boolean };
 
 type Context = {
   resourcePath: string;
@@ -16,16 +17,14 @@ type Context = {
 };
 
 export default function lienzo(this: Context, source: string): string | undefined {
-  const relative = path
-    .relative(this.getOptions().root, this.resourcePath)
-    .split(path.sep)
-    .join("/");
+  const { root, usages } = this.getOptions();
+  const relative = path.relative(root, this.resourcePath).split(path.sep).join("/");
   if (relative.startsWith("..") || relative.includes("node_modules/")) return source;
 
   // A file lienzo cannot read goes to Next as it is, and Next reports the
   // error at its own line.
   try {
-    const stamped = stamp(jsx, relative, source);
+    const stamped = stamp(jsx, relative, source, { usages: usages ? "react" : undefined });
     if (!stamped) return source;
 
     this.callback(null, stamped.code, stamped.map);

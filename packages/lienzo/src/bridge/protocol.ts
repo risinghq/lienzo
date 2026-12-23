@@ -49,7 +49,8 @@ export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 
 // A component's tag that drew a node: its location, and the version of the file
 // that location was read from.
-export type Usage = { at: string; version: string };
+// `version` is missing when the page only knows the place.
+export type Usage = { at: string; version?: string };
 
 // A stylesheet with rules the browser applies to a node, as `rule.find` takes
 // it: its text, those rules, and the file it was served from, when the page

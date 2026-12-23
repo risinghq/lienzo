@@ -14,6 +14,8 @@ type Around = { target: Target; components: Component[]; outdated: boolean };
 
 // Longer than a hot update takes to reach the page after a file is written.
 const UPDATE_MS = 800;
+// Longer than it takes on a busy machine too: an edit sent before it is refused.
+const LONGEST_UPDATE_MS = 5_000;
 const RETRY_MS = 50;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,7 +84,11 @@ export function chooseComponent(index: number) {
 // Where the component is in the file as it is now. An edit made right after
 // another one waits here for the page to draw the first.
 async function located(component: Component, target: Target): Promise<Usage> {
-  for (const deadline = Date.now() + UPDATE_MS; Date.now() < deadline; await sleep(RETRY_MS)) {
+  for (
+    const deadline = Date.now() + LONGEST_UPDATE_MS;
+    Date.now() < deadline;
+    await sleep(RETRY_MS)
+  ) {
     const usage = (await usagesOf(target))[component.depth];
     const now = usage && (await componentAt(usage, component.depth));
     if (now?.name === component.name) return now;
@@ -101,7 +107,7 @@ export async function setProp(component: Component, name: string, value: string 
   await applyTogether([
     {
       name: "component.set",
-      params: { at, version, name, ...(value !== undefined && { value }) },
+      params: { at, name, ...(version && { version }), ...(value !== undefined && { value }) },
     },
   ]);
 }
