@@ -34,12 +34,17 @@ example to follow.
      ESTree expression.
    - `spread` is true when the element spreads props.
    - `text` is the span between the tags when it holds only text.
+   - `pieces` holds the text outside its child elements: runs between tags, and
+     the strings its expressions can give. `keys` returns the names those
+     expressions read. `stringsOf` and `keysRead` in
+     [pieces.ts](../src/source/pieces.ts) read both from an ESTree expression.
 
    It throws on a syntax error.
 
 2. Write `defaultImports(file, source)`, the path each default import of the
    file names. `defaultImportsOf` in [estree.ts](../src/source/estree.ts) reads
-   an ESTree program.
+   an ESTree program. Write `strings(file, source)`, the strings its scripts
+   name, with `stringsIn` in [pieces.ts](../src/source/pieces.ts).
 3. Export a `Language` with the file extensions it reads, and add it to
    `languages` in [language.ts](../src/source/language.ts).
 4. If every file of the language writes `class` and not `className`, set the

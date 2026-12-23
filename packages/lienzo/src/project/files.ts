@@ -4,7 +4,7 @@ import path from "node:path";
 // Folders that hold installed or built code, not the project's source.
 const SKIPPED = new Set(["node_modules", "dist", "build", "out", "coverage"]);
 
-async function walk(root: string, folder: string, extension: string): Promise<string[]> {
+async function walk(root: string, folder: string, extensions: string[]): Promise<string[]> {
   const entries = await readdir(path.join(root, folder), { withFileTypes: true });
   const found: string[] = [];
 
@@ -13,8 +13,8 @@ async function walk(root: string, folder: string, extension: string): Promise<st
 
     if (entry.isDirectory()) {
       const skipped = entry.name.startsWith(".") || SKIPPED.has(entry.name);
-      if (!skipped) found.push(...(await walk(root, relative, extension)));
-    } else if (entry.name.endsWith(extension)) {
+      if (!skipped) found.push(...(await walk(root, relative, extensions)));
+    } else if (extensions.some((extension) => entry.name.endsWith(extension))) {
       found.push(relative);
     }
   }
@@ -22,9 +22,9 @@ async function walk(root: string, folder: string, extension: string): Promise<st
   return found;
 }
 
-// The project's source files with an extension, relative to its root, sorted.
-export async function sourceFiles(root: string, extension: string): Promise<string[]> {
-  const found = await walk(root, "", extension);
+// The project's source files with one of the extensions, relative to its root, sorted.
+export async function sourceFiles(root: string, ...extensions: string[]): Promise<string[]> {
+  const found = await walk(root, "", extensions);
 
   return found.sort();
 }

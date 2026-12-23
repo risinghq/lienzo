@@ -1102,6 +1102,53 @@ test("an absolutely positioned element is moved by its label, on both axes at on
   await page.locator("iframe").first().waitFor();
 }, 30_000);
 
+test("text beside an expression, and text from data, are edited in the inspector", async () => {
+  const original = await source();
+  const plain = `      <p id="plain">No classes yet</p>\n`;
+  const start = original
+    .replace(
+      "export function",
+      `const items = [{ name: "One" }, { name: "Two" }];\n\nexport function`,
+    )
+    .replace(
+      plain,
+      `${plain}      {items.map((item) => (\n        <b key={item.name}>{item.name}</b>\n      ))}\n`,
+    );
+  const undo = page.getByRole("button", { name: "Undo" });
+  const pieces = inspector().locator("textarea[name=piece]");
+  const change = async (text: string) => {
+    await pieces.fill(text);
+    await pieces.press("Tab");
+  };
+
+  try {
+    await Bun.sleep(100);
+    await Bun.write(path.join(root, "src/App.tsx"), start);
+    await phone().locator("b").nth(1).click();
+    await inspector().getByText("Written in src/App.tsx:").waitFor();
+    expect(await pieces.inputValue()).toBe("Two");
+    await change("Second");
+    await sourceBecomes(start.replace(`"Two"`, `"Second"`));
+    await phone().getByText("Second", { exact: true }).waitFor();
+    await undo.click();
+    await sourceBecomes(start);
+    await phone().getByText("Two", { exact: true }).waitFor();
+
+    await phone().locator("#save").click();
+    await page.waitForFunction(
+      () => document.querySelector<HTMLTextAreaElement>("textarea[name=piece]")?.value === "Saved",
+    );
+    await change("Stored");
+    await sourceBecomes(start.replace("Saved {count}", "Stored {count}"));
+    await undo.click();
+    await sourceBecomes(start);
+  } finally {
+    await Bun.write(path.join(root, "src/App.tsx"), original);
+  }
+  await page.reload();
+  await page.locator("iframe").first().waitFor();
+}, 30_000);
+
 test("an element is dragged into another parent, by its label and in Layers", async () => {
   const original = await source();
   const brand = `      <p id="brand" className="text-brand">\n        Brand\n      </p>\n`;

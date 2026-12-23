@@ -2,6 +2,7 @@ import { parse as parseSvelte } from "svelte/compiler";
 import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
 import type { Attribute, Element, StyleBlock } from "../language.ts";
 import { namesIn } from "../names.ts";
+import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import type { Region } from "../region.ts";
 
 // The style blocks `preprocess` in svelte/compiler hands a style
@@ -108,6 +109,34 @@ function blockNames(block: Node): Set<string> {
 const startsRegion = (node: Node) =>
   !isElement(node) || (node.attributes as Node[]).some((part) => part.type === "LetDirective");
 
+type Texts = { pieces: Piece[]; expressions: Node[] };
+
+// The text of a list of nodes, that of the blocks among them included.
+function textsOf(nodes: Node[]): Texts {
+  const pieces: Piece[] = [];
+  const expressions: Node[] = [];
+
+  for (const node of nodes) {
+    if (node.type === "Text") {
+      const { start, end } = node;
+      const value = node.raw as string;
+      if (!isBlank(value)) pieces.push({ start, end, value, form: "markup" });
+    } else if (node.type === "ExpressionTag") {
+      expressions.push(node.expression as Node);
+      pieces.push(...stringsOf(node.expression as Node));
+    } else if (!isElement(node)) {
+      for (const branch of Object.values(node)) {
+        if (!isNode(branch) || !isFragment(branch)) continue;
+        const held = textsOf(branch.nodes as Node[]);
+        pieces.push(...held.pieces);
+        expressions.push(...held.expressions);
+      }
+    }
+  }
+
+  return { pieces, expressions };
+}
+
 function element(
   source: string,
   node: Node,
@@ -121,6 +150,7 @@ function element(
   const children = fragment?.nodes ?? [];
   const closing = closingStart(source, node, name);
   const onlyText = closing !== undefined && children.every((child) => child.type === "Text");
+  const texts = textsOf(children);
 
   return {
     name,
@@ -133,6 +163,8 @@ function element(
     attributes: parts.flatMap((part) => attribute(source, part) ?? []),
     spread: parts.some((part) => part.type === "SpreadAttribute"),
     text: onlyText ? { start: openingEnd(source, nameEnd, parts), end: closing } : undefined,
+    pieces: texts.pieces,
+    keys: () => new Set(texts.expressions.flatMap(keysRead)),
   };
 }
 
@@ -181,6 +213,12 @@ export function defaultImports(_file: string, source: string): Map<string, strin
   if (instance) defaultImportsOf(instance.content, found);
 
   return found;
+}
+
+export function strings(_file: string, source: string): Named[] {
+  const { instance, module } = parse(source);
+
+  return [module, instance].flatMap((script) => (script ? stringsIn(script.content) : []));
 }
 
 // The value of an attribute as the source writes it, without quotes.
