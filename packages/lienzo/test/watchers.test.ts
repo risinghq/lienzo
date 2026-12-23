@@ -41,7 +41,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await fetch(new URL("/dismiss", server.url), { method: "POST" });
   await Promise.all([server.stop(true), site.stop(true), neighbour.stop(true)]);
   await rm(work, { recursive: true, force: true });
 });
@@ -54,20 +53,14 @@ function watch(frame: string) {
   const shown = new Promise<string>((resolve) => {
     socket.addEventListener("message", ({ data }) => resolve(String(data)), { once: true });
   });
-  const closed = new Promise<void>((resolve) => {
-    socket.addEventListener("close", () => resolve(), { once: true });
-  });
 
-  return { shown, closed };
+  return { shown };
 }
 
-test("a session sends every viewer of a frame its page, until their links are revoked", async () => {
+test("a session sends every viewer of a frame its page", async () => {
   const viewers = [watch("800x600:/"), watch("800x600:/")];
 
   for (const viewer of viewers) expect(await viewer.shown).toContain("the project");
-
-  await fetch(new URL("/dismiss", server.url), { method: "POST" });
-  await Promise.all(viewers.map((viewer) => viewer.closed));
 }, 30_000);
 
 test("a viewer cannot name a page of another server", async () => {

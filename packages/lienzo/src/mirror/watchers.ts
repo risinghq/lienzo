@@ -34,16 +34,4 @@ export class Watchers {
     this.#sockets.delete(socket.data);
     this.#host.order({ unwatch: socket.data });
   }
-
-  dismiss(): void {
-    for (const watching of this.#sockets.values()) {
-      for (const socket of watching) socket.close(1008, "revoked");
-    }
-  }
-
-  close(): Promise<void> {
-    this.dismiss();
-
-    return this.#host.close();
-  }
 }

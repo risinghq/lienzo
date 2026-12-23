@@ -20,7 +20,6 @@ export type Open = (dir: string) => Promise<Opened>;
 //                                             -> {ok: true, canvas} or {ok: false, reason}
 //   GET  /changed                             -> {repo, sha, changed}, the files the edits wrote
 //   GET  /__lz/mirror?frame=KEY               -> a websocket with the frame's mirror, for a viewer
-//   POST /dismiss                             -> closes every mirror, once their links are revoked
 //
 // A session is one clone and one dev server. A second start is refused.
 //
@@ -54,12 +53,6 @@ export function sessionServer(open: Open, work: string, port: number) {
         return server.upgrade(request, { data: frame })
           ? undefined
           : new Response("a websocket", { status: 426 });
-      }
-
-      if (request.method === "POST" && pathname === "/dismiss") {
-        watchers?.dismiss();
-
-        return Response.json({ ok: true });
       }
 
       if (request.method === "POST" && pathname === "/start") {

@@ -31,7 +31,7 @@ const db = (await edge.getD1Database("DB")) as unknown as D1Database;
 let token = "";
 
 // A dev server with an endless event stream and a websocket that echoes.
-const left = Promise.withResolvers<void>();
+let left = 0;
 const site = Bun.serve({
   port: 0,
   idleTimeout: 0,
@@ -44,7 +44,7 @@ const site = Bun.serve({
 
     const body = new ReadableStream({
       start: (stream) => stream.enqueue("data: first\n\n"),
-      cancel: () => left.resolve(),
+      cancel: () => void left++,
     });
 
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
@@ -140,8 +140,9 @@ test("an event stream reaches the page while it is open, and leaving it ends it 
   const { value } = await reader.read();
   expect(new TextDecoder().decode(value)).toBe("data: first\n\n");
 
+  const before = left;
   await reader.cancel();
-  await left.promise;
+  await until(() => left === before + 1);
   opened.close();
 });
 
@@ -220,6 +221,9 @@ test("revoking a share ends its cookies and agent tokens, and a new link opens i
   expect((await asAgent()).status).toBe(200);
   const mirror = visitor.socket("/__lz/mirror?frame=800x600:/");
   await event(mirror, "open");
+  const reader = (await visitor.get("/events")).body!.getReader();
+  await reader.read();
+  const before = left;
   const revoked = await call(new URL(`https://${UI}/hosts/${id}/revoke`), {
     method: "POST",
     headers: owner,
@@ -227,9 +231,11 @@ test("revoking a share ends its cookies and agent tokens, and a new link opens i
 
   expect(revoked.status).toBe(200);
   await until(() => mirror.readyState !== WebSocket.OPEN);
+  expect((await reader.read()).done).toBe(true);
+  await until(() => left === before + 1);
   expect((await visitor.get("/")).status).toBe(403);
   expect((await visitor.get("/", { headers: { "x-lz-epoch": "9" } })).status).toBe(403);
-  expect((await visitor.get("/__lz/role")).status).toBe(403);
+  expect((await visitor.get("/__lienzo/api/role")).status).toBe(403);
   expect((await asAgent()).status).toBe(403);
 
   const fresh = await call(new URL(`https://${UI}/hosts/${id}/link`), {

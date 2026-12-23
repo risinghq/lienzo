@@ -3,6 +3,7 @@ import { BASE } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { CONTROL } from "./control.ts";
 import { raise, refusal } from "./epoch.ts";
+import { openUntil } from "./streams.ts";
 
 // Where the container finds Cloudflare's CA: egress to the registry is
 // filtered by host, which needs HTTPS intercepted. Node, git and Bun each trust
@@ -73,6 +74,8 @@ export class SessionRunner extends Container {
   allowedHosts = HOSTS;
   entrypoint = ["sh", "-c", trusting("lienzo session --work /work")];
   lastUse = Date.now();
+  // Aborts when the links issued so far are revoked.
+  private links = new AbortController();
 
   override async onStart(): Promise<void> {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
@@ -85,19 +88,25 @@ export class SessionRunner extends Container {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
   }
 
-  // A mirror already open would go on showing the page to a viewer whose link
-  // was revoked.
+  // A stream already open would go on telling its reader about the project
+  // after the link it was opened with stopped working.
   async raiseEpoch(epoch: number): Promise<void> {
     await raise(this.ctx.storage, epoch);
-    if (!this.ctx.container?.running) return;
-
-    await this.containerFetch(new Request("http://session/dismiss", { method: "POST" }), 8081);
+    this.links.abort();
+    this.links = new AbortController();
   }
 
   override async fetch(request: Request): Promise<Response> {
     const refused = await refusal(this.ctx.storage, request);
     if (refused) return refused;
 
+    // Read before the container answers, so a revoke meanwhile still counts.
+    const { signal } = this.links;
+
+    return openUntil(signal, await this.forward(request));
+  }
+
+  private async forward(request: Request): Promise<Response> {
     if (isUse(request)) {
       this.lastUse = Date.now();
     } else if (!this.ctx.container?.running) {
