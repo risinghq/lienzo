@@ -21,13 +21,16 @@ export async function deployed<T>(file: string, name: string): Promise<T> {
       join(folder, "wrangler.json"),
       JSON.stringify({ name: "probe", main: "probe.ts", compatibility_date, keep_names }),
     );
-    await Bun.$`bunx wrangler deploy --dry-run --outdir out --config ${join(folder, "wrangler.json")}`
+    await Bun.$`bunx wrangler deploy --dry-run --outdir ${folder}/out --config ${folder}/wrangler.json`
       .cwd(join(import.meta.dir, ".."))
       .env({ ...process.env, WRANGLER_SEND_METRICS: "false" })
       .quiet();
     const { source: bundled } = await import(join(folder, "out/probe.js"));
 
-    return (0, eval)(`(${bundled})`);
+    // On its own in a module, as it is alone in the page.
+    await Bun.write(join(folder, "page.js"), `export default ${bundled}`);
+
+    return (await import(join(folder, "page.js"))).default;
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
