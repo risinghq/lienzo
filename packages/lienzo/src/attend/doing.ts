@@ -4,11 +4,9 @@ import { isRead } from "../commands/registry.ts";
 import { parseLocation } from "../source/location.ts";
 import { ownCallOf } from "./tool.ts";
 
-function onFile(verb: string, file: string | undefined): string {
-  return file ? `${verb} ${path.basename(file)}` : `${verb} the source`;
-}
+const onFile = (verb: string, file: string | undefined) => file && `${verb} ${path.basename(file)}`;
 
-function withLienzo(tool: string, at: unknown): string {
+function withLienzo(tool: string, at: unknown): string | undefined {
   if (tool.endsWith(".screenshot")) return "Looking at the page";
   if (tool === "note.reply" || tool === "note.resolve") return "Answering";
 
@@ -17,8 +15,9 @@ function withLienzo(tool: string, at: unknown): string {
 }
 
 // What a person reads while the agent makes a call. The agent's own title for
-// it can be a whole shell command or patch.
-export function doingOf(call: ToolCallUpdate): string {
+// it can be a whole shell command or patch. Undefined until the call names its
+// file, since an agent announces a call before it has written the arguments.
+export function doingOf(call: ToolCallUpdate): string | undefined {
   const own = ownCallOf(call);
   if (own) return withLienzo(own.tool, own.input.at);
 

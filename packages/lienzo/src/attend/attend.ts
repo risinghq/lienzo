@@ -58,8 +58,8 @@ function reporter({ canvas, launch }: Options, note: number) {
   let last = "";
   let sent: Promise<unknown> = Promise.resolve();
 
-  return function report(doing: string) {
-    if (doing === last) return;
+  return function report(doing: string | undefined) {
+    if (doing === undefined || doing === last) return;
     last = doing;
     const body = JSON.stringify({ note, doing });
     const send = () => fetch(new URL(`${API}working`, canvas), { method: "POST", headers, body });
