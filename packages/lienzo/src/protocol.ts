@@ -33,6 +33,13 @@ export const ACTOR = "x-lienzo-actor";
 // The header beside it that names the agent, URI-encoded.
 export const AGENT = "x-lienzo-agent";
 
+// The header a share puts on each request it relays, so that what a guest sends
+// is told from what the developer does.
+export const GUEST = "x-lienzo-guest";
+
+// The event that tells a canvas which agents listen for notes, by name.
+export const AGENTS_LISTENING = "agents-listening";
+
 // The event that tells a canvas what an agent's command edited: where each
 // element is after it.
 export const AGENT_EDITED = "agent-edited";
@@ -189,7 +196,8 @@ export type NoteElement = { at: string; index: number; lost?: true };
 // The page a note's elements were seen on, and its size in px.
 export type NotePage = { path: string; width: number; height: number };
 
-export type NoteMessage = { by: "human" | "agent"; text: string; time: number };
+// `guest` marks a message that came through a share.
+export type NoteMessage = { by: "human" | "agent"; text: string; time: number; guest?: true };
 
 // One row of `note.list`. An open note waits for an agent, and a taken one has
 // an agent at work, which `agent` names. The first message of the thread is the
@@ -205,6 +213,14 @@ export type NoteData = {
   thread: NoteMessage[];
   changed: { files: string[]; undone: boolean } | null;
 };
+
+// Whether a note may start an agent on the developer's machine. A guest's words
+// do not, until the developer answers them.
+export function waitsForAgent({ state, thread }: NoteData): boolean {
+  const last = thread.at(-1);
+
+  return state === "open" && last?.by === "human" && !last.guest;
+}
 
 // What `note.undo` and `note.redo` return. `left` names the files that changed
 // since and stay as they are.

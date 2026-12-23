@@ -374,7 +374,8 @@ recognition, the element has `"lost": true` and `at` is its last place. Undoing
 that edit finds it again.
 
 `agent` names the agent that has a taken note, as its MCP client calls itself,
-and is `null` for any other note.
+and is `null` for any other note. A message with `"guest": true` came through a
+share.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
@@ -781,7 +782,9 @@ parameters. A tool call returns the same JSON as text, and marks a refusal as an
 error. A screenshot also comes back as an image.
 
 The server tells the agent how to work through the [notes](#notes), so "do the
-notes" is enough to start it.
+notes" is enough to start it. `lienzo dev --agent claude` starts one without
+being told ([canvas.md](canvas.md#start-an-agent-on-each-note)). `--as NAME`
+sets the name the canvas shows for the agent.
 
 To drive a canvas that is not this project's, such as a hosted session, pass its
 address:

@@ -1,6 +1,7 @@
 import type { ServerResponse } from "node:http";
 import {
   AGENT_EDITED,
+  AGENTS_LISTENING,
   FILES_CHANGED,
   type AgentEdit,
   type Question,
@@ -15,17 +16,42 @@ const PATIENCE = 5_000;
 // canvas knows, such as the selection, asks through here.
 export function canvases() {
   const open = new Set<ServerResponse>();
+  const listening = new Map<ServerResponse, string>();
   const waiting = new Map<string, (result: Result) => void>();
 
-  function connect(response: ServerResponse) {
+  function stream(response: ServerResponse) {
     response.writeHead(200, {
       "content-type": "text/event-stream",
       "cache-control": "no-cache",
       connection: "keep-alive",
     });
     response.write(": open\n\n");
+  }
+
+  const listeners = () =>
+    `event: ${AGENTS_LISTENING}\ndata: ${JSON.stringify([...new Set(listening.values())])}\n\n`;
+
+  function connect(response: ServerResponse) {
+    stream(response);
+    response.write(listeners());
     open.add(response);
     response.on("close", () => open.delete(response));
+  }
+
+  function announce() {
+    for (const canvas of open) canvas.write(listeners());
+  }
+
+  // An agent that waits for notes. It hears of changes as a canvas does, but
+  // holds no selection, so no question goes to it.
+  function attend(response: ServerResponse, agent: string) {
+    stream(response);
+    listening.set(response, agent);
+    announce();
+    response.on("close", () => {
+      listening.delete(response);
+      announce();
+    });
   }
 
   // One canvas answers. Two would hold two selections, and the question would
@@ -62,9 +88,10 @@ export function canvases() {
     waiting.get(id)?.(result);
   }
 
-  // Tells every canvas that a file it shows changed, so it reads it again.
+  // Tells every listener that a file it read changed, so it reads it again.
   function changed() {
-    for (const canvas of open) canvas.write(`event: ${FILES_CHANGED}\ndata:\n\n`);
+    for (const one of [...open, ...listening.keys()])
+      one.write(`event: ${FILES_CHANGED}\ndata:\n\n`);
   }
 
   function edited(edit: AgentEdit) {
@@ -72,5 +99,5 @@ export function canvases() {
     for (const canvas of open) canvas.write(event);
   }
 
-  return { connect, ask, answer, changed, edited };
+  return { connect, attend, ask, answer, changed, edited };
 }

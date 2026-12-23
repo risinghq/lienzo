@@ -7,7 +7,7 @@ import type { Change, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import { API, BASE, BRIDGE, MCP, OVERRIDES, type ProjectInfo, type Result } from "../protocol.ts";
 import { OVERRIDES_FILE } from "../source/overrides.ts";
-import { agentOf, clientOf, editOf } from "./agent.ts";
+import { agentOf, clientOf, editOf, isGuest } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
@@ -41,6 +41,17 @@ function siteOf(request: IncomingMessage) {
   const encrypted = "encrypted" in request.socket && request.socket.encrypted === true;
 
   return `${encrypted ? "https" : "http"}://${request.headers.host}/`;
+}
+
+// Whether a page of another site sent the request. A browser lets any page post
+// to a dev server on localhost, and a command writes source or starts an agent.
+// It leaves out `sec-fetch-site` on plain http away from localhost, and a proxy
+// in front of a hosted canvas changes the host, so each check covers the other.
+function isForeign({ headers }: IncomingMessage): boolean {
+  const from = headers["sec-fetch-site"];
+  if (from !== undefined) return from !== "same-origin" && from !== "none";
+
+  return headers.origin !== undefined && !headers.origin.endsWith(`://${headers.host}`);
 }
 
 async function sendShell(response: ServerResponse, relative: string) {
@@ -109,7 +120,7 @@ export function middleware(
   // `agent` names the agent that runs the command, and is undefined for a person.
   function runAs(
     agent: string | undefined,
-    site: string,
+    request: IncomingMessage,
     name: string,
     params: unknown,
   ): Promise<Result> {
@@ -118,9 +129,10 @@ export function middleware(
     const made: Change[] = [];
     const recording: Project = {
       ...served,
-      site,
+      site: siteOf(request),
       by,
       agent,
+      guest: isGuest(request),
       record(changes, moved) {
         made.push(...changes);
         past.record(changes, moved, by);
@@ -138,11 +150,11 @@ export function middleware(
 
   // A list never holds an edit: a share asks its developer about a commit by
   // the name in the body of `run`, and does not look in here.
-  function readAll(site: string, calls: Called[]): Promise<Result[]> {
+  function readAll(request: IncomingMessage, calls: Called[]): Promise<Result[]> {
     return Promise.all(
       calls.map(({ name, params }) =>
         isRead(String(name))
-          ? runAs(undefined, site, String(name), params)
+          ? runAs(undefined, request, String(name), params)
           : { ok: false as const, reason: `${name} is not a command that only reads` },
       ),
     );
@@ -157,6 +169,8 @@ export function middleware(
     }
 
     if (route === "events") {
+      const agent = agentOf(request);
+      if (agent !== undefined) return open.attend(response, agent);
       open.connect(response);
       // A stylesheet that does not load is reported by the edit that needs it.
       if (project.tailwind) void warmDesign(project).catch(() => {});
@@ -178,14 +192,14 @@ export function middleware(
       const { name, params } = await bodyOf(request);
       const agent = agentOf(request);
 
-      return sendJson(response, await runAs(agent, siteOf(request), String(name), params));
+      return sendJson(response, await runAs(agent, request, String(name), params));
     }
 
     if (route === "read") {
       const calls = await jsonOf(request);
       if (!Array.isArray(calls)) return sendStatus(response, 400, "the body is a list of calls");
 
-      return sendJson(response, await readAll(siteOf(request), calls as Called[]));
+      return sendJson(response, await readAll(request, calls as Called[]));
     }
 
     return sendStatus(response, 404);
@@ -197,11 +211,17 @@ export function middleware(
     if (!url.startsWith(BASE)) return next();
     if (url === BRIDGE) return void sendBridge(response);
     if (url === OVERRIDES) return void sendOverrides(project, response);
+    if ((url === MCP || url.startsWith(API)) && isForeign(request)) {
+      return sendStatus(response, 403, "another site's page cannot run commands here");
+    }
     if (url === MCP) {
-      const site = siteOf(request);
       const agent = clientOf(request);
 
-      return void serveHttp((name, params) => runAs(agent, site, name, params), request, response);
+      return void serveHttp(
+        (name, params) => runAs(agent, request, name, params),
+        request,
+        response,
+      );
     }
     if (!url.startsWith(API)) return sendShell(response, url.slice(BASE.length));
 

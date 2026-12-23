@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { movedBy } from "../project/moved.ts";
 import type { Change } from "../project/project.ts";
-import { ACTOR, AGENT, type AgentEdit } from "../protocol.ts";
+import { ACTOR, AGENT, GUEST, type AgentEdit } from "../protocol.ts";
 
 const UNNAMED = "Agent";
 const LONGEST = 40;
@@ -29,6 +29,9 @@ export function agentOf({ headers }: IncomingMessage): string | undefined {
 
   return nameOf(decoded(String(headers[AGENT] ?? "")));
 }
+
+// Whether a share relayed the request, for a guest.
+export const isGuest = ({ headers }: IncomingMessage) => headers[GUEST] !== undefined;
 
 // Over HTTP each call has its own MCP server, which never hears the client's
 // name, so the product in the user agent stands for it.

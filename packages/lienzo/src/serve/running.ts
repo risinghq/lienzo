@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,8 +15,17 @@ import { agentHeaders } from "./agent.ts";
 // through that server, so it joins the canvas's undo history.
 type Announced = { canvas: string; pid: number };
 
+// Codex starts its MCP servers without XDG_RUNTIME_DIR, so a login session's
+// usual folder stands in for it.
+function runtimeFolder(): string {
+  if (process.env.XDG_RUNTIME_DIR) return process.env.XDG_RUNTIME_DIR;
+  const usual = `/run/user/${process.getuid?.()}`;
+
+  return existsSync(usual) ? usual : os.tmpdir();
+}
+
 function fileOf(root: string): string {
-  const runtime = process.env.XDG_RUNTIME_DIR ?? os.tmpdir();
+  const runtime = runtimeFolder();
   const key = createHash("sha256").update(root).digest("hex").slice(0, 16);
 
   return path.join(runtime, "lienzo", `${key}.json`);

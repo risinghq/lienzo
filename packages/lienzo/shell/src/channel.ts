@@ -1,5 +1,6 @@
 import {
   AGENT_EDITED,
+  AGENTS_LISTENING,
   API,
   FILES_CHANGED,
   type AgentEdit,
@@ -8,7 +9,7 @@ import {
   type Result,
   type SelectionData,
 } from "../../src/protocol.ts";
-import { showEdit } from "./state/agents.ts";
+import { setListening, showEdit } from "./state/agents.ts";
 import { setRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
@@ -63,8 +64,13 @@ function connect() {
     showEdit(JSON.parse(data) as AgentEdit),
   );
 
+  events.addEventListener(AGENTS_LISTENING, ({ data }: MessageEvent<string>) =>
+    setListening(JSON.parse(data) as string[]),
+  );
+
   // The browser reconnects a stream that broke, and gives up on one refused.
   events.onerror = () => {
+    setListening([]);
     if (events.readyState === EventSource.CLOSED) setTimeout(connect, RECONNECT_MS);
   };
 

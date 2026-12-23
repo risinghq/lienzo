@@ -1,3 +1,4 @@
+import { GUEST } from "../protocol.ts";
 import { declined, type Approve } from "./consent.ts";
 import {
   bytesOf,
@@ -57,7 +58,10 @@ export function exchange({ site, approve, send }: Options) {
     const hasBody = method !== "GET" && method !== "HEAD";
     const response = await fetch(addressOf(site, path), {
       method,
-      headers: head.headers.filter(([name]) => !REQUEST_DROPPED.has(name.toLowerCase())),
+      headers: [
+        ...head.headers.filter(([name]) => !REQUEST_DROPPED.has(name.toLowerCase())),
+        [GUEST, "1"],
+      ],
       body: hasBody ? body : undefined,
       redirect: "manual",
       signal,

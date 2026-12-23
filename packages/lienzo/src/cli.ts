@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 import os from "node:os";
 import path from "node:path";
+import { agentCalled, commandOf, type AgentName } from "./attend/agents.ts";
+import { attend } from "./attend/attend.ts";
 import { bench } from "./bench/bench.ts";
 import { askOnTerminal } from "./share/ask.ts";
 import { share } from "./share/client.ts";
@@ -18,7 +20,7 @@ import { loadProject } from "./project/project.ts";
 import { sandbox } from "./sandbox/sandbox.ts";
 import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
-import { dev } from "./serve/dev.ts";
+import { dev, type Running } from "./serve/dev.ts";
 import { serve } from "./serve/mcp.ts";
 import { runCommand, runOn } from "./serve/running.ts";
 
@@ -35,6 +37,7 @@ function usage(): string {
     "",
     "  dev  Starts the project's dev server and the canvas. [--share 1] also opens it to a designer at a link on the edge.",
     "      --port  port to listen on",
+    "      [--agent]  claude or codex, started on each note left on the canvas",
     "  bench  Opens frames of a page on the canvas, pans and zooms, and prints the frame rate and the work the browser did.",
     "      [--frames]  frames to open, 12 by default",
     "      [--path]  page to open, / by default",
@@ -60,6 +63,7 @@ function usage(): string {
     "  link  Registers this repository and folder as a project on lienzo.rising.sh and prints its page.",
     "      [--yes]  1 to skip the confirmation",
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
+    "      [--as]  the name the canvas shows for the agent, its client's own by default",
     ...listed,
   ].join("\n");
 }
@@ -80,6 +84,30 @@ function flagsOf(args: string[]): Record<string, string> {
 
 function untilClosed(stream: NodeJS.ReadStream): Promise<void> {
   return new Promise((resolve) => stream.on("close", resolve));
+}
+
+// Serves until the dev server stops, with an agent on its notes. A signal stops
+// the server first, so that the agent never outlives it.
+async function withAgent(running: Running, root: string, name: AgentName): Promise<number> {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => void running.close());
+  }
+
+  const stop = new AbortController();
+  console.log(`agent   ${name} does the notes you leave on the canvas`);
+  const attending = attend({
+    canvas: running.canvas,
+    root,
+    name,
+    command: commandOf(name, running.canvas),
+    tell: console.log,
+    signal: stop.signal,
+  });
+  const code = await running.exited;
+  stop.abort();
+  await attending;
+
+  return code;
 }
 
 async function main(): Promise<number> {
@@ -168,7 +196,9 @@ async function main(): Promise<number> {
 
   if (canvas !== undefined) {
     if (name === "mcp") {
-      await serve((command, given, agent) => runOn(canvas, command, given, undefined, agent));
+      await serve((command, given, agent) =>
+        runOn(canvas, command, given, undefined, params.as ?? agent),
+      );
       await untilClosed(process.stdin);
       return 0;
     }
@@ -185,12 +215,13 @@ async function main(): Promise<number> {
   const project = await loadProject(root, attribute);
 
   if (name === "mcp") {
-    await serve((command, given, agent) => runCommand(project, command, given, agent));
+    await serve((command, given, agent) => runCommand(project, command, given, params.as ?? agent));
     await untilClosed(process.stdin);
     return 0;
   }
 
   if (name === "dev") {
+    const agent = params.agent === undefined ? undefined : agentCalled(params.agent);
     const running = await dev(project, params.port ? Number(params.port) : undefined);
     console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
 
@@ -223,7 +254,7 @@ async function main(): Promise<number> {
       }
       void running.exited.then(shared.close);
     }
-
+    if (agent !== undefined) return await withAgent(running, project.root, agent);
     return await running.exited;
   }
 

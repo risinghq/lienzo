@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
-import type { NoteData, NoteElement, NotePage } from "../protocol.ts";
+import type { NoteData, NoteElement, NoteMessage, NotePage } from "../protocol.ts";
 import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
@@ -17,6 +17,11 @@ type Stored = Omit<NoteData, "elements" | "changed" | "agent"> & {
   turn?: Turn;
 };
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
+
+// A message as the one who runs the command writes it.
+function messageOf({ by = "human", guest }: Project, text: string): NoteMessage {
+  return { by, text, time: Date.now(), ...(guest ? { guest: true } : {}) };
+}
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -143,7 +148,7 @@ export async function addNote(
     state: "open",
     elements: anchors,
     page,
-    thread: [{ by: project.by ?? "human", text, time: Date.now() }],
+    thread: [messageOf(project, text)],
   };
   book.notes.push(note);
   await save(project, book);
@@ -182,11 +187,9 @@ export function takeNote(project: Project, id: number): Promise<NoteData> {
 }
 
 export function replyTo(project: Project, id: number, text: string): Promise<NoteData> {
-  const by = project.by ?? "human";
-
   return changeNote(project, id, (note) => {
-    note.thread.push({ by, text, time: Date.now() });
-    if (by === "agent") return;
+    note.thread.push(messageOf(project, text));
+    if (project.by === "agent") return;
 
     note.state = "open";
     delete note.agent;
@@ -194,10 +197,8 @@ export function replyTo(project: Project, id: number, text: string): Promise<Not
 }
 
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
-  const by = project.by ?? "human";
-
   return changeNote(project, id, async (note, { notes }) => {
-    if (text) note.thread.push({ by, text, time: Date.now() });
+    if (text) note.thread.push(messageOf(project, text));
     note.state = "resolved";
     delete note.agent;
     if (!note.turn || note.turn.after !== undefined) return;
