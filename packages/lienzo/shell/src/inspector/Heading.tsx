@@ -5,7 +5,8 @@ import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
 import { selection, type Target } from "../state/selection.ts";
 
-export function Heading(props: { target: Target; tag: string }) {
+// `tag` is undefined until the source is read.
+export function Heading(props: { target: Target; tag: string | undefined }) {
   const [count] = createResource(
     () => ({ target: props.target, page: pageChanges() }),
     ({ target }) => ask(target.frame, "count", { at: target.at }).catch(() => 0),
@@ -17,7 +18,7 @@ export function Heading(props: { target: Target; tag: string }) {
   return (
     <section class="border-b border-line px-3 py-3">
       <div class="font-mono" style={{ "font-size": "13px" }}>
-        &lt;{props.tag}&gt;
+        {props.tag ? `<${props.tag}>` : "…"}
       </div>
 
       <div class="mt-1 font-mono break-all text-muted" style={{ "font-size": "11px" }}>

@@ -9,6 +9,7 @@ import { run } from "../commands/registry.ts";
 import type { Project } from "../project/project.ts";
 import { API, type Result } from "../protocol.ts";
 import { agentHeaders } from "./agent.ts";
+import { imageFrom, type Image } from "./images.ts";
 
 // The canvas `dev` serves for a project root, written where the CLI and the
 // MCP server of the same user look for it. A command they run then goes
@@ -108,6 +109,19 @@ export async function runOn(
   if (!response.ok) throw new Error(`${canvas} answered ${response.status}`);
 
   return (await response.json()) as Result;
+}
+
+// An image that a note on the canvas at this address names.
+export async function imageOn(
+  canvas: string,
+  name: string,
+  home = os.homedir(),
+): Promise<Image | undefined> {
+  const response = await fetch(new URL(`${API}picture/${name}`, canvas), {
+    headers: await signedIn(canvas, home),
+  });
+
+  return response.ok ? imageFrom(await response.blob()) : undefined;
 }
 
 // Runs a command on the canvas that serves the project, or in this process

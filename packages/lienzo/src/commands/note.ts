@@ -7,18 +7,21 @@ import {
   resolveNote,
   stopNote,
   takeNote,
+  type Words,
 } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
-import type {
-  ElementData,
-  NoteData,
-  NoteElement,
-  NotePage,
-  NotePlace,
-  Result,
-  StyleData,
-  TakenData,
+import {
+  MOST_IMAGES,
+  type ElementData,
+  type NoteData,
+  type NoteElement,
+  type NotePage,
+  type NotePlace,
+  type Result,
+  type StyleData,
+  type TakenData,
 } from "../protocol.ts";
+import { isKept } from "../serve/images.ts";
 import { urlOf } from "../serve/pictures.ts";
 import { screenshot } from "../serve/screenshot.ts";
 import { need, type Command, type Params } from "./command.ts";
@@ -44,6 +47,27 @@ function textOf(params: Params): string {
 
   return text;
 }
+
+async function imagesOf(project: Project, { images }: Params): Promise<string[]> {
+  if (images === undefined) return [];
+
+  const names: unknown = JSON.parse(images);
+  if (!Array.isArray(names) || names.length > MOST_IMAGES) {
+    throw new Error(`images is a JSON array of up to ${MOST_IMAGES} names`);
+  }
+  for (const name of names) {
+    if (!(await isKept(project, String(name)))) throw new Error(`there is no image "${name}"`);
+  }
+
+  return names.map(String);
+}
+
+const wordsOf = async (project: Project, params: Params): Promise<Words> => ({
+  text: textOf(params),
+  images: await imagesOf(project, params),
+});
+
+const IMAGES = `a JSON array of up to ${MOST_IMAGES} names of images added on the canvas`;
 
 function elementsOf(text: string): NoteElement[] {
   const parsed: unknown = JSON.parse(text);
@@ -138,12 +162,13 @@ export const noteAdd: Command = {
     place:
       '"before", "after" or "inside", for a note that asks for something new there and not for a change to the element',
     versions: "from 1 to 3: how many versions to write, for a person to choose one",
+    images: IMAGES,
   },
 
   async run(project, params): Promise<Result> {
     const elements = elementsOf(need(params, "elements"));
     const rest = { page: pageOf(params), ...wishOf(params, elements) };
-    const data = await addNote(project, elements, textOf(params), rest);
+    const data = await addNote(project, elements, await wordsOf(project, params), rest);
 
     return { ok: true, changed: [], data };
   },
@@ -184,7 +209,7 @@ async function detailsOf(project: Project, { elements }: NoteData) {
 
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. When the note asks for something new or for versions, data.how says how to write them. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. The images of its thread come with the answer. When the note asks for something new or for versions, data.how says how to write them. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
@@ -203,9 +228,10 @@ export const noteReply: Command = {
   name: "note.reply",
   does: "Adds a message to a note's thread. A person's reply opens the note again; an agent's leaves its state as it is, to ask something or to report.",
   params: { id: ID, text: "the message" },
+  optional: { images: IMAGES },
 
   async run(project, params): Promise<Result> {
-    const data = await replyTo(project, idOf(params), textOf(params));
+    const data = await replyTo(project, idOf(params), await wordsOf(project, params));
 
     return { ok: true, changed: [], data };
   },

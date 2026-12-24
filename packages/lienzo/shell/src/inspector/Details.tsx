@@ -5,8 +5,6 @@ import type { Detail } from "../state/read.ts";
 import { selection, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";
-import { Heading } from "./Heading.tsx";
-import { Leave } from "./Leave.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Rule } from "./Rule.tsx";
 import { State } from "./State.tsx";
@@ -20,8 +18,6 @@ export function Details(props: { target: Target; detail: Detail }) {
 
   return (
     <>
-      <Heading target={props.target} tag={data().tag} />
-      <Leave />
       <Structure at={props.target.at} />
       <Show when={selection().length === 1}>
         <Component />

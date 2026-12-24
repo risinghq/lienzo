@@ -13,17 +13,19 @@ let waiting: Waiting[] = [];
 
 // lienzo answers in JSON. The edge in front of a shared canvas refuses in
 // text, such as a viewer's command, and that text is the reason.
-async function post<T = Result>(
-  route: string,
-  body: unknown,
-): Promise<T | (Result & { ok: false })> {
-  const reply = await fetch(API + route, { method: "POST", body: JSON.stringify(body) });
+async function send<T>(route: string, body: BodyInit): Promise<T | (Result & { ok: false })> {
+  const reply = await fetch(API + route, { method: "POST", body });
   if (reply.headers.get("content-type")?.startsWith("application/json")) {
     return (await reply.json()) as T;
   }
 
   return { ok: false, reason: await reply.text() };
 }
+
+const post = <T = Result>(route: string, body: unknown) => send<T>(route, JSON.stringify(body));
+
+// Keeps an image for a message to an agent. The answer's data has its name.
+export const upload = (image: Blob) => send<Result>("image", image);
 
 export function run(name: string, params: Params): Promise<Result> {
   return post("run", { name, params });

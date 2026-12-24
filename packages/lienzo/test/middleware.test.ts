@@ -9,6 +9,8 @@ import { API } from "../src/protocol.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "lienzo-middleware-"));
+const home = process.env.XDG_STATE_HOME;
+process.env.XDG_STATE_HOME = path.join(root, "state");
 const original = `<p className="a">A</p>\n`;
 await writeFile(path.join(root, "A.tsx"), original);
 
@@ -25,6 +27,8 @@ const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}${API}`;
 
 afterAll(async () => {
   server.close();
+  if (home === undefined) delete process.env.XDG_STATE_HOME;
+  else process.env.XDG_STATE_HOME = home;
   await rm(root, { recursive: true, force: true });
 });
 
@@ -142,6 +146,49 @@ test("a character split between two chunks of a request arrives whole", async ()
   });
 
   expect(reply).toContain("é");
+});
+
+test("an image added to a note is kept as it came, and its agent sees it", async () => {
+  const add = (body: Uint8Array<ArrayBuffer>) => fetch(`${base}image`, { method: "POST", body });
+  const png = Uint8Array.from(Buffer.from("\x89PNG\r\n\x1a\nthe rest", "latin1"));
+  const page = new TextEncoder().encode("<script>alert(1)</script>");
+  expect((await add(page)).status).toBe(415);
+  expect((await add(new Uint8Array(5 * 1024 * 1024 + 1))).status).toBe(413);
+
+  const { data } = (await (await add(png)).json()) as { data: { name: string } };
+  const served = await fetch(`${base}picture/${data.name}`);
+  expect(served.headers.get("content-type")).toBe("image/png");
+  expect(Buffer.from(await served.arrayBuffer())).toEqual(Buffer.from(png));
+
+  const note = (images: string[]) => {
+    const params = { elements: `[{"at":"A.tsx:1:1"}]`, text: "as in this" };
+    return post("run", { name: "note.add", params: { ...params, images: JSON.stringify(images) } });
+  };
+  expect(await note(["../../A.tsx"])).toMatchObject({ ok: false });
+  expect(await note([data.name])).toMatchObject({
+    ok: true,
+    data: { id: 1, thread: [{ text: "as in this", images: [data.name] }] },
+  });
+
+  const taken = await fetch(new URL("../mcp", base), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "note.take", arguments: { id: "1" } },
+    }),
+  });
+  const { result } = (await taken.json()) as { result: { content: unknown[] } };
+  expect(result.content.at(-1)).toEqual({
+    type: "image",
+    mimeType: "image/png",
+    data: Buffer.from(png).toString("base64"),
+  });
 });
 
 test("an agent's edit through --canvas joins the canvas's undo history", async () => {

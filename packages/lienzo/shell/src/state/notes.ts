@@ -47,9 +47,13 @@ export function showNote(id: number) {
 
 export const noted = () => selection().filter(({ at }) => at !== "");
 
+const namesOf = (images: string[]): { images?: string } =>
+  images.length > 0 ? { images: JSON.stringify(images) } : {};
+
 export function addNote(
   targets: Target[],
   text: string,
+  images: string[] = [],
   wish: { place?: NotePlace; versions?: string } = {},
 ): Promise<Result> {
   const frame = frames.find(({ id }) => id === targets[0]?.frame);
@@ -62,12 +66,14 @@ export function addNote(
   return send("note.add", {
     elements: JSON.stringify(targets.map(({ at, index }) => ({ at, index }))),
     text,
+    ...namesOf(images),
     ...wish,
     ...page,
   });
 }
 
-export const reply = (id: number, text: string) => send("note.reply", { id: `${id}`, text });
+export const reply = (id: number, text: string, images: string[]) =>
+  send("note.reply", { id: `${id}`, text, ...namesOf(images) });
 
 export const stop = (id: number) => send("note.stop", { id: `${id}` });
 

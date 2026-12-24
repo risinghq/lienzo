@@ -1763,6 +1763,74 @@ test("a finished note shows its element before and after the work", async () => 
   await page.getByRole("button", { name: /^Hide done/ }).click();
 }, 40_000);
 
+test("images chosen or pasted go with a note, and show in its thread", async () => {
+  const drawn = (side: number) =>
+    page.evaluate(async (size) => {
+      const canvas = new OffscreenCanvas(size, 10);
+      canvas.getContext("2d")!.fillRect(0, 0, size, 5);
+      const blob = await canvas.convertToBlob();
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    }, side);
+  const png = async (name: string, side: number) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.from(await drawn(side)),
+  });
+  const removes = inspector().getByRole("button", { name: /^Remove image/ });
+
+  await phone().locator("#save").click();
+  const field = inspector().getByRole("textbox", { name: "Note for an agent" });
+  await field.fill("like this");
+  await inspector()
+    .locator("input[type=file]")
+    .setInputFiles([await png("a.png", 10), await png("wide.png", 4000)]);
+  await removes.nth(1).waitFor();
+  await removes.first().click();
+  await removes.nth(1).waitFor({ state: "detached" });
+  expect(await field.evaluate((node) => node === document.activeElement)).toBe(true);
+
+  await field.evaluate(
+    (node, bytes) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], "b.png", { type: "image/png" }));
+      const paste = { clipboardData: data, bubbles: true, cancelable: true };
+      node.dispatchEvent(new ClipboardEvent("paste", paste));
+    },
+    await drawn(20),
+  );
+  await field.press("Enter");
+
+  await page.getByRole("tab", { name: "Notes" }).click();
+  const note = page.locator("[data-note]").filter({ hasText: "like this" });
+  const attached = note.locator("[data-attached] img");
+  await attached.nth(1).waitFor();
+  const widths = await attached.evaluateAll((images: HTMLImageElement[]) =>
+    Promise.all(images.map((image) => image.decode().then(() => image.naturalWidth))),
+  );
+  expect(widths).toEqual([2000, 20]);
+  await note.getByRole("button", { name: "Done" }).click();
+  await note.waitFor({ state: "detached" });
+}, 40_000);
+
+test("a note half written stays while an agent moves its element", async () => {
+  const before = await source();
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+  const field = inspector().getByRole("textbox", { name: "Note for an agent" });
+  await field.fill("half a thought");
+
+  try {
+    await save(path.join(root, "src/App.tsx"), `// One more line.\n${before}`);
+    await inspector().getByText("src/App.tsx:12:7").waitFor();
+    await inspector().getByText("<button>").waitFor();
+    expect(await field.inputValue()).toBe("half a thought");
+    expect(await field.evaluate((node) => node === document.activeElement)).toBe(true);
+  } finally {
+    await field.fill("");
+    await save(path.join(root, "src/App.tsx"), before);
+  }
+}, 30_000);
+
 // The agent writes the versions by hand, as it would in its own editor.
 test("an agent's versions open side by side,and keeping one leaves a note", async () => {
   const before = await source();

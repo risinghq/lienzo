@@ -3,16 +3,24 @@ import { Hint } from "../parts/Hint.tsx";
 import { detail, isLost } from "../state/read.ts";
 import { gap, isGone, selected, type Target } from "../state/selection.ts";
 import { Details } from "./Details.tsx";
+import { Heading } from "./Heading.tsx";
+import { Leave } from "./Leave.tsx";
 import { PageOnly } from "./PageOnly.tsx";
 import { Wish } from "./Wish.tsx";
 
 function Selected(props: { target: Target }) {
   return (
     <>
-      <Show when={detail()}>{(detail) => <Details target={props.target} detail={detail()} />}</Show>
-      <Show when={isLost()}>
-        <Hint>The code around this element changed. Select it again to edit it.</Hint>
+      <Show
+        when={!isLost()}
+        fallback={<Hint>The code around this element changed. Select it again to edit it.</Hint>}
+      >
+        <Heading target={props.target} tag={detail()?.data.tag} />
       </Show>
+      {/* Outside the detail, which goes away while an edit moves the element: an
+          agent can edit the file that someone writes a note on. */}
+      <Leave />
+      <Show when={detail()}>{(detail) => <Details target={props.target} detail={detail()} />}</Show>
     </>
   );
 }
