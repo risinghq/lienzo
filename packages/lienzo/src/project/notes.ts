@@ -21,9 +21,17 @@ type Stored = Omit<NoteData, "elements" | "changed" | "agent" | "pictures"> & {
 };
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
 
+export type Words = Pick<NoteMessage, "text" | "images">;
+
 // A message as the one who runs the command writes it.
-function messageOf({ by = "human", guest }: Project, text: string): NoteMessage {
-  return { by, text, time: Date.now(), ...(guest ? { guest: true } : {}) };
+function messageOf({ by = "human", guest }: Project, { text, images }: Words): NoteMessage {
+  return {
+    by,
+    text,
+    time: Date.now(),
+    ...(guest ? { guest: true } : {}),
+    ...(images?.length ? { images } : {}),
+  };
 }
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -129,10 +137,17 @@ export async function readNote(project: Project, id: number): Promise<NoteData> 
   return shown(project, book, noteOf(book, id));
 }
 
+// The images that the messages of every note name.
+export async function attachedImages(project: Project): Promise<Set<string>> {
+  const { notes } = await load(project);
+
+  return new Set(notes.flatMap(({ thread }) => thread.flatMap(({ images = [] }) => images)));
+}
+
 export async function addNote(
   project: Project,
   elements: NoteElement[],
-  text: string,
+  words: Words,
   rest: Pick<NoteData, "page" | "place" | "versions">,
 ): Promise<NoteData> {
   const book = await load(project);
@@ -152,7 +167,7 @@ export async function addNote(
     state: "open",
     elements: anchors,
     ...rest,
-    thread: [messageOf(project, text)],
+    thread: [messageOf(project, words)],
   };
   book.notes.push(note);
   await save(project, book);
@@ -203,9 +218,9 @@ export function keepPictures(project: Project, id: number, pictures: Pictures): 
   });
 }
 
-export function replyTo(project: Project, id: number, text: string): Promise<NoteData> {
+export function replyTo(project: Project, id: number, words: Words): Promise<NoteData> {
   return changeNote(project, id, (note) => {
-    note.thread.push(messageOf(project, text));
+    note.thread.push(messageOf(project, words));
     if (project.by === "agent") return;
 
     note.state = "open";
@@ -219,7 +234,7 @@ export function stopNote(project: Project, id: number): Promise<NoteData> {
   return changeNote(project, id, (note) => {
     if (note.state !== "taken") throw new Error(`no agent has note ${id}`);
 
-    note.thread.push(messageOf({ ...project, by: "agent", guest: false }, "Stopped."));
+    note.thread.push(messageOf({ ...project, by: "agent", guest: false }, { text: "Stopped." }));
     note.state = "open";
     delete note.agent;
   });
@@ -228,7 +243,7 @@ export function stopNote(project: Project, id: number): Promise<NoteData> {
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
   return changeNote(project, id, async (note, book) => {
     const { notes } = book;
-    if (text) note.thread.push(messageOf(project, text));
+    if (text) note.thread.push(messageOf(project, { text }));
     // Its elements are not followed from here on, so this is their last place.
     for (const anchor of note.elements) await placed(project, book, anchor);
     note.state = "resolved";

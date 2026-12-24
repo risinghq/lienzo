@@ -18,6 +18,7 @@ import {
 import { OVERRIDES_FILE } from "../source/overrides.ts";
 import { agentOf, clientOf, editOf, isGuest } from "./agent.ts";
 import { canvases } from "./canvases.ts";
+import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { places } from "./places.ts";
@@ -29,10 +30,21 @@ type Called = { name?: unknown; params?: unknown };
 
 class BadBody extends Error {}
 
-async function jsonOf(request: IncomingMessage): Promise<unknown> {
+// Reads a body larger than `limit` to its end all the same: the one who sends it
+// hears no answer before that.
+async function bytesOf(request: IncomingMessage, limit = Infinity): Promise<Buffer | undefined> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(chunk as Buffer);
-  const text = Buffer.concat(chunks).toString();
+  let size = 0;
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size <= limit) chunks.push(chunk);
+  }
+
+  return size <= limit ? Buffer.concat(chunks) : undefined;
+}
+
+async function jsonOf(request: IncomingMessage): Promise<unknown> {
+  const text = String(await bytesOf(request));
 
   try {
     return text ? JSON.parse(text) : {};
@@ -205,14 +217,25 @@ export function middleware(
       const file = await pictureFile(project, route.slice("picture/".length));
       if (!file) return sendStatus(response, 404);
 
-      response.setHeader("content-type", "image/png");
-      return void response.end(Buffer.from(await Bun.file(file).arrayBuffer()));
+      const content = Bun.file(file);
+      response.setHeader("content-type", content.type);
+      response.setHeader("x-content-type-options", "nosniff");
+      return void response.end(Buffer.from(await content.arrayBuffer()));
     }
 
     if (request.method !== "POST") return sendStatus(response, 405);
 
     if (route === "undo") return sendJson(response, await queue(past.undo));
     if (route === "redo") return sendJson(response, await queue(past.redo));
+
+    if (route === "image") {
+      const bytes = await bytesOf(request, LARGEST_MB * 1024 * 1024);
+      if (!bytes) return sendStatus(response, 413, `the image is larger than ${LARGEST_MB} MB`);
+      const name = await queue(() => keepImage(project, bytes));
+      if (!name) return sendStatus(response, 415, "the image is not a PNG, JPEG, GIF or WebP");
+
+      return sendJson(response, { ok: true, changed: [], data: { name } } satisfies Result);
+    }
 
     if (route === "answer") {
       const { id, result } = await bodyOf(request);
@@ -276,7 +299,10 @@ export function middleware(
       const agent = clientOf(request);
 
       return void serveHttp(
-        (name, params) => runAs(agent, request, name, params),
+        {
+          run: (name, params) => runAs(agent, request, name, params),
+          image: (name) => imageIn(project, name),
+        },
         request,
         response,
       );

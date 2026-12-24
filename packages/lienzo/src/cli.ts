@@ -21,8 +21,9 @@ import { sandbox } from "./sandbox/sandbox.ts";
 import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
 import { dev, type Running } from "./serve/dev.ts";
+import { imageIn } from "./serve/images.ts";
 import { serve } from "./serve/mcp.ts";
-import { runCommand, runOn } from "./serve/running.ts";
+import { imageOn, runCommand, runOn } from "./serve/running.ts";
 
 function usage(): string {
   const listed = commands.flatMap((command) => [
@@ -227,7 +228,11 @@ async function main(): Promise<number> {
   if (canvas !== undefined) {
     if (name === "mcp") {
       await serve(
-        (command, given, agent) => runOn(canvas, command, given, undefined, params.as ?? agent),
+        {
+          run: (command, given, agent) =>
+            runOn(canvas, command, given, undefined, params.as ?? agent),
+          image: (file) => imageOn(canvas, file),
+        },
         params.commits !== "no",
       );
       await untilClosed(process.stdin);
@@ -247,7 +252,10 @@ async function main(): Promise<number> {
 
   if (name === "mcp") {
     await serve(
-      (command, given, agent) => runCommand(project, command, given, params.as ?? agent),
+      {
+        run: (command, given, agent) => runCommand(project, command, given, params.as ?? agent),
+        image: (file) => imageIn(project, file),
+      },
       params.commits !== "no",
     );
     await untilClosed(process.stdin);

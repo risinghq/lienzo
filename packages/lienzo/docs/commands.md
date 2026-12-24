@@ -474,6 +474,22 @@ and is `null` for any other note.
 `pictures` is `{ "before", "after" }` once an agent that lienzo started has
 resolved the note, each a file under `/__lienzo/api/picture/`.
 
+A message with images has `images`, their names. `note.add` and `note.reply`
+take `images`, a JSON array of up to 6 names. To get a name, post the file:
+
+```sh
+curl --data-binary @wanted.png http://localhost:5173/__lienzo/api/image
+```
+
+```json
+{ "ok": true, "changed": [], "data": { "name": "image-<hash>.png" } }
+```
+
+An image is a PNG, JPEG, GIF or WebP of up to 5 MB, and
+`/__lienzo/api/picture/<name>` returns it. One that no note names is deleted
+after a day. Over MCP, the answer to `note.take` carries the newest 8 images of
+the thread.
+
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
 changed since and stay as they are. When an agent takes several notes at once,

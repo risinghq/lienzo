@@ -352,6 +352,10 @@ Leave a note where you want an agent to change something:
    ([commands.md](commands.md#mcp)). Or have one
    [start by itself](#start-an-agent-on-each-note).
 
+To show what you mean, paste or drop an image into the note, or press "Add
+image". A note or a reply takes up to 6, and the agent sees them. A large image
+is made smaller first. Press an image to take it out before you send it.
+
 Each note has a number, pinned to its elements in every frame that draws them.
 The "Notes" tab lists the notes with their threads. Press a pin to find its note
 there, and press a note to select its elements.

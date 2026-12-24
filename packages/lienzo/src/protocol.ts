@@ -257,8 +257,18 @@ export type NotePlace = "before" | "after" | "inside";
 // The page a note's elements were seen on, and its size in px.
 export type NotePage = { path: string; width: number; height: number };
 
-// `guest` marks a message that came through a share.
-export type NoteMessage = { by: "human" | "agent"; text: string; time: number; guest?: true };
+// `guest` marks a message that came through a share. `images` are file names
+// under `api/picture/`, as `api/image` answered them.
+export type NoteMessage = {
+  by: "human" | "agent";
+  text: string;
+  time: number;
+  guest?: true;
+  images?: string[];
+};
+
+// The most images one message takes.
+export const MOST_IMAGES = 6;
 
 // One row of `note.list`. An open note waits for an agent, and a taken one has
 // an agent at work, which `agent` names. The first message of the thread is the

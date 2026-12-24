@@ -1,7 +1,6 @@
 import path from "node:path";
 import {
   client,
-  type ContentBlock,
   methods,
   ndJsonStream,
   PROTOCOL_VERSION,
@@ -10,6 +9,7 @@ import {
   type SessionUpdate,
   type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
+import { imageFrom, type Block } from "../serve/images.ts";
 import type { Launch } from "./agents.ts";
 import { permit } from "./permission.ts";
 
@@ -31,6 +31,8 @@ type Start = {
   // The file of a PNG of what the prompt is about. The prompt waits for it, so
   // that the agent changes nothing before it is drawn.
   picture: Promise<string | undefined>;
+  // The images of the note's thread.
+  attached: Promise<Block[]>;
   // Hears each tool call the agent makes, with all it told of it so far.
   heard: (call: ToolCallUpdate) => void;
 };
@@ -90,17 +92,27 @@ function toolCalls(heard: Start["heard"]) {
   };
 }
 
-async function shownTo(file: string): Promise<ContentBlock[]> {
-  const data = Buffer.from(await Bun.file(file).arrayBuffer()).toString("base64");
+const UNSEEN =
+  "The thread names images that you cannot be shown. When the note cannot be done without them, ask with note.reply what they show.";
 
+async function shownTo(file: string): Promise<Block[]> {
   return [
     { type: "text", text: "This is how it looks now:" },
-    { type: "image", mimeType: "image/png", data },
+    { type: "image", ...(await imageFrom(Bun.file(file))) },
   ];
 }
 
+// What goes with the prompt, for an agent that takes images or does not.
+async function besides({ picture, attached }: Start, takesImages: boolean): Promise<Block[]> {
+  const [file, images] = await Promise.all([picture, attached]);
+  if (!takesImages) return images.length > 0 ? [{ type: "text", text: UNSEEN }] : [];
+
+  return [...(file ? await shownTo(file) : []), ...images];
+}
+
 // Runs an agent for one prompt, from the root of the project.
-export function runAgent({ launch, root, canvas, prompt, picture, heard }: Start): Run {
+export function runAgent(start: Start): Run {
+  const { launch, root, canvas, prompt, heard } = start;
   const agent = Bun.spawn(launch.command, {
     cwd: root,
     env: { ...process.env, ...launch.env },
@@ -149,11 +161,10 @@ export function runAgent({ launch, root, canvas, prompt, picture, heard }: Start
         _meta: launch.meta,
       };
       const { sessionId } = await peer.request(methods.agent.session.new, session);
-      const file = await picture;
-      const seen = file && agentCapabilities?.promptCapabilities?.image ? await shownTo(file) : [];
+      const takesImages = agentCapabilities?.promptCapabilities?.image ?? false;
       await peer.request(methods.agent.session.prompt, {
         sessionId,
-        prompt: [{ type: "text", text: prompt }, ...seen],
+        prompt: [{ type: "text", text: prompt }, ...(await besides(start, takesImages))],
       });
     });
 

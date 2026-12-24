@@ -6,9 +6,11 @@ import { stateFolder } from "../project/state.ts";
 import type { NotePage } from "../protocol.ts";
 import { picture } from "./screenshot.ts";
 
-const NAME = /^note-\d+-(before|after)-\d+\.png$/;
+// What lienzo drew of a note, or an image that a person attached to one.
+const NAME = /^(note-\d+-(before|after)-\d+\.png|image-[0-9a-f]{32}\.(png|jpg|gif|webp))$/;
 
-const folderOf = (project: Project) => path.join(stateFolder(project.root), "pictures");
+export const picturesFolder = (project: Project) =>
+  path.join(stateFolder(project.root), "pictures");
 
 export function urlOf({ site }: Project, page: NotePage): string {
   if (!site) throw new Error("no dev server serves the project; run lienzo dev");
@@ -23,7 +25,7 @@ export function urlOf({ site }: Project, page: NotePage): string {
 
 // The file of a picture a note names, or undefined for any other name.
 export async function pictureFile(project: Project, name: string): Promise<string | undefined> {
-  const file = path.join(folderOf(project), name);
+  const file = path.join(picturesFolder(project), name);
 
   return NAME.test(name) && (await Bun.file(file).exists()) ? file : undefined;
 }
@@ -41,7 +43,7 @@ export async function drawNote(
   const { page, elements, place, versions } = await readNote(project, id);
   if (!page || versions) return undefined;
 
-  const folder = folderOf(project);
+  const folder = picturesFolder(project);
   const drawn = await picturesOf(project, id);
   if (when === "before" && drawn) return path.join(folder, drawn.before);
   if (when === "after" && !drawn) return undefined;

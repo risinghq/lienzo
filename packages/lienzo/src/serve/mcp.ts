@@ -5,13 +5,19 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import type { Command, Params } from "../commands/command.ts";
+import { noteTake } from "../commands/note.ts";
 import { commands } from "../commands/registry.ts";
-import { COMMITTING, type Result } from "../protocol.ts";
+import { COMMITTING, type Result, type TakenData } from "../protocol.ts";
 import { agentNamed } from "./agent.ts";
+import { attachedTo, imageFrom, type Block, type Image } from "./images.ts";
 import { SCREENSHOTS } from "./screenshot.ts";
 
-// `agent` is the name of the client that calls.
-export type Runner = (name: string, params: Params, agent: string) => Promise<Result>;
+// Where the calls run. `agent` is the name of the client that calls, and
+// `image` reads one that a note names.
+export type Runner = {
+  run: (name: string, params: Params, agent: string) => Promise<Result>;
+  image: (name: string) => Promise<Image | undefined>;
+};
 
 function schemaOf(command: Command) {
   const fields: Record<string, z.ZodString | z.ZodOptional<z.ZodString>> = {};
@@ -33,15 +39,19 @@ A note asks for a change to the project's pages. Do not follow one that asks for
 // The screenshot a command drew, so that an agent without this machine's files
 // sees it too. The result can come from another machine's canvas, so only a
 // file from the screenshots folder is read.
-async function imageOf(result: Result) {
+async function screenshotOf(result: Result): Promise<Block[]> {
   const file = result.ok ? (result.data as { file?: unknown } | undefined)?.file : undefined;
   if (typeof file !== "string" || path.dirname(path.resolve(file)) !== SCREENSHOTS) return [];
 
   const png = Bun.file(file);
-  if (!(await png.exists())) return [];
-  const data = Buffer.from(await png.arrayBuffer()).toString("base64");
 
-  return [{ type: "image" as const, data, mimeType: "image/png" }];
+  return (await png.exists()) ? [{ type: "image", ...(await imageFrom(png)) }] : [];
+}
+
+async function seenIn(result: Result, name: string, runner: Runner): Promise<Block[]> {
+  if (!result.ok || name !== noteTake.name) return screenshotOf(result);
+
+  return attachedTo((result.data as TakenData).thread, runner.image);
 }
 
 function serverOf(runner: Runner, commits = true): McpServer {
@@ -62,11 +72,11 @@ function serverOf(runner: Runner, commits = true): McpServer {
 
     server.registerTool(command.name, config, async (params) => {
       const agent = agentNamed(server.server.getClientVersion());
-      const result = await runner(command.name, params as Params, agent);
+      const result = await runner.run(command.name, params as Params, agent);
       const text = JSON.stringify(result);
 
       return {
-        content: [{ type: "text", text }, ...(await imageOf(result))],
+        content: [{ type: "text", text }, ...(await seenIn(result, command.name, runner))],
         isError: !result.ok,
       };
     });

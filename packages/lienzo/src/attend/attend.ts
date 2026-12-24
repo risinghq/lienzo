@@ -1,7 +1,8 @@
 import type { Params } from "../commands/command.ts";
 import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.ts";
 import { agentHeaders } from "../serve/agent.ts";
-import { runOn } from "../serve/running.ts";
+import { attachedTo } from "../serve/images.ts";
+import { imageOn, runOn } from "../serve/running.ts";
 import type { Launch } from "./agents.ts";
 import { doingOf } from "./doing.ts";
 import { promptOf } from "./prompt.ts";
@@ -131,6 +132,7 @@ export async function attend(options: Options): Promise<void> {
       canvas,
       prompt: promptOf(note),
       picture: draw(options, note.id, "before"),
+      attached: attachedTo(note.thread, (image) => imageOn(canvas, image)),
       heard: (call) => report(doingOf(call)),
     });
     await supervise(note.id, agent);

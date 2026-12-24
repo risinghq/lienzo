@@ -1,4 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
+import { AddImage, DraftImages } from "../notes/Attached.tsx";
+import { createDraft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -34,34 +36,31 @@ export function Versions(props: {
 
 // Asks an agent to change the selected elements.
 export function Leave() {
-  const [text, setText] = createSignal("");
   const [versions, setVersions] = createSignal("");
   const isOne = () => noted().length === 1;
 
-  async function leave(event: SubmitEvent) {
-    event.preventDefault();
-    if (text().trim() === "") return;
-
+  const draft = createDraft(async (text, images) => {
+    const targets = noted();
     const wish = isOne() && versions() ? { versions: versions() } : {};
-    const result = await addNote(noted(), text(), wish);
-    if (!result.ok) return;
+    const result = await addNote(targets, text, await images, wish);
+    if (result.ok) setVersions("");
 
-    setText("");
-    setVersions("");
-  }
+    return result;
+  });
 
   return (
     <Field label="Note for an agent">
-      <form onSubmit={(event) => void leave(event)}>
+      <form {...draft.form}>
         <TextField
           name="note"
           aria-label="Note for an agent"
           placeholder="What should change here?"
-          title="Enter leaves the note"
-          value={text()}
-          onInput={(event) => setText(event.currentTarget.value)}
+          title="Enter leaves the note. Paste or drop an image to add it."
+          value={draft.text()}
+          onInput={(event) => draft.setText(event.currentTarget.value)}
         />
-        <Show when={text().trim() !== ""}>
+        <DraftImages draft={draft} />
+        <Show when={!draft.isEmpty()}>
           <Show when={isOne()}>
             <Versions
               value={versions()}
@@ -70,9 +69,12 @@ export function Leave() {
               set={setVersions}
             />
           </Show>
-          <Button type="submit" class="mt-2">
-            Leave note
-          </Button>
+          <div class="mt-2 flex gap-2">
+            <Button type="submit" disabled={draft.text().trim() === ""}>
+              Leave note
+            </Button>
+            <AddImage draft={draft} />
+          </div>
         </Show>
       </form>
     </Field>

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, For, Show } from "solid-js";
 import { API, waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
@@ -16,6 +16,8 @@ import {
   stop,
   unresolved,
 } from "../state/notes.ts";
+import { AddImage, Attached, DraftImages } from "./Attached.tsx";
+import { createDraft } from "./draft.ts";
 
 const listeners = () => listening().join(" and ");
 
@@ -60,20 +62,12 @@ function Picture(props: { name: string; file: string }) {
 }
 
 function Note(props: { note: NoteData }) {
-  const [text, setText] = createSignal("");
+  const draft = createDraft(async (text, images) => reply(props.note.id, text, await images));
   let row!: HTMLElement;
 
   createEffect(() => {
     if (shownNote() === props.note.id) row.scrollIntoView({ block: "nearest" });
   });
-
-  async function answer(event: SubmitEvent) {
-    event.preventDefault();
-    if (text().trim() === "") return;
-
-    const result = await reply(props.note.id, text());
-    if (result.ok) setText("");
-  }
 
   return (
     <section
@@ -107,15 +101,18 @@ function Note(props: { note: NoteData }) {
 
       <For each={props.note.thread}>
         {(message) => (
-          <p class="mt-2 break-words whitespace-pre-wrap select-text">
-            <Show when={message.by === "agent"}>
-              <span class="text-accent">Agent: </span>
-            </Show>
-            <Show when={message.by === "human" && message.guest}>
-              <span class="text-muted">Guest: </span>
-            </Show>
-            {message.text}
-          </p>
+          <>
+            <p class="mt-2 break-words whitespace-pre-wrap select-text">
+              <Show when={message.by === "agent"}>
+                <span class="text-accent">Agent: </span>
+              </Show>
+              <Show when={message.by === "human" && message.guest}>
+                <span class="text-muted">Guest: </span>
+              </Show>
+              {message.text}
+            </p>
+            <Show when={message.images}>{(images) => <Attached images={images()} />}</Show>
+          </>
         )}
       </For>
 
@@ -141,22 +138,34 @@ function Note(props: { note: NoteData }) {
         )}
       </Show>
 
-      <form class="mt-2 flex gap-2" onSubmit={(event) => void answer(event)}>
-        <TextField
-          name="reply"
-          aria-label={`Reply to note ${props.note.id}`}
-          placeholder={props.note.state === "resolved" ? "Reply to reopen" : "Reply"}
-          class="min-w-0"
-          value={text()}
-          onInput={(event) => setText(event.currentTarget.value)}
-        />
-        <Show when={props.note.state !== "resolved"}>
-          <Show
-            when={doingOn(props.note.id)}
-            fallback={<Button onClick={() => void resolve(props.note.id)}>Done</Button>}
-          >
-            <Button onClick={() => void stop(props.note.id)}>Stop</Button>
+      <form class="mt-2" {...draft.form}>
+        <div class="flex gap-2">
+          <TextField
+            name="reply"
+            aria-label={`Reply to note ${props.note.id}`}
+            placeholder={props.note.state === "resolved" ? "Reply to reopen" : "Reply"}
+            title="Enter sends the reply. Paste or drop an image to add it."
+            class="min-w-0"
+            value={draft.text()}
+            onInput={(event) => draft.setText(event.currentTarget.value)}
+          />
+          <Show when={props.note.state !== "resolved"}>
+            <Show
+              when={doingOn(props.note.id)}
+              fallback={<Button onClick={() => void resolve(props.note.id)}>Done</Button>}
+            >
+              <Button onClick={() => void stop(props.note.id)}>Stop</Button>
+            </Show>
           </Show>
+        </div>
+        <DraftImages draft={draft} />
+        <Show when={!draft.isEmpty()}>
+          <div class="mt-2 flex gap-2">
+            <Button type="submit" disabled={draft.text().trim() === ""}>
+              Reply
+            </Button>
+            <AddImage draft={draft} />
+          </div>
         </Show>
       </form>
     </section>

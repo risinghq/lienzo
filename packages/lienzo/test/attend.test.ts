@@ -66,6 +66,9 @@ if (order.startsWith("{")) {
   });
   await say(outcome.optionId);
 }
+if (order === "look") {
+  await say(params.prompt.slice(1).map(({ mimeType, text }) => mimeType ?? text).join(" "));
+}
 if (order === "refuse") throw new RequestError(-32000, "out of quota");
 if (order === "fail") { console.error("no quota"); process.exit(3); }
 if (order === "hang") {
@@ -78,8 +81,9 @@ if (order === "hang") {
 return { stopReason: "end_turn" };
 }
 
+const promptCapabilities = { image: process.argv[3] === "sees" };
 agent({ name: "fake" })
-  .onRequest(methods.agent.initialize, () => ({ protocolVersion: 1, agentCapabilities: {} }))
+  .onRequest(methods.agent.initialize, () => ({ protocolVersion: 1, agentCapabilities: { promptCapabilities } }))
   .onRequest(methods.agent.session.new, () => ({ sessionId: "one" }))
   .onRequest(methods.agent.session.prompt, answer)
   .connect(ndJsonStream(output, Bun.stdin.stream()));
@@ -110,13 +114,18 @@ afterEach(async () => {
   server.close();
 });
 
-function start(sandboxed = false) {
+function start({ sandboxed = false, sees = false } = {}) {
   attending = attend({
     canvas: origin + BASE,
     root,
     launch: {
       name: "fake",
-      command: [process.execPath, path.join(folder, "agent.ts"), origin + API],
+      command: [
+        process.execPath,
+        path.join(folder, "agent.ts"),
+        origin + API,
+        sees ? "sees" : "blind",
+      ],
       sandboxed,
     },
     tell: () => {},
@@ -206,7 +215,7 @@ test.each([
 });
 
 test("an agent with its own sandbox may not leave it for a file", async () => {
-  start(true);
+  start({ sandboxed: true });
   const { id } = await add(JSON.stringify(edits("src/A.tsx")));
 
   expect((await noteWhen(id, answered)).thread.at(-1)!.text).toBe("reject_once");
@@ -257,6 +266,22 @@ test("a canvas hears what the agent does until a person stops it for good", asyn
 
   await call("note.reply", { id: `${id}`, text: "do it" });
   await noteWhen(id, (note) => note.state === "resolved");
+});
+
+test.each([
+  { sees: true, told: /^image-\w+\.gif, from the thread: image\/gif$/ },
+  { sees: false, told: /cannot be shown/ },
+])("an agent gets the images of the thread, or hears of them: %o", async ({ sees, told }) => {
+  const reply = await fetch(`${origin}${API}image`, { method: "POST", body: "GIF89a" });
+  const { data } = (await reply.json()) as { data: { name: string } };
+  start({ sees });
+  const { id } = await call("note.add", {
+    elements: `[{"at":"A.tsx:1:1"}]`,
+    text: "look",
+    images: JSON.stringify([data.name]),
+  });
+
+  expect((await noteWhen(id, answered)).thread.at(-1)!.text).toMatch(told);
 });
 
 test("a guest's note starts nothing until the developer replies", async () => {
