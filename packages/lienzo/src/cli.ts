@@ -90,6 +90,7 @@ function untilClosed(stream: NodeJS.ReadStream): Promise<void> {
 
 // A container ends only when its first process does, and that process gets no
 // default handling of a signal: unheard, a SIGTERM leaves the container running.
+// Call it before the server prints its address, since a stop can follow at once.
 function untilStopped(): Promise<void> {
   return new Promise((resolve) => {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => resolve());
@@ -165,8 +166,9 @@ async function main(): Promise<number> {
       diskStore(root),
       Number(params.port ?? 8080),
     );
+    const stopped = untilStopped();
     console.log(`jobs  ${server.url.href}`);
-    await untilStopped();
+    await stopped;
     await untilQuiet(server);
 
     return 0;
@@ -188,8 +190,9 @@ async function main(): Promise<number> {
       params.work ?? os.tmpdir(),
       Number(params.port ?? 8081),
     );
+    const stopped = untilStopped();
     console.log(`session  ${server.url.href}`);
-    await untilStopped();
+    await stopped;
     await close();
 
     return 0;
