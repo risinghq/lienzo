@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import type { Holds } from "../project/holds.ts";
 import {
   AGENT_EDITED,
   AGENTS_LISTENING,
@@ -15,8 +16,9 @@ const PATIENCE = 5_000;
 
 // The canvases open on one dev server, each holding an event stream, and the
 // questions the server has asked them. A command that needs what only the
-// canvas knows, such as the selection, asks through here.
-export function canvases() {
+// canvas knows, such as the selection, asks through here. `runs` hears when an
+// agent's work on a note begins and ends.
+export function canvases(runs: Pick<Holds, "began" | "ended">) {
   const open = new Set<ServerResponse>();
   const listening = new Map<ServerResponse, string>();
   const working = new Map<number, AgentWork>();
@@ -57,15 +59,22 @@ export function canvases() {
     response.on("close", () => {
       listening.delete(response);
       announce(listeners());
-      for (const one of working.values()) if (one.agent === agent) working.delete(one.note);
+      for (const one of working.values()) if (one.agent === agent) stops(one.note);
       announce(work());
     });
   }
 
+  function stops(note: number) {
+    working.delete(note);
+    runs.ended(note);
+  }
+
   // `doing` is empty once the agent stops.
   function works(one: AgentWork) {
-    if (one.doing) working.set(one.note, one);
-    else working.delete(one.note);
+    if (one.doing) {
+      working.set(one.note, one);
+      runs.began(one.note);
+    } else stops(one.note);
     announce(work());
   }
 

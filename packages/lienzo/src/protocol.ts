@@ -50,6 +50,10 @@ export const ACTOR = "x-lienzo-actor";
 // The header beside it that names the agent, URI-encoded.
 export const AGENT = "x-lienzo-agent";
 
+// The header beside them with the number of the note lienzo started the agent
+// on, so that the files it writes are held for that note.
+export const NOTE = "x-lienzo-note";
+
 // The header a share puts on each request it relays, so that what a guest sends
 // is told from what the developer does.
 export const GUEST = "x-lienzo-guest";

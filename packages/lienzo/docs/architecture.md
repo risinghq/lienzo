@@ -212,6 +212,36 @@ project's Tailwind from the stylesheet that imports `tailwindcss`, through
 writes the property and canonicalizes it to the theme's name. Then the class
 edit writes it as `class.set` does.
 
+## Two notes at once
+
+The runner starts a second note only when none of its elements are in a file of
+the note under way, and only for an agent that asks before each write
+(`asksToWrite` in [agents.ts](../src/attend/agents.ts)). While they run, the
+server gives each file to one note at a time
+([holds.ts](../src/project/holds.ts)). An agent asks for a file in two ways: its
+own edit tool asks the runner, which posts to `api/hold`, and a lienzo command
+claims the file just before it writes. The command knows its note by the
+`x-lienzo-note` header, which the MCP server started with `--note` sends.
+
+| A file is       | It becomes                                                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| free            | held by the first note that writes it.                                                                                                       |
+| held, note runs | free when the note is resolved. Another note that asks for it waits.                                                                         |
+| held, run over  | free when the note is resolved, or held by the next note that writes it. The run is over when its agent stops or the runner's stream closes. |
+
+The wait ends in a refusal after two minutes, when the holder itself waits for
+the asking note, or when the asking note's run ends. A refused agent is told
+which note has the file, and does the rest of its work first. A command waits
+outside the queue of edits, which the holder needs to finish, and then runs
+again from the start on what the holder left.
+
+So the files a note changed are those that differ between its two trees, less
+the files other notes hold and those a person edited. Resolving or undoing one
+note also moves the first tree of each open note, so that the change is not
+counted as that note's work ([turn.ts](../src/project/turn.ts)). The holds are
+in the server's memory. They do not stop a person's edits on the canvas, or an
+agent that a person runs.
+
 ## Languages
 
 A template language is a `Language` ([language.ts](../src/source/language.ts)).

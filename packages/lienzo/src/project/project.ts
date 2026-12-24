@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Moved, Question, Result } from "../protocol.ts";
 import type { ClassAttribute } from "../source/language.ts";
+import type { Holds } from "./holds.ts";
 
 // An edit a command made, kept so it can be undone. A structure edit keeps the
 // element selected before it and the one selected after it, so undo and redo
@@ -64,6 +65,13 @@ export type Project = {
   // Called with what one edit wrote, one change per file. Undo takes them back
   // together. `moved` is where the edit left the elements its caller follows.
   record?: (changes: Change[], moved?: Moved[]) => void;
+
+  // Called with the files a command is about to write. It throws when the agent
+  // of another note holds one. Present only for an agent started on a note.
+  claim?: (files: string[]) => void;
+
+  // The files each note's agent holds. Absent outside a dev server.
+  holds?: Holds;
 
   // Text a command wrote that is not on disk yet. A read sees it, a write
   // replaces it. Present only inside `stage`.

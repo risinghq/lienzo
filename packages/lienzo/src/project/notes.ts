@@ -7,7 +7,7 @@ import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
 import { stateFolder } from "./state.ts";
-import { endTurn, flipTurn, startTurn, type Turn } from "./turn.ts";
+import { endTurn, flipTurn, passTurn, restartTurn, startTurn, type Turn } from "./turn.ts";
 
 // An element as a note keeps it: its location in the text whose digest is
 // `source`, the last one that held it.
@@ -242,25 +242,28 @@ export function stopNote(project: Project, id: number): Promise<NoteData> {
 
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
   return changeNote(project, id, async (note, book) => {
-    const { notes } = book;
     if (text) note.thread.push(messageOf(project, { text }));
     // Its elements are not followed from here on, so this is their last place.
     for (const anchor of note.elements) await placed(project, book, anchor);
     note.state = "resolved";
     delete note.agent;
-    if (!note.turn || note.turn.after !== undefined) return;
-
-    note.turn = await endTurn(project, note.turn);
-    if (note.turn.after === undefined) return;
-
-    // An agent that took several notes at once does them one after another, so
-    // the work on the next one starts here.
-    for (const { turn } of notes) {
-      if (!turn || turn.after !== undefined) continue;
-      turn.before = note.turn.after;
-      turn.since = Date.now();
+    if (note.turn && note.turn.after === undefined) {
+      note.turn = await endTurn(project, note.turn, project.holds?.filesOfOthers(id) ?? []);
+      // An agent that took several notes at once does them one after another, so
+      // the work on the next one starts here.
+      if (note.turn.after !== undefined) await restartOthers(project, book, note.turn.after);
     }
+    project.holds?.resolved(id);
   });
+}
+
+// Starts the turns not ended over from a tree, so that what others did up to it
+// is not counted as theirs.
+async function restartOthers(project: Project, { notes }: Book, from: string) {
+  for (const { id, turn } of notes) {
+    if (!turn || turn.after !== undefined) continue;
+    await restartTurn(project, turn, from, project.holds?.filesOf(id) ?? []);
+  }
 }
 
 // Takes back what the agent changed for a note, or puts it back after that.
@@ -272,7 +275,7 @@ export async function flipNote(
 ): Promise<{ note: NoteData; changed: string[]; left: string[] }> {
   let flipped = { changed: [] as string[], left: [] as string[] };
 
-  const note = await changeNote(project, id, async ({ turn }) => {
+  const note = await changeNote(project, id, async ({ turn }, { notes }) => {
     if (!turn?.files.length) throw new Error(`note ${id} has no changes to undo`);
     if (turn.undone === undone) {
       throw new Error(`the changes of note ${id} are ${undone ? "already undone" : "in place"}`);
@@ -280,6 +283,11 @@ export async function flipNote(
 
     flipped = await flipTurn(project, turn);
     turn.undone = undone;
+
+    const now = undone ? turn.before : turn.after!;
+    for (const { turn: other } of notes) {
+      if (other && other.after === undefined) await passTurn(project, other, now, flipped.changed);
+    }
   });
 
   return { note, ...flipped };

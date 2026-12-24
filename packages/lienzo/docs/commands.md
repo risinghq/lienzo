@@ -498,8 +498,8 @@ the thread.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
-changed since and stay as they are. When an agent takes several notes at once,
-the work on each one starts where the last one was resolved. Without a git
+changed since and stay as they are. When an agent you run takes several notes at
+once, the work on each one starts where the last one was resolved. Without a git
 repository, `changed` stays `null`. Files that git ignores are not counted.
 
 `note.screenshot` needs `lienzo dev` serving the root, and a note with a `page`.
@@ -922,6 +922,10 @@ address:
 bun src/cli.ts mcp --canvas https://site-k3m9.rising.sh/__lienzo/
 bun src/cli.ts class.set --canvas https://site-k3m9.rising.sh/__lienzo/ --at src/App.tsx:18:7 --class mt-4
 ```
+
+`--note ID` says that the calls are work on that note. `lienzo dev --agent`
+passes it to the agents it starts, and the canvas then lets one of them at a
+time change a file ([architecture.md](architecture.md#two-notes-at-once)).
 
 Each call runs on that canvas, so it joins the canvas's undo history. With
 `--canvas`, `--root` is not read and no local project is needed. A session's

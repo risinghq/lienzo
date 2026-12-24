@@ -13,7 +13,9 @@ import {
   GUEST,
   type AgentWork,
   type NoteData,
+  type Result,
 } from "../src/protocol.ts";
+import { agentHeaders } from "../src/serve/agent.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "attend-"));
@@ -114,7 +116,7 @@ afterEach(async () => {
   server.close();
 });
 
-function start({ sandboxed = false, sees = false } = {}) {
+function start({ sandboxed = false, sees = false, asksToWrite = false } = {}) {
   attending = attend({
     canvas: origin + BASE,
     root,
@@ -127,6 +129,7 @@ function start({ sandboxed = false, sees = false } = {}) {
         sees ? "sees" : "blind",
       ],
       sandboxed,
+      asksToWrite,
     },
     tell: () => {},
     signal: stop.signal,
@@ -282,6 +285,105 @@ test.each([
   });
 
   expect((await noteWhen(id, answered)).thread.at(-1)!.text).toMatch(told);
+});
+
+test("an agent that asks to write does notes on different files at once, and those on one file in turn", async () => {
+  await writeFile(path.join(root, "B.tsx"), `<p>B</p>\n`);
+  start({ asksToWrite: true });
+  const first = await add("hang");
+  while ((await runs()).length === 0) await Bun.sleep(20);
+  const same = await add("do it");
+  const other = await call("note.add", { elements: `[{"at":"B.tsx:1:1"}]`, text: "do it" });
+  await noteWhen(other.id, ({ state }) => state === "resolved");
+  expect(await runs()).toEqual([`${first.id} hang`, `${other.id} do it`]);
+
+  await call("note.stop", { id: `${first.id}` });
+  await noteWhen(same.id, ({ state }) => state === "resolved");
+});
+
+// Sends what lienzo sends for the agent it started on a note.
+async function sendFor(note: number, route: string, body: unknown) {
+  const reply = await fetch(`${origin}${API}${route}`, {
+    method: "POST",
+    headers: agentHeaders("fake", `${note}`),
+    body: JSON.stringify(body),
+  });
+
+  return reply.status === 204 ? undefined : reply.json();
+}
+
+const works = (note: number, doing: string) => sendFor(note, "working", { note, doing });
+const runFor = (note: number, name: string, params: Record<string, string>) =>
+  sendFor(note, "run", { name, params }) as Promise<Result>;
+const write = (note: number, file: string, text: string) =>
+  runFor(note, "text.set", { at: `${file}:1:1`, text });
+
+async function twoAtWork(): Promise<[number, number]> {
+  for (const file of ["A.tsx", "B.tsx", "C.tsx"]) {
+    await writeFile(path.join(root, file), `<p>${file[0]}</p>\n`);
+  }
+  await Bun.$`git init -q && git add -A`.cwd(root);
+
+  const ids: number[] = [];
+  for (const text of ["one", "two"]) {
+    const { id } = await add(text);
+    await runFor(id, "note.take", { id: `${id}` });
+    await works(id, "Starting");
+    ids.push(id);
+  }
+
+  return ids as [number, number];
+}
+
+test("a file goes to one agent at a time, and undo takes back what each one did", async () => {
+  const [one, two] = await twoAtWork();
+  const textOf = (file: string) => readFile(path.join(root, file), "utf8");
+  expect(await write(one, "A.tsx", "first")).toMatchObject({ ok: true });
+  expect(await write(two, "B.tsx", "second")).toMatchObject({ ok: true });
+  const waiting = write(two, "A.tsx", "both");
+  const held = sendFor(two, "hold", ["A.tsx", "C.tsx"]);
+
+  const done = await runFor(one, "note.resolve", { id: `${one}` });
+  expect(done).toMatchObject({ data: { changed: { files: ["A.tsx"] } } });
+  expect(await waiting).toMatchObject({ ok: true });
+  expect(await held).toEqual({ held: true });
+  await writeFile(path.join(root, "C.tsx"), "by hand");
+  const last = await runFor(two, "note.resolve", { id: `${two}` });
+  expect(last).toMatchObject({ data: { changed: { files: ["A.tsx", "B.tsx", "C.tsx"] } } });
+
+  await call("note.undo", { id: `${two}` });
+  expect([await textOf("A.tsx"), await textOf("B.tsx")]).toEqual(["<p>first</p>\n", "<p>B</p>\n"]);
+  await call("note.undo", { id: `${one}` });
+  expect(await textOf("A.tsx")).toBe("<p>A</p>\n");
+});
+
+test("work undone while an agent goes on is not counted as that agent's", async () => {
+  const [one, two] = await twoAtWork();
+  await write(one, "A.tsx", "first");
+  await write(two, "B.tsx", "second");
+  await runFor(one, "note.resolve", { id: `${one}` });
+  await call("note.undo", { id: `${one}` });
+
+  const last = await runFor(two, "note.resolve", { id: `${two}` });
+  expect(last).toMatchObject({ data: { changed: { files: ["B.tsx"] } } });
+});
+
+test("of two agents that wait for each other, one is refused and the other goes on", async () => {
+  const [one, two] = await twoAtWork();
+  await write(one, "A.tsx", "first");
+  await write(two, "B.tsx", "second");
+  const waits = [
+    write(one, "B.tsx", "mine").then((result) => ({ note: one, result })),
+    write(two, "A.tsx", "mine").then((result) => ({ note: two, result })),
+  ];
+
+  const refused = await Promise.race(waits);
+  expect(refused.result).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining("is changing"),
+  });
+  await works(refused.note, "");
+  expect((await Promise.all(waits)).filter(({ result }) => result.ok)).toHaveLength(1);
 });
 
 test("a guest's note starts nothing until the developer replies", async () => {

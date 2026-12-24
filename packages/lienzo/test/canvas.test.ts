@@ -103,6 +103,13 @@ async function save(file: string, text: string) {
   await Bun.write(file, text);
 }
 
+// A frame hears no hot update until its page has run, so a file saved before
+// that would never show.
+async function reload() {
+  await page.reload();
+  await phone().locator("#save").waitFor();
+}
+
 async function until(holds: () => Promise<boolean>) {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
     if (await holds()) return;
@@ -170,8 +177,7 @@ test("an unstamped page lists its elements, and a click selects one read-only", 
     await Bun.sleep(500);
     expect(await page.getByRole("status").count()).toBe(0);
   } finally {
-    await page.reload();
-    await page.locator("iframe").first().waitFor();
+    await reload();
   }
 }, 30_000);
 
@@ -847,8 +853,7 @@ body {
   } finally {
     await save(file, original);
   }
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 // A hot update swaps a module's stylesheet. An element selected while its
@@ -978,7 +983,6 @@ test("a typed value shows in the frame before its edit is answered, and goes if 
 
 test("a dragged padding handle shows in the frame at once and writes source on release", async () => {
   const before = await source();
-  const frame = page.locator("iframe").first();
   await phone().locator("#save").click();
   const handle = page.locator("[data-handle=padding-top]");
 
@@ -1020,8 +1024,7 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await paddingBecomes("8px");
-  await page.reload();
-  await frame.waitFor();
+  await reload();
 }, 30_000);
 
 const alsoSelected = () => page.locator("[data-also-selected]");
@@ -1052,8 +1055,7 @@ test("a drag shows on every selected element and writes them as one undo step", 
   await framesShow("#brand", "paddingTop", "0px");
   await alsoSelected().waitFor();
 
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("a style reaches a class and a stylesheet rule together, or neither", async () => {
@@ -1087,8 +1089,7 @@ test("a style reaches a class and a stylesheet rule together, or neither", async
   await page.getByRole("status").waitFor();
   expect(await source()).toBe(before);
 
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("Shift-click removes a selected element, and Delete takes all of them", async () => {
@@ -1251,8 +1252,7 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before);
   await framesShow("#save", "width", `${natural}px`);
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("an absolutely positioned element is moved by its label, on both axes at once", async () => {
@@ -1313,8 +1313,7 @@ test("an absolutely positioned element is moved by its label, on both axes at on
   } finally {
     await save(path.join(root, "src/App.tsx"), original);
   }
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("text beside an expression, and text from data, are edited in the inspector", async () => {
@@ -1372,8 +1371,7 @@ test("text beside an expression, and text from data, are edited in the inspector
   } finally {
     await save(path.join(root, "src/App.tsx"), original);
   }
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("an element is dragged into another parent, by its label and in Layers", async () => {
@@ -1441,8 +1439,7 @@ test("an element is dragged into another parent, by its label and in Layers", as
   } finally {
     await save(path.join(root, "src/App.tsx"), original);
   }
-  await page.reload();
-  await page.locator("iframe").first().waitFor();
+  await reload();
 }, 30_000);
 
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {

@@ -3,6 +3,7 @@ import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.t
 import { agentHeaders } from "../serve/agent.ts";
 import { attachedTo } from "../serve/images.ts";
 import { imageOn, runOn } from "../serve/running.ts";
+import { parseLocation } from "../source/location.ts";
 import type { Launch } from "./agents.ts";
 import { doingOf } from "./doing.ts";
 import { promptOf } from "./prompt.ts";
@@ -82,15 +83,44 @@ async function draw({ canvas, launch, signal }: Options, note: number, when: "be
   return ((await reply.json()) as { file: string | null }).file ?? undefined;
 }
 
+// Has the canvas hold files for the note, once no other note's agent does.
+async function hold({ canvas, launch, signal }: Options, note: number, files: string[]) {
+  const reply = await fetch(new URL(`${API}hold`, canvas), {
+    method: "POST",
+    headers: agentHeaders(launch.name, `${note}`),
+    body: JSON.stringify(files),
+    signal,
+  }).catch(() => undefined);
+
+  return reply?.ok === true && ((await reply.json()) as { held: boolean }).held;
+}
+
+const filesOf = ({ elements }: NoteData) => elements.map(({ at }) => parseLocation(at).file);
+
+// The oldest note that waits for an agent and is on none of the files of the
+// notes under way, whose agents would keep this one waiting.
+function nextOf(notes: NoteData[], underWay: Map<number, NoteData>): NoteData | undefined {
+  const busy = new Set([...underWay.values()].flatMap(filesOf));
+
+  return notes.find(
+    (note) =>
+      waitsForAgent(note) &&
+      !underWay.has(note.id) &&
+      !filesOf(note).some((file) => busy.has(file)),
+  );
+}
+
 // Starts the agent on each note that waits for one, oldest first, until the
-// signal. It does one at a time, so a person can undo the work of each.
+// signal. Notes on different files go two at a time, when the agent asks before
+// it writes. Any other agent does one at a time, so that a person can undo the
+// work of each.
 export async function attend(options: Options): Promise<void> {
   const { canvas, root, launch, tell, signal } = options;
   const { name } = launch;
   const news = listen(options);
 
   const call = (command: string, params: Params = {}) =>
-    runOn(canvas, command, params, undefined, name);
+    runOn(canvas, command, params, { agent: name });
   const reply = (id: number, text: string) => call("note.reply", { id: `${id}`, text });
 
   async function unresolved(): Promise<NoteData[] | undefined> {
@@ -130,10 +160,12 @@ export async function attend(options: Options): Promise<void> {
       launch,
       root,
       canvas,
+      note: note.id,
       prompt: promptOf(note),
       picture: draw(options, note.id, "before"),
       attached: attachedTo(note.thread, (image) => imageOn(canvas, image)),
       heard: (call) => report(doingOf(call)),
+      hold: (files) => hold(options, note.id, files),
     });
     await supervise(note.id, agent);
     report("");
@@ -183,6 +215,24 @@ export async function attend(options: Options): Promise<void> {
     }
   }
 
+  const together = launch.asksToWrite ? 2 : 1;
+  const underWay = new Map<number, NoteData>();
+  const works = new Set<Promise<void>>();
+
+  // A note that could not be taken waits for `news`, or it would be tried again
+  // at once.
+  function begin(note: NoteData, news: Promise<void>) {
+    underWay.set(note.id, note);
+    const work = take(note)
+      .then((taken) => (taken ? undefined : news))
+      .catch((error: unknown) => tell(`note ${note.id}  ${String(error)}`))
+      .finally(() => {
+        underWay.delete(note.id);
+        works.delete(work);
+      });
+    works.add(work);
+  }
+
   let recovered = false;
   while (!signal.aborted) {
     const next = news.next();
@@ -192,7 +242,12 @@ export async function attend(options: Options): Promise<void> {
       recovered = true;
     }
 
-    const note = notes?.find(waitsForAgent);
-    if (!note || !(await take(note))) await next;
+    while (notes && works.size < together) {
+      const note = nextOf(notes, underWay);
+      if (!note) break;
+      begin(note, next);
+    }
+    await Promise.race([next, ...works]);
   }
+  await Promise.all(works);
 }

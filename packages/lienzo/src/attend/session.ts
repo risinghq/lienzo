@@ -27,6 +27,7 @@ type Start = {
   launch: Launch;
   root: string;
   canvas: string;
+  note: number;
   prompt: string;
   // The file of a PNG of what the prompt is about. The prompt waits for it, so
   // that the agent changes nothing before it is drawn.
@@ -35,6 +36,8 @@ type Start = {
   attached: Promise<Block[]>;
   // Hears each tool call the agent makes, with all it told of it so far.
   heard: (call: ToolCallUpdate) => void;
+  // Has the canvas hold files for the note before the agent writes them.
+  hold: (files: string[]) => Promise<boolean>;
 };
 
 export type Run = {
@@ -44,12 +47,16 @@ export type Run = {
 };
 
 // The MCP server gives the agent its name, so that the canvas shows one name
-// for the note it took and for its edits. It leaves out the commands that
-// commit: that stays with a person.
-const serverOf = (name: string, canvas: string) => ({
+// for the note it took and for its edits, and the note's number, so that the
+// files they write are held for it. It leaves out the commands that commit: that
+// stays with a person.
+const serverOf = (name: string, canvas: string, note: number) => ({
   name: "lienzo",
   command: process.execPath,
-  args: [CLI, "mcp", "--canvas", canvas, "--as", name, "--commits", "no"],
+  args: [
+    ...[CLI, "mcp", "--canvas", canvas, "--as", name],
+    ...["--note", `${note}`, "--commits", "no"],
+  ],
   env: [],
 });
 
@@ -112,7 +119,7 @@ async function besides({ picture, attached }: Start, takesImages: boolean): Prom
 
 // Runs an agent for one prompt, from the root of the project.
 export function runAgent(start: Start): Run {
-  const { launch, root, canvas, prompt, heard } = start;
+  const { launch, root, canvas, note, prompt, heard, hold } = start;
   const agent = Bun.spawn(launch.command, {
     cwd: root,
     env: { ...process.env, ...launch.env },
@@ -147,6 +154,7 @@ export function runAgent(start: Start): Run {
         sandboxed: launch.sandboxed ?? false,
         call: calls.merged(params.toolCall),
         options: params.options,
+        hold,
       }),
     )
     .connectWith(ndJsonStream(input, agent.stdout), async (peer) => {
@@ -157,7 +165,7 @@ export function runAgent(start: Start): Run {
       });
       const session: NewSessionRequest = {
         cwd: root,
-        mcpServers: [serverOf(launch.name, canvas)],
+        mcpServers: [serverOf(launch.name, canvas, note)],
         _meta: launch.meta,
       };
       const { sessionId } = await peer.request(methods.agent.session.new, session);
