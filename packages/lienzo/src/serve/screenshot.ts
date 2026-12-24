@@ -3,7 +3,16 @@ import os from "node:os";
 import path from "node:path";
 import { markRoot } from "../bridge/theme.ts";
 import { revealVariation, showVersion, showing } from "../bridge/version.ts";
-import { ATTRIBUTE, VARIATION, type FrameData, type NoteElement } from "../protocol.ts";
+import {
+  ATTRIBUTE,
+  VARIATION,
+  VERSION,
+  type FrameData,
+  type NoteElement,
+  type ShownVersion,
+} from "../protocol.ts";
+import type { Page } from "playwright-core";
+import { withPage } from "./chrome.ts";
 
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
 export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
@@ -16,6 +25,9 @@ export type Region = { x: number; y: number; width: number; height: number; top:
 // How long a picture may take. An agent waits for it.
 const PICTURE_MS = 12_000;
 
+// How long a page may take to draw a version once it has loaded.
+const VERSION_MS = 5_000;
+
 // Runs in the page.
 function outline({ attribute, refs }: { attribute: string; refs: Refs }) {
   const nodes = refs.flatMap(
@@ -27,21 +39,26 @@ function outline({ attribute, refs }: { attribute: string; refs: Refs }) {
   for (const node of nodes) node.style.setProperty("outline", "3px solid #ff2d8d", "important");
 }
 
-// Runs in the page. Waits until no animation that ends has run for a moment, so
-// that what fades in as the page opens is there. A page can start them without
-// end, so the wait has one.
+// Runs in the page. Takes each animation that ends to its end, so that what
+// fades in as the page opens is there, until none has started for a moment. A
+// page can start them without end, so the wait has one.
 async function settle() {
   const QUIET = 200;
   const LONGEST = 3000;
+  // One that follows the scroll runs for as long as the page is open.
   const ends = (animation: Animation) =>
     animation.playState === "running" &&
+    animation.playbackRate !== 0 &&
+    animation.timeline === document.timeline &&
     Number.isFinite(Number(animation.effect?.getComputedTiming().endTime));
 
   await document.fonts.ready;
   const start = performance.now();
   let busy = start;
   for (let now = start; now - busy < QUIET && now - start < LONGEST; now = performance.now()) {
-    if (document.getAnimations().some(ends)) busy = now;
+    const running = document.getAnimations().filter(ends);
+    if (running.length > 0) busy = now;
+    for (const animation of running) animation.finish();
     await new Promise(requestAnimationFrame);
   }
 }
@@ -89,23 +106,34 @@ export async function picture(drawn: Drawn): Promise<Region | undefined> {
   const { url, width, height, file, refs, parent, last } = drawn;
   const around = { attribute: ATTRIBUTE, refs, parent, last };
 
-  const { chromium } = await import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome" });
-  const late = setTimeout(() => void browser.close(), PICTURE_MS);
-  try {
-    const page = await browser.newPage({ viewport: { width, height } });
-    await page.goto(url, { waitUntil: "load" });
-    await page.evaluate(scrollTo, around);
-    await page.evaluate(settle);
-    // What faded in can have moved the elements.
-    const region = await page.evaluate(scrollTo, around);
-    if (region) await page.screenshot({ path: file, clip: region });
+  return withPage({ viewport: { width, height } }, async (page) => {
+    const late = setTimeout(() => void page.close(), PICTURE_MS);
+    try {
+      await page.goto(url, { waitUntil: "load" });
+      await page.evaluate(scrollTo, around);
+      await page.evaluate(settle);
+      // What faded in can have moved the elements.
+      const region = await page.evaluate(scrollTo, around);
+      if (region) await page.screenshot({ path: file, clip: region });
 
-    return region;
-  } finally {
-    clearTimeout(late);
-    await browser.close();
-  }
+      return region;
+    } finally {
+      clearTimeout(late);
+    }
+  });
+}
+
+async function show(page: Page, shown: ShownVersion) {
+  const { variation, version } = shown;
+  const named = `[${VARIATION}="${variation}"][${VERSION}="${version}"]`;
+  await page
+    .waitForSelector(named, { state: "attached", timeout: VERSION_MS })
+    .catch((cause: unknown) => {
+      throw new Error(`the page draws no version "${version}" of "${variation}"`, { cause });
+    });
+
+  await page.evaluate(showVersion, showing(shown));
+  await page.evaluate(revealVariation, { variation: VARIATION, name: variation });
 }
 
 // Draws a page in headless Chrome at a size and writes it as a PNG in the
@@ -118,25 +146,14 @@ export async function screenshot(
   const file = path.join(SCREENSHOTS, `${id}-${Date.now()}.png`);
   await mkdir(SCREENSHOTS, { recursive: true });
 
-  // Loaded here, since every command that does not draw would pay for it.
-  const { chromium } = await import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome" });
-  try {
-    const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme?.scheme });
+  await withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {
     await page.goto(url, { waitUntil: "load" });
     if (theme) await page.evaluate(markRoot, theme);
-    if (shows) {
-      const name = shows.variation;
-      await page.waitForSelector(`[${VARIATION}="${name}"]`, { state: "attached", timeout: 5_000 });
-      await page.evaluate(showVersion, showing(shows));
-      await page.evaluate(revealVariation, { variation: VARIATION, name });
-    }
+    if (shows) await show(page, shows);
     if (marked.length > 0) await page.evaluate(outline, { attribute: ATTRIBUTE, refs: marked });
     await page.evaluate(settle);
     await page.screenshot({ path: file });
-  } finally {
-    await browser.close();
-  }
+  });
 
   return file;
 }

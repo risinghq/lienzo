@@ -24,6 +24,10 @@ import { screenshot } from "../serve/screenshot.ts";
 import { need, type Command, type Params } from "./command.ts";
 import { elementGet } from "./element.ts";
 import { styleGet } from "./style.ts";
+import { refusalOf } from "./variation.ts";
+
+// The variation that holds the versions a note asked for.
+const variationOf = (id: number) => `note-${id}`;
 
 const ID = "the note's number, as note.list gives it";
 
@@ -116,7 +120,7 @@ function howOf({ id, place, versions }: NoteData): string | null {
     ? `Write ${count} of something new ${where}. None of them is "original": hide all but the first.`
     : `Write ${count} of the element beside it, and keep the element as the original.`;
 
-  return `${what} Mark them the way variation.open says, with "note-${id}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. Then call variation.open, and look at each with frame.screenshot. When they are in the source already, change them as the last message says.`;
+  return `${what} Mark them the way variation.open says, with "${variationOf(id)}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. Look at each with note.screenshot, with its name as \`version\`. Then call variation.open. When it says that no canvas is open, resolve the note all the same: the person finds the versions on opening the page. When they are in the source already, change them as the last message says.`;
 }
 
 export const noteAdd: Command = {
@@ -258,18 +262,25 @@ export const noteRedo: Command = {
 
 export const noteScreenshot: Command = {
   name: "note.screenshot",
-  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements and with an outline around them, and writes a PNG; returns its path.",
+  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements and with an outline around them, and writes a PNG; returns its path. With a version, draws that one of the versions written for the note, with no outline.",
   params: { id: ID },
+  optional: { version: "the version's name, as data-lienzo-version has it" },
   beside: true,
 
   async run(project, params): Promise<Result> {
     const { id, page, elements } = await readNote(project, idOf(params));
     if (!page) return { ok: false, reason: `note ${id} does not name its page` };
 
+    const { version } = params;
+    const reason = version === undefined ? null : refusalOf(version);
+    if (reason) return { ok: false, reason };
+
+    // An outline would cover the edges of the version it is there to judge.
+    const shows = version === undefined ? undefined : { variation: variationOf(id), version };
+    const marked = shows ? [] : elements.filter(({ lost }) => !lost);
     const { width, height } = page;
-    const marked = elements.filter(({ lost }) => !lost);
     const url = urlOf(project, page);
-    const file = await screenshot({ id: `note-${id}`, url, width, height }, marked);
+    const file = await screenshot({ id: `note-${id}`, url, width, height, shows }, marked);
 
     return { ok: true, changed: [], data: { file } };
   },

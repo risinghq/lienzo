@@ -119,7 +119,11 @@ it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
 file now ([anchor.ts](../src/project/anchor.ts)) and moves the location along.
 While the tag cannot be found the old text stays, so undoing the edit finds it.
 A screenshot takes seconds and writes no source, so its command is marked
-`beside` and runs outside the queue that holds the edits in order.
+`beside` and runs outside the queue that holds the edits in order. The dev
+server keeps Chrome open for a minute after a drawing
+([chrome.ts](../src/serve/chrome.ts)), because an agent looks, edits and looks
+again. Each drawing gets a context of its own, so it shares no storage with the
+one before.
 
 An agent often edits files itself, which the undo history never sees. So taking
 and resolving a note each write a tree of the project's files
