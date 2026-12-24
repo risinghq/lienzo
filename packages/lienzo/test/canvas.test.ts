@@ -1805,6 +1805,69 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
   await page.locator("[data-note]").waitFor({ state: "detached" });
 }, 60_000);
 
+test("an agent draws each version of a note, at the end of its opening animation", async () => {
+  const before = await source();
+  const added = cli(
+    "note.add",
+    "--elements",
+    '[{"at":"src/App.tsx:1:1"}]',
+    "--text",
+    "two ideas",
+    "--page",
+    "/",
+    "--width",
+    "390",
+    "--height",
+    "844",
+  ) as { data: { id: number } };
+  const id = String(added.data.id);
+  const version = (name: string, rest = "") =>
+    `<div data-lienzo-variation="note-${id}" data-lienzo-version="${name}" className="${name}"${rest} />`;
+  const styles = await Bun.file(path.join(root, "src/style.css")).text();
+
+  // The middle pixel of the PNG, where the version is.
+  const middle = async (name: string) => {
+    const shot = cli("note.screenshot", "--id", id, "--version", name) as {
+      data: { file: string };
+    };
+    const png = Buffer.from(await Bun.file(shot.data.file).arrayBuffer()).toString("base64");
+    return page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(image.width / 2, image.height / 2, 1, 1).data.slice(0, 3)];
+    }, `data:image/png;base64,${png}`);
+  };
+
+  try {
+    await save(
+      path.join(root, "src/style.css"),
+      `${styles}
+.original, .late { position: fixed; inset: 0; background: rgb(0 0 255); }
+.late { background: rgb(255 0 0); animation: late 60s both; }
+@keyframes late { from { opacity: 0; } }`,
+    );
+    const both = version("original") + version("late", " hidden");
+    await save(
+      path.join(root, "src/App.tsx"),
+      before.replace("<h1 className={tone}>Fixture</h1>", both),
+    );
+
+    expect(await middle("original")).toEqual([0, 0, 255]);
+    expect(await middle("late")).toEqual([255, 0, 0]);
+    expect(cli("note.screenshot", "--id", id, "--version", "none")).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining(`the page draws no version "none" of "note-${id}"`),
+    });
+  } finally {
+    await save(path.join(root, "src/App.tsx"), before);
+    await save(path.join(root, "src/style.css"), styles);
+    cli("note.resolve", "--id", id);
+  }
+}, 60_000);
+
 test("a frame goes through its versions in place, and takes any size", async () => {
   const before = await source();
   const frame = page.locator("[data-frame=b]");

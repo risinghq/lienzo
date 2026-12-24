@@ -378,8 +378,8 @@ all.
 
 `frame.screenshot` loads the page in a headless Google Chrome, which must be
 installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
-directory. It draws the page once its opening animations end, or after 3
-seconds, at the top and not as the canvas has scrolled it. A frame that shows a
+directory. It takes the page's opening animations to their end, and draws the
+page at the top, not as the canvas has scrolled it. A frame that shows a
 version, which `frame.list` names in `shows`, is drawn around that version.
 
 `variation.open` reads the versions from the page, so write them in the source
@@ -481,7 +481,9 @@ the work on each one starts where the last one was resolved. Without a git
 repository, `changed` stays `null`. Files that git ignores are not counted.
 
 `note.screenshot` needs `lienzo dev` serving the root, and a note with a `page`.
-The other note commands need neither.
+The other note commands need neither. With `version`, it draws the page around
+that version of the note's variation, `note-<id>`, with no outline. It works
+with no canvas open.
 
 Notes stay out of the project. They are in `lienzo/<folder>-<hash>/notes.json`
 under `$XDG_STATE_HOME`, or `~/.local/state`, on the machine that holds the
