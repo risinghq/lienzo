@@ -1,4 +1,5 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
+import { coveredBy, holderOf } from "./area.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { queriesHold, type Queried } from "./containers.ts";
 import { gapsOf } from "./gaps.ts";
@@ -321,6 +322,22 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     const node = document.elementFromPoint(x, y);
 
     return node && refOf(node);
+  },
+  holder: (drawn) => {
+    const node = holderOf(drawn);
+    const ref = node && refOf(node);
+    if (!ref) return null;
+
+    const { x, y } = node.getBoundingClientRect();
+    return { ref, area: { ...drawn, x: drawn.x - x, y: drawn.y - y } };
+  },
+  covered: ({ ref, area }) => {
+    const node = nodeOf(ref);
+    if (!node) return [];
+
+    const { x, y } = node.getBoundingClientRect();
+    const onPage = { ...area, x: area.x + x, y: area.y + y };
+    return coveredBy(onPage, node).flatMap((covered) => refOf(covered) ?? []);
   },
   computed: ({ ref, properties }) => computed(ref, properties),
   matched: ({ ref }) => matched(ref),

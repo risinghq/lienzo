@@ -148,7 +148,7 @@ export async function addNote(
   project: Project,
   elements: NoteElement[],
   words: Words,
-  rest: Pick<NoteData, "page" | "place" | "versions">,
+  rest: Pick<NoteData, "page" | "place" | "versions" | "area">,
 ): Promise<NoteData> {
   const book = await load(project);
 

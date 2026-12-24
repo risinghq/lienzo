@@ -1,8 +1,10 @@
 import { For, onCleanup, onMount, Show } from "solid-js";
+import { isDrawing } from "../state/area.ts";
 import { frames } from "../state/frames.ts";
 import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
 import { setSelected } from "../state/selection.ts";
 import { fit, onCanvasWheel, pan, stage, view } from "../state/view.ts";
+import { AreaLayer } from "./AreaLayer.tsx";
 import { FrameView } from "./FrameView.tsx";
 
 function drag(event: PointerEvent) {
@@ -68,6 +70,10 @@ export function Canvas() {
       >
         <For each={frames}>{(frame) => <FrameView frame={frame} />}</For>
       </div>
+
+      <Show when={isDrawing()}>
+        <AreaLayer />
+      </Show>
 
       <Show when={holding()}>
         <div class="fixed inset-0 z-10 cursor-grab" onPointerDown={drag} />

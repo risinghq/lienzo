@@ -1,7 +1,8 @@
-import { Show } from "solid-js";
+import { Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { detail, isLost } from "../state/read.ts";
-import { gap, isGone, selected, type Target } from "../state/selection.ts";
+import { area, gap, isGone, selected, type Target } from "../state/selection.ts";
+import { AreaNote } from "./AreaNote.tsx";
 import { Details } from "./Details.tsx";
 import { Heading } from "./Heading.tsx";
 import { Leave } from "./Leave.tsx";
@@ -41,9 +42,10 @@ export function Inspector() {
       <Show when={selected()} fallback={<Nothing />}>
         {(target) => (
           <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
-            <Show when={gap()} fallback={<Selected target={target()} />}>
-              {(gap) => <Wish gap={gap()} />}
-            </Show>
+            <Switch fallback={<Selected target={target()} />}>
+              <Match when={gap()}>{(gap) => <Wish gap={gap()} />}</Match>
+              <Match when={area()?.isAsked && area()}>{(area) => <AreaNote area={area()} />}</Match>
+            </Switch>
           </Show>
         )}
       </Show>

@@ -1,8 +1,10 @@
 import { createSignal } from "solid-js";
+import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
 import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
+import { recording } from "./recorder.ts";
 import { selected, selection, setSelected } from "./selection.ts";
 
 export const [holding, setHolding] = createSignal(false);
@@ -28,7 +30,8 @@ export function onKeyDown(event: Shortcut) {
   const stop = () => event.preventDefault?.();
 
   if (event.key === "Escape") {
-    if (moving()) cancelMoving();
+    if (isDrawing()) stopDrawing();
+    else if (moving()) cancelMoving();
     else if (isDragging()) void cancelDrag();
     else setSelected(undefined);
   }
@@ -50,6 +53,12 @@ export function onKeyDown(event: Shortcut) {
   if (command && key === "z") {
     stop();
     void (event.shiftKey ? stepForward() : stepBack());
+  }
+
+  // In a page that records, the key is a visitor's.
+  if (key === "a" && !command && !event.altKey && recording() === undefined) {
+    stop();
+    setIsDrawing(true);
   }
 
   const target = selected();

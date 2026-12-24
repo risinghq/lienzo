@@ -9,6 +9,13 @@ export function frameUnder({ clientX, clientY }: Pointer): string | undefined {
   return [...documents].find(([, iframe]) => iframe === under)?.[0];
 }
 
+// The same, for a layer of the canvas that covers the frames.
+export function frameBeneath({ clientX, clientY }: Pointer): string | undefined {
+  const beneath = document.elementsFromPoint(clientX, clientY);
+
+  return [...documents].find(([, iframe]) => beneath.includes(iframe))?.[0];
+}
+
 // The pointer in the page of a frame, in the page's own px.
 export function pointIn(frame: string, { clientX, clientY }: Pointer) {
   const iframe = documents.get(frame);

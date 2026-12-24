@@ -1,12 +1,19 @@
-import { createResource, createRoot, createSignal } from "solid-js";
+import { batch, createResource, createRoot, createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import type { FlippedData, NoteData, NotePlace, Result } from "../../../src/protocol.ts";
+import {
+  shownOn,
+  type FlippedData,
+  type NoteData,
+  type NotePlace,
+  type Result,
+} from "../../../src/protocol.ts";
 import { read } from "../api.ts";
+import { ask } from "./bridge.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice } from "./notice.ts";
 import { setPanel } from "./panel.ts";
-import { selection, setSelection, type Target } from "./selection.ts";
+import { selection, setArea, setSelection, type Area, type Target } from "./selection.ts";
 
 async function listed(): Promise<NoteData[]> {
   const result = await read("note.list", { resolved: "true" }).catch(() => undefined);
@@ -21,16 +28,16 @@ export const unresolved = () => notes().filter(({ state }) => state !== "resolve
 
 // The nodes to pin, each once however many notes are on it.
 export function pins(): Ref[] {
-  const refs = unresolved().flatMap(({ elements }) =>
-    elements.filter(({ lost }) => !lost).map(({ at, index }) => ({ at, index })),
+  const refs = unresolved().flatMap((note) =>
+    shownOn(note).map(({ at, index }) => ({ at, index })),
   );
 
   return [...new Map(refs.map((ref) => [`${ref.at}#${ref.index}`, ref])).values()];
 }
 
 export const notesOn = (ref: Ref) =>
-  unresolved().filter(({ elements }) =>
-    elements.some(({ at, index, lost }) => !lost && at === ref.at && index === ref.index),
+  unresolved().filter((note) =>
+    shownOn(note).some(({ at, index }) => at === ref.at && index === ref.index),
   );
 
 // The note the panel brings into view.
@@ -54,7 +61,7 @@ export function addNote(
   targets: Target[],
   text: string,
   images: string[] = [],
-  wish: { place?: NotePlace; versions?: string } = {},
+  wish: { place?: NotePlace; versions?: string; area?: string } = {},
 ): Promise<Result> {
   const frame = frames.find(({ id }) => id === targets[0]?.frame);
   const page = frame && {
@@ -70,6 +77,16 @@ export function addNote(
     ...wish,
     ...page,
   });
+}
+
+// The page says what the area covers as the note is left, since an edit can move
+// the source under an open form.
+export async function addAreaNote({ target, box }: Area, text: string, images: string[]) {
+  const { frame, at, index } = target;
+  const covered = await ask(frame, "covered", { ref: { at, index }, area: box }).catch(() => []);
+  const targets = [target, ...covered.map((ref) => ({ frame, ...ref }))];
+
+  return addNote(targets, text, images, { area: JSON.stringify(box) });
 }
 
 export const reply = (id: number, text: string, images: string[]) =>
@@ -89,11 +106,18 @@ export async function flipChanges({ id, changed }: NoteData) {
 
 // Selects the note's elements in the frame it was left in, or else in the one
 // that holds the selection, or the first.
-export function selectNote({ elements, page }: NoteData) {
+export function selectNote(note: NoteData) {
+  const { page, area: box } = note;
   const seen = frames.find(({ path, width }) => path === page?.path && width === page.width);
   const frame = seen?.id ?? selection().at(-1)?.frame ?? frames[0]?.id;
   if (frame === undefined) return;
 
-  const targets = elements.flatMap(({ at, index, lost }) => (lost ? [] : [{ frame, at, index }]));
-  if (targets.length > 0) setSelection(targets);
+  const targets = shownOn(note).map(({ at, index }) => ({ frame, at, index }));
+  const [target] = targets;
+  if (!target) return;
+
+  batch(() => {
+    setSelection(targets);
+    setArea(box && { target, box, isAsked: false });
+  });
 }

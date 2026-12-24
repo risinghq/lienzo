@@ -3,7 +3,7 @@ import path from "node:path";
 import { keepPictures, picturesOf, readNote } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import { stateFolder } from "../project/state.ts";
-import type { NotePage } from "../protocol.ts";
+import { shownOn, type NotePage } from "../protocol.ts";
 import { picture } from "./screenshot.ts";
 
 // What lienzo drew of a note, or an image that a person attached to one.
@@ -40,7 +40,8 @@ export async function drawNote(
   when: "before" | "after",
   queue: <T>(task: () => Promise<T>) => Promise<T>,
 ): Promise<string | undefined> {
-  const { page, elements, place, versions } = await readNote(project, id);
+  const note = await readNote(project, id);
+  const { page, area, place, versions } = note;
   if (!page || versions) return undefined;
 
   const folder = picturesFolder(project);
@@ -56,7 +57,7 @@ export async function drawNote(
     width: page.width,
     height: page.height,
     file,
-    refs: elements.filter(({ lost }) => !lost),
+    marked: { refs: shownOn(note), area },
     parent: place === "before" || place === "after",
     last: drawn?.region,
   });

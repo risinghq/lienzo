@@ -12,7 +12,9 @@ import {
 import type { Project } from "../project/project.ts";
 import {
   MOST_IMAGES,
+  shownOn,
   type ElementData,
+  type NoteArea,
   type NoteData,
   type NoteElement,
   type NotePage,
@@ -117,16 +119,38 @@ function versionsOf({ versions }: Params): number | undefined {
   return Number(versions);
 }
 
+const AREA = 'area is { "x", "y", "width", "height" } in px, with page and its size';
+
+function areaOf({ area, page }: Params): NoteArea | undefined {
+  if (area === undefined) return undefined;
+
+  const { x, y, width, height } = (JSON.parse(area) ?? {}) as Partial<NoteArea>;
+  const isBox = [x, y, width, height].every(Number.isFinite) && width! > 0 && height! > 0;
+  if (!isBox || page === undefined) throw new Error(AREA);
+
+  return {
+    x: Math.round(x!),
+    y: Math.round(y!),
+    width: Math.round(width!),
+    height: Math.round(height!),
+  };
+}
+
 // What the note asks for beyond its text. One version of something new leaves
 // nothing to choose, so it is a plain note.
-function wishOf(params: Params, elements: NoteElement[]): Pick<NoteData, "place" | "versions"> {
+function wishOf(
+  params: Params,
+  elements: NoteElement[],
+): Pick<NoteData, "place" | "versions" | "area"> {
   const place = placeOf(params);
   const versions = versionsOf(params);
-  if ((place || versions) && elements.length > 1) {
-    throw new Error("place and versions take a note on one element");
+  const area = areaOf(params);
+  if ((place || versions) && (elements.length > 1 || area)) {
+    throw new Error("place and versions take a note on one element, and no area");
   }
 
   return {
+    ...(area && { area }),
     ...(place && { place }),
     ...(versions && !(place && versions === 1) && { versions }),
   };
@@ -134,8 +158,22 @@ function wishOf(params: Params, elements: NoteElement[]): Pick<NoteData, "place"
 
 const WHERE = { before: "right before", after: "right after", inside: "as the last child of" };
 
+// What an area is, for an agent that reads only its numbers.
+function areaSaid({ x, y, width, height }: NoteArea, { page, elements }: NoteData): string {
+  const [holder, ...covered] = elements;
+  const covers =
+    covered.length > 0
+      ? "It covers the other elements."
+      : "It covers no element of its own, so it can be an empty space.";
+
+  return `The note is about an area of the page that the person drew, ${width} by ${height} px, and not about a whole element. The area starts ${x} px from the left and ${y} px from the top of the first element, ${holder!.at}, on a page ${page!.width} px wide. ${covers} Call note.screenshot before you change anything: it outlines the area.`;
+}
+
 // How to write what the note asks for, so that every agent does it the same way.
-function howOf({ id, place, versions }: NoteData): string | null {
+function howOf(note: NoteData): string | null {
+  const { id, place, versions, area } = note;
+  if (area) return areaSaid(area, note);
+
   const where = place && `${WHERE[place]} the element, and leave the element itself as it is`;
   if (!versions) return where ? `Write something new ${where}.` : null;
 
@@ -162,6 +200,7 @@ export const noteAdd: Command = {
     place:
       '"before", "after" or "inside", for a note that asks for something new there and not for a change to the element',
     versions: "from 1 to 3: how many versions to write, for a person to choose one",
+    area: 'for a note on a part of the page, a JSON { "x", "y", "width", "height" } in px from the top left corner of the first element, which holds it; the other elements are what it covers; needs page',
     images: IMAGES,
   },
 
@@ -209,7 +248,7 @@ async function detailsOf(project: Project, { elements }: NoteData) {
 
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. The images of its thread come with the answer. When the note asks for something new or for versions, data.how says how to write them. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. The images of its thread come with the answer. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
@@ -288,13 +327,14 @@ export const noteRedo: Command = {
 
 export const noteScreenshot: Command = {
   name: "note.screenshot",
-  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements and with an outline around them, and writes a PNG; returns its path. With a version, draws that one of the versions written for the note, with no outline.",
+  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements or its area and with an outline around them, and writes a PNG; returns its path. With a version, draws that one of the versions written for the note, with no outline.",
   params: { id: ID },
   optional: { version: "the version's name, as data-lienzo-version has it" },
   beside: true,
 
   async run(project, params): Promise<Result> {
-    const { id, page, elements } = await readNote(project, idOf(params));
+    const note = await readNote(project, idOf(params));
+    const { id, page, area } = note;
     if (!page) return { ok: false, reason: `note ${id} does not name its page` };
 
     const { version } = params;
@@ -303,7 +343,7 @@ export const noteScreenshot: Command = {
 
     // An outline would cover the edges of the version it is there to judge.
     const shows = version === undefined ? undefined : { variation: variationOf(id), version };
-    const marked = shows ? [] : elements.filter(({ lost }) => !lost);
+    const marked = { refs: shows ? [] : shownOn(note), area };
     const { width, height } = page;
     const url = urlOf(project, page);
     const file = await screenshot({ id: `note-${id}`, url, width, height, shows }, marked);
