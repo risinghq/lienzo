@@ -429,17 +429,17 @@ undoable.
 A note asks for a change to one or more elements. A person leaves it on the
 canvas, and an agent does it.
 
-| Command           | Parameters         | Does                                                                                                                         |
-| ----------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`. |
-| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                   |
-| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                        |
-| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.                         |
-| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                 |
-| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                            |
-| `note.stop`       | `id`               | Stops the agent lienzo started on a note, until a person replies.                                                            |
-| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                                                |
-| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                                        |
+| Command           | Parameters         | Does                                                                                                                                 |
+| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`, `area`. |
+| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                           |
+| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                                |
+| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.                                 |
+| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                         |
+| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                                    |
+| `note.stop`       | `id`               | Stops the agent lienzo started on a note, until a person replies.                                                                    |
+| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                                                        |
+| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                                                |
 
 ```json
 {
@@ -468,8 +468,14 @@ share.
 `note.add` also takes `versions`, from 1 to 3, to ask for versions of the
 element to choose from, and `place`, which is `before`, `after` or `inside`, to
 ask for something new there. Each needs a note on one element, and the note
-shows them. `note.take` then returns `data.how`, which says how to write them,
-and is `null` for any other note.
+shows them. `note.take` then returns `data.how`, which says how to write them.
+
+For a note on a part of the page, `note.add` takes `area`, a JSON
+`{ "x", "y", "width", "height" }` in px from the top left corner of the first
+element, which holds it. The other elements are what the area covers. It needs
+`page`, and goes with neither `versions` nor `place`. `data.how` then says where
+the area is, and `note.screenshot` outlines it instead of the elements. For any
+other note, `data.how` is `null`.
 
 `pictures` is `{ "before", "after" }` once an agent that lienzo started has
 resolved the note, each a file under `/__lienzo/api/picture/`.

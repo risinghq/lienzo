@@ -81,7 +81,24 @@ test("a taken note says how to write what it asks for, versions included", async
   expect(once.how).toMatch(/^Write something new as the last child of the element/);
 });
 
+const page = { page: "/", width: "390", height: "844" };
+const area = `{"x":4,"y":8.4,"width":100,"height":50}`;
+
+test("a taken note on an area says where the area is", async () => {
+  await add({ ...page, area });
+
+  expect(await call("note.take", { id: "2" }, "agent")).toMatchObject({
+    area: { x: 4, y: 8, width: 100, height: 50 },
+    how: expect.stringMatching(
+      /100 by 50 px.* 4 px from the left and 8 px from the top.*A\.tsx:4:5/,
+    ),
+  });
+});
+
 test.each([
+  ["an area with no page", { area }],
+  ["an area with no width", { ...page, area: `{"x":4,"y":8,"height":50}` }],
+  ["an area with versions", { ...page, area, versions: "2" }],
   ["a place it does not know", { place: "over" }],
   ["more than three versions", { versions: "4" }],
   [

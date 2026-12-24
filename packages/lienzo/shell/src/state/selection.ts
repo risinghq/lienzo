@@ -1,5 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
-import type { Followed, Moved, NotePlace, Placed } from "../../../src/protocol.ts";
+import type { Followed, Moved, NoteArea, NotePlace, Placed } from "../../../src/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 
 export type Target = { frame: string; at: string; index: number };
@@ -38,11 +38,25 @@ export function gap() {
   return chosen && isSame(chosen.target, selected()) ? chosen : undefined;
 }
 
+// A part of the page that the selected element holds, from its top left corner,
+// in the page's px. `isAsked` when the user is about to say what should change
+// there, and not when a note only shows its own.
+export type Area = { target: Target; box: NoteArea; isAsked: boolean };
+const [chosenArea, setArea] = createSignal<Area>();
+export { setArea };
+
+export function area() {
+  const chosen = chosenArea();
+
+  return chosen && isSame(chosen.target, selected()) ? chosen : undefined;
+}
+
 // Whether an edit made outside the canvas took the selected element away.
 export const [isGone, setIsGone] = createSignal(false);
 
 export function setSelected(target: Target | undefined) {
   setIsGone(false);
+  setArea(undefined);
   setSelection(target ? [target] : []);
 }
 
@@ -95,6 +109,12 @@ export function placeIn(moved: Moved[], at: string): string | null {
   return move ? move.to : at;
 }
 
+function movedWith<Chosen extends { target: Target }>(chosen: Chosen | undefined, moved: Moved[]) {
+  const at = chosen && placeIn(moved, chosen.target.at);
+
+  return chosen && at ? { ...chosen, target: { ...chosen.target, at } } : undefined;
+}
+
 export function followMoved({ moved }: Followed) {
   batch(() => {
     setSelection((targets) =>
@@ -103,10 +123,8 @@ export function followMoved({ moved }: Followed) {
         return at === null ? [] : [{ ...target, at }];
       }),
     );
-    setGap((chosen) => {
-      const at = chosen && placeIn(moved, chosen.target.at);
-      return chosen && at ? { ...chosen, target: { ...chosen.target, at } } : undefined;
-    });
+    setGap((chosen) => movedWith(chosen, moved));
+    setArea((chosen) => movedWith(chosen, moved));
     setChosenReach((chosen) => {
       const at = chosen && placeIn(moved, chosen.at);
       return chosen && at ? { ...chosen, at } : undefined;

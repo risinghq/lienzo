@@ -1,0 +1,33 @@
+import { parseLocation } from "../../../src/source/location.ts";
+import { createDraft } from "../notes/draft.ts";
+import { addAreaNote } from "../state/notes.ts";
+import { setArea, type Area } from "../state/selection.ts";
+import { Ask } from "./Ask.tsx";
+
+// Asks an agent to change a part of the page that the user drew.
+export function AreaNote(props: { area: Area }) {
+  const draft = createDraft(async (text, images) => {
+    const { area } = props;
+    const result = await addAreaNote(area, text, await images);
+    if (result.ok) setArea(undefined);
+
+    return result;
+  });
+
+  const where = () => {
+    const { box, target } = props.area;
+    const size = `${Math.round(box.width)} × ${Math.round(box.height)} px`;
+    return `The outlined area, ${size}, in ${parseLocation(target.at).file}`;
+  };
+
+  return (
+    <Ask
+      label="Note on an area, for an agent"
+      name="area"
+      question="What should change here?"
+      where={where()}
+      draft={draft}
+      cancel={() => setArea(undefined)}
+    />
+  );
+}

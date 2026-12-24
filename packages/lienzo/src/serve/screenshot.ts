@@ -8,6 +8,7 @@ import {
   VARIATION,
   VERSION,
   type FrameData,
+  type NoteArea,
   type NoteElement,
   type ShownVersion,
 } from "../protocol.ts";
@@ -22,6 +23,10 @@ let drawings = 0;
 
 type Refs = Pick<NoteElement, "at" | "index">[];
 
+// What to draw a page around: some elements, or an area that the first of them
+// holds.
+export type Marked = { refs: Refs; area?: NoteArea };
+
 // A part of a page: a box in the window once the page is scrolled to `top`.
 export type Region = { x: number; y: number; width: number; height: number; top: number };
 
@@ -30,6 +35,42 @@ const PICTURE_MS = 12_000;
 
 // How long a page may take to draw a version once it has loaded.
 const VERSION_MS = 5_000;
+
+// The box put over an area answers to this, as an element does to its location.
+const AREA = "lienzo:area";
+
+type Held = { attribute: string; name: string; holder: Refs[number]; area: NoteArea };
+
+// Runs in the page. Puts a box over the area where its holder is now.
+function placeArea({ attribute, name, holder, area }: Held) {
+  const placed = (at: string) =>
+    document.querySelectorAll<HTMLElement>(`[${attribute}="${CSS.escape(at)}"]`);
+  const node = placed(holder.at)[holder.index];
+  const box = placed(name)[0] ?? document.createElement("div");
+  if (!node) return box.remove();
+
+  const { left, top } = node.getBoundingClientRect();
+  box.setAttribute(attribute, name);
+  Object.assign(box.style, {
+    position: "absolute",
+    zIndex: "2147483647",
+    pointerEvents: "none",
+    left: `${left + scrollX + area.x}px`,
+    top: `${top + scrollY + area.y}px`,
+    width: `${area.width}px`,
+    height: `${area.height}px`,
+  });
+  document.documentElement.append(box);
+}
+
+// The elements to draw the page around, one of them the box of the area.
+async function refsIn(page: Page, { refs, area }: Marked): Promise<Refs> {
+  const [holder] = refs;
+  if (!holder || !area) return refs;
+
+  await page.evaluate(placeArea, { attribute: ATTRIBUTE, name: AREA, holder, area });
+  return [{ at: AREA, index: 0 }];
+}
 
 // Runs in the page.
 function outline({ attribute, refs }: { attribute: string; refs: Refs }) {
@@ -98,7 +139,7 @@ type Drawn = {
   width: number;
   height: number;
   file: string;
-  refs: Refs;
+  marked: Marked;
   parent: boolean;
   last: Region | undefined;
 };
@@ -106,17 +147,23 @@ type Drawn = {
 // Draws the part of a page around some elements into `file`, and returns the
 // part. Undefined when the page has nothing to show there.
 export async function picture(drawn: Drawn): Promise<Region | undefined> {
-  const { url, width, height, file, refs, parent, last } = drawn;
-  const around = { attribute: ATTRIBUTE, refs, parent, last };
+  const { url, width, height, file, marked, parent, last } = drawn;
+  const scroll = async (page: Page) =>
+    page.evaluate(scrollTo, {
+      attribute: ATTRIBUTE,
+      refs: await refsIn(page, marked),
+      parent,
+      last,
+    });
 
   return withPage({ viewport: { width, height } }, async (page) => {
     const late = setTimeout(() => void page.close(), PICTURE_MS);
     try {
       await page.goto(url, { waitUntil: "load" });
-      await page.evaluate(scrollTo, around);
+      await scroll(page);
       await page.evaluate(settle);
       // What faded in can have moved the elements.
-      const region = await page.evaluate(scrollTo, around);
+      const region = await scroll(page);
       if (region) await page.screenshot({ path: file, clip: region });
 
       return region;
@@ -144,17 +191,24 @@ async function show(page: Page, shown: ShownVersion) {
 // the frame shows, or around the first of the marked elements.
 export async function screenshot(
   { id, url, width, height, shows, theme }: Omit<FrameData, "path">,
-  marked: Refs = [],
+  marked: Marked = { refs: [] },
 ): Promise<string> {
   const file = path.join(SCREENSHOTS, `${id}-${Date.now()}-${++drawings}.png`);
   await mkdir(SCREENSHOTS, { recursive: true });
+
+  async function mark(page: Page) {
+    if (marked.refs.length === 0) return;
+    await page.evaluate(outline, { attribute: ATTRIBUTE, refs: await refsIn(page, marked) });
+  }
 
   await withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {
     await page.goto(url, { waitUntil: "load" });
     if (theme) await page.evaluate(markRoot, theme);
     if (shows) await show(page, shows);
-    if (marked.length > 0) await page.evaluate(outline, { attribute: ATTRIBUTE, refs: marked });
+    await mark(page);
     await page.evaluate(settle);
+    // What faded in can have moved the elements.
+    await mark(page);
     await page.screenshot({ path: file });
   });
 

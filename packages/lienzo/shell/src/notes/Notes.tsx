@@ -89,8 +89,11 @@ function Note(props: { note: NoteData }) {
           <Show when={props.note.versions}>
             {(count) => `, ${count()} ${count() === 1 ? "version" : "versions"}`}
           </Show>
+          <Show when={props.note.area}>
+            {(area) => `, an area of ${area().width} × ${area().height} px`}
+          </Show>
         </span>
-        <For each={props.note.elements}>
+        <For each={props.note.area ? props.note.elements.slice(0, 1) : props.note.elements}>
           {(element) => (
             <span class="mt-1 block font-mono break-all text-muted" style={{ "font-size": "11px" }}>
               {placeOf(element, props.note)}
@@ -182,7 +185,7 @@ export function Notes() {
         when={ids().length > 0}
         fallback={
           <Hint>
-            No open notes. Select an element and write what should change.{" "}
+            No open notes. Select an element, or press "Draw an area", and write what should change.{" "}
             {listening().length > 0
               ? `It goes to ${listeners()}.`
               : "Then tell your agent to do the notes."}

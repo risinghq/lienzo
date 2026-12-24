@@ -2005,7 +2005,7 @@ test("a wish dropped in a gap leaves a note, and its versions need no original",
   await page.locator("[data-landing]").getByText("src/App.tsx").waitFor();
   await page.mouse.up();
 
-  const wish = page.locator("[data-wish]");
+  const wish = page.locator("[data-ask=wish]");
   await wish.getByLabel("Versions").selectOption("2");
   await wish.getByLabel("What should go here?").fill("a price");
   await page.keyboard.press("Enter");
@@ -2045,6 +2045,57 @@ test("a wish dropped in a gap leaves a note, and its versions need no original",
 // The widget a page would have: a loop of its own, an endless animation, and
 // one the person has paused.
 type Moving = { ticks: number; endless: Animation; paused: Animation; end: () => void };
+
+test("a box drawn on a page leaves a note on the area, with what it covers", async () => {
+  await page.getByTitle("Fit to window").click();
+  const first = (await phone().locator("#plain").boundingBox())!;
+  const last = (await phone().locator("#brand").boundingBox())!;
+  const drawn = page.locator("[data-area]");
+  const ask = page.locator("[data-ask=area]");
+
+  await page.keyboard.press("a");
+  await page.mouse.move(first.x - 4, first.y - 4);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width + 40, last.y + last.height + 4, { steps: 5 });
+  await page.mouse.up();
+  await ask.waitFor();
+  // The page tells where the element that holds the area is a moment later.
+  await until(async () => {
+    const box = await drawn.boundingBox();
+    return !!box && Math.hypot(box.x - (first.x - 4), box.y - (first.y - 4)) < 2;
+  });
+
+  // The form has the keys, with no press on it.
+  await page.keyboard.type("one card for both");
+  await page.keyboard.press("Enter");
+  await ask.waitFor({ state: "detached" });
+
+  const { data } = cli("note.list") as {
+    data: { id: number; elements: { at: string }[]; area: { width: number } }[];
+  };
+  const { id, elements, area } = data[0]!;
+  expect(elements.map(({ at }) => at)).toEqual([
+    "src/App.tsx:9:5",
+    "src/App.tsx:18:7",
+    "src/App.tsx:19:7",
+  ]);
+  expect(area.width).toBeGreaterThan(40);
+
+  const pin = (await page.locator(`[data-pin="${id}"]`).first().boundingBox())!;
+  expect(Math.abs(pin.y - first.y)).toBeLessThan(20);
+  expect(cli("note.screenshot", "--id", String(id))).toMatchObject({ ok: true });
+
+  await page.keyboard.press("Escape");
+  await drawn.waitFor({ state: "detached" });
+  await page.getByRole("tab", { name: "Notes" }).click();
+  const note = page.locator("[data-note]").filter({ hasText: "one card for both" });
+  await note.getByTitle("Select its elements").click();
+  await drawn.waitFor();
+
+  await note.getByRole("button", { name: "Done" }).click();
+  await note.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+}, 40_000);
 
 test("a page zoomed out below 25% stays drawn and holds still, and moves again after", async () => {
   const moving = await phone()

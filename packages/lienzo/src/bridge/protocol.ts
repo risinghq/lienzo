@@ -100,6 +100,11 @@ export type Methods = {
   count: { params: { at: string }; result: number };
   layers: { params: Record<string, never>; result: PageLayer[] };
   nodeAt: { params: { x: number; y: number }; result: Ref | null };
+  // The stamped element that holds a part of the page, and the part from its
+  // top left corner.
+  holder: { params: Rect; result: { ref: Ref; area: Rect } | null };
+  // The stamped elements that such a part covers.
+  covered: { params: { ref: Ref; area: Rect }; result: Ref[] };
   computed: {
     params: { ref: Ref; properties: string[] };
     result: Record<string, string> | null;

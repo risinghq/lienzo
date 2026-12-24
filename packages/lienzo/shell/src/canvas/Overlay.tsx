@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { agentOn } from "../state/agents.ts";
+import { drawn } from "../state/area.ts";
 import { boxes } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
@@ -9,7 +10,7 @@ import { holding, measuring } from "../state/keys.ts";
 import { moving } from "../state/moving.ts";
 import { notesOn } from "../state/notes.ts";
 import { recording } from "../state/recorder.ts";
-import { hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
+import { area, hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
 import { writable } from "../state/writing.ts";
 import { AgentBox } from "./AgentBox.tsx";
@@ -49,7 +50,10 @@ function otherBoxes(): Box[] {
   return (boxes[frame]?.others ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
 }
 
-function clipped(frame: string, inner: Measured | null | undefined): Box | undefined {
+function clipped(
+  frame: string,
+  inner: (Rect & Partial<Pick<Measured, "tag">>) | null | undefined,
+): Box | undefined {
   const iframe = documents.get(frame);
   if (!iframe || !inner) return undefined;
 
@@ -63,7 +67,7 @@ function clipped(frame: string, inner: Measured | null | undefined): Box | undef
   if (right <= left || bottom <= top) return undefined;
 
   const size = `${Math.round(inner.width)} × ${Math.round(inner.height)}`;
-  const label = `${inner.tag} ${size}`;
+  const label = inner.tag ? `${inner.tag} ${size}` : size;
 
   return { x: left, y: top, width: right - left, height: bottom - top, label };
 }
@@ -74,10 +78,37 @@ function pinsShown(): Pin[] {
     if (recording() === frame) return [];
 
     return (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
-      const shown = notesOn(ref).length > 0 && clipped(frame, box);
-      return shown ? { ref, x: shown.x, y: shown.y } : [];
+      const notes = notesOn(ref);
+      const pinAt = (inner: Rect, ids: number[]): Pin[] => {
+        const shown = ids.length > 0 && clipped(frame, inner);
+        return shown ? [{ ids, x: shown.x, y: shown.y }] : [];
+      };
+
+      return [
+        ...pinAt(
+          box,
+          notes.flatMap(({ id, area }) => (area ? [] : [id])),
+        ),
+        ...notes.flatMap(({ id, area }) => (area ? pinAt(areaIn(box, area), [id]) : [])),
+      ];
     });
   });
+}
+
+const areaIn = (holder: Rect, area: Rect): Rect => ({
+  ...area,
+  x: holder.x + area.x,
+  y: holder.y + area.y,
+});
+
+// The area being drawn, or the one that a note is or will be about.
+function areaBox(): Box | undefined {
+  const now = drawn();
+  if (now) return clipped(now.frame, now.area);
+
+  const chosen = area();
+  const holder = chosen && boxes[chosen.target.frame]?.selected;
+  return holder ? clipped(chosen.target.frame, areaIn(holder, chosen.box)) : undefined;
 }
 
 type AtWork = { agent: string; doing?: string; box: Box };
@@ -86,8 +117,11 @@ function agentsShown(): AtWork[] {
   return [...documents.keys()].flatMap((frame) =>
     (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
       const work = agentOn(ref);
-      const shown = clipped(frame, box);
-      return work && shown ? { ...work, box: shown } : [];
+      if (!work) return [];
+
+      const { agent, doing, area } = work;
+      const shown = clipped(frame, area ? areaIn(box, area) : box);
+      return shown ? { agent, doing, box: shown } : [];
     }),
   );
 }
@@ -237,6 +271,7 @@ export function Overlay() {
   const [measured, setMeasured] = createSignal<Measurement | undefined>(undefined, {
     equals: sameValue,
   });
+  const [areaShown, setAreaShown] = createSignal<Box | undefined>(undefined, { equals: same });
   const [agents, setAgents] = createSignal<AtWork[]>([], { equals: sameValue });
   const [pins, setPins] = createSignal<Pin[]>([], { equals: sameValue });
 
@@ -247,8 +282,10 @@ export function Overlay() {
     setOthers(otherBoxes());
     const distances = measurement();
     setMeasured(distances);
-    // The bands and their numbers would lie under the distances.
-    setBands(distances ? undefined : bandsOf(selected()));
+    const areaNow = areaBox();
+    setAreaShown(areaNow);
+    // The bands and their numbers would lie under the distances or the area.
+    setBands(distances || areaNow ? undefined : bandsOf(selected()));
     setAgents(agentsShown());
     setPins(pinsShown());
 
@@ -400,6 +437,16 @@ export function Overlay() {
               )}
             </Show>
           </div>
+        )}
+      </Show>
+
+      <Show when={areaShown()}>
+        {(box) => (
+          <div
+            class="absolute bg-accent/15 outline outline-2 outline-dashed outline-accent"
+            data-area
+            style={place(box())}
+          />
         )}
       </Show>
 

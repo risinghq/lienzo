@@ -254,6 +254,10 @@ export type NoteElement = { at: string; index: number; lost?: true };
 // Where something new goes, as `element.insert` has it.
 export type NotePlace = "before" | "after" | "inside";
 
+// A box that a person drew on a page, in px from the top left corner of the
+// element that holds it, so that it moves along with the element.
+export type NoteArea = { x: number; y: number; width: number; height: number };
+
 // The page a note's elements were seen on, and its size in px.
 export type NotePage = { path: string; width: number; height: number };
 
@@ -275,6 +279,8 @@ export const MOST_IMAGES = 6;
 // note's own text.
 // `place` marks a note about something new there, and not about the element
 // itself. `versions` is how many to write for a person to choose from.
+// `area` marks a note about a part of the page: the first element holds the
+// area, and the others are what it covers.
 // `changed` is what the source files went through between the last `note.take`
 // and `note.resolve`, or null when no file did.
 export type NoteData = {
@@ -283,12 +289,18 @@ export type NoteData = {
   elements: NoteElement[];
   place?: NotePlace;
   versions?: number;
+  area?: NoteArea;
   page: NotePage | null;
   agent: string | null;
   thread: NoteMessage[];
   changed: { files: string[]; undone: boolean } | null;
   pictures: NotePictures | null;
 };
+
+// The elements a note shows on, of those the source still has. What an area
+// covers is only for the agent to read.
+export const shownOn = ({ elements, area }: Pick<NoteData, "elements" | "area">) =>
+  (area ? elements.slice(0, 1) : elements).filter(({ lost }) => !lost);
 
 // How a note's elements looked before an agent that lienzo started worked on
 // them and after, each as a file name under `api/picture/`.

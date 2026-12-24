@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
 import { stepBack, stepForward } from "../state/edits.ts";
 import { addFrame } from "../state/frames.ts";
 import { info } from "../state/project.ts";
@@ -78,6 +79,15 @@ export function Toolbar() {
       <AddFrame />
 
       <div class="ml-auto flex items-center gap-1">
+        <Button
+          class={isDrawing() ? "rounded border-accent text-accent" : quiet}
+          title="A. Draw a box on a page and write what should change in it."
+          aria-pressed={isDrawing()}
+          onClick={() => (isDrawing() ? stopDrawing() : setIsDrawing(true))}
+        >
+          Draw an area
+        </Button>
+
         <Button class={quiet} title="Ctrl Z" onClick={stepBack}>
           Undo
         </Button>

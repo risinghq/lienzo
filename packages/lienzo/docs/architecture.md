@@ -114,6 +114,10 @@ words in its text, and [note.ts](../src/commands/note.ts) turns them into the
 steps an agent follows. So every agent writes versions the same way, whether
 `--agent` started it or a person did.
 
+A note on an area keeps the box from the corner of the innermost element around
+it, not from the page's. So the area moves with that element when the page above
+it changes ([area.ts](../src/bridge/area.ts)).
+
 A note keeps, for each element, its location and the text of the file that held
 it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
 file now ([anchor.ts](../src/project/anchor.ts)) and moves the location along.

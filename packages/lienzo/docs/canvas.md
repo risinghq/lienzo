@@ -64,6 +64,7 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Drag the background           | Pans the canvas. The gap between frames is background.                     |
 | Drag with the middle button   | Pans from anywhere, over a frame too.                                      |
 | Space and drag                | Pans, over a frame too.                                                    |
+| A                             | Starts drawing an area to leave a [note](#notes) on. Escape stops it.      |
 | Escape                        | Clears the selection.                                                      |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
 | Shift and click               | Adds the element to the selection, or takes it out.                        |
@@ -352,13 +353,18 @@ Leave a note where you want an agent to change something:
    ([commands.md](commands.md#mcp)). Or have one
    [start by itself](#start-an-agent-on-each-note).
 
+For an empty space, or for a part of the page that is no one element, press A or
+"Draw an area" and drag a box on a page. Write what should change there and
+press Enter. The agent gets the box, the elements in it and a picture of the
+page with the box outlined.
+
 To show what you mean, paste or drop an image into the note, or press "Add
 image". A note or a reply takes up to 6, and the agent sees them. A large image
 is made smaller first. Press an image to take it out before you send it.
 
-Each note has a number, pinned to its elements in every frame that draws them.
-The "Notes" tab lists the notes with their threads. Press a pin to find its note
-there, and press a note to select its elements.
+Each note has a number, pinned to its elements or its area in every frame that
+draws them. The "Notes" tab lists the notes with their threads. Press a pin to
+find its note there, and press a note to select its elements.
 
 A note waits for an agent, then names the agent that has it, and leaves the list
 when it is done. The agent can ask you something in the thread. Your reply opens
