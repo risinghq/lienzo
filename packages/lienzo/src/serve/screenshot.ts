@@ -17,6 +17,9 @@ import { withPage } from "./chrome.ts";
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
 export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
 
+// Tells apart the files of drawings that start in the same millisecond.
+let drawings = 0;
+
 type Refs = Pick<NoteElement, "at" | "index">[];
 
 // A part of a page: a box in the window once the page is scrolled to `top`.
@@ -143,7 +146,7 @@ export async function screenshot(
   { id, url, width, height, shows, theme }: Omit<FrameData, "path">,
   marked: Refs = [],
 ): Promise<string> {
-  const file = path.join(SCREENSHOTS, `${id}-${Date.now()}.png`);
+  const file = path.join(SCREENSHOTS, `${id}-${Date.now()}-${++drawings}.png`);
   await mkdir(SCREENSHOTS, { recursive: true });
 
   await withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {

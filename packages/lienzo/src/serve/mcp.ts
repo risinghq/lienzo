@@ -52,7 +52,13 @@ function serverOf(runner: Runner, commits = true): McpServer {
 
   for (const command of commands) {
     if (!commits && COMMITTING.has(command.name)) continue;
-    const config = { description: command.does, inputSchema: schemaOf(command) };
+    // An agent runs the tools that write nothing at once, and others in turn.
+    const readOnlyHint = Boolean(command.reads || command.beside);
+    const config = {
+      description: command.does,
+      inputSchema: schemaOf(command),
+      annotations: { readOnlyHint },
+    };
 
     server.registerTool(command.name, config, async (params) => {
       const agent = agentNamed(server.server.getClientVersion());

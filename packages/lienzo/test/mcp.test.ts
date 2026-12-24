@@ -38,6 +38,19 @@ test("the server lists every command", async () => {
   expect(tools.map((tool) => tool.name).sort()).toEqual(commands.map((one) => one.name).sort());
 });
 
+test("an agent may draw several versions at once, and edits in turn", async () => {
+  const { tools } = await client.listTools();
+  const isReadOnly = (name: string) =>
+    tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint;
+
+  expect(["note.screenshot", "frame.screenshot", "element.get"].map(isReadOnly)).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  expect(["text.set", "note.take", "change.commit"].map(isReadOnly)).toEqual([false, false, false]);
+});
+
 test("a server told to leave commits out lists no command that commits", async () => {
   const other = new Client({ name: "test", version: "0" });
   await connected(other, "--commits", "no");
