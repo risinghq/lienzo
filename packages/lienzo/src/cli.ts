@@ -66,6 +66,7 @@ function usage(): string {
     "  mcp  Serves the commands below to an agent, as MCP tools on stdio.",
     "      [--as]  the name the canvas shows for the agent, its client's own by default",
     "      [--commits]  no leaves out the commands that commit",
+    "      [--note]  with --canvas, the note the agent was started on, which holds the files it writes",
     ...listed,
   ].join("\n");
 }
@@ -233,7 +234,7 @@ async function main(): Promise<number> {
       await serve(
         {
           run: (command, given, agent) =>
-            runOn(canvas, command, given, undefined, params.as ?? agent),
+            runOn(canvas, command, given, { agent: params.as ?? agent, note: params.note }),
           image: (file) => imageOn(canvas, file),
         },
         params.commits !== "no",

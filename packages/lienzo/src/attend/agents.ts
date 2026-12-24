@@ -11,6 +11,9 @@ export type Launch = {
   // Its own sandbox lets it work in the project, so when it asks to touch a
   // file it asks to leave the sandbox.
   sandboxed?: boolean;
+  // It asks before it writes any file, so lienzo can run two at once and keep
+  // each off the files of the other.
+  asksToWrite?: boolean;
 };
 
 type Adapted = (cli: string) => Promise<Omit<Launch, "name">>;
@@ -33,6 +36,7 @@ const claude: Adapted = async (cli) => ({
   command: await installed("@agentclientprotocol/claude-agent-acp", "0.119.2"),
   env: { CLAUDE_CODE_EXECUTABLE: cli },
   meta: CLAUDE_META,
+  asksToWrite: true,
 });
 
 // Codex's sandbox writes only in the project and has no network. In this mode

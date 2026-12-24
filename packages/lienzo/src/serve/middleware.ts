@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { isBeside, isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
+import { holds } from "../project/holds.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
@@ -16,7 +17,7 @@ import {
   type SeenPlace,
 } from "../protocol.ts";
 import { OVERRIDES_FILE } from "../source/overrides.ts";
-import { agentOf, clientOf, editOf, isGuest } from "./agent.ts";
+import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, pictureFile } from "./pictures.ts";
@@ -136,10 +137,12 @@ export function middleware(
   written?: (file: string) => void,
 ) {
   const past = history(project, written);
-  const open = canvases();
+  const held = holds();
+  const open = canvases(held);
   const files = sources(open.changed);
   const served: Project = {
     ...project,
+    holds: held,
     follow: files.follow,
     ask: open.ask,
     session: past.session,
@@ -152,21 +155,36 @@ export function middleware(
   const queue = serial();
 
   // `agent` names the agent that runs the command, and is undefined for a person.
-  function runAs(
+  async function runAs(
     agent: string | undefined,
     request: IncomingMessage,
     name: string,
     params: unknown,
   ): Promise<Result> {
     const by = agent === undefined ? "human" : "agent";
+    const note = noteOf(request);
     const given = (params ?? {}) as Record<string, string>;
     const made: Change[] = [];
+    let refused: string[] | undefined;
+
+    function claim(wanted: string[]) {
+      if (note === undefined) return;
+      const holder = held.claim(note, wanted);
+      if (holder === undefined) return;
+
+      refused = wanted;
+      throw new Error(
+        `the agent on note ${holder} is changing ${wanted.join(", ")}; do the rest first, then call this again`,
+      );
+    }
+
     const recording: Project = {
       ...served,
       site: siteOf(request),
       by,
       agent,
       guest: isGuest(request),
+      claim,
       record(changes, moved) {
         made.push(...changes);
         past.record(changes, moved, by);
@@ -179,7 +197,14 @@ export function middleware(
       return result;
     };
 
-    return isBeside(name) ? task() : queue(task);
+    if (isBeside(name)) return task();
+
+    // The wait is outside the queue, which the holder needs to finish. The
+    // command then runs afresh, on what the holder left.
+    const result = await queue(task);
+    if (note === undefined || !refused || made.length > 0) return result;
+
+    return (await held.wait(note, refused)) ? queue(task) : result;
   }
 
   // A list never holds an edit: a share asks its developer about a commit by
@@ -250,6 +275,15 @@ export function middleware(
       const { note, doing } = await bodyOf(request);
       open.works({ note: Number(note), agent, doing: String(doing ?? "") });
       return sendStatus(response, 204);
+    }
+
+    if (route === "hold") {
+      const note = noteOf(request);
+      if (note === undefined) return sendStatus(response, 403);
+      const wanted = await jsonOf(request);
+      if (!Array.isArray(wanted)) return sendStatus(response, 400, "the body is a list of files");
+
+      return sendJson(response, { held: await held.wait(note, wanted.map(String)) });
     }
 
     if (route === "draw") {

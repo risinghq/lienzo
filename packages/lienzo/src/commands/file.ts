@@ -55,7 +55,10 @@ export async function editFile(
   }
 
   if (project.staged) project.staged.set(file, patched.code);
-  else await Bun.write(file, patched.code);
+  else {
+    project.claim?.([relative]);
+    await Bun.write(file, patched.code);
+  }
   project.record?.([change]);
 
   return { ok: true, changed: [relative], data: placed, rung: patched.rung };
@@ -78,7 +81,10 @@ export async function createFile(
 
   const file = path.resolve(project.root, relative);
   if (project.staged) project.staged.set(file, code);
-  else await Bun.write(file, code);
+  else {
+    project.claim?.([relative]);
+    await Bun.write(file, code);
+  }
   project.record?.([{ file: relative, before: "", after: code, created: true }]);
 
   return { ok: true, changed: [relative] };

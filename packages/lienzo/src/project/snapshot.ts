@@ -17,10 +17,15 @@ const joined = (files: string[]) => files.map((file) => `${file}\0`).join("");
 // give back other bytes than it took.
 const ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 
-async function git(root: string, args: string[], input?: string): Promise<string> {
+async function git(
+  root: string,
+  args: string[],
+  input?: string,
+  env?: Record<string, string>,
+): Promise<string> {
   const store = path.join(stateFolder(root), "turns.git");
   const argv = ["git", `--git-dir=${store}`, `--work-tree=${root}`, "--literal-pathspecs", ...args];
-  const run = await spawnIn(root, argv, { env: ALONE, input });
+  const run = await spawnIn(root, argv, { env: { ...ALONE, ...env }, input });
   if (!run.ok) throw new Error(run.err || `git ${args[0]} failed`);
 
   return run.out;
@@ -109,6 +114,34 @@ export async function differing(root: string, from: string, to: string): Promise
     file: fields[at * 2 + 1]!,
     gone: fields[at * 2] === "D",
   }));
+}
+
+// A tree like `tree`, but with these files as `other` has them or lacks them.
+export async function overlaid(
+  root: string,
+  tree: string,
+  other: string,
+  files: string[],
+): Promise<string> {
+  if (files.length === 0) return tree;
+
+  const wanted = new Set(files);
+  const rows = split(await git(root, ["ls-tree", "-r", "-z", "--full-tree", other])).filter((row) =>
+    wanted.has(row.slice(row.indexOf("\t") + 1)),
+  );
+  // Mode 0 takes a file out of the index, and the rows put back those `other` has.
+  const removals = files.map((file) => `0 ${"0".repeat(40)}\t${file}`);
+
+  const index = path.join(stateFolder(root), "turns.git", `index-${crypto.randomUUID()}`);
+  const apart = { GIT_INDEX_FILE: index };
+  try {
+    await git(root, ["read-tree", tree], undefined, apart);
+    await git(root, ["update-index", "-z", "--index-info"], joined([...removals, ...rows]), apart);
+
+    return (await git(root, ["write-tree"], undefined, apart)).trim();
+  } finally {
+    await rm(index, { force: true });
+  }
 }
 
 // Puts the files back as the tree has them, and deletes those it lacks.

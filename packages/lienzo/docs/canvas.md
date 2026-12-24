@@ -387,11 +387,16 @@ to do the notes.
 bunx @risinghq/lienzo dev --agent claude
 ```
 
-Claude Code then starts on each note as you leave it, one note at a time, on
-your own account. `--agent codex` starts Codex. The agent has to be installed
-and signed in on the machine that runs `lienzo dev`. The first start downloads a
-small adapter for it into `~/.cache/lienzo`. The "Notes" tab says which agent is
-ready, which note it has and what it answered.
+Claude Code then starts on each note as you leave it, on your own account.
+`--agent codex` starts Codex. The agent has to be installed and signed in on the
+machine that runs `lienzo dev`. The first start downloads a small adapter for it
+into `~/.cache/lienzo`. The "Notes" tab says which agent is ready, which note it
+has and what it answered.
+
+Claude does two notes at once when their elements are in different files. Notes
+on the same file go one after another. If both need another file, the second
+waits until the first is done with its note, so you can undo each note on its
+own. Other agents do one note at a time.
 
 While the agent works, the note and the label on its elements say what it is
 doing, for example "claude: Editing Nav.tsx". "Stop" ends the run and keeps what

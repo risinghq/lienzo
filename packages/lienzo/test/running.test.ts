@@ -64,9 +64,9 @@ test("a command run on a canvas beside the edge carries the login token, and no 
   }) as unknown as typeof fetch;
 
   try {
-    await runOn("https://site-k3m9.rising.sh/__lienzo/", "x", {}, home);
-    await runOn("https://rising.sh.evil.test/__lienzo/", "x", {}, home);
-    await runOn("http://127.0.0.1:5173/__lienzo/", "x", {}, home);
+    await runOn("https://site-k3m9.rising.sh/__lienzo/", "x", {}, { home });
+    await runOn("https://rising.sh.evil.test/__lienzo/", "x", {}, { home });
+    await runOn("http://127.0.0.1:5173/__lienzo/", "x", {}, { home });
   } finally {
     globalThis.fetch = savedFetch;
   }

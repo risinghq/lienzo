@@ -89,19 +89,18 @@ async function signedIn(canvas: string, home: string): Promise<Record<string, st
 
 // Runs a command on the canvas at this address, so it joins that canvas's undo
 // history and shows in its Changes tab. The canvas may be on another machine,
-// such as a hosted session.
+// such as a hosted session. `note` is the one lienzo started the agent on.
 export async function runOn(
   canvas: string,
   name: string,
   params: Params,
-  home = os.homedir(),
-  agent?: string,
+  { home = os.homedir(), agent, note }: { home?: string; agent?: string; note?: string } = {},
 ): Promise<Result> {
   const response = await fetch(new URL(`${API}run`, canvas), {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(agent === undefined ? {} : agentHeaders(agent)),
+      ...(agent === undefined ? {} : agentHeaders(agent, note)),
       ...(await signedIn(canvas, home)),
     },
     body: JSON.stringify({ name, params }),
@@ -136,5 +135,5 @@ export async function runCommand(
 
   return canvas === undefined
     ? run({ ...project, by: agent === undefined ? "human" : "agent", agent }, name, params)
-    : runOn(canvas, name, params, undefined, agent);
+    : runOn(canvas, name, params, { agent });
 }

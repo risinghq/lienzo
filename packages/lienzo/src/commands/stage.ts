@@ -39,6 +39,7 @@ export async function commitStaged(
   moved?: Moved[],
 ): Promise<Result> {
   const files = perFile(changes);
+  project.claim?.(files.map(({ file }) => file));
 
   for (const { file, before, created } of files) {
     const source = Bun.file(path.join(project.root, file));

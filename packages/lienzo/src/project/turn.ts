@@ -1,5 +1,5 @@
 import type { Project } from "./project.ts";
-import { differing, restore, snapshot } from "./snapshot.ts";
+import { differing, overlaid, restore, snapshot } from "./snapshot.ts";
 
 // What an agent did for one note: the project's tree before and after, and the
 // files between them that are the agent's.
@@ -19,19 +19,42 @@ export async function startTurn(project: Project): Promise<Turn | undefined> {
 }
 
 // A file a person edited on the canvas meanwhile holds their work too, so it
-// is not the agent's to take back.
-export async function endTurn(project: Project, turn: Turn): Promise<Turn> {
+// is not the agent's to take back. Nor are the files that `others` hold.
+export async function endTurn(project: Project, turn: Turn, others: string[]): Promise<Turn> {
   const after = await snapshot(project.root);
   if (after === undefined) return turn;
 
-  const people = new Set(project.session?.byPeople(turn.since));
+  const kept = new Set([...others, ...(project.session?.byPeople(turn.since) ?? [])]);
   const changed = await differing(project.root, turn.before, after);
 
   return {
     ...turn,
     after,
-    files: changed.map(({ file }) => file).filter((file) => !people.has(file)),
+    files: changed.map(({ file }) => file).filter((file) => !kept.has(file)),
   };
+}
+
+// Starts an open turn over from a tree, except for the files its agent holds,
+// whose work it goes on with.
+export async function restartTurn(
+  project: Project,
+  turn: Turn,
+  from: string,
+  held: string[],
+): Promise<void> {
+  turn.before = await overlaid(project.root, from, turn.before, held);
+  if (held.length === 0) turn.since = Date.now();
+}
+
+// Leaves a change that someone else made to these files, up to a tree, out of an
+// open turn.
+export async function passTurn(
+  project: Project,
+  turn: Turn,
+  to: string,
+  files: string[],
+): Promise<void> {
+  turn.before = await overlaid(project.root, turn.before, to, files);
 }
 
 // Takes the turn's files back to what they were, or forward again after an
