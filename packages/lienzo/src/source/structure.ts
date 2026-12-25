@@ -43,7 +43,7 @@ const FRAME = new Set(["html", "head", "body"]);
 export function fixedIn(element: Element): Refusal | undefined {
   const tag = `<${element.name}>`;
 
-  if (FRAME.has(element.name.toLowerCase())) {
+  if (FRAME.has(element.name)) {
     return refuse(`a page has one ${tag}, in a fixed place`);
   }
   if (element.container === undefined) {

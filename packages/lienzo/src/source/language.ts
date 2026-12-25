@@ -1,7 +1,6 @@
 import path from "node:path";
 import { astro } from "./astro/astro.ts";
 import type { MemberName } from "./estree.ts";
-import { html } from "./html/html.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
 import type { Named, Piece } from "./pieces.ts";
@@ -153,7 +152,7 @@ export type Language = {
   styles?(file: string, source: string): StyleBlock[];
 };
 
-const languages: Language[] = [jsx, svelte, vue, astro, html];
+const languages: Language[] = [jsx, svelte, vue, astro];
 
 // The extensions of the files that hold elements.
 export const TEMPLATES = languages.flatMap(({ extensions }) => extensions);
