@@ -52,10 +52,13 @@ export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
 // `version` is missing when the page only knows the place.
 export type Usage = { at: string; version?: string };
 
+// A node's own rules, and those of the `::before` and `::after` drawn in it.
+export type Applied<T> = { own: T[]; generated: T[] };
+
 // A stylesheet with rules the browser applies to a node, as `rule.find` takes
 // it: its text, the offset each of those rules starts at, and the file it was
 // served from, when the page names it.
-export type Matched = { css: string; offsets: number[]; from?: string };
+export type Matched = { css: string; offsets: Applied<number>; from?: string };
 
 export const FORCED_STATES = ["hover", "focus", "focus-visible", "active"] as const;
 export type ForcedState = (typeof FORCED_STATES)[number] | "focus-within";

@@ -1,4 +1,5 @@
 import { createMemo, createResource } from "solid-js";
+import type { Applied } from "../../../src/bridge/protocol.ts";
 import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
@@ -10,7 +11,15 @@ import { selected, type Target } from "./selection.ts";
 
 type Read = { at: string; data: ElementData; module: RuleData[]; style?: StyleData };
 
-export type Detail = { at: string; data: ElementData; rules: RuleData[]; style?: StyleData };
+// A style field writes the element's own `rules`, and never `generated`, the
+// rules of its `::before` and `::after`.
+export type Detail = {
+  at: string;
+  data: ElementData;
+  rules: RuleData[];
+  generated: RuleData[];
+  style?: StyleData;
+};
 
 async function moduleRuleOf(at: string): Promise<RuleData[]> {
   const result = await read("rule.get", { at });
@@ -59,16 +68,17 @@ function current<T extends { at: string }>(answer: { latest: T | undefined }): T
   return last && last.at === selected()?.at ? last : undefined;
 }
 
-async function pageRulesOf(target: Target): Promise<RuleData[]> {
+async function pageRulesOf(target: Target): Promise<Applied<RuleData>> {
   const applied = await ask(target.frame, "matched", { ref: target }).catch(() => null);
 
-  return applied ? await rulesOf(applied) : [];
+  return await rulesOf(applied ?? []);
 }
 
-function detailFrom({ at, data, module, style }: Read, page: RuleData[]): Detail {
-  const rules = [...page, ...module.filter((rule) => !page.some((one) => sameRule(one, rule)))];
+function detailFrom({ at, data, module, style }: Read, page: Applied<RuleData>): Detail {
+  const unseen = module.filter((rule) => !page.own.some((one) => sameRule(one, rule)));
+  const rules = [...page.own, ...unseen];
 
-  return { at, data, rules, style: style ?? lastPlainRule(rules) };
+  return { at, data, rules, generated: page.generated, style: style ?? lastPlainRule(rules) };
 }
 
 // What the source says of an element now, selected or not.

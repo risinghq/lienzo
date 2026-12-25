@@ -175,7 +175,9 @@ of each stylesheet names the rule in source. So a plain stylesheet's
 `h1`, with the component as its file. A rule under `@media`, `@supports` or
 `@layer` shows when its conditions hold in the selected frame, and one under
 `@container` when the element's container matches, with the conditions above its
-selector. A rule from Sass or an Astro component's style does not show. When the
+selector. The rules of a `::before` or `::after` that the element draws come
+last, and only their own rows edit them: a style field below writes the element
+itself. A rule from Sass or an Astro component's style does not show. When the
 class is one CSS module class, such as `className={styles.card}`, its rule shows
 even where the page holds no source map, as in Next.
 

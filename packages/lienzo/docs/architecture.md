@@ -238,8 +238,12 @@ finds that rule and patches it. It reads the CSS through
 [css.ts](../src/source/css.ts), as [tokens.ts](../src/source/tokens.ts) does.
 
 The inspector finds the other rules that style an element in the page
-([matched.ts](../shell/src/state/matched.ts)). For each stylesheet with rules
-the element matches, at the top level or inside an `@media` or `@supports` that
+([matched.ts](../src/bridge/matched.ts) in the page,
+[matched.ts](../shell/src/state/matched.ts) in the shell). `matches` never
+matches a pseudo-element, so for a `::before` or `::after` the element draws,
+the page puts `:is(*)` in place of its name. Those rules travel apart from the
+element's own, so no style field writes them. For each stylesheet with rules the
+element matches, at the top level or inside an `@media` or `@supports` that
 holds in the frame or an `@layer`, it sends the served text once, with the
 offset each rule starts at, to `rule.find`. The CSSOM does not state that
 offset, and a rule's index or selector cannot stand for it: a browser drops a

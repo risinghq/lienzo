@@ -1,11 +1,10 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
 import { coveredBy, holderOf } from "./area.ts";
 import { componentsOf, drawnBy } from "./components.ts";
-import { queriesHold, type Queried } from "./containers.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
-import { placesOf } from "./places.ts";
+import { matchedBy } from "./matched.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
@@ -143,102 +142,10 @@ function computed(ref: Ref, properties: string[]): Record<string, string> | null
   return Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)]));
 }
 
-// Vite names the module of each `<style>` it injects, `/src/App.svelte?svelte&
-// type=style&lang.css`; the path before the query is the file.
-function fileOf(sheet: CSSStyleSheet): string | undefined {
-  const id = (sheet.ownerNode as Element | null)?.getAttribute?.("data-vite-dev-id");
-
-  return id?.startsWith("/") ? id.split("?")[0] : undefined;
-}
-
-// A `<style>` holds its text. A linked sheet is fetched as a `<link>` asks for
-// it: Vite answers any other request for a `.css` file with a script.
-async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
-  const owner = sheet.ownerNode;
-  if (owner?.nodeName === "STYLE") return owner.textContent ?? undefined;
-  if (!sheet.href) return undefined;
-
-  try {
-    const headers = { accept: "text/css,*/*;q=0.1" };
-
-    return await (await fetch(sheet.href, { headers })).text();
-  } catch {
-    return undefined;
-  }
-}
-
-// The rules of a group that hold in this page: a `@media` query the viewport
-// meets, a `@supports` condition the browser meets, and every `@layer` block.
-// A `@container` query holds for some nodes and not others, so `queriesHold`
-// settles it for each rule in it.
-function heldRules(rule: CSSRule): CSSRuleList | undefined {
-  if (rule instanceof CSSMediaRule) {
-    return matchMedia(rule.conditionText).matches ? rule.cssRules : undefined;
-  }
-  if (rule instanceof CSSSupportsRule) {
-    return CSS.supports(rule.conditionText) ? rule.cssRules : undefined;
-  }
-
-  return rule instanceof CSSLayerBlockRule || rule instanceof CSSContainerRule
-    ? rule.cssRules
-    : undefined;
-}
-
-// The style rules that match the node, whether or not the queries around them
-// hold for it.
-function matchingIn(
-  rules: CSSRuleList,
-  node: Element,
-  queries: string[] = [],
-): (Queried & { rule: CSSStyleRule })[] {
-  return [...rules].flatMap((rule) => {
-    if (!(rule instanceof CSSStyleRule)) {
-      const held = heldRules(rule);
-      const inner = rule instanceof CSSContainerRule ? [...queries, rule.conditionText] : queries;
-
-      return held ? matchingIn(held, node, inner) : [];
-    }
-
-    try {
-      return node.matches(rule.selectorText)
-        ? [{ rule, selector: rule.selectorText, queries }]
-        : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function matchingInSheet(sheet: CSSStyleSheet, node: Element): CSSStyleRule[] {
-  try {
-    const found = matchingIn(sheet.cssRules, node);
-    const held = queriesHold(node, found);
-
-    return found.flatMap(({ rule }, at) => (held[at] ? [rule] : []));
-  } catch {
-    return [];
-  }
-}
-
 async function matched(ref: Ref): Promise<Matched[] | null> {
   const node = nodeOf(ref);
-  if (!node) return null;
 
-  const found = await Promise.all(
-    [...document.styleSheets].map(async (sheet) => {
-      const rules = matchingInSheet(sheet, node);
-      const css = rules.length ? await textOf(sheet) : undefined;
-      if (css === undefined) return [];
-
-      const places = placesOf(sheet.cssRules, css);
-      const offsets = rules.flatMap((rule) => places.get(rule) ?? []);
-      const from = fileOf(sheet);
-
-      return offsets.length ? [{ css, offsets, ...(from && { from }) }] : [];
-    }),
-  );
-
-  return found.flat();
+  return node ? await matchedBy(node) : null;
 }
 
 // A node the page does not lay out, such as a hidden version, has no box.

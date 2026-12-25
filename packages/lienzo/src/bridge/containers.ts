@@ -11,10 +11,11 @@ function probe({ selector, queries }: Queried, at: number): string {
   return `@property ${property(at)}{syntax:"*";inherits:false}${held}`;
 }
 
-// Whether the queries around each rule hold for a node its selector matches.
-// The CSSOM does not say which container a query reads, so the browser answers:
-// a stylesheet that lives for this call marks the node under each query.
-export function queriesHold(node: Element, rules: Queried[]): boolean[] {
+// Whether the queries around each rule hold for a node its selector matches, or
+// for the pseudo-element `box` of it. The CSSOM does not say which container a
+// query reads, so the browser answers: a stylesheet that lives for this call
+// marks the node under each query.
+export function queriesHold(node: Element, rules: Queried[], box?: string): boolean[] {
   if (rules.every(({ queries }) => queries.length === 0)) return rules.map(() => true);
 
   const sheet = new CSSStyleSheet();
@@ -23,7 +24,7 @@ export function queriesHold(node: Element, rules: Queried[]): boolean[] {
   document.adoptedStyleSheets = [...before, sheet];
 
   try {
-    const style = getComputedStyle(node);
+    const style = getComputedStyle(node, box);
     return rules.map((_rule, at) => style.getPropertyValue(property(at)) !== "");
   } finally {
     document.adoptedStyleSheets = before;

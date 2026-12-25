@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { API, FILES_CHANGED } from "../src/protocol.ts";
-import { openCanvas, repo, type Canvas } from "./canvas.ts";
+import { openCanvas, repo, save, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
 let root: string;
@@ -96,25 +96,11 @@ async function sourceBecomes(expected: string, read = source) {
   });
 }
 
-// Writes a file as an editor would. The watcher of Vite drops a change that
-// lands within 50 ms of the one before, and lienzo covers only its own writes.
-async function save(file: string, text: string) {
-  await Bun.sleep(100);
-  await Bun.write(file, text);
-}
-
 // A frame hears no hot update until its page has run, so a file saved before
 // that would never show.
 async function reload() {
   await page.reload();
   await phone().locator("#save").waitFor();
-}
-
-async function until(holds: () => Promise<boolean>) {
-  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
-    if (await holds()) return;
-  }
-  throw new Error(`never held: ${holds}`);
 }
 
 test("the selection stays on its element when another editor changes the file", async () => {
@@ -917,6 +903,64 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
   await page.getByRole("button", { name: "Undo" }).click();
   await framesShow("#plain", "marginTop", "0px");
   expect(await stylesheet()).toBe("main > #plain {\n  letter-spacing: 1px;\n}\n");
+}, 30_000);
+
+test("the rules of a drawn ::before are listed and written", async () => {
+  const file = path.join(root, "src/plain.css");
+  const text = () => Bun.file(file).text();
+  const original = await text();
+  const start = `${original}
+body {
+  container: page / inline-size;
+}
+#plain:before,
+#plain::after {
+  content: "*";
+  opacity: 0.5;
+}
+#plain::after {
+  content: none;
+  opacity: 0.6;
+}
+@container page (width < 600px) {
+  #plain::before {
+    opacity: 0.7;
+  }
+}
+@container page (width > 900px) {
+  #plain::before {
+    opacity: 0.8;
+  }
+}
+`;
+  const opacity = () =>
+    phone()
+      .locator("#plain")
+      .evaluate((node) => getComputedStyle(node, "::before").opacity);
+  const fields = inspector().locator("input[name=opacity]");
+
+  try {
+    await save(file, start);
+    await until(async () => (await opacity()) === "0.7");
+
+    await phone().locator("#plain").click();
+    await inspector().getByText("#plain::before", { exact: true }).waitFor();
+    // Not the rule of `::after`, which draws nothing, nor the wide frame's.
+    expect(
+      await fields.evaluateAll((all) => all.map((one) => (one as HTMLInputElement).value)),
+    ).toEqual(["0.5", "0.7"]);
+
+    await fields.last().fill("0.9");
+    await fields.last().blur();
+    await until(async () => (await opacity()) === "0.9");
+    expect(await text()).toBe(start.replace("0.7", "0.9"));
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await until(async () => (await opacity()) === "0.7");
+  } finally {
+    await save(file, original);
+  }
+  await reload();
 }, 30_000);
 
 // Chrome drops the rule with Firefox's pseudo-element, and states the last

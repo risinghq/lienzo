@@ -13,6 +13,20 @@ export type Canvas = {
   close(): Promise<void>;
 };
 
+// Writes a file as an editor would. The watcher of Vite drops a change that
+// lands within 50 ms of the one before, and lienzo covers only its own writes.
+export async function save(file: string, text: string) {
+  await Bun.sleep(100);
+  await Bun.write(file, text);
+}
+
+export async function until(holds: () => Promise<boolean>) {
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
+    if (await holds()) return;
+  }
+  throw new Error(`never held: ${holds}`);
+}
+
 // The canvas in Chrome, on a copy of a fixture that `lienzo dev` serves. The
 // copy sits inside the repo, so it resolves the repo's node_modules.
 export async function openCanvas(

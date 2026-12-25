@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
-import { openCanvas, type Canvas } from "./canvas.ts";
+import { openCanvas, save, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
 
@@ -82,4 +82,26 @@ test("a Svelte component's scoped rule is found in the page and written in its s
   expect(await Bun.file(path.join(root, "src/App.svelte")).text()).toContain(
     "  h1 {\n    font-size: 24px;\n    letter-spacing: 2px;\n  }",
   );
+}, 30_000);
+
+// With no class to write, a style field writes the element's last rule.
+test("a style field writes the element's rule, not the later one of its ::after", async () => {
+  const { page, root } = canvas;
+  const app = path.join(root, "src/App.svelte");
+  const inspector = page.locator("[data-inspector]");
+  const drawn = `  h1::after {\n    content: "*";\n  }\n</style>`;
+  await save(app, (await Bun.file(app).text()).replace("</style>", drawn));
+
+  const title = page.frameLocator("iframe").first().locator("#title");
+  await title.click();
+  await inspector.getByText("h1::after", { exact: true }).waitFor();
+
+  const padding = inspector.locator("input[name=style-padding-top]");
+  await padding.fill("6px");
+  await padding.blur();
+
+  // The frame shows the padding before the file holds it.
+  const written = () => Bun.file(app).text();
+  await until(async () => / h1 \{[^}]*padding-top: 6px;/.test(await written()));
+  expect(await written()).toContain(drawn);
 }, 30_000);
