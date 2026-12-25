@@ -1,27 +1,35 @@
-import { createResource, For, Show } from "solid-js";
+import { createResource, For, Index, Show } from "solid-js";
 import type { ArgData, StoryData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
-import { apply, revision } from "../state/edits.ts";
+import { answered, apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
 import { storyAt } from "../state/stories.ts";
+import { setWantedValue, shownValue } from "../state/wanted.ts";
 
-async function readArgs(story: StoryData): Promise<ArgData[]> {
+// `began` is how many edits were answered when they were read.
+type Args = { began: number; list: ArgData[] };
+
+async function readArgs(story: StoryData): Promise<Args> {
+  const began = answered();
   const result = await run("args.get", { file: story.file, export: story.export });
 
-  return result.ok ? (result.data as ArgData[]) : [];
+  return { began, list: result.ok ? (result.data as ArgData[]) : [] };
 }
 
-function Arg(props: { story: StoryData; arg: ArgData }) {
+function Arg(props: { story: StoryData; arg: ArgData; began: number }) {
+  const key = () => `arg ${props.story.file} ${props.story.export} ${props.arg.name}`;
   const set = (value: string) =>
-    apply("args.set", {
-      file: props.story.file,
-      export: props.story.export,
-      arg: props.arg.name,
-      value,
-    });
+    setWantedValue(key(), value, () =>
+      apply("args.set", {
+        file: props.story.file,
+        export: props.story.export,
+        arg: props.arg.name,
+        value,
+      }),
+    );
   const kind = () =>
     props.arg.value === null ? null : (typeof props.arg.value as "string" | "number" | "boolean");
 
@@ -30,7 +38,7 @@ function Arg(props: { story: StoryData; arg: ArgData }) {
       name={props.arg.name}
       title={`${props.arg.name} in ${props.story.file}`}
       kind={kind()}
-      value={props.arg.value}
+      value={shownValue(key(), props.arg.value, props.began)}
       computed={props.arg.value === null}
       set={(value) => value !== undefined && void set(value)}
     />
@@ -42,18 +50,21 @@ function Story(props: { story: StoryData }) {
     () => [props.story, revision()] as const,
     ([story]) => readArgs(story),
   );
+  const list = () => args.latest?.list ?? [];
 
   return (
     <Field label={`${props.story.title} / ${props.story.name}`}>
       <Show
-        when={(args.latest ?? []).length > 0}
+        when={list().length > 0}
         fallback={
           <Show when={!args.loading}>
             <p class="text-muted">This story declares no literal args.</p>
           </Show>
         }
       >
-        <For each={args.latest}>{(arg) => <Arg story={props.story} arg={arg} />}</For>
+        <Index each={list()}>
+          {(arg) => <Arg story={props.story} arg={arg()} began={args.latest!.began} />}
+        </Index>
       </Show>
     </Field>
   );

@@ -5,6 +5,7 @@ import {
   chooseComponent,
   chosenComponent,
   componentsAround,
+  propValue,
   setProp,
   type Component as Used,
 } from "../state/components.ts";
@@ -24,7 +25,7 @@ function Props(props: { component: Used }) {
                 name={name}
                 title={`${name} of <${props.component.name}>`}
                 kind={prop().kind}
-                value={prop().value}
+                value={propValue(props.component, prop())}
                 computed={prop().state === "computed"}
                 optional={{ fallback: prop().fallback }}
                 set={(value) => void setProp(props.component, name, value)}

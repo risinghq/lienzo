@@ -1,15 +1,17 @@
 import { createResource, createSignal } from "solid-js";
 import type { Usage } from "../../../src/bridge/protocol.ts";
-import type { ComponentData } from "../../../src/protocol.ts";
+import type { ComponentData, PropData, Result } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
-import { applyTogether, revision } from "./edits.ts";
-import { pageChanges } from "./layers.ts";
+import { answered, applyTogether, revision } from "./edits.ts";
+import { keyOf, pageChanges } from "./layers.ts";
+import { queue } from "./queue.ts";
 import { isSame, selected, type Target } from "./selection.ts";
+import { setWantedValue, shownValue, type Literal } from "./wanted.ts";
 
 // `depth` counts the components from the element out, the ones without a prop
-// to set included.
-export type Component = Usage & ComponentData & { depth: number };
+// to set included. `began` is how many edits were answered when it was read.
+export type Component = Usage & ComponentData & { depth: number; began: number };
 type Around = { target: Target; components: Component[]; outdated: boolean };
 
 // Longer than a hot update takes to reach the page after a file is written.
@@ -24,9 +26,10 @@ const usagesOf = (target: Target) =>
   ask(target.frame, "components", { ref: target }).catch(() => []);
 
 async function componentAt(usage: Usage, depth: number): Promise<Component | undefined> {
+  const began = answered();
   const result = await read("component.get", { ...usage });
 
-  return result.ok ? { ...usage, depth, ...(result.data as ComponentData) } : undefined;
+  return result.ok ? { ...usage, depth, began, ...(result.data as ComponentData) } : undefined;
 }
 
 const isSettable = ({ props }: Component) =>
@@ -97,17 +100,41 @@ async function located(component: Component, target: Target): Promise<Usage> {
   return component;
 }
 
+const keyOfProp = (target: Target, { depth, name }: Component, prop: string) =>
+  `prop ${keyOf(target)} ${depth} ${name} ${prop}`;
+
+export function propValue(component: Component, { name, value }: PropData): Literal {
+  const target = selected();
+
+  return target ? shownValue(keyOfProp(target, component, name), value, component.began) : value;
+}
+
+// Each edit moves what the next one is to find.
+const inOrder = queue();
+
 // The selected element can stand on the line the prop is written on, so it is
 // followed to where the edit leaves it.
-export async function setProp(component: Component, name: string, value: string | undefined) {
-  const target = selected();
-  if (!target) return;
-
+async function writeProp(
+  target: Target,
+  component: Component,
+  name: string,
+  value: string | undefined,
+): Promise<Result> {
   const { at, version } = await located(component, target);
-  await applyTogether([
+
+  return applyTogether([
     {
       name: "component.set",
       params: { at, name, ...(version && { version }), ...(value !== undefined && { value }) },
     },
   ]);
+}
+
+export async function setProp(component: Component, name: string, value: string | undefined) {
+  const target = selected();
+  if (!target) return;
+
+  await setWantedValue(keyOfProp(target, component, name), value, () =>
+    inOrder(() => writeProp(target, component, name, value)),
+  );
 }

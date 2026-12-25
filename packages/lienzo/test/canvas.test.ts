@@ -1708,12 +1708,44 @@ test("the inspector sets the props of the component that drew an element", async
     .evaluate((node) => node.getAttributeNames().sort());
   expect(names).toEqual(["class", "data-lz", "id"]);
 
-  await props.locator("input[name=strong]").check();
+  // Once the first edit is written, every read of the source answers late, so
+  // the ones that hold its value land after the click that takes it back.
+  const strong = props.locator("input[name=strong]");
+  const reads = `**${API}read`;
+  const runs = `**${API}run`;
+  const read = Promise.withResolvers<void>();
+  const taken = Promise.withResolvers<void>();
+  const written = Promise.withResolvers<void>();
+  let edits = 0;
+  await page.route(runs, async (route) => {
+    if (++edits === 1) {
+      const answer = await route.fetch();
+      await page.route(reads, async (late) => {
+        const found = await late.fetch();
+        await read.promise;
+        await late.fulfill({ response: found });
+      });
+      return route.fulfill({ response: answer });
+    }
+
+    taken.resolve();
+    await written.promise;
+    await route.continue();
+  });
+  await strong.click();
   await sourceBecomes(toned.replace('"loud">', '"loud" strong>'), badges);
   await phone().locator("#two b").waitFor();
-  await props.locator("input[name=strong]").uncheck();
+  await strong.click();
+
+  read.resolve();
+  await taken.promise;
+  expect(await strong.isChecked()).toBe(false);
+
+  written.resolve();
   await sourceBecomes(toned, badges);
   await phone().locator("#two b").waitFor({ state: "detached" });
+  await page.unrouteAll({ behavior: "wait" });
+  expect(await strong.isChecked()).toBe(false);
 
   // React skips a memoized component whose props are equal, so this one still
   // carries a location in the file as it was.
