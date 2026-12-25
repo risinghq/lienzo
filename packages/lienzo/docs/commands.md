@@ -917,10 +917,10 @@ carry it, and `text` is `null` when the element does not hold only text.
 
 ## Options
 
-| Flag                | Default                                                                           | Does                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `--root`            | `.`                                                                               | The project to edit.                                                                         |
-| `--class-attribute` | `class` when the project depends on `solid-js`, `vue` or `nuxt`, else `className` | The attribute that holds the classes in JSX. Svelte, Vue and Astro files always use `class`. |
+| Flag                | Default                                                                           | Does                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--root`            | `.`                                                                               | The project to edit.                                                                               |
+| `--class-attribute` | `class` when the project depends on `solid-js`, `vue` or `nuxt`, else `className` | The attribute that holds the classes in JSX. Svelte, Vue, Astro and HTML files always use `class`. |
 
 ## MCP
 

@@ -227,7 +227,9 @@ test("dev serves a folder of HTML with nothing installed", async () => {
 
   const running = await dev(await loadProject(root), 0, 10_000);
   try {
-    expect(await (await fetch(running.site)).text()).toContain("<h1>Hello</h1>");
+    expect(await (await fetch(running.site)).text()).toContain(
+      '<h1 data-lz="index.html:1:16">Hello</h1>',
+    );
     expect((await fetch(running.canvas)).status).toBe(200);
   } finally {
     await running.close();

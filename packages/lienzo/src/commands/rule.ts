@@ -43,7 +43,7 @@ async function dataOf(project: Project, file: string, selector: string, conditio
 
 const ADDRESS = {
   at: `${AT}, whose class is one CSS module class`,
-  file: "the stylesheet, or a Svelte or Vue component with style blocks, relative to the project root, when at is not given",
+  file: "the stylesheet, or a Svelte or Vue component or HTML page with style blocks, relative to the project root, when at is not given",
   selector: "the rule's whole selector, with file",
   condition:
     "the at-rules around the rule, outermost first, such as @media (width < 40rem), with file; when not given, a rule outside any",

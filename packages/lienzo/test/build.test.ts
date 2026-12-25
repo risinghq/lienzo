@@ -55,10 +55,15 @@ test.each([
 test("a folder of HTML with nothing installed builds with lienzo", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "lienzo-html-"));
   copies.push(root);
-  await Bun.write(path.join(root, "index.html"), "<!doctype html><h1>Hello</h1>");
+  await Bun.write(
+    path.join(root, "index.html"),
+    "<!doctype html><style>h1 { color: red }</style><h1>Hello</h1>",
+  );
 
   expect(await build(await loadProject(root))).toBe(0);
 
   const page = await Bun.file(path.join(root, "dist", "index.html")).text();
   expect(page).toContain("data-lienzo-bridge");
+  expect(page).toMatch(/<h1 data-lz="index\.html:1:\d+">Hello<\/h1>/);
+  expect(page).not.toContain("sourceMappingURL");
 }, 20_000);

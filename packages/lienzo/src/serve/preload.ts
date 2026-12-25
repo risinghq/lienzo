@@ -4,6 +4,7 @@ import type { InlineConfig, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
 import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
+import { linkedStyles } from "./linked-styles.ts";
 import lienzo from "./plugin.ts";
 import { react18 } from "./react18.ts";
 
@@ -78,7 +79,7 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
 
   const server = await vite.createServer({
     ...config,
-    plugins: [...(config.plugins ?? []), lienzo(project), react18()],
+    plugins: [...(config.plugins ?? []), lienzo(project), linkedStyles(), react18()],
     server:
       port === undefined
         ? config.server
