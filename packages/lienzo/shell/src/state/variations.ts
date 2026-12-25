@@ -1,5 +1,4 @@
 import { batch } from "solid-js";
-import { createStore } from "solid-js/store";
 import type { PageVariation } from "../../../src/bridge/protocol.ts";
 import { baseOf, type Result, type ShownVersion, type VersionData } from "../../../src/protocol.ts";
 import { tell } from "./bridge.ts";
@@ -9,6 +8,7 @@ import { setNotice } from "./notice.ts";
 import { setPanel } from "./panel.ts";
 import { selected } from "./selection.ts";
 import { STILL_BELOW_ZOOM } from "./tier.ts";
+import { perFrame } from "./told.ts";
 import { fitFrames } from "./view.ts";
 
 // How long to wait for a page to draw what an agent just wrote, less than the
@@ -18,15 +18,11 @@ const STILL_MS = 400;
 const STEP_MS = 50;
 
 // The variations each frame's page holds, as its bridge tells them.
-const [drawn, setDrawn] = createStore<Record<string, PageVariation[]>>({});
+const [drawnIn, setDrawn] = perFrame<PageVariation[]>();
 
 export { setDrawn };
 
-export const variationsOf = (frame: string) => drawn[frame] ?? [];
-
-export function forgetDrawn(frame: string) {
-  setDrawn(frame, undefined!);
-}
+export const variationsOf = (frame: string) => drawnIn(frame) ?? [];
 
 const variationIn = (frame: string, name: string) =>
   variationsOf(frame).find((variation) => variation.name === name);
