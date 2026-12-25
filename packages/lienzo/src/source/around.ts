@@ -13,8 +13,8 @@ export type NamedClass = { name: string; sheet?: string };
 export type Around = {
   ok: true;
   range: Range | undefined;
-  // The classes of the element, then those of what it holds, of what holds it
-  // from the inside out, and of the rest of the range.
+  // The classes of the element, and those of what is around it: of what it
+  // holds, then of its parent and all that this holds, and so on outwards.
   own: NamedClass[];
   classes: NamedClass[];
 };
@@ -85,12 +85,21 @@ export function around(source: string, at: Location): Around | Refusal {
   });
   const range = rangeAround(source, linesOf(element));
 
-  const held = elements.filter(({ start, end }) => start > element.start && end <= element.end);
-  const holders = elements.filter(({ start, end }) => start < element.start && end >= element.end);
-  const near = elements.filter(({ start }) => {
+  const isIn = (inner: Element, outer: Element) =>
+    inner.start >= outer.start && inner.end <= outer.end;
+  const isShown = ({ start }: Element) => {
     const { line } = position(start);
     return range !== undefined && line >= range.first && line <= range.last;
-  });
+  };
+
+  // The element and all that hold it. One that few of them lack is close by.
+  const line = elements.filter((each) => isIn(element, each));
+  const stepsTo = (each: Element) => line.filter((holder) => !isIn(each, holder)).length;
+  const near = elements
+    .filter((each) => isIn(each, element) || isIn(element, each) || isShown(each))
+    .map((each) => ({ each, steps: stepsTo(each) }))
+    .sort((a, b) => a.steps - b.steps)
+    .map(({ each }) => each);
 
   const imports = language.defaultImports(at.file, source);
   const named = (each: Element) => classesOf(source, at.file, each, imports);
@@ -99,7 +108,7 @@ export function around(source: string, at: Location): Around | Refusal {
     ok: true,
     range,
     own: named(element),
-    classes: [element, ...held, ...holders.reverse(), ...near].flatMap(named),
+    classes: near.flatMap(named),
   };
 }
 

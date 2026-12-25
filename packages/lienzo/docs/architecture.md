@@ -142,8 +142,10 @@ start and the end of its work each write a tree of the project's files
 ([snapshot.ts](../src/project/snapshot.ts)), and undoing the note restores the
 files that differ between the two. The trees are in a git store in lienzo's
 state folder, which borrows the objects of the project's repository and leaves
-its index, refs and stash alone. The two trees are the note's turn
-([turn.ts](../src/project/turn.ts)):
+its index, refs and stash alone. The first tree of a project reads every file,
+which takes seconds in one with videos, so the server writes one as soon as an
+agent starts to listen. Later trees read only what changed. The two trees are
+the note's turn ([turn.ts](../src/project/turn.ts)):
 
 | A turn | Holds               | Becomes                                                                                                                                                          |
 | ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -165,11 +167,12 @@ through adapters, which lienzo installs in its cache
 ([adapter.ts](../src/attend/adapter.ts)). They are not dependencies, because
 most projects start no agent. The thread holds what the next run needs, so no
 agent stays open between notes. The prompt also holds the source around the
-note's elements, the rules that style them and the project's tokens
-([nearby.ts](../src/commands/nearby.ts)), which an agent would otherwise spend
-its first calls on. A tool that waits for the next note would work with any
-agent, but costs a turn each time it runs out, and pushing into a session that
-is already open works with one agent only and cannot tell when it is ignored.
+note's elements, the rules that style them and what is beside them, and the
+project's tokens ([nearby.ts](../src/commands/nearby.ts)), which an agent would
+otherwise spend its first calls on. A tool that waits for the next note would
+work with any agent, but costs a turn each time it runs out, and pushing into a
+session that is already open works with one agent only and cannot tell when it
+is ignored.
 
 The runner posts what the agent does to `api/working`, in lienzo's words
 ([doing.ts](../src/attend/doing.ts)), because an agent's own title for a call
