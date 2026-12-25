@@ -579,6 +579,8 @@ State modules and what each owns:
 | `drag.ts`       | The values being dragged.                                  |
 | `preview.ts`    | Styles the page shows until the edit that writes them.     |
 | `edits.ts`      | Applying a command, and the undo history.                  |
+| `queue.ts`      | Running work one after another, in the order it was given. |
+| `wanted.ts`     | The value last set in a control, until a read holds it.    |
 | `notes.ts`      | The notes, and the one the panel shows.                    |
 | `panel.ts`      | Which tab of the side panel is open.                       |
 | `notice.ts`     | The status line.                                           |

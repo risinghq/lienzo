@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
 import { redo, run, undo } from "../api.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
+import { queue } from "./queue.ts";
 import { follow, followMoved, isFollowed, isPlaced, locations } from "./selection.ts";
 
 const [revision, setRevision] = createSignal(0);
@@ -15,16 +16,9 @@ export const isEditing = () => sent > 0;
 // How many edits of this canvas were answered. Each can move the selection.
 export const answered = () => answers;
 
-let lastSent: Promise<unknown> = Promise.resolve();
-
 // Requests in flight together can reach the server in any order, and the older
 // of two values would then be the one that stays.
-function inOrder(send: () => Promise<Result>): Promise<Result> {
-  const answer = lastSent.then(send);
-  lastSent = answer.catch(() => null);
-
-  return answer;
-}
+const inOrder = queue();
 
 async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result> {
   sent++;
