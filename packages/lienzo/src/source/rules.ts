@@ -5,7 +5,7 @@ import { blocksOf } from "./blocks.ts";
 import { minWidthOf, type MinWidth } from "./breakpoints.ts";
 import { cleanValue, parseCss, valueOf } from "./css.ts";
 import type { StyleBlock } from "./language.ts";
-import { offsetOf, positionOf } from "./location.ts";
+import { offsetOf, positionOf, positionsIn } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
@@ -129,6 +129,28 @@ export function ruleOf(
   const { line } = positionOf(source, startOf(found));
 
   return { ok: true, line, declarations };
+}
+
+// A rule's lines in its file, from 1 and both included, and the classes its
+// selector names.
+export type RuleLines = { first: number; last: number; condition: string; classes: string[] };
+
+const CLASS_NAME = /\.(-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*)/g;
+
+// The lines of every rule lienzo edits, in source order. Empty for a file whose
+// CSS lienzo does not read.
+export function ruleLines(file: string, source: string): RuleLines[] {
+  const all = editableRules(file, source);
+  if (!all.ok) return [];
+
+  const position = positionsIn(source);
+
+  return all.rules.map((placed) => ({
+    first: position(startOf(placed)).line,
+    last: position(placed.block.start + placed.rule.source!.end!.offset - 1).line,
+    condition: placed.condition,
+    classes: [...placed.rule.selector.matchAll(CLASS_NAME)].map(([, name]) => name!),
+  }));
 }
 
 // Where a rule the browser holds was written: an absolute path, and the line

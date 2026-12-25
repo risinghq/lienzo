@@ -5,7 +5,7 @@ import path from "node:path";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject, type Actor, type Project } from "../src/project/project.ts";
-import type { NoteData } from "../src/protocol.ts";
+import type { NoteData, TakenData } from "../src/protocol.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "notes-"));
 const home = process.env.XDG_STATE_HOME;
@@ -111,6 +111,48 @@ test.each([
 
 const inRoot = (name: string) => path.join(project.root, name);
 const textIn = (name: string) => readFile(inRoot(name), "utf8").catch(() => null);
+
+test("a taken note carries what surrounds its element", async () => {
+  const card = `import styles from "./card.module.css";
+export const Card = () => (
+  <main className={styles.page}>
+    <a className={styles.link}>go</a>
+  </main>
+);
+`;
+  const css = `.unrelated { color: red; }
+
+.page { display: flex; }
+
+h1 { margin: 0; }
+
+.link { color: var(--ink); }
+
+@media (width < 40rem) {
+  .link { display: block; }
+}
+`;
+  await writeFile(inRoot("Card.tsx"), card);
+  await writeFile(inRoot("Foot.tsx"), card.replace("Card", "Foot"));
+  await writeFile(inRoot("card.module.css"), css);
+  await writeFile(inRoot("other.module.css"), ".link { color: blue; }\n");
+  await writeFile(inRoot("tokens.css"), ":root { --gap: 4px; --ink: #111; }\n");
+  await add({ elements: `[{"at":"Card.tsx:4:5"}]` });
+
+  const file = "card.module.css";
+  const { nearby } = (await call("note.take", { id: "2" }, "agent")) as TakenData;
+  expect(nearby).toEqual({
+    source: [{ file: "Card.tsx", line: 1, text: card.trimEnd() }],
+    rules: [
+      { file, line: 3, text: ".page { display: flex; }" },
+      { file, line: 7, text: ".link { color: var(--ink); }" },
+      { file, line: 10, text: "  .link { display: block; }", condition: "@media (width < 40rem)" },
+    ],
+    uses: ["Foot.tsx:4: <a className={styles.link}>go</a>"],
+    tokens: { "--ink": "#111", "--gap": "4px" },
+  });
+  expect(Object.keys(nearby.tokens)).toEqual(["--ink", "--gap"]);
+});
 
 // A site in a monorepo, whose ignore rules are in the folder above it.
 async function inRepository() {

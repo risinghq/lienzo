@@ -470,6 +470,16 @@ element to choose from, and `place`, which is `before`, `after` or `inside`, to
 ask for something new there. Each needs a note on one element, and the note
 shows them. `note.take` then returns `data.how`, which says how to write them.
 
+`note.take` also returns `data.nearby`, what an agent looks up before it changes
+the elements:
+
+| Field    | Holds                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `source` | The lines around each element, as `{ "file", "line", "text" }`.                                                                      |
+| `rules`  | The CSS rules of the classes in those lines and of the elements around them, with their `condition` when an at-rule holds them.      |
+| `uses`   | Up to 10 other lines that use the elements' own classes, as `file:line: text`.                                                       |
+| `tokens` | Up to 80 design tokens with their values: those the rules read, then those the stylesheets read most. `token.list` returns them all. |
+
 For a note on a part of the page, `note.add` takes `area`, a JSON
 `{ "x", "y", "width", "height" }` in px from the top left corner of the first
 element, which holds it. The other elements are what the area covers. It needs

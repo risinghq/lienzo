@@ -154,6 +154,9 @@ export type Language = {
 
 const languages: Language[] = [jsx, svelte, vue, astro];
 
+// The extensions of the files that hold elements.
+export const TEMPLATES = languages.flatMap(({ extensions }) => extensions);
+
 export function languageOf(file: string): { ok: true; language: Language } | Refusal {
   const extension = path.extname(file);
   const language = languages.find((candidate) => candidate.extensions.includes(extension));

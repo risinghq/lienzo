@@ -5,7 +5,7 @@ import { patchToken, tokens } from "../source/tokens.ts";
 import { need, type Command } from "./command.ts";
 import { editFile, read } from "./file.ts";
 
-async function declared(project: Project): Promise<TokenData[]> {
+export async function declared(project: Project): Promise<TokenData[]> {
   const found: TokenData[] = [];
 
   for (const file of await sourceFiles(project.root, ".css")) {

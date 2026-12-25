@@ -145,10 +145,12 @@ Client Protocol, so one rule answers what an agent may do
 through adapters, which lienzo installs in its cache
 ([adapter.ts](../src/attend/adapter.ts)). They are not dependencies, because
 most projects start no agent. The thread holds what the next run needs, so no
-agent stays open between notes. A tool that waits for the next note would work
-with any agent, but costs a turn each time it runs out, and pushing into a
-session that is already open works with one agent only and cannot tell when it
-is ignored.
+agent stays open between notes. The prompt also holds the source around the
+note's elements, the rules that style them and the project's tokens
+([nearby.ts](../src/commands/nearby.ts)), which an agent would otherwise spend
+its first calls on. A tool that waits for the next note would work with any
+agent, but costs a turn each time it runs out, and pushing into a session that
+is already open works with one agent only and cannot tell when it is ignored.
 
 The runner posts what the agent does to `api/working`, in lienzo's words
 ([doing.ts](../src/attend/doing.ts)), because an agent's own title for a call
