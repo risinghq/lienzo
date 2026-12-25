@@ -220,7 +220,8 @@ test("undo of a note keeps a person's edits and their undo", async () => {
 
   expect(await run(by("human"), "note.undo", { id: "1" })).toMatchObject({ ok: true });
   expect(await textIn("A.tsx")).toBe(source.replace("one", "mine"));
-  expect(past.session.written()[0]?.wrote).toBe(source.replace("one", "mine"));
+  const mine = { file: "A.tsx", before: source, after: (await textIn("A.tsx"))! };
+  expect(past.session.ledger.leads(mine)).toBe(true);
   expect(await past.undo()).toMatchObject({ ok: true });
   expect(await textIn("A.tsx")).toBe(source);
 });

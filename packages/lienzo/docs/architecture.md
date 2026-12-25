@@ -71,20 +71,22 @@ to that canvas's API instead, so the edit joins its undo history. `--canvas URL`
 names a canvas on another machine, such as a hosted session, and skips the local
 project.
 
-The history also keeps, for each file the dev server wrote, the text before its
-first write and after its last. That is the project's `session`, which only the
-middleware sets. [change.ts](../src/commands/change.ts) compares both with the
-file now and with `HEAD` ([git.ts](../src/project/git.ts)). A file whose first
-text is not `HEAD`'s, or whose text now is not lienzo's last write, holds work
-lienzo did not make, so `change.commit` refuses it. One that `HEAD` lacks is
-taken when lienzo created it. The commit runs `git commit --only` on the listed
-files from the root, which leaves the index's other staged files out and works
-in a folder of a larger repository.
+Every write is also a step in the ledger
+([ledger.ts](../src/project/ledger.ts)), from the digest of the file's text
+before it to that of its text after it. An undo and a redo are steps, and so is
+the work of an agent on a note, which edits with its own tools too: when its run
+ends, [turn.ts](../src/project/turn.ts) reads the texts it began and ended with
+from the snapshots. The ledger is part of the project's `session`, which only
+the middleware sets.
 
-An agent on a note edits with its own tools too, which the history does not
-hear. When the note is done, [turn.ts](../src/project/turn.ts) reads the texts
-its work began and ended with from the snapshots, and the session counts them as
-lienzo's. A file that held other changes when the work began is still refused.
+A file holds only lienzo's work when steps lead from its text in `HEAD`
+([git.ts](../src/project/git.ts)) to its text now. Otherwise someone else
+changed it, before lienzo did or after, and `change.commit` refuses it
+([change.ts](../src/commands/change.ts)). A commit, a pull or a switch of
+branches only moves where the steps must lead from, so the ledger does not hear
+of them. The commit runs `git commit --only` on the listed files from the root,
+which leaves the index's other staged files out and works in a folder of a
+larger repository.
 
 The middleware also sets the project's `site`, the origin of each request it
 runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
@@ -135,12 +137,23 @@ server keeps Chrome open for a minute after a drawing
 again. Each drawing gets a context of its own, so it shares no storage with the
 one before.
 
-An agent often edits files itself, which the undo history never sees. So taking
-and resolving a note each write a tree of the project's files
+An agent often edits files itself, which the undo history never sees. So the
+start and the end of its work each write a tree of the project's files
 ([snapshot.ts](../src/project/snapshot.ts)), and undoing the note restores the
-files that differ between the two ([turn.ts](../src/project/turn.ts)). The trees
-are in a git store in lienzo's state folder, which borrows the objects of the
-project's repository and leaves its index, refs and stash alone.
+files that differ between the two. The trees are in a git store in lienzo's
+state folder, which borrows the objects of the project's repository and leaves
+its index, refs and stash alone. The two trees are the note's turn
+([turn.ts](../src/project/turn.ts)):
+
+| A turn | Holds               | Becomes                                                                                                                                                          |
+| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| runs   | the first tree      | ended when the runner says that the agent's run is over, or closed when the note is resolved.                                                                    |
+| ended  | both, and the files | running when an agent takes the note again. The first tree then keeps only the files the agents changed and nobody has since, so undo takes back all their runs. |
+| closed | both, and the files | a new turn when a reply opens the note and an agent takes it.                                                                                                    |
+
+A run that ends with the dev server is never reported, so its turn still runs
+when the note is next taken. An agent that a person runs reports no end either,
+and its turn ends when it resolves the note.
 
 `lienzo dev --agent` starts an agent on each note
 ([attend.ts](../src/attend/attend.ts)). It listens on the event stream as a
