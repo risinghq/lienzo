@@ -6,6 +6,8 @@ import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject, type Actor, type Project } from "../src/project/project.ts";
 import type { NoteData, TakenData } from "../src/protocol.ts";
+import { keepFile } from "../src/serve/files.ts";
+import { keepImage } from "../src/serve/images.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "notes-"));
 const home = process.env.XDG_STATE_HOME;
@@ -242,4 +244,64 @@ test("one agent takes a note, and a person's reply opens it again", async () => 
     ["human", "very"],
     ["agent", "made it bold"],
   ]);
+});
+
+// A PDF whose bytes are not UTF-8, so a copy made as text would not match.
+const PDF = Buffer.from("%PDF-1.4\n\xff\xfe\x00\x80", "latin1");
+
+async function withFiles() {
+  await inRepository();
+  const pdf = (await keepFile(project, "La carta.pdf", PDF))!;
+  const photo = (await keepImage(project, Buffer.from("\xff\xd8\xff\x00", "latin1")))!;
+  const names = { files: JSON.stringify([pdf]), images: JSON.stringify([photo]) };
+  await call("note.reply", { id: "1", text: "link this", ...names });
+  const past = history(project);
+  project = { ...project, session: past.session, record: past.record };
+
+  return { pdf, photo, past };
+}
+
+test("a file of a note is copied into the project byte for byte, with undo and redo", async () => {
+  const { pdf, photo, past } = await withFiles();
+  const bytes = () => readFile(inRoot("public/menu.pdf")).catch(() => null);
+
+  expect(await run(project, "note.copy", { id: "1", name: pdf, file: "public/menu.pdf" })).toEqual({
+    ok: true,
+    changed: ["public/menu.pdf"],
+  });
+  expect(await bytes()).toEqual(PDF);
+  expect(await past.undo()).toMatchObject({ ok: true });
+  expect(await bytes()).toBeNull();
+  expect(await past.redo()).toMatchObject({ ok: true });
+  expect(await bytes()).toEqual(PDF);
+
+  await call("note.copy", { id: "1", name: photo, file: "./public/dish.jpeg" });
+  expect((await readFile(inRoot("public/dish.jpeg"))).length).toBe(4);
+});
+
+test("a copy is refused when the note lacks the file or the path cannot take it", async () => {
+  const { pdf, photo } = await withFiles();
+  await writeFile(inRoot("taken.pdf"), "mine");
+
+  const refusals = [
+    [{ id: "2" }, `note 2 has no image or file "${pdf}"`],
+    [{ name: "../../notes.json" }, `note 1 has no image or file "../../notes.json"`],
+    [{ file: "../menu.pdf" }, "../menu.pdf is not a path for a file of the project"],
+    [{ file: ".git/menu.pdf" }, ".git/menu.pdf is not a path for a file of the project"],
+    [{ file: "menu.html" }, "menu.html must end in .pdf, as La-carta.pdf does"],
+    [{ name: photo }, `menu.pdf must end in .jpg, as ${photo} does`],
+    [{ file: "taken.pdf" }, "taken.pdf exists"],
+  ] as const;
+  for (const [wrong, reason] of refusals) {
+    const params = { id: "1", name: pdf, file: "menu.pdf", ...wrong };
+    expect(await run(project, "note.copy", params)).toEqual({ ok: false, reason });
+  }
+
+  const guest = { ...project, guest: true };
+  expect(await run(guest, "note.copy", { id: "1", name: pdf, file: "menu.pdf" })).toEqual({
+    ok: false,
+    reason: "a guest cannot copy files into the project",
+  });
+  expect(await textIn("menu.pdf")).toBeNull();
+  expect(await textIn("taken.pdf")).toBe("mine");
 });

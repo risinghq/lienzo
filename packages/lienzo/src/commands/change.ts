@@ -1,4 +1,5 @@
 import path from "node:path";
+import { contentAt } from "../project/content.ts";
 import {
   commitFiles,
   currentBranch,
@@ -29,23 +30,23 @@ function foreignOf(
   head: string | undefined,
   now: string | undefined,
 ): string | null {
-  if (head === undefined) return `${entry.file} is not in the last commit`;
-  if (head !== entry.base) return `${entry.file} held other changes before lienzo edited it`;
+  if (head === undefined && !entry.created) return `${entry.file} is not in the last commit`;
+  if (head !== undefined && head !== entry.base)
+    return `${entry.file} held other changes before lienzo edited it`;
   if (now !== entry.wrote) return `${entry.file} changed outside lienzo since lienzo wrote it`;
 
   return null;
 }
 
 async function changeOf(root: string, entry: Written): Promise<ChangeData | undefined> {
-  const source = Bun.file(path.join(root, entry.file));
-  const now = (await source.exists()) ? await source.text() : undefined;
+  const file = path.join(root, entry.file);
   const head = await headText(root, entry.file);
-  if (now === head) return undefined;
+  if ((await contentAt(file)) === head) return undefined;
 
   return {
     file: entry.file,
-    diff: await diffOf(root, entry.file),
-    foreign: foreignOf(entry, head, now),
+    diff: await diffOf(root, entry.file, head === undefined),
+    foreign: foreignOf(entry, head, await contentAt(file, entry.bytes)),
   };
 }
 

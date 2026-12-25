@@ -429,17 +429,18 @@ undoable.
 A note asks for a change to one or more elements. A person leaves it on the
 canvas, and an agent does it.
 
-| Command           | Parameters         | Does                                                                                                                                 |
-| ----------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`, `area`. |
-| `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                           |
-| `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                                |
-| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.files` holds the PNG.                             |
-| `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                         |
-| `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                                    |
-| `note.stop`       | `id`               | Stops the agent lienzo started on a note, until a person replies.                                                                    |
-| `note.undo`       | `id`               | Takes back what changed in the source between `note.take` and `note.resolve`.                                                        |
-| `note.redo`       | `id`               | Puts back what `note.undo` took back.                                                                                                |
+| Command           | Parameters           | Does                                                                                                                                 |
+| ----------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `note.add`        | `elements`, `text`   | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`, `area`. |
+| `note.list`       | none                 | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                           |
+| `note.take`       | `id`                 | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                                |
+| `note.screenshot` | `id`                 | Draws the note's page, scrolled to its elements with an outline around them. `data.files` holds the PNG.                             |
+| `note.copy`       | `id`, `name`, `file` | Copies an image or a file of the thread into the project as a new `file`, byte for byte.                                             |
+| `note.reply`      | `id`, `text`         | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                         |
+| `note.resolve`    | `id`                 | Marks a note as done. `text` adds a last message.                                                                                    |
+| `note.stop`       | `id`                 | Stops the agent lienzo started on a note, until a person replies.                                                                    |
+| `note.undo`       | `id`                 | Takes back what changed in the source between `note.take` and `note.resolve`.                                                        |
+| `note.redo`       | `id`                 | Puts back what `note.undo` took back.                                                                                                |
 
 ```json
 {
@@ -513,6 +514,13 @@ Over MCP, the answer to `note.take` carries the newest 8 images of the thread.
 It also saves the newest 8 files on the agent's machine and says where each is.
 It holds a text of up to 8,000 characters whole, and the start of a longer one.
 
+`note.copy` puts one of them in the project, so that a page can show it or link
+to it. `name` is the name in the thread, and `file` keeps its extension:
+
+```sh
+bun src/cli.ts note.copy --root ../your-project --id 1 --name file-<hash>-menu.pdf --file public/menu.pdf
+```
+
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
 changed since and stay as they are. When an agent you run takes several notes at
@@ -562,10 +570,10 @@ bun src/cli.ts change.commit --root ../your-project --message 'site: pad the sav
 A file lienzo wrote and then undid back to the last commit is not listed.
 `foreign` is `null` when the file holds only lienzo's edits, and otherwise says
 why it does not: the file held uncommitted changes before lienzo's first edit,
-or it changed outside lienzo since lienzo last wrote it. `change.commit` refuses
-while any listed file has a `foreign` reason, so a commit never carries work
-lienzo did not make. Commit those files by hand. The list lasts as long as the
-dev server.
+or it changed outside lienzo since lienzo last wrote it. A file lienzo created
+is listed and committed like the others. `change.commit` refuses while any
+listed file has a `foreign` reason, so a commit never carries work lienzo did
+not make. Commit those files by hand. The list lasts as long as the dev server.
 
 `change.propose` opens a pull request as the person logged in to gh. On the
 repository's default branch, or with no branch checked out, it first starts a
@@ -901,6 +909,10 @@ A command refuses instead of guessing. The reasons:
 | There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
 | The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
 | The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |
+| The thread of the note has no image or file with the name.                                                                               | `note.copy`                                                                             |
+| `file` exists, is outside the project, or is in `.git` or `node_modules`.                                                                | `note.copy`                                                                             |
+| `file` does not end in the extension of the image or file.                                                                               | `note.copy`                                                                             |
+| The command came through a share.                                                                                                        | `note.copy`                                                                             |
 | The note names no page, or no `lienzo dev` serves the root.                                                                              | `note.screenshot`                                                                       |
 | The list of calls holds a note command.                                                                                                  | `transaction`, `touches`                                                                |
 | The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                     |
