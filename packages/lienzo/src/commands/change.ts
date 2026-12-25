@@ -1,6 +1,7 @@
 import path from "node:path";
 import { contentAt } from "../project/content.ts";
 import {
+  changedOf,
   commitFiles,
   currentBranch,
   diffOf,
@@ -62,9 +63,9 @@ async function listed(project: Project): Promise<Listed> {
   }
 
   const { ledger } = session;
-  const found = await Promise.all(
-    ledger.files().map((file) => changeOf(project.root, ledger, file)),
-  );
+  // The ledger names files whose work was committed long ago too.
+  const files = await changedOf(project.root, ledger.files());
+  const found = await Promise.all(files.map((file) => changeOf(project.root, ledger, file)));
   const changes = found.filter((change) => change !== undefined);
 
   return { ok: true, changes: changes.sort((a, b) => a.file.localeCompare(b.file)) };
@@ -72,7 +73,7 @@ async function listed(project: Project): Promise<Listed> {
 
 export const changeList: Command = {
   name: "change.list",
-  does: "Lists each file the running dev server's edits changed since the last commit, with its diff, and why a file holds changes lienzo did not make.",
+  does: "Lists each file lienzo and its agents changed since the last commit, with its diff, and why a file holds changes lienzo did not make.",
   params: {},
   async run(project): Promise<Result> {
     const found = await listed(project);

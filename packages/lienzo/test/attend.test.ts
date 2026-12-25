@@ -20,13 +20,7 @@ import { agentHeaders } from "../src/serve/agent.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "attend-"));
-const home = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = path.join(folder, "state");
-afterAll(async () => {
-  if (home === undefined) delete process.env.XDG_STATE_HOME;
-  else process.env.XDG_STATE_HOME = home;
-  await rm(folder, { recursive: true, force: true });
-});
+afterAll(() => rm(folder, { recursive: true, force: true }));
 
 // Stands in for the agent: it does what the note's last message says, through
 // the same API the MCP server calls, and logs each start.

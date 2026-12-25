@@ -8,6 +8,7 @@ import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { serial } from "../project/serial.ts";
 import { snapshot } from "../project/snapshot.ts";
+import { stepsOf } from "../project/steps.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import {
   API,
@@ -140,7 +141,7 @@ export function middleware(
   client: string | null,
   written?: (file: string) => void,
 ) {
-  const past = history(project, written);
+  const past = history(project, written, stepsOf(project.root));
   const held = holds();
   const open = canvases(held);
   const files = sources(open.changed);

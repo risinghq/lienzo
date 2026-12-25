@@ -241,15 +241,9 @@ const bin = await mkdtemp(path.join(tmpdir(), "lienzo-gh-"));
 await writeFile(path.join(bin, "gh"), FAKE_GH);
 await chmod(path.join(bin, "gh"), 0o755);
 const PATH = process.env.PATH;
-const STATE = process.env.XDG_STATE_HOME;
-const state = await mkdtemp(path.join(tmpdir(), "lienzo-state-"));
 process.env.PATH = `${bin}:${PATH}`;
-process.env.XDG_STATE_HOME = state;
-afterAll(async () => {
+afterAll(() => {
   process.env.PATH = PATH;
-  if (STATE === undefined) delete process.env.XDG_STATE_HOME;
-  else process.env.XDG_STATE_HOME = STATE;
-  await rm(state, { recursive: true, force: true });
 });
 
 async function withOrigin() {
