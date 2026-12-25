@@ -78,6 +78,11 @@ session belongs to the login that opened it, and only that login sees the page.
 The page's "Propose changes" button opens a pull request with what you changed
 in the canvas. The pull request credits your GitHub login.
 
+A session lasts as long as its container. The container stops after 30 minutes
+in which nobody loaded a page or ran a command, and when the service is updated.
+Its clone goes with it, so changes you did not propose are lost. The host then
+answers 410, with a page that links back to your projects.
+
 The page's "Share" menu copies a link for someone who views or edits, or the
 command that connects Claude Code to the session. "Revoke all links" ends every
 one of them, whoever holds it ([roles](#roles-and-revocation)).

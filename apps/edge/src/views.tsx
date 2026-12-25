@@ -202,6 +202,25 @@ export const render = async (view: Child, status = 200, shell = false) => {
 
 export const Notice: FC<{ text: string }> = ({ text }) => <p>{text}</p>;
 
+// The session page shows a host inside a frame, so the link leaves the frame.
+const Ended: FC<{ projects: string }> = ({ projects }) => (
+  <>
+    <h1 class={heading}>This session has ended</h1>
+    <p>
+      A session stops after 30 minutes without use, or when lienzo is updated. Changes that were not
+      proposed are gone.
+    </p>
+    <p>
+      <a class={link} href={projects} target="_top">
+        Open the project again
+      </a>
+    </p>
+    <p class={muted}>If someone sent you this link, ask them for a new one.</p>
+  </>
+);
+
+export const endedPage = (projects: string) => render(<Ended projects={projects} />, 410);
+
 type Listed = { id: string; repo: string; root: string };
 
 export const Dashboard: FC<{

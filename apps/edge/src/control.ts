@@ -2,3 +2,6 @@
 // 8081; the rest reach the project's dev server on 8080. Apart from the
 // container so the Worker can name it without loading the Container class.
 export const CONTROL = "/_lienzo_control";
+
+// The one request that starts a session's container.
+export const START = `${CONTROL}/start`;
