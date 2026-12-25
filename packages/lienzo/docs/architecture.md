@@ -229,8 +229,12 @@ finds that rule and patches it. It reads the CSS through
 The inspector finds the other rules that style an element in the page
 ([matched.ts](../shell/src/state/matched.ts)). For each stylesheet with rules
 the element matches, at the top level or inside an `@media` or `@supports` that
-holds in the frame or an `@layer`, it sends the served text once, with each
-rule's dotted index and selector, to `rule.find`.
+holds in the frame or an `@layer`, it sends the served text once, with the
+offset each rule starts at, to `rule.find`. The CSSOM does not state that
+offset, and a rule's index or selector cannot stand for it: a browser drops a
+rule it cannot parse, and writes `:before` as `::before`. So
+[places.ts](../src/bridge/places.ts) writes the offset into each rule of a copy,
+has the browser parse the copy, and pairs its rules with the page's one to one.
 [rules.ts](../src/source/rules.ts) follows the inline source map that the plugin
 turns on with `css.devSourcemap` back to the project's `.css` file or component,
 and names the rule that starts there. From then on the rule is addressed by file

@@ -1,10 +1,11 @@
-import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION, type HeldRule } from "../protocol.ts";
+import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
 import { coveredBy, holderOf } from "./area.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { queriesHold, type Queried } from "./containers.ts";
 import { gapsOf } from "./gaps.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
+import { placesOf } from "./places.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
@@ -183,27 +184,24 @@ function heldRules(rule: CSSRule): CSSRuleList | undefined {
     : undefined;
 }
 
-// The style rules that match the node, at an index `rule.find` takes: their
-// position in `rules`, after the positions of the groups they sit in.
+// The style rules that match the node, whether or not the queries around them
+// hold for it.
 function matchingIn(
   rules: CSSRuleList,
   node: Element,
-  path: number[],
   queries: string[] = [],
-): (HeldRule & Queried)[] {
-  return [...rules].flatMap((rule, at) => {
-    const index = [...path, at];
-
+): (Queried & { rule: CSSStyleRule })[] {
+  return [...rules].flatMap((rule) => {
     if (!(rule instanceof CSSStyleRule)) {
       const held = heldRules(rule);
       const inner = rule instanceof CSSContainerRule ? [...queries, rule.conditionText] : queries;
 
-      return held ? matchingIn(held, node, index, inner) : [];
+      return held ? matchingIn(held, node, inner) : [];
     }
 
     try {
       return node.matches(rule.selectorText)
-        ? [{ index: index.join("."), selector: rule.selectorText, queries }]
+        ? [{ rule, selector: rule.selectorText, queries }]
         : [];
     } catch {
       return [];
@@ -211,12 +209,12 @@ function matchingIn(
   });
 }
 
-function matchingInSheet(sheet: CSSStyleSheet, node: Element): HeldRule[] {
+function matchingInSheet(sheet: CSSStyleSheet, node: Element): CSSStyleRule[] {
   try {
-    const found = matchingIn(sheet.cssRules, node, []);
+    const found = matchingIn(sheet.cssRules, node);
     const held = queriesHold(node, found);
 
-    return found.flatMap(({ index, selector }, at) => (held[at] ? [{ index, selector }] : []));
+    return found.flatMap(({ rule }, at) => (held[at] ? [rule] : []));
   } catch {
     return [];
   }
@@ -230,9 +228,13 @@ async function matched(ref: Ref): Promise<Matched[] | null> {
     [...document.styleSheets].map(async (sheet) => {
       const rules = matchingInSheet(sheet, node);
       const css = rules.length ? await textOf(sheet) : undefined;
+      if (css === undefined) return [];
+
+      const places = placesOf(sheet.cssRules, css);
+      const offsets = rules.flatMap((rule) => places.get(rule) ?? []);
       const from = fileOf(sheet);
 
-      return css === undefined ? [] : [{ css, rules, ...(from && { from }) }];
+      return offsets.length ? [{ css, offsets, ...(from && { from }) }] : [];
     }),
   );
 

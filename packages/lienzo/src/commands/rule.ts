@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { Project } from "../project/project.ts";
-import type { HeldRule, Result, RuleData } from "../protocol.ts";
+import type { Result, RuleData } from "../protocol.ts";
 import { holdsCss } from "../source/blocks.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
@@ -96,29 +96,22 @@ function stylesheetOf(project: Project, file: string): { ok: true; file: string 
   return css.ok ? { ok: true, file: relative } : css;
 }
 
-function heldRulesOf(text: string): HeldRule[] {
+function offsetsOf(text: string): number[] {
   const parsed: unknown = JSON.parse(text);
-  if (!Array.isArray(parsed)) throw new Error("rules is a JSON array of { index, selector }");
+  if (!Array.isArray(parsed) || !parsed.every(Number.isInteger)) {
+    throw new Error("offsets is a JSON array of whole numbers");
+  }
 
-  return parsed.map((entry) => {
-    const { index, selector } = (entry ?? {}) as Partial<Record<keyof HeldRule, unknown>>;
-    if (typeof index !== "string" || typeof selector !== "string") {
-      throw new Error("each rule is { index, selector }");
-    }
-
-    return { index, selector };
-  });
+  return parsed;
 }
 
 async function sourceOf(
   project: Project,
   css: string,
-  { index, selector }: HeldRule,
+  offset: number,
   from?: string,
 ): Promise<Result> {
-  if (!/^\d+(\.\d+)*$/.test(index)) return refuse(`${index} is not an index`);
-
-  const origin = originOf(css, index.split(".").map(Number), selector, from);
+  const origin = originOf(css, offset, from);
   if (!origin.ok) return origin;
 
   const sheet = stylesheetOf(project, origin.file);
@@ -136,8 +129,8 @@ export const ruleFind: Command = {
   does: "Finds the source of rules the browser holds from one stylesheet, through the source map the dev server writes into it, and reads each as rule.get does. A rule with no source is refused in its place in the list.",
   params: {
     css: "the stylesheet's text as the page holds it, with its inline source map",
-    rules:
-      "a JSON array of { index, selector }: the rule's index among the stylesheet's top-level rules, as cssRules counts them, and its selector as the browser states it; for a rule in a group such as @media, the index is the group's, a dot and the rule's among the group's rules, as 3.0",
+    offsets:
+      "a JSON array with the offset in css, in UTF-16 units from 0, at which each rule's selector starts",
   },
   optional: {
     from: "the absolute path of the file the stylesheet was served from, which a relative source in its map is relative to",
@@ -146,11 +139,11 @@ export const ruleFind: Command = {
 
   async run(project, params) {
     const css = need(params, "css");
-    const rules = heldRulesOf(need(params, "rules"));
+    const offsets = offsetsOf(need(params, "offsets"));
 
     const data = await Promise.all(
-      rules.map((rule) =>
-        sourceOf(project, css, rule, params.from).catch((error: Error) => refuse(error.message)),
+      offsets.map((offset) =>
+        sourceOf(project, css, offset, params.from).catch((error: Error) => refuse(error.message)),
       ),
     );
 
