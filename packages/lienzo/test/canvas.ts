@@ -23,6 +23,7 @@ export async function openCanvas(
     | "solid"
     | "svelte"
     | "vue"
+    | "html"
     | "next"
     | "astro"
     | "storybook",

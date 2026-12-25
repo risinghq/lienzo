@@ -150,15 +150,17 @@ function fileOf(sheet: CSSStyleSheet): string | undefined {
   return id?.startsWith("/") ? id.split("?")[0] : undefined;
 }
 
-// A `<style>` holds its text. A linked sheet is fetched, from the cache the
-// page loaded it into.
+// A `<style>` holds its text. A linked sheet is fetched as a `<link>` asks for
+// it: Vite answers any other request for a `.css` file with a script.
 async function textOf(sheet: CSSStyleSheet): Promise<string | undefined> {
   const owner = sheet.ownerNode;
   if (owner?.nodeName === "STYLE") return owner.textContent ?? undefined;
   if (!sheet.href) return undefined;
 
   try {
-    return await (await fetch(sheet.href)).text();
+    const headers = { accept: "text/css,*/*;q=0.1" };
+
+    return await (await fetch(sheet.href, { headers })).text();
   } catch {
     return undefined;
   }

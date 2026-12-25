@@ -36,10 +36,16 @@ export function childAt(
   return { ok: true, element: found.element, elements: found.elements };
 }
 
+// The tags that hold the page itself.
+const FRAME = new Set(["html", "head", "body"]);
+
 // Why an element cannot gain or lose a neighbour, if it cannot.
 export function fixedIn(element: Element): Refusal | undefined {
   const tag = `<${element.name}>`;
 
+  if (FRAME.has(element.name.toLowerCase())) {
+    return refuse(`a page has one ${tag}, in a fixed place`);
+  }
   if (element.container === undefined) {
     return refuse(`${tag} is a value in code, not one of a list of children`);
   }

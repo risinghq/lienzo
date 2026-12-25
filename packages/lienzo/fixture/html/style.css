@@ -1,0 +1,16 @@
+body {
+  margin: 40px;
+  font-family: sans-serif;
+}
+
+h1 {
+  font-size: 32px;
+}
+
+ul {
+  line-height: 1.5;
+}
+
+.roomy {
+  padding-top: 32px;
+}

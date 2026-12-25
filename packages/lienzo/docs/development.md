@@ -25,6 +25,7 @@ The root runs oxlint and oxfmt over the whole repository: `bun run lint`,
 | `bun src/cli.ts dev --root fixture/nuxt`   | Opens the canvas on the Nuxt fixture.                        |
 | `bun src/cli.ts dev --root fixture/next`   | Opens the canvas on the Next fixture.                        |
 | `bun src/cli.ts dev --root fixture/astro`  | Opens the canvas on the Astro fixture.                       |
+| `bun src/cli.ts dev --root fixture/html`   | Opens the canvas on the plain HTML fixture.                  |
 
 Rebuild the shell after a change under `shell/`.
 
