@@ -37,6 +37,8 @@
     "packages/demo": {
       "name": "lienzo-demo",
       "dependencies": {
+        "@fontsource-variable/instrument-sans": "^6.0.0",
+        "@fontsource/shippori-mincho": "^6.0.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
@@ -46,6 +48,7 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.0",
         "tailwindcss": "^4.3.5",
+        "typescript": "^7.0.2",
         "vite": "^8.3.8",
       },
     },
@@ -333,7 +336,11 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
+    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@6.0.0", "", {}, "sha512-UJWJYFz3JCywONO20dGkJZKIUUgQqQ0RmjMrI57pbz+YbujPUWU1bwyvLo+/mNy/e0Hi6H7qJwVdtkD0zrQn2A=="],
+
     "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.2", "", {}, "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A=="],
+
+    "@fontsource/shippori-mincho": ["@fontsource/shippori-mincho@6.0.0", "", {}, "sha512-WnhdDNzIG83lh6IEYbU9XKwOAXj+6ZrVqM1vHQrFIUE+2pgxTxX2l1NBVkLo/ak7GfQWDmjp4tFH/ric8XT22Q=="],
 
     "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 

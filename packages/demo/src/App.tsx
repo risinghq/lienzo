@@ -1,30 +1,17 @@
-import { useState } from "react";
-import styles from "./card.module.css";
+import { Home } from "./pages/Home.tsx";
+import { Missing } from "./pages/Missing.tsx";
+import { PrintPage } from "./pages/PrintPage.tsx";
+import { Studio } from "./pages/Studio.tsx";
+import { printOf } from "./prints.ts";
 
-const tone = "text-slate-900";
+const PRINT = /^\/prints\/([a-z]+)$/;
 
 export function App() {
-  const [count, setCount] = useState(0);
-  return (
-    <main className="flex flex-col items-start gap-2 p-6">
-      <h1 className={tone}>Fixture</h1>
-      <button
-        id="save"
-        className="rounded bg-slate-900 p-2 text-white md:p-3"
-        onClick={() => setCount(count + 1)}
-      >
-        Saved {count}
-      </button>
-      <p id="plain">No classes yet</p>
-      <p id="brand" className="text-brand">
-        Brand
-      </p>
-      <p id="module" className={styles.card}>
-        Module
-      </p>
-      <p id="narrow" className={styles.narrow}>
-        Narrow
-      </p>
-    </main>
-  );
+  const path = location.pathname;
+  if (path === "/") return <Home />;
+  if (path === "/studio") return <Studio />;
+
+  const print = printOf(PRINT.exec(path)?.[1]);
+
+  return print ? <PrintPage print={print} /> : <Missing />;
 }

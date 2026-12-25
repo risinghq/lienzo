@@ -11,7 +11,7 @@ and each folder under `apps/` is a server that runs one.
 | Folder                              | Holds                                                                |
 | ----------------------------------- | -------------------------------------------------------------------- |
 | [packages/lienzo](packages/lienzo/) | The canvas, the Vite plugin, the CLI and MCP.                        |
-| [packages/demo](packages/demo/)     | A React and Tailwind page to open in lienzo, locally or hosted.      |
+| [packages/demo](packages/demo/)     | A React and Tailwind shop to open in lienzo, locally or hosted.      |
 | [apps/edge](apps/edge/)             | The hosted service on Cloudflare: login, captures, review, sessions. |
 | [apps/site](apps/site/)             | The landing page: static HTML and CSS built with Vite.               |
 
