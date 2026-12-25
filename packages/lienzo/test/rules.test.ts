@@ -102,6 +102,7 @@ const sheet = `.card {
 test("reads the declarations of the one plain rule, in order", () => {
   expect(ruleOf("card.module.css", sheet, ".card")).toEqual({
     ok: true,
+    line: 1,
     declarations: [
       { property: "padding", value: "4px" },
       { property: "color", value: "#0f172a" },
@@ -109,6 +110,7 @@ test("reads the declarations of the one plain rule, in order", () => {
   });
   expect(ruleOf("card.module.css", sheet, ".loud")).toEqual({
     ok: true,
+    line: 24,
     declarations: [{ property: "color", value: "red !important" }],
   });
 });
@@ -116,6 +118,7 @@ test("reads the declarations of the one plain rule, in order", () => {
 test("names a rule by its whole selector list, spaced as the browser writes it", () => {
   expect(ruleOf("card.module.css", sheet, ".wide,\n  .card")).toEqual({
     ok: true,
+    line: 16,
     declarations: [{ property: "width", value: "100%" }],
   });
   expect(ruleOf("card.module.css", sheet, ".wide .card")).toEqual({
@@ -213,18 +216,18 @@ const under = (condition: string, selector = ".nav") =>
   ruleOf("nav.module.css", grouped, selector, condition);
 
 test("a rule in @media, @supports, @container or @layer is named by its at-rules, outermost first", () => {
-  const cases: [string, string, string][] = [
-    ["", "gap", "4px"],
-    ["@media (max-width: 640px)", "gap", "2px"],
-    ["@media (max-width:640px) @supports (display:grid)", "display", "grid"],
-    ["@layer base", "margin", "0"],
-    ["@container card (width > 20rem)", "padding", "0"],
+  const cases: [string, number, string, string][] = [
+    ["", 1, "gap", "4px"],
+    ["@media (max-width: 640px)", 4, "gap", "2px"],
+    ["@media (max-width:640px) @supports (display:grid)", 7, "display", "grid"],
+    ["@layer base", 12, "margin", "0"],
+    ["@container card (width > 20rem)", 16, "padding", "0"],
   ];
 
-  for (const [condition, property, value] of cases) {
+  for (const [condition, line, property, value] of cases) {
     expect({ condition, rule: under(condition) }).toEqual({
       condition,
-      rule: { ok: true, declarations: [{ property, value }] },
+      rule: { ok: true, line, declarations: [{ property, value }] },
     });
   }
 
@@ -266,6 +269,7 @@ const component = `<script>
 test("a Svelte component's rule is read and written inside its style block", () => {
   expect(ruleOf("src/App.svelte", component, "h1")).toEqual({
     ok: true,
+    line: 8,
     declarations: [{ property: "font-size", value: "24px" }],
   });
   expect(patchRule("src/App.svelte", component, "h1", "color", "red")).toEqual({
@@ -334,6 +338,7 @@ test("rule.get reads the rule an element's class names", async () => {
     changed: [],
     data: {
       file: "src/card.module.css",
+      line: 1,
       selector: ".card",
       condition: "",
       declarations: [{ property: "padding", value: "4px" }],
@@ -391,6 +396,7 @@ test("a rule the browser holds is found through its source map and written by se
     changed: [],
     data: {
       file: "src/card.module.css",
+      line: 1,
       selector: ".card",
       condition: "",
       declarations: [{ property: "padding", value: "8px" }],
@@ -425,6 +431,7 @@ test("a rule in a group is found by the group's index and its own, and written b
       changed: [],
       data: {
         file: "src/nav.module.css",
+        line: 4,
         selector: ".nav",
         condition,
         declarations: [{ property: "gap", value: "2px" }],
@@ -468,6 +475,7 @@ test("a component's rule is found through a map that names it relative to the st
     changed: [],
     data: {
       file: "src/App.svelte",
+      line: 8,
       selector: "h1",
       condition: "",
       declarations: [{ property: "font-size", value: "24px" }],

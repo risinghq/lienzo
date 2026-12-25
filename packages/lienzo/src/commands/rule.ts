@@ -35,7 +35,8 @@ async function dataOf(project: Project, file: string, selector: string, conditio
   const rule = ruleOf(file, source, selector, condition);
   if (!rule.ok) return rule;
 
-  const data: RuleData = { file, selector, condition, declarations: rule.declarations };
+  const { line, declarations } = rule;
+  const data: RuleData = { file, line, selector, condition, declarations };
 
   return { ok: true as const, changed: [], data };
 }

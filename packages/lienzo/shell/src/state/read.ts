@@ -45,6 +45,7 @@ function lastPlainRule(rules: RuleData[]): StyleData | undefined {
     last && {
       source: "rule",
       file: last.file,
+      line: last.line,
       selector: last.selector,
       declarations: [],
       breakpoints: [],

@@ -5,7 +5,7 @@ import { blocksOf } from "./blocks.ts";
 import { minWidthOf, type MinWidth } from "./breakpoints.ts";
 import { cleanValue, parseCss, valueOf } from "./css.ts";
 import type { StyleBlock } from "./language.ts";
-import { offsetOf } from "./location.ts";
+import { offsetOf, positionOf } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
@@ -58,6 +58,9 @@ const normal = (selector: string) =>
 // offsets count from the block's start.
 type Placed = { rule: Rule; block: StyleBlock; condition: string };
 
+// Where the rule starts in the file.
+const startOf = ({ rule, block }: Placed) => block.start + rule.source!.start!.offset;
+
 // The rules of the file that lienzo edits, across its blocks.
 function editableRules(file: string, source: string): { ok: true; rules: Placed[] } | Refusal {
   const css = blocksOf(file, source);
@@ -109,13 +112,13 @@ function same(held: string, wanted: string): boolean {
   return held.startsWith("--") ? held === wanted : held.toLowerCase() === wanted.toLowerCase();
 }
 
-// The declarations of the rule, in source order.
+// The line the rule starts on, and its declarations in source order.
 export function ruleOf(
   file: string,
   source: string,
   selector: string,
   condition = "",
-): { ok: true; declarations: Property[] } | Refusal {
+): { ok: true; line: number; declarations: Property[] } | Refusal {
   const found = ruleIn(file, source, selector, condition);
   if (!found.ok) return found;
 
@@ -123,8 +126,9 @@ export function ruleOf(
     property: declaration.prop,
     value: valueOf(declaration).value,
   }));
+  const { line } = positionOf(source, startOf(found));
 
-  return { ok: true, declarations };
+  return { ok: true, line, declarations };
 }
 
 // Where a rule the browser holds was written: an absolute path, and the line
@@ -225,9 +229,7 @@ export function selectorAt(
   if (!all.ok) return all;
 
   const offset = offsetOf(source, { line, column });
-  const found = all.rules.find(
-    ({ rule, block }) => block.start + rule.source!.start!.offset === offset,
-  );
+  const found = all.rules.find((placed) => startOf(placed) === offset);
 
   return found
     ? { ok: true, selector: found.rule.selector, condition: found.condition }

@@ -186,31 +186,59 @@ async function show(page: Page, shown: ShownVersion) {
   await page.evaluate(revealVariation, { variation: VARIATION, name: variation });
 }
 
-// Draws a page in headless Chrome at a size and writes it as a PNG in the
-// system's temporary directory. The page is drawn at the top, around the version
-// the frame shows, or around the first of the marked elements.
-export async function screenshot(
-  { id, url, width, height, shows, theme }: Omit<FrameData, "path">,
-  marked: Marked = { refs: [] },
-): Promise<string> {
-  const file = path.join(SCREENSHOTS, `${id}-${Date.now()}-${++drawings}.png`);
+type Framed = Omit<FrameData, "path" | "shows">;
+
+// Loads a page in headless Chrome at a size and has `draw` write PNGs of it in
+// the system's temporary directory.
+async function shotsOf(
+  { id, url, width, height, theme }: Framed,
+  draw: (page: Page, shoot: (name?: string) => Promise<string>) => Promise<string[]>,
+): Promise<string[]> {
   await mkdir(SCREENSHOTS, { recursive: true });
 
+  return withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {
+    await page.goto(url, { waitUntil: "load" });
+    if (theme) await page.evaluate(markRoot, theme);
+
+    return draw(page, async (name) => {
+      const named = [id, name, Date.now(), ++drawings].filter((part) => part !== undefined);
+      const file = path.join(SCREENSHOTS, `${named.join("-")}.png`);
+      await page.screenshot({ path: file });
+
+      return file;
+    });
+  });
+}
+
+// Draws a page at the top, or around the first of the marked elements.
+export async function screenshot(frame: Framed, marked: Marked = { refs: [] }): Promise<string> {
   async function mark(page: Page) {
     if (marked.refs.length === 0) return;
     await page.evaluate(outline, { attribute: ATTRIBUTE, refs: await refsIn(page, marked) });
   }
 
-  await withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {
-    await page.goto(url, { waitUntil: "load" });
-    if (theme) await page.evaluate(markRoot, theme);
-    if (shows) await show(page, shows);
+  const [file] = await shotsOf(frame, async (page, shoot) => {
     await mark(page);
     await page.evaluate(settle);
     // What faded in can have moved the elements.
     await mark(page);
-    await page.screenshot({ path: file });
+
+    return [await shoot()];
   });
 
-  return file;
+  return file!;
+}
+
+// Draws a page once around each version, in order, from a single load.
+export function versionShots(frame: Framed, versions: ShownVersion[]): Promise<string[]> {
+  return shotsOf(frame, async (page, shoot) => {
+    const files: string[] = [];
+    for (const shown of versions) {
+      await show(page, shown);
+      await page.evaluate(settle);
+      files.push(await shoot(shown.version));
+    }
+
+    return files;
+  });
 }

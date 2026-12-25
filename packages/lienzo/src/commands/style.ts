@@ -122,6 +122,7 @@ export const styleGet: Command = {
     const data: StyleData = {
       source: "rule",
       file: styled.file,
+      line: rule.line,
       selector: styled.selector,
       declarations: rule.declarations.map((declaration) => ({ ...declaration, variant: "" })),
       breakpoints: unnamedBreakpoints(await statedWidths(project, styled.file)),
