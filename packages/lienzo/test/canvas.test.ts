@@ -338,6 +338,25 @@ test("a computed class shows as not editable", async () => {
   expect(await inspector().locator("input[name=class]").count()).toBe(0);
 }, 30_000);
 
+test("a click the page scripts itself reaches the page and selects nothing", async () => {
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+
+  const heard = await phone()
+    .locator("#save")
+    .evaluate((save: HTMLElement) => {
+      let clicks = 0;
+      save.addEventListener("click", () => clicks++);
+      save.click();
+
+      return clicks;
+    });
+  expect(heard).toBe(1);
+
+  await phone().locator("h1").hover();
+  expect(await inspector().getByText("src/App.tsx:18:7").count()).toBe(1);
+}, 30_000);
+
 test("text typed in the inspector lands in source", async () => {
   const before = await source();
   await phone().locator("#plain").click();
@@ -1671,13 +1690,12 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   const note = page.locator("[data-note]");
   await page.getByRole("tab", { name: "Notes" }).click();
   await note.getByText("Waits for an agent").waitFor();
-  const waits = new AbortController();
-  await fetch(new URL("/__lienzo/api/events", page.url()), {
+  // Bun closes the stream of a response that nothing holds any more.
+  const waits = await fetch(new URL("/__lienzo/api/events", page.url()), {
     headers: { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" },
-    signal: waits.signal,
   });
   await note.getByText("Next for tester").waitFor();
-  waits.abort();
+  await waits.body!.cancel();
   await note.getByText("Waits for an agent").waitFor();
   expect(await outlines.count()).toBe(0);
   const id = (await note.getAttribute("data-note"))!;

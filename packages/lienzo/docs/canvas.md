@@ -57,7 +57,7 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 
 | Input                         | Does                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------- |
-| Click in a frame              | Selects the element. The page does not receive the click.                  |
+| Click in a frame              | Selects the element. The page hears only the clicks its scripts make.      |
 | Wheel in a frame              | Scrolls the page.                                                          |
 | Wheel on the background       | Pans the canvas.                                                           |
 | Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
