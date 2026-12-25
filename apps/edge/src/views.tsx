@@ -2,6 +2,7 @@ import type { Child, FC } from "hono/jsx";
 import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
 import type { Config } from "@risinghq/lienzo/config";
+import { SESSION_MAX_HOURS, type Open } from "./hours.ts";
 import { propose } from "./propose.ts";
 import { shareMenu } from "./share-menu.ts";
 import { color } from "./tokens.ts";
@@ -73,13 +74,15 @@ const field = css`
 
 const action = css`
   background: ${color.accent};
-  border: 0;
+  border: 1px solid ${color.accent};
   border-radius: 5px;
   color: ${color.accentInk};
   cursor: pointer;
   font: inherit;
   font-weight: 600;
   padding: 0.4rem 0.9rem;
+  text-decoration: none;
+  white-space: nowrap;
 `;
 
 const code = css`
@@ -207,8 +210,8 @@ const Ended: FC<{ projects: string }> = ({ projects }) => (
   <>
     <h1 class={heading}>This session has ended</h1>
     <p>
-      A session stops after 30 minutes without use, or when lienzo is updated. Changes that were not
-      proposed are gone.
+      A session stops after 30 minutes without use, after {SESSION_MAX_HOURS} hours, or when lienzo
+      is updated. Changes that were not proposed are gone.
     </p>
     <p>
       <a class={link} href={projects} target="_top">
@@ -220,6 +223,27 @@ const Ended: FC<{ projects: string }> = ({ projects }) => (
 );
 
 export const endedPage = (projects: string) => render(<Ended projects={projects} />, 410);
+
+// A login has one session open at a time. `at` is the ref it asked to open.
+export const Busy: FC<{ open: Open; project: string; at?: string }> = ({ open, project, at }) => (
+  <>
+    <h1 class={heading}>You already have a session open</h1>
+    <p>
+      You can have one open at a time, and {open.label} is still running. If you end it, the changes
+      you did not propose are lost.
+    </p>
+    <form class={row} method="post" action={`/project/${project}/open`}>
+      {open.base === null ? null : (
+        <a class={action} href={`/session/${open.id}`}>
+          Go back to it
+        </a>
+      )}
+      <input type="hidden" name="ref" value={at ?? ""} />
+      <input type="hidden" name="end" value={open.id} />
+      <button class={quiet}>End it and open this project</button>
+    </form>
+  </>
+);
 
 type Listed = { id: string; repo: string; root: string };
 
@@ -331,7 +355,9 @@ export const SessionShell: FC<{ id: string; login: string; base: string; frame: 
       <button class={action} id="propose" data-id={id} data-base={base}>
         Propose changes
       </button>
-      <span id="said" />
+      <span class={muted} id="said" role="status">
+        Unproposed changes are lost when the session stops.
+      </span>
       <div class={pushed}>
         <button class={quiet} popovertarget="share">
           Share

@@ -5,3 +5,7 @@ export const CONTROL = "/_lienzo_control";
 
 // The one request that starts a session's container.
 export const START = `${CONTROL}/start`;
+
+// Names the session on the edge's own requests, so its object knows which row
+// of the registry is its own.
+export const SESSION_ID = "x-lienzo-session";

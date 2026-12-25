@@ -79,9 +79,16 @@ The page's "Propose changes" button opens a pull request with what you changed
 in the canvas. The pull request credits your GitHub login.
 
 A session lasts as long as its container. The container stops after 30 minutes
-in which nobody loaded a page or ran a command, and when the service is updated.
-Its clone goes with it, so changes you did not propose are lost. The host then
-answers 410, with a page that links back to your projects.
+in which nobody loaded a page or ran a command, after 8 hours in any case, and
+when the service is updated. Its clone goes with it, so changes you did not
+propose are lost. The host then answers 410, with a page that links back to your
+projects.
+
+A login has one session open at a time. Opening a project while another session
+runs offers that session, or ends it and opens the project. All sessions
+together have 100 container hours in a calendar month, in UTC. Once those are
+used, no session opens until the 1st, and the ones already open run on to their
+own end. [hours.ts](../../../apps/edge/src/hours.ts) holds the limits.
 
 The page's "Share" menu copies a link for someone who views or edits, or the
 command that connects Claude Code to the session. "Revoke all links" ends every
@@ -240,7 +247,8 @@ sends its cookie.
 | `POST /projects`               | Takes `{repo, root?, config?}` and returns `{ok, id, url}`.                                   |
 | `GET /projects`                | Lists your projects.                                                                          |
 | `GET /projects/<id>`           | Shows one of your projects.                                                                   |
-| `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas.                          |
+| `POST /sessions`               | Takes `{repo, sha}` and returns `{ok, id, url}` of a running canvas. See the refusals below.  |
+| `POST /sessions/<id>/end`      | Stops your session and frees your place for another.                                          |
 | `POST /sessions/<id>/proposal` | Opens a pull request from the session's changes. Takes `{base, branch, title, body?}`.        |
 | `POST /shares`                 | Takes `{name}` and returns `{ok, id, link, connect}`. `connect` is the developer's websocket. |
 | `POST /hosts/<id>/link`        | Takes `{role?}` and returns `{ok, link}`: a new link to your session or share.                |
@@ -259,4 +267,7 @@ The service's token alone may call these:
 | `PUT /manifests/<sha>` | Stores a manifest, which must name that commit.                                                   |
 | `GET /manifests/<sha>` | Returns the manifest.                                                                             |
 
-A refusal carries its reason as the body.
+A refusal carries its reason as the body. `POST /sessions` answers
+`{ok, reason, open?}` instead: 409 when you have a session open, with its id in
+`open`, 429 when the month's hours are used, and 422 when the project does not
+start.

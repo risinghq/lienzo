@@ -4,7 +4,7 @@ import { checkRun, openPullRequest, readToken, type Proposal } from "./github.ts
 import { canRead, cliConfig, exchange, identify, type AccountEnv } from "./accounts.ts";
 import { finishLogin, startLogin } from "./login.ts";
 import { openProject, projectPage, sessionPage } from "./pages.tsx";
-import { askSession, startSession } from "./sessions.ts";
+import { askSession, endSession, startSession, type SessionHolder } from "./sessions.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { serveSession, sessionOf } from "./hosts.ts";
 import { sessionById } from "./db.ts";
@@ -25,7 +25,7 @@ export type Env = AccountEnv & {
   JOBS: DurableObjectNamespace;
 
   // One SessionRunner container per authoring session.
-  SESSIONS: DurableObjectNamespace<EpochHolder>;
+  SESSIONS: DurableObjectNamespace<SessionHolder>;
 
   // One ShareRoom per shared dev server.
   SHARES: DurableObjectNamespace<EpochHolder>;
@@ -289,24 +289,31 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return refuse(403, `${author ?? "nobody"} cannot read ${body!.repo}`);
     }
 
-    const started = await startSession(
-      env,
-      new URL(request.url).hostname,
-      body!.repo!,
-      body!.sha!,
-      author,
-    );
+    const started = await startSession(env, new URL(request.url).hostname, {
+      repo: body!.repo!,
+      sha: body!.sha!,
+      owner: author,
+    });
+    if (started.ok) return Response.json({ ok: true, id: started.id, url: started.url });
 
-    return started.ok
-      ? Response.json({ ok: true, id: started.id, url: started.url })
-      : Response.json({ ok: false, reason: started.reason }, { status: started.status });
+    return Response.json(
+      { ok: false, reason: started.reason, open: started.open?.id },
+      { status: started.status },
+    );
   }
 
-  if (kind === "sessions" && other === "proposal" && request.method === "POST") {
+  const isOnSession = kind === "sessions" && (other === "proposal" || other === "end");
+  if (isOnSession && request.method === "POST") {
     if (!SESSION.test(id ?? "")) return refuse(400, "not a session");
     if (guest && (await sessionById(env.DB, id!))?.owner !== author) {
       return refuse(403, "this session is not yours");
     }
+    if (other === "end") {
+      await endSession(env, id!);
+
+      return Response.json({ ok: true });
+    }
+
     const changes = await askSession(env, id!, "/changed");
     if (!changes.ok) return refuse(changes.status, await changes.text());
     const { repo, changed } = (await changes.json()) as {
