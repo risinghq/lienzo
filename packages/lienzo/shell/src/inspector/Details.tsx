@@ -15,6 +15,7 @@ import { Text } from "./Text.tsx";
 export function Details(props: { target: Target; detail: Detail }) {
   const data = () => props.detail.data;
   const rules = () => props.detail.rules;
+  const shown = () => [...rules(), ...props.detail.generated];
 
   return (
     <>
@@ -40,8 +41,8 @@ export function Details(props: { target: Target; detail: Detail }) {
         <Classes at={props.target.at} list={data().classes ?? ""} />
       </Show>
 
-      <For each={rules().map(ruleKey)}>
-        {(key) => <Rule rule={rules().find((rule) => ruleKey(rule) === key)!} />}
+      <For each={shown().map(ruleKey)}>
+        {(key) => <Rule rule={shown().find((rule) => ruleKey(rule) === key)!} />}
       </For>
 
       <Show when={props.detail.style}>

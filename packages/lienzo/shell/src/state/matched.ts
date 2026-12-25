@@ -1,18 +1,29 @@
-import type { Matched } from "../../../src/bridge/protocol.ts";
+import type { Applied, Matched } from "../../../src/bridge/protocol.ts";
 import type { Result, RuleData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 
 const dataOf = <T>(results: Result[]) =>
   results.flatMap((result) => (result.ok ? [result.data as T] : []));
 
-const find = ({ css, from, offsets }: Matched) =>
-  read("rule.find", { css, offsets: JSON.stringify(offsets), ...(from && { from }) });
+const once = (rules: RuleData[]) =>
+  rules.filter((rule, at) => rules.findIndex((other) => sameRule(other, rule)) === at);
 
-export async function rulesOf(applied: Matched[]): Promise<RuleData[]> {
-  const sheets = dataOf<Result[]>(await Promise.all(applied.map(find)));
-  const rules = dataOf<RuleData>(sheets.flat());
+// Asks for a stylesheet's rules in one call, which carries its whole text.
+async function find({ css, from, offsets }: Matched): Promise<Applied<Result>> {
+  const all = JSON.stringify([...offsets.own, ...offsets.generated]);
+  const answer = await read("rule.find", { css, offsets: all, ...(from && { from }) });
+  const found = answer.ok ? (answer.data as Result[]) : [];
 
-  return rules.filter((rule, at) => rules.findIndex((other) => sameRule(other, rule)) === at);
+  return { own: found.slice(0, offsets.own.length), generated: found.slice(offsets.own.length) };
+}
+
+export async function rulesOf(applied: Matched[]): Promise<Applied<RuleData>> {
+  const sheets = await Promise.all(applied.map(find));
+
+  return {
+    own: once(dataOf<RuleData>(sheets.flatMap(({ own }) => own))),
+    generated: once(dataOf<RuleData>(sheets.flatMap(({ generated }) => generated))),
+  };
 }
 
 export const ruleKey = (rule: RuleData) => [rule.file, rule.selector, rule.condition].join("\n");
