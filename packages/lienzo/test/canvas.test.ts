@@ -1835,7 +1835,10 @@ test("images and files chosen or pasted go with a note, and show in its thread",
 
   await phone().locator("#save").click();
   const field = inspector().getByRole("textbox", { name: "Note for an agent" });
+  const expected = page.waitForRequest((request) => request.url().endsWith(`${API}expect`));
   await field.fill("like this");
+  // Its agent then finds the page open.
+  expect((await expected).postDataJSON()).toEqual({ path: "/", width: 390, height: 844 });
   await inspector()
     .locator("input[type=file]")
     .setInputFiles([

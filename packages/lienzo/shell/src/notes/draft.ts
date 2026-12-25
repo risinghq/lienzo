@@ -15,7 +15,11 @@ async function upload(file: File): Promise<Result> {
 // A message to an agent before it is sent: its text, and the names of the images
 // and files added to it. `send` gets both, the names once all are uploaded, and
 // the draft empties once they are accepted.
-export function createDraft(send: (text: string, attached: Promise<string[]>) => Promise<Result>) {
+// `begun` hears that the person goes to write it.
+export function createDraft(
+  send: (text: string, attached: Promise<string[]>) => Promise<Result>,
+  begun?: () => void,
+) {
   const [text, setText] = createSignal("");
   const [attached, setAttached] = createSignal<string[]>([]);
   const [adding, setAdding] = createSignal(0);
@@ -99,6 +103,7 @@ export function createDraft(send: (text: string, attached: Promise<string[]>) =>
     isEmpty: () => text().trim() === "" && attached().length === 0 && adding() === 0,
     // What the form of the draft listens to.
     form: {
+      onFocusIn: () => begun?.(),
       onSubmit: (event: SubmitEvent) => void submit(event),
       onPaste: paste,
       onDragOver: dragOver,

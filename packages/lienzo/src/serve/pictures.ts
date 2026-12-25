@@ -4,7 +4,8 @@ import { keepPictures, picturesOf, readNote } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import { stateFolder } from "../project/state.ts";
 import { shownOn, type NotePage } from "../protocol.ts";
-import { picture } from "./screenshot.ts";
+import { openAhead } from "./chrome.ts";
+import { picture, screenshot, viewOf } from "./screenshot.ts";
 
 // What lienzo drew of a note, or an image that a person attached to one.
 const NAME = /^(note-\d+-(before|after)-\d+\.png|image-[0-9a-f]{32}\.(png|jpg|gif|webp))$/;
@@ -30,9 +31,15 @@ export async function pictureFile(project: Project, name: string): Promise<strin
   return NAME.test(name) && (await Bun.file(file).exists()) ? file : undefined;
 }
 
+// Opens the page of a note that someone is writing, ahead of the drawing that
+// goes with its agent's prompt.
+export function expectNote(project: Project, page: NotePage) {
+  openAhead(viewOf({ ...page, url: urlOf(project, page) }));
+}
+
 // Draws how a note's elements look now, before or after the work on it, and
-// returns the file. Undefined when there is nothing to compare: a note that
-// names no page, or one that asks for versions, which open in frames.
+// returns the file. Undefined when there is nothing to draw, such as for a note
+// that names no page.
 // `queue` holds up the commands that write notes while this one does.
 export async function drawNote(
   project: Project,
@@ -42,7 +49,17 @@ export async function drawNote(
 ): Promise<string | undefined> {
   const note = await readNote(project, id);
   const { page, area, place, versions } = note;
-  if (!page || versions) return undefined;
+  if (!page) return undefined;
+
+  const url = urlOf(project, page);
+  const { width, height } = page;
+  const mayBeAhead = when === "before";
+  const marked = { refs: shownOn(note), area };
+  // Its versions open in frames, so only its agent needs a picture.
+  if (versions) {
+    if (when === "after") return undefined;
+    return screenshot({ id: `note-${id}`, url, width, height, mayBeAhead }, marked);
+  }
 
   const folder = picturesFolder(project);
   const drawn = await picturesOf(project, id);
@@ -53,11 +70,12 @@ export async function drawNote(
   const file = path.join(folder, name);
   await mkdir(folder, { recursive: true });
   const region = await picture({
-    url: urlOf(project, page),
-    width: page.width,
-    height: page.height,
+    url,
+    width,
+    height,
     file,
-    marked: { refs: shownOn(note), area },
+    marked,
+    mayBeAhead,
     parent: place === "before" || place === "after",
     last: drawn?.region,
   });

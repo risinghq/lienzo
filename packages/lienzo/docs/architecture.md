@@ -135,7 +135,12 @@ A screenshot takes seconds and writes no source, so its command is marked
 server keeps Chrome open for a minute after a drawing
 ([chrome.ts](../src/serve/chrome.ts)), because an agent looks, edits and looks
 again. Each drawing gets a context of its own, so it shares no storage with the
-one before.
+one before. Loading the page is most of a drawing, and an agent's first one
+holds up its prompt. So the shell posts to `api/expect` when a person goes to
+write a note, and the server opens the page then, at the address the listening
+agent uses. Only the picture for the prompt is drawn in it, and only while the
+dev server has told it of no change: an agent that looks at its own work gets a
+page loaded after it.
 
 An agent often edits files itself, which the undo history never sees. So the
 start and the end of its work each write a tree of the project's files
@@ -186,11 +191,11 @@ work ([pictures.ts](../src/serve/pictures.ts)). The prompt waits for the first
 picture and carries it, so the agent sees the element and cannot change it
 before it is drawn. The note names its pictures, and taking it again after it
 was done drops them. A note that asks for versions keeps no pictures, since its
-versions open in frames, and its prompt carries what `note.screenshot` draws.
-The images a person adds to a message are files in the same folder
-([images.ts](../src/serve/images.ts)), and the message holds their names. The
-prompt and the answer to `note.take` carry the images themselves, since an agent
-may have no access to that folder.
+versions open in frames, and its prompt carries the page with the elements
+outlined, as `note.screenshot` draws it. The images a person adds to a message
+are files in the same folder ([images.ts](../src/serve/images.ts)), and the
+message holds their names. The prompt and the answer to `note.take` carry the
+images themselves, since an agent may have no access to that folder.
 
 A PDF or a text that a person adds goes the same way, but the agent gets a copy
 on its own machine ([files.ts](../src/serve/files.ts)), because a file can be

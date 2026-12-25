@@ -20,7 +20,7 @@ const PATIENCE = 5_000;
 // agent's work on a note begins and ends.
 export function canvases(runs: Pick<Holds, "began" | "ended">) {
   const open = new Set<ServerResponse>();
-  const listening = new Map<ServerResponse, string>();
+  const listening = new Map<ServerResponse, { agent: string; site: string }>();
   const working = new Map<number, AgentWork>();
   const waiting = new Map<string, (result: Result) => void>();
 
@@ -33,8 +33,14 @@ export function canvases(runs: Pick<Holds, "began" | "ended">) {
     response.write(": open\n\n");
   }
 
-  const listeners = () =>
-    `event: ${AGENTS_LISTENING}\ndata: ${JSON.stringify([...new Set(listening.values())])}\n\n`;
+  function listeners() {
+    const agents = new Set([...listening.values()].map(({ agent }) => agent));
+    return `event: ${AGENTS_LISTENING}\ndata: ${JSON.stringify([...agents])}\n\n`;
+  }
+
+  // Where an agent that waits for notes reaches the site, which can differ from
+  // where the person does.
+  const siteOfAgent = () => listening.values().next().value?.site;
 
   const work = () => `event: ${AGENTS_WORKING}\ndata: ${JSON.stringify([...working.values()])}\n\n`;
 
@@ -52,9 +58,9 @@ export function canvases(runs: Pick<Holds, "began" | "ended">) {
 
   // An agent that waits for notes. It hears of changes as a canvas does, but
   // holds no selection, so no question goes to it.
-  function attend(response: ServerResponse, agent: string) {
+  function attend(response: ServerResponse, agent: string, site: string) {
     stream(response);
-    listening.set(response, agent);
+    listening.set(response, { agent, site });
     announce(listeners());
     response.on("close", () => {
       listening.delete(response);
@@ -122,5 +128,5 @@ export function canvases(runs: Pick<Holds, "began" | "ended">) {
     announce(`event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`);
   }
 
-  return { connect, attend, ask, answer, changed, edited, works };
+  return { connect, attend, siteOfAgent, ask, answer, changed, edited, works };
 }

@@ -1,6 +1,7 @@
 import {
   API,
   type FoundPlace,
+  type NotePage,
   type ProjectInfo,
   type Result,
   type SeenPlace,
@@ -30,6 +31,12 @@ export const uploadImage = (image: Blob) => send<Result>("image", image);
 // Keeps a PDF or a text the same way.
 export const uploadFile = (file: File) =>
   send<Result>(`file?name=${encodeURIComponent(file.name)}`, file);
+
+// Says that a person is writing a note on a page, so that lienzo can have the
+// page ready for the agent. The note does without it.
+export function expect(page: NotePage) {
+  void fetch(`${API}expect`, { method: "POST", body: JSON.stringify(page) }).catch(() => {});
+}
 
 export function run(name: string, params: Params): Promise<Result> {
   return post("run", { name, params });

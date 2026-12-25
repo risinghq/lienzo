@@ -4,7 +4,7 @@ import { createDraft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { addNote, noted } from "../state/notes.ts";
+import { addNote, begin, noted } from "../state/notes.ts";
 
 // How many versions the agent writes, or "" for none to choose from.
 export function Versions(props: {
@@ -39,14 +39,17 @@ export function Leave() {
   const [versions, setVersions] = createSignal("");
   const isOne = () => noted().length === 1;
 
-  const draft = createDraft(async (text, attached) => {
-    const targets = noted();
-    const wish = isOne() && versions() ? { versions: versions() } : {};
-    const result = await addNote(targets, text, await attached, wish);
-    if (result.ok) setVersions("");
+  const draft = createDraft(
+    async (text, attached) => {
+      const targets = noted();
+      const wish = isOne() && versions() ? { versions: versions() } : {};
+      const result = await addNote(targets, text, await attached, wish);
+      if (result.ok) setVersions("");
 
-    return result;
-  });
+      return result;
+    },
+    () => begin(noted()[0]?.frame),
+  );
 
   return (
     <Field label="Note for an agent">

@@ -13,13 +13,29 @@ import {
   type ShownVersion,
 } from "../protocol.ts";
 import type { Page } from "playwright-core";
-import { withPage } from "./chrome.ts";
+import { withPage, type View } from "./chrome.ts";
 
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
 export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
 
 // Tells apart the files of drawings that start in the same millisecond.
 let drawings = 0;
+
+type Framed = {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  theme?: FrameData["theme"];
+  // Whether the page may be one that was opened ahead.
+  mayBeAhead?: boolean;
+};
+
+// A page at a size, as every drawing of it opens it.
+export const viewOf = ({ url, width, height, theme }: Omit<Framed, "id">): View => ({
+  url,
+  options: { viewport: { width, height }, colorScheme: theme?.scheme },
+});
 
 type Refs = Pick<NoteElement, "at" | "index">[];
 
@@ -142,12 +158,13 @@ type Drawn = {
   marked: Marked;
   parent: boolean;
   last: Region | undefined;
+  mayBeAhead: boolean;
 };
 
 // Draws the part of a page around some elements into `file`, and returns the
 // part. Undefined when the page has nothing to show there.
 export async function picture(drawn: Drawn): Promise<Region | undefined> {
-  const { url, width, height, file, marked, parent, last } = drawn;
+  const { url, width, height, file, marked, parent, last, mayBeAhead } = drawn;
   const scroll = async (page: Page) =>
     page.evaluate(scrollTo, {
       attribute: ATTRIBUTE,
@@ -156,21 +173,17 @@ export async function picture(drawn: Drawn): Promise<Region | undefined> {
       last,
     });
 
-  return withPage({ viewport: { width, height } }, async (page) => {
-    const late = setTimeout(() => void page.close(), PICTURE_MS);
-    try {
-      await page.goto(url, { waitUntil: "load" });
-      await scroll(page);
-      await page.evaluate(settle);
-      // What faded in can have moved the elements.
-      const region = await scroll(page);
-      if (region) await page.screenshot({ path: file, clip: region });
+  async function draw(page: Page) {
+    await scroll(page);
+    await page.evaluate(settle);
+    // What faded in can have moved the elements.
+    const region = await scroll(page);
+    if (region) await page.screenshot({ path: file, clip: region });
 
-      return region;
-    } finally {
-      clearTimeout(late);
-    }
-  });
+    return region;
+  }
+
+  return withPage(viewOf({ url, width, height }), draw, { mayBeAhead, limit: PICTURE_MS });
 }
 
 async function show(page: Page, shown: ShownVersion) {
@@ -186,18 +199,16 @@ async function show(page: Page, shown: ShownVersion) {
   await page.evaluate(revealVariation, { variation: VARIATION, name: variation });
 }
 
-type Framed = Omit<FrameData, "path" | "shows">;
-
 // Loads a page in headless Chrome at a size and has `draw` write PNGs of it in
 // the system's temporary directory.
 async function shotsOf(
-  { id, url, width, height, theme }: Framed,
+  frame: Framed,
   draw: (page: Page, shoot: (name?: string) => Promise<string>) => Promise<string[]>,
 ): Promise<string[]> {
+  const { id, theme, mayBeAhead } = frame;
   await mkdir(SCREENSHOTS, { recursive: true });
 
-  return withPage({ viewport: { width, height }, colorScheme: theme?.scheme }, async (page) => {
-    await page.goto(url, { waitUntil: "load" });
+  async function shots(page: Page) {
     if (theme) await page.evaluate(markRoot, theme);
 
     return draw(page, async (name) => {
@@ -207,7 +218,9 @@ async function shotsOf(
 
       return file;
     });
-  });
+  }
+
+  return withPage(viewOf(frame), shots, { mayBeAhead });
 }
 
 // Draws a page at the top, or around the first of the marked elements.
