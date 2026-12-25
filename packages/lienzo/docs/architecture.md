@@ -82,6 +82,11 @@ taken when lienzo created it. The commit runs `git commit --only` on the listed
 files from the root, which leaves the index's other staged files out and works
 in a folder of a larger repository.
 
+An agent on a note edits with its own tools too, which the history does not
+hear. When the note is done, [turn.ts](../src/project/turn.ts) reads the texts
+its work began and ended with from the snapshots, and the session counts them as
+lienzo's. A file that held other changes when the work began is still refused.
+
 The middleware also sets the project's `site`, the origin of each request it
 runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
 it, so `story.list` reads the stories the running `storybook dev` serves, not a

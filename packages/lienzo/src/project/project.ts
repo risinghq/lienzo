@@ -37,6 +37,9 @@ export type Written = {
   bytes?: boolean;
 };
 
+// A file's text before some work and after it, none where the file is not there.
+export type Worked = { file: string; before?: string; after?: string };
+
 // What one dev server wrote, which only it knows.
 export type Session = {
   written(): Written[];
@@ -50,9 +53,12 @@ export type Session = {
   // The files a person's edits wrote since a time in ms, undone or not.
   byPeople(since: number): string[];
 
+  // The work on a note changed these files, by commands or without them.
+  worked(steps: Worked[]): void;
+
   // An agent's work since a time was taken out of these files, or put back,
   // without a command.
-  restored(files: string[], since: number): Promise<void>;
+  restored(steps: Worked[], since: number): void;
 };
 
 export type Project = {
