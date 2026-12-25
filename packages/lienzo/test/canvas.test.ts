@@ -413,6 +413,11 @@ test("a layer row selects the parent of the element picked in the frame", async 
   await page.waitForFunction(() =>
     document.querySelector("[data-selection]")?.textContent?.startsWith("main "),
   );
+
+  // The page is asked about an element selected here as about one picked in it.
+  await layers.getByRole("treeitem").filter({ hasText: "App.tsx:18" }).click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await inspector().getByText("main > #plain").waitFor();
 }, 30_000);
 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {

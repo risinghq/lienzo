@@ -2,7 +2,7 @@ import { createEffect, on, untrack } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import { marks } from "./agents.ts";
 import { tell } from "./bridge.ts";
-import { boxes, setBoxes } from "./boxes.ts";
+import { boxesOf, setBoxes } from "./boxes.ts";
 import { documents } from "./frames.ts";
 import { hovered, selected, selection, type Target } from "./selection.ts";
 
@@ -38,7 +38,10 @@ export function followSelection() {
     on(
       selection,
       () => {
-        for (const frame of Object.keys(boxes)) setBoxes(frame, { selected: null, others: [] });
+        for (const frame of documents.keys()) {
+          const last = boxesOf(frame);
+          if (last) setBoxes(frame, { ...last, selected: null, others: [] });
+        }
       },
       { defer: true },
     ),

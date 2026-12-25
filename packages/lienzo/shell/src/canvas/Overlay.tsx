@@ -3,7 +3,7 @@ import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { agentOn } from "../state/agents.ts";
 import { drawn } from "../state/area.ts";
-import { boxes } from "../state/boxes.ts";
+import { boxesOf } from "../state/boxes.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
@@ -40,14 +40,14 @@ import {
 type Box = { x: number; y: number; width: number; height: number; label: string };
 
 function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | undefined {
-  return target && clipped(target.frame, boxes[target.frame]?.[kind]);
+  return target && clipped(target.frame, boxesOf(target.frame)?.[kind]);
 }
 
 function otherBoxes(): Box[] {
   const frame = selected()?.frame;
   if (frame === undefined) return [];
 
-  return (boxes[frame]?.others ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
+  return (boxesOf(frame)?.others ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
 }
 
 function clipped(
@@ -77,7 +77,7 @@ function pinsShown(): Pin[] {
   return [...documents.keys()].flatMap((frame) => {
     if (recording() === frame) return [];
 
-    return (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
+    return (boxesOf(frame)?.marks ?? []).flatMap(({ ref, box }) => {
       const notes = notesOn(ref);
       const pinAt = (inner: Rect, ids: number[]): Pin[] => {
         const shown = ids.length > 0 && clipped(frame, inner);
@@ -107,7 +107,7 @@ function areaBox(): Box | undefined {
   if (now) return clipped(now.frame, now.area);
 
   const chosen = area();
-  const holder = chosen && boxes[chosen.target.frame]?.selected;
+  const holder = chosen && boxesOf(chosen.target.frame)?.selected;
   return holder ? clipped(chosen.target.frame, areaIn(holder, chosen.box)) : undefined;
 }
 
@@ -115,7 +115,7 @@ type AtWork = { agent: string; doing?: string; box: Box };
 
 function agentsShown(): AtWork[] {
   return [...documents.keys()].flatMap((frame) =>
-    (boxes[frame]?.marks ?? []).flatMap(({ ref, box }) => {
+    (boxesOf(frame)?.marks ?? []).flatMap(({ ref, box }) => {
       const work = agentOn(ref);
       if (!work) return [];
 
@@ -159,7 +159,7 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   if (!target || !sizes) return undefined;
 
   const iframe = documents.get(target.frame);
-  const { selected: inner, gaps = [], guides = [] } = boxes[target.frame] ?? {};
+  const { selected: inner, gaps = [], guides = [] } = boxesOf(target.frame) ?? {};
   if (!iframe || !inner) return undefined;
 
   const outer = iframe.getBoundingClientRect();
@@ -216,7 +216,7 @@ function measurement(): Measurement | undefined {
   if (target.frame !== pointed.frame || isSame(target, pointed)) return undefined;
 
   const iframe = documents.get(target.frame);
-  const { selected: from, hover: to } = boxes[target.frame] ?? {};
+  const { selected: from, hover: to } = boxesOf(target.frame) ?? {};
   if (!iframe || !from || !to) return undefined;
 
   const { x, y, width, height } = iframe.getBoundingClientRect();

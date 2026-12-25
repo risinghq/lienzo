@@ -1,9 +1,9 @@
 import { createSignal } from "solid-js";
-import { createStore } from "solid-js/store";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { frames } from "./frames.ts";
 import { selected, type Target } from "./selection.ts";
+import { perFrame } from "./told.ts";
 
 export type Layer = { target: Target; tag: string; children: Layer[] };
 
@@ -14,7 +14,7 @@ export function pageChanged() {
   setChanges(0);
 }
 
-const [trees, setTrees] = createStore<Record<string, Layer[]>>({});
+const [treeOf, setTree] = perFrame<Layer[]>();
 
 function layerOf(frame: string, page: PageLayer): Layer {
   return {
@@ -25,10 +25,14 @@ function layerOf(frame: string, page: PageLayer): Layer {
 }
 
 export function setLayers(frame: string, tree: PageLayer[]) {
-  setTrees(
+  setTree(
     frame,
     tree.map((page) => layerOf(frame, page)),
   );
+}
+
+export function forgetLayers(frame: string) {
+  setTree(frame, undefined);
 }
 
 export function layerFrame(): string | undefined {
@@ -36,7 +40,7 @@ export function layerFrame(): string | undefined {
 }
 
 export function layersOf(frame: string): Layer[] {
-  return trees[frame] ?? [];
+  return treeOf(frame) ?? [];
 }
 
 // The source files that draw a frame's page.

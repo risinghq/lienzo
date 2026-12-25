@@ -5,19 +5,20 @@ import { setBoxes } from "./boxes.ts";
 import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
-import { layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { addStep, recording } from "./recorder.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
 import { themeOf } from "./tokens.ts";
-import { forgetDrawn, setDrawn } from "./variations.ts";
+import { setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
 export function forget(frame: string) {
   abandon(frame);
   untrackFrame(frame);
-  forgetDrawn(frame);
+  setDrawn(frame, undefined);
+  forgetLayers(frame);
 }
 
 async function refreshLayers(frame: string) {

@@ -1,4 +1,4 @@
-import { createStore } from "solid-js/store";
 import type { Boxes } from "../../../src/bridge/protocol.ts";
+import { perFrame } from "./told.ts";
 
-export const [boxes, setBoxes] = createStore<Record<string, Boxes | undefined>>({});
+export const [boxesOf, setBoxes] = perFrame<Boxes>();

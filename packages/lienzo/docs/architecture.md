@@ -564,6 +564,7 @@ State modules and what each owns:
 | Module          | Owns                                                       |
 | --------------- | ---------------------------------------------------------- |
 | `bridge.ts`     | The connection to each page's bridge.                      |
+| `told.ts`       | How what a page tells is held: whole, one per frame.       |
 | `boxes.ts`      | The hover and selection boxes of each frame.               |
 | `tracking.ts`   | Telling each page which element to mark, and following it. |
 | `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.    |

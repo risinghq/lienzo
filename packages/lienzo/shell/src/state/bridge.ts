@@ -22,16 +22,18 @@ function post(frame: string, call: Call) {
   iframe.contentWindow.postMessage(call, originOf(iframe));
 }
 
+// Rejects when the page cannot answer. A question that cannot be posted throws
+// here instead, so a caller that lives without the answer does not hide it.
 export function ask<K extends keyof Methods>(
   frame: string,
   method: K,
   params: Methods[K]["params"],
 ): Promise<Methods[K]["result"]> {
-  return new Promise((resolve, reject) => {
-    const id = ++counter;
+  const id = ++counter;
+  post(frame, { channel: CHANNEL, id, method, params });
 
+  return new Promise((resolve, reject) => {
     waiting.set(id, { frame, method, params, resolve, reject });
-    post(frame, { channel: CHANNEL, id, method, params });
   });
 }
 
