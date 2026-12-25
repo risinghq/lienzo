@@ -3,6 +3,7 @@ import path from "node:path";
 import { isBeside, isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
+import { endRun } from "../project/notes.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
@@ -299,6 +300,7 @@ export function middleware(
 
       const { note, doing } = await bodyOf(request);
       open.works({ note: Number(note), agent, doing: String(doing ?? "") });
+      if (!doing) await queue(() => endRun(served, Number(note)));
       return sendStatus(response, 204);
     }
 

@@ -195,6 +195,22 @@ test("a file with changes lienzo did not make is listed, and the commit refuses 
   expect(git(top, "log", "--format=%s").trim()).toBe("start");
 });
 
+test("a commit by hand is a new start, and an edit by hand between two of lienzo's is foreign", async () => {
+  const { root, top, session, swap } = await repository();
+  const A = path.join(root, "A.tsx");
+  await swap("A.tsx", `"a"`, `"a p-4"`);
+  await writeFile(A, `<p className="a p-4">Hand</p>\n`);
+  await swap("A.tsx", "p-4", "p-8");
+  expect(await changeList.run(session, {})).toMatchObject({
+    data: [{ file: "A.tsx", foreign: "A.tsx held other changes before lienzo edited it" }],
+  });
+
+  git(top, "commit", "--quiet", "-am", "by hand");
+  await swap("A.tsx", "p-8", "p-2");
+  expect(await changeCommit.run(session, { message: "site: pad" })).toMatchObject({ ok: true });
+  expect(git(top, "show", "HEAD:apps/site/A.tsx")).toBe(`<p className="a p-2">Hand</p>\n`);
+});
+
 test("the changes need a dev server's session", async () => {
   const { root } = await repository();
   const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };

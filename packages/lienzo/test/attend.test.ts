@@ -12,6 +12,7 @@ import {
   BASE,
   GUEST,
   type AgentWork,
+  type ChangeData,
   type NoteData,
   type Result,
 } from "../src/protocol.ts";
@@ -398,6 +399,49 @@ test("a file goes to one agent at a time, and undo takes back what each one did"
   expect([await textOf("A.tsx"), await textOf("B.tsx")]).toEqual(["<p>first</p>\n", "<p>B</p>\n"]);
   await call("note.undo", { id: `${one}` });
   expect(await textOf("A.tsx")).toBe("<p>A</p>\n");
+});
+
+test("the work of an agent that is stopped counts, and the next run goes on with it", async () => {
+  const [one] = await twoAtWork();
+  await Bun.$`git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -qm start`.cwd(
+    root,
+  );
+  const id = `${one}`;
+  const put = (file: string, text: string) => writeFile(path.join(root, file), text);
+  const foreign = async () => {
+    const changes = (await call("change.list", {})) as unknown as ChangeData[];
+
+    return changes.map((change) => [change.file, change.foreign]);
+  };
+
+  await put("A.tsx", "half");
+  await put("C.tsx", "half");
+  await call("note.stop", { id });
+  await works(one, "");
+  expect(await foreign()).toEqual([
+    ["A.tsx", null],
+    ["C.tsx", null],
+  ]);
+  const stopped = await noteWhen(one, ({ changed }) => changed !== null);
+  expect(stopped).toMatchObject({ state: "open", changed: { files: ["A.tsx", "C.tsx"] } });
+
+  await put("B.tsx", "by hand");
+  await put("C.tsx", "by hand");
+  await call("note.reply", { id, text: "go on" });
+  await runFor(one, "note.take", { id });
+  await works(one, "Starting");
+  await put("A.tsx", "whole");
+  await put("C.tsx", "whole");
+  const done = await runFor(one, "note.resolve", { id });
+  expect(done).toMatchObject({ data: { changed: { files: ["A.tsx", "C.tsx"] } } });
+  expect(await foreign()).toEqual([
+    ["A.tsx", null],
+    ["C.tsx", "C.tsx held other changes before lienzo edited it"],
+  ]);
+
+  await call("note.undo", { id });
+  const texts = ["A.tsx", "B.tsx", "C.tsx"].map((file) => readFile(path.join(root, file), "utf8"));
+  expect(await Promise.all(texts)).toEqual(["<p>A</p>\n", "by hand", "by hand"]);
 });
 
 test("work undone while an agent goes on is not counted as that agent's", async () => {

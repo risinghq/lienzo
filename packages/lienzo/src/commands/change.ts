@@ -12,7 +12,8 @@ import {
   startBranch,
 } from "../project/git.ts";
 import { createPull, defaultBranch, openPull, type Pull } from "../project/github.ts";
-import type { Project, Session, Written } from "../project/project.ts";
+import type { Ledger, Step } from "../project/ledger.ts";
+import type { Project } from "../project/project.ts";
 import {
   VARIATION,
   type ChangeData,
@@ -24,40 +25,46 @@ import { need, type Command } from "./command.ts";
 
 type Listed = { ok: true; changes: ChangeData[] } | { ok: false; reason: string };
 
-// Why the file holds more than lienzo wrote, or null when it holds only that.
-function foreignOf(
-  entry: Written,
-  head: string | undefined,
-  now: string | undefined,
-): string | null {
-  if (head === undefined && !entry.created) return `${entry.file} is not in the last commit`;
-  if (head !== undefined && head !== entry.base)
-    return `${entry.file} held other changes before lienzo edited it`;
-  if (now !== entry.wrote) return `${entry.file} changed outside lienzo since lienzo wrote it`;
+// Why the file holds more than lienzo wrote since the last commit, or null when
+// it holds only that.
+function foreignOf(ledger: Ledger, change: Step): string | null {
+  const { file, before, after } = change;
+  if (ledger.leads(change)) return null;
+  if (!ledger.knows(file, after)) return `${file} changed outside lienzo since lienzo wrote it`;
+  if (before === undefined) return `${file} is not in the last commit`;
 
-  return null;
+  return `${file} held other changes before lienzo edited it`;
 }
 
-async function changeOf(root: string, entry: Written): Promise<ChangeData | undefined> {
-  const file = path.join(root, entry.file);
-  const head = await headText(root, entry.file);
-  if ((await contentAt(file)) === head) return undefined;
+async function changeOf(
+  root: string,
+  ledger: Ledger,
+  file: string,
+): Promise<ChangeData | undefined> {
+  const [before, after] = await Promise.all([
+    headText(root, file),
+    contentAt(path.join(root, file)),
+  ]);
+  if (before === after) return undefined;
 
   return {
-    file: entry.file,
-    diff: await diffOf(root, entry.file, head === undefined),
-    foreign: foreignOf(entry, head, await contentAt(file, entry.bytes)),
+    file,
+    diff: await diffOf(root, file, before === undefined),
+    foreign: foreignOf(ledger, { file, before, after }),
   };
 }
 
 async function listed(project: Project): Promise<Listed> {
-  const session: Session | undefined = project.session;
+  const { session } = project;
   if (!session) return { ok: false, reason: "no dev server serves the project; run lienzo dev" };
   if (!(await hasHead(project.root))) {
     return { ok: false, reason: "the project is not in a git repository with a commit" };
   }
 
-  const found = await Promise.all(session.written().map((entry) => changeOf(project.root, entry)));
+  const { ledger } = session;
+  const found = await Promise.all(
+    ledger.files().map((file) => changeOf(project.root, ledger, file)),
+  );
   const changes = found.filter((change) => change !== undefined);
 
   return { ok: true, changes: changes.sort((a, b) => a.file.localeCompare(b.file)) };
@@ -119,7 +126,6 @@ async function committable(project: Project): Promise<Listed> {
 async function commit(project: Project, changes: ChangeData[], message: string) {
   const files = changes.map((change) => change.file);
   const made = await commitFiles(project.root, files, message);
-  if (made.ok) project.session!.committed(files);
 
   return { made, files };
 }

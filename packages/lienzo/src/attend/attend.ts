@@ -67,6 +67,7 @@ function reporter({ canvas, launch }: Options, note: number) {
     const body = JSON.stringify({ note, doing });
     const send = () => fetch(new URL(`${API}working`, canvas), { method: "POST", headers, body });
     sent = sent.then(send).catch(() => {});
+    return sent;
   };
 }
 
@@ -187,7 +188,9 @@ export async function attend(options: Options): Promise<void> {
       hold: (files) => hold(options, note.id, files),
     });
     await supervise(note.id, agent);
-    report("");
+    // The canvas counts the work here, so it hears of the end before anything
+    // else happens to the note.
+    await report("");
 
     return agent.said.then(
       (said) => ({ said: said.slice(-LONGEST) }),

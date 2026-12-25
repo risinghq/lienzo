@@ -7,7 +7,15 @@ import { parseLocation } from "../source/location.ts";
 import { placeIn } from "./anchor.ts";
 import type { Project } from "./project.ts";
 import { stateFolder } from "./state.ts";
-import { endTurn, flipTurn, passTurn, restartTurn, startTurn, type Turn } from "./turn.ts";
+import {
+  endTurn,
+  flipTurn,
+  isRunning,
+  nextTurn,
+  passTurn,
+  restartTurn,
+  type Turn,
+} from "./turn.ts";
 
 // An element as a note keeps it: its location in the text whose digest is
 // `source`, the last one that held it.
@@ -202,9 +210,7 @@ export function takeNote(project: Project, id: number): Promise<NoteData> {
 
     note.state = "taken";
     note.agent = project.agent;
-    // A note opened again before it was resolved goes on with the same turn,
-    // and with the picture of how it began.
-    if (!note.turn || note.turn.after !== undefined) note.turn = await startTurn(project);
+    note.turn = await nextTurn(project, note.turn);
     if (note.pictures?.after) delete note.pictures;
   });
 }
@@ -249,21 +255,32 @@ export function resolveNote(project: Project, id: number, text?: string): Promis
     for (const anchor of note.elements) await placed(project, book, anchor);
     note.state = "resolved";
     delete note.agent;
-    if (note.turn && note.turn.after === undefined) {
-      note.turn = await endTurn(project, note.turn, project.holds?.filesOfOthers(id) ?? []);
-      // An agent that took several notes at once does them one after another, so
-      // the work on the next one starts here.
-      if (note.turn.after !== undefined) await restartOthers(project, book, note.turn.after);
-    }
+    await settle(project, book, note);
+    if (note.turn) note.turn.closed = true;
     project.holds?.resolved(id);
   });
 }
 
-// Starts the turns not ended over from a tree, so that what others did up to it
+// Counts what an agent did on a note once its run ends, whether or not it
+// resolved the note.
+export function endRun(project: Project, id: number): Promise<NoteData> {
+  return changeNote(project, id, (note, book) => settle(project, book, note));
+}
+
+async function settle(project: Project, book: Book, note: Stored) {
+  if (!isRunning(note.turn)) return;
+
+  note.turn = await endTurn(project, note.turn, project.holds?.filesOfOthers(note.id) ?? []);
+  // An agent that took several notes at once does them one after another, so
+  // the work on the next one starts here.
+  if (note.turn.after !== undefined) await restartOthers(project, book, note.turn.after);
+}
+
+// Starts the turns that run over from a tree, so that what others did up to it
 // is not counted as theirs.
 async function restartOthers(project: Project, { notes }: Book, from: string) {
   for (const { id, turn } of notes) {
-    if (!turn || turn.after !== undefined) continue;
+    if (!isRunning(turn)) continue;
     await restartTurn(project, turn, from, project.holds?.filesOf(id) ?? []);
   }
 }
@@ -288,7 +305,7 @@ export async function flipNote(
 
     const now = undone ? turn.before : turn.after!;
     for (const { turn: other } of notes) {
-      if (other && other.after === undefined) await passTurn(project, other, now, flipped.changed);
+      if (isRunning(other)) await passTurn(project, other, now, flipped.changed);
     }
   });
 

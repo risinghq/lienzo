@@ -1,21 +1,50 @@
 import type { Project } from "./project.ts";
 import { between, differing, overlaid, restore, snapshot } from "./snapshot.ts";
 
-// What an agent did for one note: the project's tree before and after, and the
-// files between them that are the agent's.
+// What agents did for one note: the project's tree before and after, and the
+// files between them that are theirs. It runs while `after` is absent, and ends
+// with the agent's run. The next run on the note goes on with it until the note
+// is resolved, which closes it.
 export type Turn = {
   since: number;
   before: string;
   after?: string;
   files: string[];
   undone: boolean;
+  closed?: boolean;
 };
 
-export async function startTurn(project: Project): Promise<Turn | undefined> {
+type Running = Turn & { after?: undefined };
+
+export const isRunning = (turn: Turn | undefined): turn is Running =>
+  turn !== undefined && turn.after === undefined;
+
+async function startTurn(project: Project): Promise<Turn | undefined> {
   const since = Date.now();
   const before = await snapshot(project.root);
 
   return before === undefined ? undefined : { since, before, files: [], undone: false };
+}
+
+// The turn for an agent's next run on a note. After a run that the note did not
+// close, the agent's files keep the text its work began at, unless someone
+// changed them since: that work is not the agent's to take back.
+export async function nextTurn(
+  project: Project,
+  turn: Turn | undefined,
+): Promise<Turn | undefined> {
+  if (isRunning(turn)) return turn;
+
+  const next = await startTurn(project);
+  if (!next || !turn?.after || turn.closed || turn.undone) return next;
+
+  const { root } = project;
+  const since = new Set((await differing(root, turn.after, next.before)).map(({ file }) => file));
+  const kept = turn.files.filter((file) => !since.has(file));
+  if (kept.length === 0) return next;
+
+  const before = await overlaid(root, next.before, turn.before, kept);
+  return { ...next, since: turn.since, before };
 }
 
 // A file a person edited on the canvas meanwhile holds their work too, so it
@@ -27,8 +56,11 @@ export async function endTurn(project: Project, turn: Turn, others: string[]): P
   const changed = (await differing(project.root, turn.before, after))
     .map(({ file }) => file)
     .filter((file) => !others.includes(file));
-  const byPeople = new Set(project.session?.byPeople(turn.since));
-  project.session?.worked(await between(project.root, turn.before, after, changed));
+  const ledger = project.session?.ledger;
+  const byPeople = new Set(ledger?.byPeople(turn.since));
+  for (const step of await between(project.root, turn.before, after, changed)) {
+    ledger?.add(step, "agent");
+  }
 
   return { ...turn, after, files: changed.filter((file) => !byPeople.has(file)) };
 }

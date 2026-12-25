@@ -2,7 +2,7 @@
 // project's repository is only read, to learn which files are its.
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import type { Worked } from "./project.ts";
+import type { Step } from "./ledger.ts";
 import { spawnIn } from "./spawn.ts";
 import { stateFolder } from "./state.ts";
 
@@ -123,7 +123,7 @@ export async function between(
   from: string,
   to: string,
   files: string[],
-): Promise<Worked[]> {
+): Promise<Step[]> {
   const textIn = (tree: string, file: string) =>
     git(root, ["cat-file", "blob", `${tree}:${file}`]).catch(() => undefined);
 
