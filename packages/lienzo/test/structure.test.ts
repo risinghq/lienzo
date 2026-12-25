@@ -23,6 +23,13 @@ function at(file: string, source: string, snippet: string): Location {
   return { file, ...positionOf(source, offset) };
 }
 
+const layout = `export const Layout = ({ children }) => (
+  <html>
+    <body>{children}</body>
+  </html>
+);
+`;
+
 const jsx = `export const List = ({ ok }) => (
   <ul>
     <li id="a">A</li>
@@ -106,6 +113,7 @@ test.each([
   ["the element a function returns", "List.tsx", jsx, "<ul>", "<ul> is a value in code"],
   ["a v-if branch", "List.vue", vue, `<li v-if`, "<li> is part of a v-if chain"],
   ["a v-else branch", "List.vue", vue, `<li v-else`, "<li> is part of a v-if chain"],
+  ["the body of a layout", "layout.tsx", layout, "<body>", "a page has one <body>"],
 ])("refuses %s", (_name, file, source, snippet, reason) => {
   const location = at(file, source, snippet);
 

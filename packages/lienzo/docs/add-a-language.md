@@ -48,8 +48,8 @@ example to follow.
 3. Export a `Language` with the file extensions it reads, and add it to
    `languages` in [language.ts](../src/source/language.ts).
 4. If every file of the language writes `class` and not `className`, set the
-   language's `classAttribute` to `"class"`, as Svelte, Vue, Astro and HTML do.
-   A JSX framework that writes `class` instead goes in `loadProject` in
+   language's `classAttribute` to `"class"`, as Svelte, Vue and Astro do. A JSX
+   framework that writes `class` instead goes in `loadProject` in
    [project.ts](../src/project/project.ts), as `solid-js` does.
 5. Add a fixture under `fixture/<framework>/` and its name to `openCanvas` in
    [test/canvas.ts](../test/canvas.ts). Test the stamp and each answer and

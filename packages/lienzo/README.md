@@ -2,11 +2,11 @@
 
 lienzo is a design canvas over a project's real pages, for a Vite project that
 writes JSX with React or Solid, Svelte 5 components, SvelteKit included, or Vue
-single-file components, Nuxt included, for a Next or Astro project, and for a
-folder of plain HTML pages. It draws the pages your dev server renders, at
-several device widths, side by side. When you change an element on the canvas,
-lienzo patches the source file that made it, and the dev server updates the
-page. There is no design file, so the design cannot drift from the code.
+single-file components, Nuxt included, and for a Next or Astro project. It draws
+the pages your dev server renders, at several device widths, side by side. When
+you change an element on the canvas, lienzo patches the source file that made
+it, and the dev server updates the page. There is no design file, so the design
+cannot drift from the code.
 
 It edits a class list or a text that the source states as a literal, a rule of a
 stylesheet that styles the element, and a design token in a stylesheet. When the

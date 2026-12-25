@@ -28,8 +28,7 @@ Solid app in the browser that draws the canvas. They share one file,
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
    element the language marks as drawn by the browser, so a node on the page
    names the tag that made it. In React it also marks each component's tag; see
-   [Component props](#component-props). An `.html` page is stamped as Vite
-   serves it, in `transformIndexHtml`, when its text is still the file's.
+   [Component props](#component-props).
 3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
    `/__lienzo/`. It serves the built shell, an API and the bridge script
    ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
@@ -222,15 +221,14 @@ rule's dotted index and selector, to `rule.find`.
 [rules.ts](../src/source/rules.ts) follows the inline source map that the plugin
 turns on with `css.devSourcemap` back to the project's `.css` file or component,
 and names the rule that starts there. From then on the rule is addressed by file
-and selector. Vite gives no usable map to a stylesheet that a page links, nor to
-a page's `<style>` block. [linked-styles.ts](../src/serve/linked-styles.ts)
-writes the first, and [page.ts](../src/source/html/page.ts) the second.
+and selector. Vite gives no usable map to a stylesheet that `index.html` links,
+so [linked-styles.ts](../src/serve/linked-styles.ts) writes one.
 
 [blocks.ts](../src/source/blocks.ts) gives the rule code a file's CSS as blocks,
 each with its offset in the file. A `.css` file is one block. A component's
-blocks come from its language's `styles`, which Svelte, Vue and HTML define with
-their own parsers. The rules of all blocks count together, and an offset in a
-block plus the block's start is an offset in the file.
+blocks come from its language's `styles`, which Svelte and Vue define with their
+own parsers. The rules of all blocks count together, and an offset in a block
+plus the block's start is an offset in the file.
 
 A style edit names a property, not a class
 ([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
@@ -329,22 +327,18 @@ uses it only beside a `ref`, so a tag that has a `ref` carries no mark and gets
 no outline. A Svelte tag needs no mark: while developing, Svelte 5 keeps on each
 node the place of the tags that drew it.
 
-There are five languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
+There are four languages. [jsx/](../src/source/jsx/) reads `.jsx` and `.tsx` for
 React and Solid. [svelte/](../src/source/svelte/) reads `.svelte` files with
 Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`
 files with Vue's compiler. [astro/](../src/source/astro/) reads `.astro` files
 with Astro's Rust compiler, and the JSX reader walks the expressions inside
 them. Astro does not draw `<script>`, `<style>` or `<slot>`, so they carry no
-stamp. [html/](../src/source/html/) reads `.html` pages with parse5, which gives
-the elements a browser would make. It leaves out a tag the parser adds, since
-the file does not hold it. A page whose body has only empty elements with an id,
-such as `<div id="root">`, gets no stamps, because a script draws it. Svelte,
-Vue and HTML also name their `<style>` blocks; Astro does not yet.
+stamp. Svelte and Vue also name their `<style>` blocks; Astro does not yet.
 [add-a-language.md](add-a-language.md) has the steps to add another.
 
 A language whose files always write `class` names it as its `classAttribute`, as
-Svelte, Vue, Astro and HTML do. JSX leaves it to the project, which picks
-`class` for Solid and Vue and `className` otherwise.
+Svelte, Vue and Astro do. JSX leaves it to the project, which picks `class` for
+Solid and Vue and `className` otherwise.
 
 ## Component props
 
@@ -480,7 +474,6 @@ src/
     svelte/     the Svelte language's reader
     vue/        the Vue language's reader
     astro/      the Astro language's reader
-    html/       the HTML language's reader, and the marks a served page gets
   commands/     one file per command group, and the registry
   project/      the project being edited, its config, files, undo history and git
   sandbox/      the install, the forward and the `sandbox` verb, for a container
@@ -510,7 +503,6 @@ fixture/
   nuxt/         a Nuxt app on Nuxt's CLI
   next/         a Next app on Next's CLI, with a client component
   astro/        an Astro site its `astro dev` script serves
-  html/         plain HTML pages with a linked stylesheet, with nothing installed
   storybook/    a React component with stories, on `storybook dev`
 test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture

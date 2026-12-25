@@ -62,24 +62,39 @@ test("a Vue component dragged onto a page is imported, drawn and outlined", asyn
   expect(await Bun.file(app).text()).toBe(before);
 }, 30_000);
 
-// The compiler serves `h1[data-v-…]` from the component's second block; the
-// rule is the `h1` that block writes.
-test("a Vue component's scoped rule is found in the page and written in its style block", async () => {
-  const { page, root } = canvas;
-  const inspector = page.locator("[data-inspector]");
+test.each([
+  // The compiler serves `h1[data-v-…]` from the component's second block; the
+  // rule is the `h1` that block writes.
+  {
+    name: "a component's scoped block",
+    element: "#title",
+    file: "src/App.vue",
+    rule: "<style scoped>\nh1 {\n  font-size: 24px;\n  letter-spacing: 2px;\n}\n</style>",
+  },
+  {
+    name: "a stylesheet that index.html links",
+    element: "#save",
+    file: "src/page.css",
+    rule: "#save {\n  cursor: pointer;\n  letter-spacing: 2px;\n}",
+  },
+])(
+  "a declaration is added to a rule of $name",
+  async ({ element, file, rule }) => {
+    const { page, root } = canvas;
+    const inspector = page.locator("[data-inspector]");
 
-  await page.frameLocator("iframe").first().locator("#title").click();
-  await inspector.getByText("src/App.vue", { exact: true }).waitFor();
+    await page.frameLocator("iframe").first().locator(element).click();
+    await inspector.getByText(file, { exact: true }).waitFor();
 
-  const add = inspector.locator("input[name=declaration]");
-  await add.fill("letter-spacing: 2px;");
-  await add.press("Enter");
+    const add = inspector.locator("input[name=declaration]");
+    await add.fill("letter-spacing: 2px;");
+    await add.press("Enter");
 
-  await page.waitForFunction(() => {
-    const title = document.querySelector("iframe")?.contentDocument?.querySelector("#title");
-    return title !== null && title !== undefined && getComputedStyle(title).letterSpacing === "2px";
-  });
-  expect(await Bun.file(path.join(root, "src/App.vue")).text()).toContain(
-    "<style scoped>\nh1 {\n  font-size: 24px;\n  letter-spacing: 2px;\n}\n</style>",
-  );
-}, 30_000);
+    await page.waitForFunction((selector) => {
+      const node = document.querySelector("iframe")?.contentDocument?.querySelector(selector);
+      return node !== null && node !== undefined && getComputedStyle(node).letterSpacing === "2px";
+    }, element);
+    expect(await Bun.file(path.join(root, file)).text()).toContain(rule);
+  },
+  30_000,
+);
