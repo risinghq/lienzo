@@ -3,6 +3,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Step } from "./ledger.ts";
+import { serial, type Serial } from "./serial.ts";
 import { spawnIn } from "./spawn.ts";
 import { stateFolder } from "./state.ts";
 
@@ -30,6 +31,17 @@ async function git(
   if (!run.ok) throw new Error(run.err || `git ${args[0]} failed`);
 
   return run.out;
+}
+
+// What writes the index of a store waits its turn, since git refuses a second
+// writer.
+const writers = new Map<string, Serial>();
+
+function inTurn<T>(root: string, task: () => Promise<T>): Promise<T> {
+  const writer = writers.get(root) ?? serial();
+  writers.set(root, writer);
+
+  return writer(task);
 }
 
 async function ensureStore(root: string) {
@@ -88,9 +100,7 @@ async function filesOf(root: string): Promise<string[] | undefined> {
   ];
 }
 
-// The tree of the project's files as they are now, or undefined when the
-// project is not in a git repository.
-export async function snapshot(root: string): Promise<string | undefined> {
+async function take(root: string): Promise<string | undefined> {
   const files = await filesOf(root);
   if (!files) return undefined;
 
@@ -105,6 +115,10 @@ export async function snapshot(root: string): Promise<string | undefined> {
     return treeOf(root, files);
   }
 }
+
+// The tree of the project's files as they are now, or undefined when the
+// project is not in a git repository.
+export const snapshot = (root: string) => inTurn(root, () => take(root));
 
 export async function differing(root: string, from: string, to: string): Promise<Differing[]> {
   const fields = split(
@@ -168,11 +182,8 @@ export async function overlaid(
 export async function restore(root: string, tree: string, files: Differing[]) {
   const kept = files.filter(({ gone }) => !gone).map(({ file }) => file);
   if (kept.length > 0) {
-    await git(
-      root,
-      ["checkout", "--quiet", tree, "--pathspec-from-file=-", "--pathspec-file-nul"],
-      joined(kept),
-    );
+    const args = ["checkout", "--quiet", tree, "--pathspec-from-file=-", "--pathspec-file-nul"];
+    await inTurn(root, () => git(root, args, joined(kept)));
   }
 
   for (const { file, gone } of files) {

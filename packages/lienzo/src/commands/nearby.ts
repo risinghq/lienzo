@@ -12,7 +12,7 @@ import { declared } from "./token.ts";
 
 // What fits in a prompt without slowing the agent that reads it.
 const MOST_SOURCE_LINES = 200;
-const MOST_RULE_LINES = 160;
+const MOST_RULE_LINES = 240;
 const MOST_USES = 10;
 const MOST_TOKENS = 80;
 const LONGEST_USE = 160;

@@ -6,6 +6,8 @@ import { holds } from "../project/holds.ts";
 import { endRun } from "../project/notes.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
+import { serial } from "../project/serial.ts";
+import { snapshot } from "../project/snapshot.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import {
   API,
@@ -130,17 +132,6 @@ async function sendOverrides(project: Project, response: ServerResponse) {
   response.end((await file.exists()) ? await file.text() : "");
 }
 
-// Runs each task after the one before it settles, failed or not.
-function serial() {
-  let last: Promise<unknown> = Promise.resolve();
-
-  return <T>(task: () => Promise<T>): Promise<T> => {
-    const next = last.then(task, task);
-    last = next.catch(() => {});
-    return next;
-  };
-}
-
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
 // `written` hears each file lienzo writes, by absolute path.
@@ -244,7 +235,13 @@ export function middleware(
 
     if (route === "events") {
       const agent = agentOf(request);
-      if (agent !== undefined) return open.attend(response, agent);
+      if (agent !== undefined) {
+        open.attend(response, agent);
+        // The first snapshot reads every file of the project, which the first
+        // note would wait for. One that fails is reported by that note.
+        void snapshot(project.root).catch(() => {});
+        return;
+      }
       open.connect(response);
       // A stylesheet that does not load is reported by the edit that needs it.
       if (project.tailwind) void warmDesign(project).catch(() => {});

@@ -156,6 +156,27 @@ h1 { margin: 0; }
   expect(Object.keys(nearby.tokens)).toEqual(["--ink", "--gap"]);
 });
 
+test("the rules of what is beside an element come before those of what is far around it", async () => {
+  const bar = `import styles from "./bar.module.css";
+export const Bar = () => (
+  <main className={styles.page}>
+    <nav className={styles.row}>
+      <hr className={styles.line} />
+      <a className={styles.link}>go</a>
+    </nav>
+  </main>
+);
+`;
+  // Only one of the two fits.
+  const long = (name: string) => `.${name} {\n${"  color: red;\n".repeat(140)}}`;
+  await writeFile(inRoot("Bar.tsx"), bar);
+  await writeFile(inRoot("bar.module.css"), [long("page"), long("line")].join("\n\n"));
+  await add({ elements: `[{"at":"Bar.tsx:6:7"}]` });
+
+  const { nearby } = (await call("note.take", { id: "2" }, "agent")) as TakenData;
+  expect(nearby.rules.map(({ text }) => text)).toEqual([long("line")]);
+});
+
 // A site in a monorepo, whose ignore rules are in the folder above it.
 async function inRepository() {
   const site = path.join(project.root, "sites", "a");
