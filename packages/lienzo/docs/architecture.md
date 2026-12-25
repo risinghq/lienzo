@@ -168,12 +168,23 @@ versions open in frames, and its prompt carries what `note.screenshot` draws.
 The images a person adds to a message are files in the same folder
 ([images.ts](../src/serve/images.ts)), and the message holds their names. The
 prompt and the answer to `note.take` carry the images themselves, since an agent
-may have no access to that folder. Starting an agent turns a note into work on
-the developer's machine, so two checks stand before it. A share marks each
-request it relays ([exchange.ts](../src/share/exchange.ts)), and a note whose
-last message is a guest's starts nothing. The API refuses a request from another
-site's page ([middleware.ts](../src/serve/middleware.ts)), which a browser would
-otherwise send to a dev server on localhost.
+may have no access to that folder.
+
+A PDF or a text that a person adds goes the same way, but the agent gets a copy
+on its own machine ([files.ts](../src/serve/files.ts)), because a file can be
+too long for a prompt and the canvas can be on another machine. Each copy has a
+folder to itself. The runner opens those folders to the agent's session
+([session.ts](../src/attend/session.ts)) and allows reads of those files and no
+writes ([permission.ts](../src/attend/permission.ts)). The API serves such a
+file as a PDF or as plain text, whatever its name says, so that a page someone
+adds never runs on the canvas's origin.
+
+Starting an agent turns a note into work on the developer's machine, so two
+checks stand before it. A share marks each request it relays
+([exchange.ts](../src/share/exchange.ts)), and a note whose last message is a
+guest's starts nothing. The API refuses a request from another site's page
+([middleware.ts](../src/serve/middleware.ts)), which a browser would otherwise
+send to a dev server on localhost.
 
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's

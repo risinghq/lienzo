@@ -1760,7 +1760,7 @@ test("a finished note shows its element before and after the work", async () => 
   await page.getByRole("button", { name: /^Hide done/ }).click();
 }, 40_000);
 
-test("images chosen or pasted go with a note, and show in its thread", async () => {
+test("images and files chosen or pasted go with a note, and show in its thread", async () => {
   const drawn = (side: number) =>
     page.evaluate(async (size) => {
       const canvas = new OffscreenCanvas(size, 10);
@@ -1780,8 +1780,12 @@ test("images chosen or pasted go with a note, and show in its thread", async () 
   await field.fill("like this");
   await inspector()
     .locator("input[type=file]")
-    .setInputFiles([await png("a.png", 10), await png("wide.png", 4000)]);
-  await removes.nth(1).waitFor();
+    .setInputFiles([
+      await png("a.png", 10),
+      await png("wide.png", 4000),
+      { name: "menu.csv", mimeType: "text/csv", buffer: Buffer.from("piña;3") },
+    ]);
+  await inspector().getByRole("button", { name: "Remove menu.csv" }).waitFor();
   await removes.first().click();
   await removes.nth(1).waitFor({ state: "detached" });
   expect(await field.evaluate((node) => node === document.activeElement)).toBe(true);
@@ -1805,6 +1809,8 @@ test("images chosen or pasted go with a note, and show in its thread", async () 
     Promise.all(images.map((image) => image.decode().then(() => image.naturalWidth))),
   );
   expect(widths).toEqual([2000, 20]);
+  const file = await note.getByRole("link", { name: "menu.csv" }).getAttribute("href");
+  expect(await (await fetch(new URL(file!, page.url()))).text()).toBe("piña;3");
   await note.getByRole("button", { name: "Done" }).click();
   await note.waitFor({ state: "detached" });
 }, 40_000);

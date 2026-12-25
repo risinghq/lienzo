@@ -191,6 +191,40 @@ test("an image added to a note is kept as it came, and its agent sees it", async
   });
 });
 
+test("a file added to a note is a PDF or text, and is served as no page", async () => {
+  const add = (called: string, body: BodyInit) =>
+    fetch(`${base}file?name=${encodeURIComponent(called)}`, { method: "POST", body });
+  const kept = async (called: string, body: BodyInit) => {
+    const { data } = (await (await add(called, body)).json()) as { data: { name: string } };
+    const served = await fetch(`${base}file/${encodeURIComponent(data.name)}`);
+
+    return { ...data, type: served.headers.get("content-type"), text: await served.text() };
+  };
+
+  expect((await add("prices.xlsx", "PK\x03\x04\0\0")).status).toBe(415);
+  expect((await add("a.txt", "a".repeat(10 * 1024 * 1024 + 1))).status).toBe(413);
+
+  const page = await kept("../../a page.html", "<script>alert(1)</script>");
+  expect(page.name).toMatch(/^file-[0-9a-f]{32}-a-page\.html$/);
+  expect(page.type).toBe("text/plain;charset=utf-8");
+  expect((await kept("menu", "%PDF-1.7")).name).toEndWith("-menu.pdf");
+
+  // As Excel saves it on Windows in Spanish.
+  const csv = await kept("menú.csv", Uint8Array.from(Buffer.from("piña;3", "latin1")));
+  expect(csv).toMatchObject({ name: expect.stringMatching(/-menú\.csv$/), text: "piña;3" });
+
+  const note = (files: string[]) => {
+    const params = { elements: `[{"at":"A.tsx:1:1"}]`, text: "list these" };
+    return post("run", { name: "note.add", params: { ...params, files: JSON.stringify(files) } });
+  };
+  expect(await note(["../../A.tsx"])).toMatchObject({ ok: false });
+  expect(await note(Array(7).fill(csv.name))).toMatchObject({ ok: false });
+  expect(await note([csv.name])).toMatchObject({
+    ok: true,
+    data: { thread: [{ files: [csv.name] }] },
+  });
+});
+
 test("an agent's edit through --canvas joins the canvas's undo history", async () => {
   const cli = path.resolve(import.meta.dir, "../src/cli.ts");
   const edit = Bun.spawn(

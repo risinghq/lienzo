@@ -73,7 +73,7 @@ if (order.startsWith("{")) {
   await say(outcome.optionId);
 }
 if (order === "look") {
-  await say(params.prompt.slice(1).map(({ mimeType, text }) => mimeType ?? text).join(" "));
+  await say(params.prompt.slice(1).map(({ mimeType, text }) => mimeType ?? text).concat(opened).join(" "));
 }
 if (order === "refuse") throw new RequestError(-32000, "out of quota");
 if (order === "fail") { console.error("no quota"); process.exit(3); }
@@ -87,10 +87,17 @@ if (order === "hang") {
 return { stopReason: "end_turn" };
 }
 
-const promptCapabilities = { image: process.argv[3] === "sees" };
+let opened = [];
+const agentCapabilities = {
+  promptCapabilities: { image: process.argv[3] === "sees" },
+  sessionCapabilities: { additionalDirectories: {} },
+};
 agent({ name: "fake" })
-  .onRequest(methods.agent.initialize, () => ({ protocolVersion: 1, agentCapabilities: { promptCapabilities } }))
-  .onRequest(methods.agent.session.new, () => ({ sessionId: "one" }))
+  .onRequest(methods.agent.initialize, () => ({ protocolVersion: 1, agentCapabilities }))
+  .onRequest(methods.agent.session.new, ({ params }) => {
+    opened = params.additionalDirectories;
+    return { sessionId: "one" };
+  })
   .onRequest(methods.agent.session.prompt, answer)
   .connect(ndJsonStream(output, Bun.stdin.stream()));
 `;
@@ -289,6 +296,30 @@ test.each([
   });
 
   expect((await noteWhen(id, answered)).thread.at(-1)!.text).toMatch(told);
+});
+
+test("an agent gets the files of the thread, and may read them but not write them", async () => {
+  const reply = await fetch(`${origin}${API}file?name=menu.csv`, { method: "POST", body: "a;3" });
+  const { data } = (await reply.json()) as { data: { name: string } };
+  const given = path.join(tmpdir(), "lienzo", "files", data.name, data.name);
+  start();
+  const said = async (text: string) => {
+    const files = JSON.stringify([data.name]);
+    const { id } = await call("note.add", { elements: `[{"at":"A.tsx:1:1"}]`, text, files });
+
+    return (await noteWhen(id, answered)).thread.at(-1)!.text;
+  };
+  const asks = (kind: string, file: string) =>
+    said(JSON.stringify({ announced: {}, asked: { kind, locations: [{ path: file }] } }));
+
+  const told = await said("look");
+  expect(told).toStartWith(`menu.csv, a file from the thread, is at ${given}.`);
+  expect(told).toContain("```\na;3\n```");
+  expect(told).toEndWith(` ${path.dirname(given)}`);
+  expect(await readFile(given, "utf8")).toBe("a;3");
+  expect(await asks("read", given)).toBe("allow_once");
+  expect(await asks("edit", given)).toBe("reject_once");
+  expect(await asks("read", path.join(path.dirname(given), "other.csv"))).toBe("reject_once");
 });
 
 test("an agent that asks to write does notes on different files at once, and those on one file in turn", async () => {

@@ -25,7 +25,11 @@ async function send<T>(route: string, body: BodyInit): Promise<T | (Result & { o
 const post = <T = Result>(route: string, body: unknown) => send<T>(route, JSON.stringify(body));
 
 // Keeps an image for a message to an agent. The answer's data has its name.
-export const upload = (image: Blob) => send<Result>("image", image);
+export const uploadImage = (image: Blob) => send<Result>("image", image);
+
+// Keeps a PDF or a text the same way.
+export const uploadFile = (file: File) =>
+  send<Result>(`file?name=${encodeURIComponent(file.name)}`, file);
 
 export function run(name: string, params: Params): Promise<Result> {
   return post("run", { name, params });

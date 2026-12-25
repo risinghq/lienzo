@@ -30,25 +30,27 @@ type Asked = {
   sandboxed: boolean;
   call: ToolCallUpdate;
   options: PermissionOption[];
+  // The files of the note's thread, which stand outside the project.
+  given: string[];
   // Waits until no other agent holds the files, by their paths from the root.
   // False when they stay held.
   hold: (files: string[]) => Promise<boolean>;
 };
 
-// What an agent may do while nobody watches it: call lienzo, and touch the
-// project's files. A shell command or a fetch is refused.
-async function isAllowed({ root, sandboxed, call, hold }: Asked): Promise<boolean> {
+// What an agent may do while nobody watches it: call lienzo, touch the project's
+// files, and read those of the note. A shell command or a fetch is refused.
+async function isAllowed({ root, sandboxed, call, given, hold }: Asked): Promise<boolean> {
   if (ownCallOf(call) !== undefined) return true;
 
   const { kind, locations } = call;
-  const files = (locations ?? []).map((location) => location.path);
+  const files = (locations ?? []).map((location) => path.resolve(root, location.path));
   if (sandboxed || !TOUCHES_FILES.has(kind) || files.length === 0) return false;
-  if (!files.every((file) => isInside(root, file))) return false;
 
-  return (
-    !WRITES_FILES.has(kind) ||
-    hold(files.map((file) => path.relative(root, path.resolve(root, file))))
-  );
+  const writes = WRITES_FILES.has(kind);
+  const isOpen = (file: string) => isInside(root, file) || (!writes && given.includes(file));
+  if (!files.every(isOpen)) return false;
+
+  return !writes || hold(files.map((file) => path.relative(root, file)));
 }
 
 export async function permit(asked: Asked): Promise<RequestPermissionResponse> {

@@ -1,8 +1,9 @@
 import type { Params } from "../commands/command.ts";
 import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.ts";
 import { agentHeaders } from "../serve/agent.ts";
+import { filesFor } from "../serve/files.ts";
 import { attachedTo } from "../serve/images.ts";
-import { imageOn, runOn } from "../serve/running.ts";
+import { fileOn, imageOn, runOn } from "../serve/running.ts";
 import { parseLocation } from "../source/location.ts";
 import type { Launch } from "./agents.ts";
 import { doingOf } from "./doing.ts";
@@ -180,7 +181,8 @@ export async function attend(options: Options): Promise<void> {
       note: note.id,
       prompt: promptOf(note),
       picture: pictureFor(options, note),
-      attached: attachedTo(note.thread, (image) => imageOn(canvas, image)),
+      images: attachedTo(note.thread, (image) => imageOn(canvas, image)),
+      files: filesFor(note.thread, (file) => fileOn(canvas, file)),
       heard: (call) => report(doingOf(call)),
       hold: (files) => hold(options, note.id, files),
     });

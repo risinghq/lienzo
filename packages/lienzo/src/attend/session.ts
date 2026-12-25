@@ -9,6 +9,7 @@ import {
   type SessionUpdate,
   type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
+import type { Given } from "../serve/files.ts";
 import { imageFrom, type Block } from "../serve/images.ts";
 import type { Launch } from "./agents.ts";
 import { permit } from "./permission.ts";
@@ -32,8 +33,9 @@ type Start = {
   // The file of a PNG of what the prompt is about. The prompt waits for it, so
   // that the agent changes nothing before it is drawn.
   picture: Promise<string | undefined>;
-  // The images of the note's thread.
-  attached: Promise<Block[]>;
+  // The images of the note's thread, and its files, which the agent may read.
+  images: Promise<Block[]>;
+  files: Promise<Given[]>;
   // Hears each tool call the agent makes, with all it told of it so far.
   heard: (call: ToolCallUpdate) => void;
   // Has the canvas hold files for the note before the agent writes them.
@@ -110,11 +112,12 @@ async function shownTo(file: string): Promise<Block[]> {
 }
 
 // What goes with the prompt, for an agent that takes images or does not.
-async function besides({ picture, attached }: Start, takesImages: boolean): Promise<Block[]> {
-  const [file, images] = await Promise.all([picture, attached]);
-  if (!takesImages) return images.length > 0 ? [{ type: "text", text: UNSEEN }] : [];
+async function besides(start: Start, takesImages: boolean): Promise<Block[]> {
+  const [drawn, images, files] = await Promise.all([start.picture, start.images, start.files]);
+  const texts = files.map(({ text }): Block => ({ type: "text", text }));
+  if (!takesImages) return images.length > 0 ? [...texts, { type: "text", text: UNSEEN }] : texts;
 
-  return [...(file ? await shownTo(file) : []), ...images];
+  return [...(drawn ? await shownTo(drawn) : []), ...texts, ...images];
 }
 
 // Runs an agent for one prompt, from the root of the project.
@@ -148,12 +151,13 @@ export function runAgent(start: Start): Run {
       words.hear(params.update);
       calls.hear(params.update);
     })
-    .onRequest(methods.client.session.requestPermission, ({ params }) =>
+    .onRequest(methods.client.session.requestPermission, async ({ params }) =>
       permit({
         root,
         sandboxed: launch.sandboxed ?? false,
         call: calls.merged(params.toolCall),
         options: params.options,
+        given: (await start.files).map((file) => file.path),
         hold,
       }),
     )
@@ -168,6 +172,11 @@ export function runAgent(start: Start): Run {
         mcpServers: [serverOf(launch.name, canvas, note)],
         _meta: launch.meta,
       };
+      // Claude reads nothing outside the folders of its session, and lienzo is
+      // not asked.
+      if (agentCapabilities?.sessionCapabilities?.additionalDirectories) {
+        session.additionalDirectories = (await start.files).map((file) => path.dirname(file.path));
+      }
       const { sessionId } = await peer.request(methods.agent.session.new, session);
       const takesImages = agentCapabilities?.promptCapabilities?.image ?? false;
       await peer.request(methods.agent.session.prompt, {

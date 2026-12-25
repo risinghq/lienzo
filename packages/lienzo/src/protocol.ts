@@ -268,17 +268,26 @@ export type NoteArea = { x: number; y: number; width: number; height: number };
 export type NotePage = { path: string; width: number; height: number };
 
 // `guest` marks a message that came through a share. `images` are file names
-// under `api/picture/`, as `api/image` answered them.
+// under `api/picture/`, as `api/image` answered them, and `files` are names under
+// `api/file/`, as `api/file` answered them.
 export type NoteMessage = {
   by: "human" | "agent";
   text: string;
   time: number;
   guest?: true;
   images?: string[];
+  files?: string[];
 };
 
-// The most images one message takes.
-export const MOST_IMAGES = 6;
+// The most images and files one message takes, together.
+export const MOST_ATTACHED = 6;
+
+// Whether what a message holds is a file, by its name, and not an image.
+export const isFile = (name: string): boolean => name.startsWith("file-");
+
+// What the person called a file, from the name lienzo keeps it by, which is
+// `file-`, a digest of 32 letters and this.
+export const calledOf = (file: string): string => file.slice("file-".length + 32 + 1);
 
 // One row of `note.list`. An open note waits for an agent, and a taken one has
 // an agent at work, which `agent` names. The first message of the thread is the

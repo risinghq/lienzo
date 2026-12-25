@@ -110,18 +110,24 @@ export async function runOn(
   return (await response.json()) as Result;
 }
 
-// An image that a note on the canvas at this address names.
-export async function imageOn(
-  canvas: string,
-  name: string,
-  home = os.homedir(),
-): Promise<Image | undefined> {
-  const response = await fetch(new URL(`${API}picture/${name}`, canvas), {
-    headers: await signedIn(canvas, home),
+async function contentOn(canvas: string, route: string): Promise<Blob | undefined> {
+  const response = await fetch(new URL(API + route, canvas), {
+    headers: await signedIn(canvas, os.homedir()),
   });
 
-  return response.ok ? imageFrom(await response.blob()) : undefined;
+  return response.ok ? response.blob() : undefined;
 }
+
+// An image that a note on the canvas at this address names.
+export async function imageOn(canvas: string, name: string): Promise<Image | undefined> {
+  const content = await contentOn(canvas, `picture/${name}`);
+
+  return content && imageFrom(content);
+}
+
+// A file that a note on the canvas at this address names.
+export const fileOn = (canvas: string, name: string) =>
+  contentOn(canvas, `file/${encodeURIComponent(name)}`);
 
 // Runs a command on the canvas that serves the project, or in this process
 // when none does.

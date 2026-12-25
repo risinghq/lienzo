@@ -19,6 +19,7 @@ import {
 import { OVERRIDES_FILE } from "../source/overrides.ts";
 import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
+import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
@@ -28,6 +29,9 @@ import { sources } from "./sources.ts";
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
 type Called = { name?: unknown; params?: unknown };
+
+const NOT_READ =
+  "an agent reads images, PDFs and text, such as a CSV; save a spreadsheet or a document as one of them";
 
 class BadBody extends Error {}
 
@@ -102,6 +106,14 @@ async function sendShell(response: ServerResponse, relative: string) {
 
   response.setHeader("content-type", served.type);
   response.end(Buffer.from(await served.arrayBuffer()));
+}
+
+// What a person added, or lienzo drew. The browser must not guess that it is a
+// page.
+async function sendContent(response: ServerResponse, content: Blob) {
+  response.setHeader("content-type", content.type);
+  response.setHeader("x-content-type-options", "nosniff");
+  response.end(Buffer.from(await content.arrayBuffer()));
 }
 
 async function sendBridge(response: ServerResponse) {
@@ -242,10 +254,13 @@ export function middleware(
       const file = await pictureFile(project, route.slice("picture/".length));
       if (!file) return sendStatus(response, 404);
 
-      const content = Bun.file(file);
-      response.setHeader("content-type", content.type);
-      response.setHeader("x-content-type-options", "nosniff");
-      return void response.end(Buffer.from(await content.arrayBuffer()));
+      return sendContent(response, Bun.file(file));
+    }
+
+    if (route.startsWith("file/")) {
+      const file = await fileIn(project, decodeURIComponent(route.slice("file/".length)));
+
+      return file ? sendContent(response, file) : sendStatus(response, 404);
     }
 
     if (request.method !== "POST") return sendStatus(response, 405);
@@ -258,6 +273,16 @@ export function middleware(
       if (!bytes) return sendStatus(response, 413, `the image is larger than ${LARGEST_MB} MB`);
       const name = await queue(() => keepImage(project, bytes));
       if (!name) return sendStatus(response, 415, "the image is not a PNG, JPEG, GIF or WebP");
+
+      return sendJson(response, { ok: true, changed: [], data: { name } } satisfies Result);
+    }
+
+    if (route === "file") {
+      const called = new URL(request.url!, "http://localhost").searchParams.get("name") ?? "";
+      const bytes = await bytesOf(request, LARGEST_FILE_MB * 1024 * 1024);
+      if (!bytes) return sendStatus(response, 413, `it is larger than ${LARGEST_FILE_MB} MB`);
+      const name = await queue(() => keepFile(project, called, bytes));
+      if (!name) return sendStatus(response, 415, NOT_READ);
 
       return sendJson(response, { ok: true, changed: [], data: { name } } satisfies Result);
     }
@@ -336,6 +361,7 @@ export function middleware(
         {
           run: (name, params) => runAs(agent, request, name, params),
           image: (name) => imageIn(project, name),
+          file: (name) => fileIn(project, name),
         },
         request,
         response,

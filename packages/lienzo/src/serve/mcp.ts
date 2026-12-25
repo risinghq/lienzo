@@ -9,14 +9,16 @@ import { noteTake } from "../commands/note.ts";
 import { commands } from "../commands/registry.ts";
 import { COMMITTING, type Result, type TakenData } from "../protocol.ts";
 import { agentNamed } from "./agent.ts";
+import { filesFor } from "./files.ts";
 import { attachedTo, imageFrom, type Block, type Image } from "./images.ts";
 import { SCREENSHOTS } from "./screenshot.ts";
 
 // Where the calls run. `agent` is the name of the client that calls, and
-// `image` reads one that a note names.
+// `image` and `file` read one that a note names.
 export type Runner = {
   run: (name: string, params: Params, agent: string) => Promise<Result>;
   image: (name: string) => Promise<Image | undefined>;
+  file: (name: string) => Promise<Blob | undefined>;
 };
 
 function schemaOf(command: Command) {
@@ -58,7 +60,13 @@ async function screenshotsOf(result: Result): Promise<Block[]> {
 async function seenIn(result: Result, name: string, runner: Runner): Promise<Block[]> {
   if (!result.ok || name !== noteTake.name) return screenshotsOf(result);
 
-  return attachedTo((result.data as TakenData).thread, runner.image);
+  const { thread } = result.data as TakenData;
+  const [images, files] = await Promise.all([
+    attachedTo(thread, runner.image),
+    filesFor(thread, runner.file),
+  ]);
+
+  return [...files.map(({ text }) => ({ type: "text" as const, text })), ...images];
 }
 
 function serverOf(runner: Runner, commits = true): McpServer {

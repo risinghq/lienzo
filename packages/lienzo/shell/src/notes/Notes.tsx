@@ -16,7 +16,7 @@ import {
   stop,
   unresolved,
 } from "../state/notes.ts";
-import { AddImage, Attached, DraftImages } from "./Attached.tsx";
+import { AddFile, Attached, DraftAttached } from "./Attached.tsx";
 import { createDraft } from "./draft.ts";
 
 const listeners = () => listening().join(" and ");
@@ -62,7 +62,7 @@ function Picture(props: { name: string; file: string }) {
 }
 
 function Note(props: { note: NoteData }) {
-  const draft = createDraft(async (text, images) => reply(props.note.id, text, await images));
+  const draft = createDraft(async (text, attached) => reply(props.note.id, text, await attached));
   let row!: HTMLElement;
 
   createEffect(() => {
@@ -114,7 +114,7 @@ function Note(props: { note: NoteData }) {
               </Show>
               {message.text}
             </p>
-            <Show when={message.images}>{(images) => <Attached images={images()} />}</Show>
+            <Attached names={[...(message.images ?? []), ...(message.files ?? [])]} />
           </>
         )}
       </For>
@@ -147,7 +147,7 @@ function Note(props: { note: NoteData }) {
             name="reply"
             aria-label={`Reply to note ${props.note.id}`}
             placeholder={props.note.state === "resolved" ? "Reply to reopen" : "Reply"}
-            title="Enter sends the reply. Paste or drop an image to add it."
+            title="Enter sends the reply. Paste or drop an image or a file to add it."
             class="min-w-0"
             value={draft.text()}
             onInput={(event) => draft.setText(event.currentTarget.value)}
@@ -161,13 +161,13 @@ function Note(props: { note: NoteData }) {
             </Show>
           </Show>
         </div>
-        <DraftImages draft={draft} />
+        <DraftAttached draft={draft} />
         <Show when={!draft.isEmpty()}>
           <div class="mt-2 flex gap-2">
             <Button type="submit" disabled={draft.text().trim() === ""}>
               Reply
             </Button>
-            <AddImage draft={draft} />
+            <AddFile draft={draft} />
           </div>
         </Show>
       </form>

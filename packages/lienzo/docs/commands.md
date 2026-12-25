@@ -490,11 +490,13 @@ other note, `data.how` is `null`.
 `pictures` is `{ "before", "after" }` once an agent that lienzo started has
 resolved the note, each a file under `/__lienzo/api/picture/`.
 
-A message with images has `images`, their names. `note.add` and `note.reply`
-take `images`, a JSON array of up to 6 names. To get a name, post the file:
+A message with images or files has `images` and `files`, their names. `note.add`
+and `note.reply` take both, each a JSON array, with up to 6 names in all. To get
+a name, post the image or the file:
 
 ```sh
 curl --data-binary @wanted.png http://localhost:5173/__lienzo/api/image
+curl --data-binary @menu.csv "http://localhost:5173/__lienzo/api/file?name=menu.csv"
 ```
 
 ```json
@@ -502,9 +504,14 @@ curl --data-binary @wanted.png http://localhost:5173/__lienzo/api/image
 ```
 
 An image is a PNG, JPEG, GIF or WebP of up to 5 MB, and
-`/__lienzo/api/picture/<name>` returns it. One that no note names is deleted
-after a day. Over MCP, the answer to `note.take` carries the newest 8 images of
-the thread.
+`/__lienzo/api/picture/<name>` returns it. A file is a PDF or a text, such as a
+CSV, of up to 10 MB, and `/__lienzo/api/file/<name>` returns it. Text comes back
+in UTF-8. An image or file that no note names is deleted after a day or later,
+when another one is added.
+
+Over MCP, the answer to `note.take` carries the newest 8 images of the thread.
+It also saves the newest 8 files on the agent's machine and says where each is.
+It holds a text of up to 8,000 characters whole, and the start of a longer one.
 
 `changed` is `{ "files", "undone" }` once a resolved note has changed files
 under the root. `note.undo` and `note.redo` return `data.left`, the files that
