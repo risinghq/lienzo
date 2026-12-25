@@ -21,9 +21,10 @@ import { sandbox } from "./sandbox/sandbox.ts";
 import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
 import { dev, type Running } from "./serve/dev.ts";
+import { fileIn } from "./serve/files.ts";
 import { imageIn } from "./serve/images.ts";
 import { serve } from "./serve/mcp.ts";
-import { imageOn, runCommand, runOn } from "./serve/running.ts";
+import { fileOn, imageOn, runCommand, runOn } from "./serve/running.ts";
 
 function usage(): string {
   const listed = commands.flatMap((command) => [
@@ -235,7 +236,8 @@ async function main(): Promise<number> {
         {
           run: (command, given, agent) =>
             runOn(canvas, command, given, { agent: params.as ?? agent, note: params.note }),
-          image: (file) => imageOn(canvas, file),
+          image: (name) => imageOn(canvas, name),
+          file: (name) => fileOn(canvas, name),
         },
         params.commits !== "no",
       );
@@ -258,7 +260,8 @@ async function main(): Promise<number> {
     await serve(
       {
         run: (command, given, agent) => runCommand(project, command, given, params.as ?? agent),
-        image: (file) => imageIn(project, file),
+        image: (one) => imageIn(project, one),
+        file: (one) => fileIn(project, one),
       },
       params.commits !== "no",
     );

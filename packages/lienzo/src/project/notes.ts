@@ -21,16 +21,17 @@ type Stored = Omit<NoteData, "elements" | "changed" | "agent" | "pictures"> & {
 };
 type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
 
-export type Words = Pick<NoteMessage, "text" | "images">;
+export type Words = Pick<NoteMessage, "text" | "images" | "files">;
 
 // A message as the one who runs the command writes it.
-function messageOf({ by = "human", guest }: Project, { text, images }: Words): NoteMessage {
+function messageOf({ by = "human", guest }: Project, { text, images, files }: Words): NoteMessage {
   return {
     by,
     text,
     time: Date.now(),
     ...(guest ? { guest: true } : {}),
     ...(images?.length ? { images } : {}),
+    ...(files?.length ? { files } : {}),
   };
 }
 
@@ -137,11 +138,12 @@ export async function readNote(project: Project, id: number): Promise<NoteData> 
   return shown(project, book, noteOf(book, id));
 }
 
-// The images that the messages of every note name.
-export async function attachedImages(project: Project): Promise<Set<string>> {
+// The images and files that the messages of every note name.
+export async function attachedNames(project: Project): Promise<Set<string>> {
   const { notes } = await load(project);
+  const messages = notes.flatMap(({ thread }) => thread);
 
-  return new Set(notes.flatMap(({ thread }) => thread.flatMap(({ images = [] }) => images)));
+  return new Set(messages.flatMap(({ images = [], files = [] }) => [...images, ...files]));
 }
 
 export async function addNote(

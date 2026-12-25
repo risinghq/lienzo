@@ -11,7 +11,7 @@ import {
 } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import {
-  MOST_IMAGES,
+  MOST_ATTACHED,
   shownOn,
   type ElementData,
   type Nearby,
@@ -24,6 +24,7 @@ import {
   type StyleData,
   type TakenData,
 } from "../protocol.ts";
+import { fileIn } from "../serve/files.ts";
 import { isKept } from "../serve/images.ts";
 import { urlOf } from "../serve/pictures.ts";
 import { screenshot, versionShots } from "../serve/screenshot.ts";
@@ -53,26 +54,34 @@ function textOf(params: Params): string {
   return text;
 }
 
-async function imagesOf(project: Project, { images }: Params): Promise<string[]> {
-  if (images === undefined) return [];
-
-  const names: unknown = JSON.parse(images);
-  if (!Array.isArray(names) || names.length > MOST_IMAGES) {
-    throw new Error(`images is a JSON array of up to ${MOST_IMAGES} names`);
-  }
-  for (const name of names) {
-    if (!(await isKept(project, String(name)))) throw new Error(`there is no image "${name}"`);
-  }
+function namesIn(params: Params, kind: "images" | "files"): string[] {
+  const names: unknown = JSON.parse(params[kind] ?? "[]");
+  if (!Array.isArray(names)) throw new Error(`${kind} is a JSON array of names`);
 
   return names.map(String);
 }
 
-const wordsOf = async (project: Project, params: Params): Promise<Words> => ({
-  text: textOf(params),
-  images: await imagesOf(project, params),
-});
+async function wordsOf(project: Project, params: Params): Promise<Words> {
+  const images = namesIn(params, "images");
+  const files = namesIn(params, "files");
+  if (images.length + files.length > MOST_ATTACHED) {
+    throw new Error(`a message takes up to ${MOST_ATTACHED} images and files`);
+  }
 
-const IMAGES = `a JSON array of up to ${MOST_IMAGES} names of images added on the canvas`;
+  for (const name of images) {
+    if (!(await isKept(project, name))) throw new Error(`there is no image "${name}"`);
+  }
+  for (const name of files) {
+    if (!(await fileIn(project, name))) throw new Error(`there is no file "${name}"`);
+  }
+
+  return { text: textOf(params), images, files };
+}
+
+const ATTACHED = {
+  images: `a JSON array of names of images added on the canvas; a message takes up to ${MOST_ATTACHED} images and files`,
+  files: "a JSON array of names of files added on the canvas",
+};
 
 function elementsOf(text: string): NoteElement[] {
   const parsed: unknown = JSON.parse(text);
@@ -204,7 +213,7 @@ export const noteAdd: Command = {
       '"before", "after" or "inside", for a note that asks for something new there and not for a change to the element',
     versions: "from 1 to 3: how many versions to write, for a person to choose one",
     area: 'for a note on a part of the page, a JSON { "x", "y", "width", "height" } in px from the top left corner of the first element, which holds it; the other elements are what it covers; needs page',
-    images: IMAGES,
+    ...ATTACHED,
   },
 
   async run(project, params): Promise<Result> {
@@ -254,7 +263,7 @@ const NOTHING_NEAR: Nearby = { source: [], rules: [], uses: [], tokens: {} };
 
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. data.nearby holds the source around them, the CSS rules of those lines, where else their classes are used, and the project's tokens.The images of its thread come with the answer. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. data.nearby holds the source around them, the CSS rules of those lines, where else their classes are used, and the project's tokens. The images of its thread come with the answer, and its files are saved on this machine, where the answer says. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
@@ -275,7 +284,7 @@ export const noteReply: Command = {
   name: "note.reply",
   does: "Adds a message to a note's thread. A person's reply opens the note again; an agent's leaves its state as it is, to ask something or to report.",
   params: { id: ID, text: "the message" },
-  optional: { images: IMAGES },
+  optional: ATTACHED,
 
   async run(project, params): Promise<Result> {
     const data = await replyTo(project, idOf(params), await wordsOf(project, params));

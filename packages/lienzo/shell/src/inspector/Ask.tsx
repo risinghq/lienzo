@@ -1,5 +1,5 @@
 import { onMount, type JSX } from "solid-js";
-import { AddImage, DraftImages } from "../notes/Attached.tsx";
+import { AddFile, DraftAttached } from "../notes/Attached.tsx";
 import type { Draft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
@@ -32,11 +32,11 @@ export function Ask(props: {
           name={props.name}
           aria-label={props.question}
           placeholder={props.question}
-          title="Enter leaves the note. Paste or drop an image to add it."
+          title="Enter leaves the note. Paste or drop an image or a file to add it."
           value={props.draft.text()}
           onInput={(event) => props.draft.setText(event.currentTarget.value)}
         />
-        <DraftImages draft={props.draft} />
+        <DraftAttached draft={props.draft} />
         <p class="mt-1 break-words text-muted" style={{ "font-size": "11px" }}>
           {props.where}
         </p>
@@ -45,7 +45,7 @@ export function Ask(props: {
           <Button type="submit" disabled={props.draft.text().trim() === ""}>
             Leave note
           </Button>
-          <AddImage draft={props.draft} />
+          <AddFile draft={props.draft} />
           <Button onClick={() => props.cancel()}>Cancel</Button>
         </div>
       </form>

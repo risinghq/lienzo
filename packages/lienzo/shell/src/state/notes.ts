@@ -1,6 +1,7 @@
 import { batch, createResource, createRoot, createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import {
+  isFile,
   shownOn,
   type FlippedData,
   type NoteData,
@@ -54,13 +55,15 @@ export function showNote(id: number) {
 
 export const noted = () => selection().filter(({ at }) => at !== "");
 
-const namesOf = (images: string[]): { images?: string } =>
-  images.length > 0 ? { images: JSON.stringify(images) } : {};
+const namesOf = (attached: string[]) => ({
+  images: JSON.stringify(attached.filter((name) => !isFile(name))),
+  files: JSON.stringify(attached.filter(isFile)),
+});
 
 export function addNote(
   targets: Target[],
   text: string,
-  images: string[] = [],
+  attached: string[] = [],
   wish: { place?: NotePlace; versions?: string; area?: string } = {},
 ): Promise<Result> {
   const frame = frames.find(({ id }) => id === targets[0]?.frame);
@@ -73,7 +76,7 @@ export function addNote(
   return send("note.add", {
     elements: JSON.stringify(targets.map(({ at, index }) => ({ at, index }))),
     text,
-    ...namesOf(images),
+    ...namesOf(attached),
     ...wish,
     ...page,
   });
@@ -81,16 +84,16 @@ export function addNote(
 
 // The page says what the area covers as the note is left, since an edit can move
 // the source under an open form.
-export async function addAreaNote({ target, box }: Area, text: string, images: string[]) {
+export async function addAreaNote({ target, box }: Area, text: string, attached: string[]) {
   const { frame, at, index } = target;
   const covered = await ask(frame, "covered", { ref: { at, index }, area: box }).catch(() => []);
   const targets = [target, ...covered.map((ref) => ({ frame, ...ref }))];
 
-  return addNote(targets, text, images, { area: JSON.stringify(box) });
+  return addNote(targets, text, attached, { area: JSON.stringify(box) });
 }
 
-export const reply = (id: number, text: string, images: string[]) =>
-  send("note.reply", { id: `${id}`, text, ...namesOf(images) });
+export const reply = (id: number, text: string, attached: string[]) =>
+  send("note.reply", { id: `${id}`, text, ...namesOf(attached) });
 
 export const stop = (id: number) => send("note.stop", { id: `${id}` });
 

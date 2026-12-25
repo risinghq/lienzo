@@ -6,10 +6,10 @@ const HEAVIEST = 3 * 1024 * 1024;
 const READ_BY_AGENTS = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 // The image as an agent can read it: drawn again when it is large or in another
-// format. A file the browser cannot draw goes as it is, for lienzo to refuse.
-export async function readable(file: File): Promise<Blob> {
+// format. Undefined for a file the browser cannot draw, such as a PDF.
+export async function readable(file: File): Promise<Blob | undefined> {
   const drawn = await createImageBitmap(file).catch(() => undefined);
-  if (!drawn) return file;
+  if (!drawn) return undefined;
 
   const scale = Math.min(1, LONGEST / Math.max(drawn.width, drawn.height));
   if (scale === 1 && file.size <= HEAVIEST && READ_BY_AGENTS.includes(file.type)) return file;

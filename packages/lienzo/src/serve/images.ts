@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { attachedImages } from "../project/notes.ts";
+import { attachedNames } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import type { NoteMessage } from "../protocol.ts";
+import { dropDrafts } from "./drafts.ts";
 import { pictureFile, picturesFolder } from "./pictures.ts";
 
 // Text and images as MCP and the Agent Client Protocol both carry them.
@@ -14,9 +15,6 @@ export const LARGEST_MB = 5;
 
 // How many of a thread's images an agent gets, the newest ones.
 const SHOWN = 8;
-
-// How long an image stays that no note names. Its note may still be a draft.
-const DRAFT_MS = 24 * 60 * 60 * 1000;
 
 const NAME = /^image-[0-9a-f]{32}\.(png|jpg|gif|webp)$/;
 
@@ -34,17 +32,6 @@ function extensionOf(bytes: Buffer): string | undefined {
   return FORMATS.find(([, begins]) => begins.test(start))?.[0];
 }
 
-async function dropDrafts(project: Project) {
-  const folder = picturesFolder(project);
-  const attached = await attachedImages(project);
-  const loose = (await readdir(folder)).filter((name) => NAME.test(name) && !attached.has(name));
-
-  for (const name of loose) {
-    const file = path.join(folder, name);
-    if (Date.now() - (await stat(file)).mtimeMs > DRAFT_MS) await rm(file);
-  }
-}
-
 // Keeps an image for a message to name, and returns its name. Undefined when
 // the bytes are not an image that agents read.
 export async function keepImage(project: Project, bytes: Buffer): Promise<string | undefined> {
@@ -56,7 +43,8 @@ export async function keepImage(project: Project, bytes: Buffer): Promise<string
   const folder = picturesFolder(project);
   await mkdir(folder, { recursive: true });
   await Bun.write(path.join(folder, name), bytes);
-  await dropDrafts(project);
+  const attached = await attachedNames(project);
+  await dropDrafts(folder, (one) => NAME.test(one) && !attached.has(one));
 
   return name;
 }

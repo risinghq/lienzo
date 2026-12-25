@@ -358,9 +358,11 @@ For an empty space, or for a part of the page that is no one element, press A or
 press Enter. The agent gets the box, the elements in it and a picture of the
 page with the box outlined.
 
-To show what you mean, paste or drop an image into the note, or press "Add
-image". A note or a reply takes up to 6, and the agent sees them. A large image
-is made smaller first. Press an image to take it out before you send it.
+To show what you mean, or to give the agent something to work from, paste or
+drop an image or a file into the note, or press "Add file". A file is a PDF or a
+text, such as a CSV, of up to 10 MB. Save a spreadsheet as CSV first. A note or
+a reply takes up to 6 images and files. A large image is made smaller first.
+Press an image or a file to take it out before you send it.
 
 Each note has a number, pinned to its elements or its area in every frame that
 draws them. The "Notes" tab lists the notes with their threads. Press a pin to
@@ -419,11 +421,12 @@ Another agent works by the command that starts it, when it speaks the
 - When it fails, the thread says why.
 
 lienzo answers when the agent asks for permission: it allows lienzo's own tools
-and the project's files, except those in `.git`, and refuses the rest. It gives
-the agent no tool that commits. Claude runs without a shell and without your
-Claude Code settings. Codex runs in its sandbox, which writes only in the
-project and has no network. Another agent follows its own settings and may run
-commands without asking, so check them first.
+and the project's files, except those in `.git`, lets it read the files you
+added to the note, and refuses the rest. It gives the agent no tool that
+commits. Claude runs without a shell and without your Claude Code settings.
+Codex runs in its sandbox, which writes only in the project and has no network.
+Another agent follows its own settings and may run commands without asking, so
+check them first.
 
 ## Versions
 

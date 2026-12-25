@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { AddImage, DraftImages } from "../notes/Attached.tsx";
+import { AddFile, DraftAttached } from "../notes/Attached.tsx";
 import { createDraft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
@@ -39,10 +39,10 @@ export function Leave() {
   const [versions, setVersions] = createSignal("");
   const isOne = () => noted().length === 1;
 
-  const draft = createDraft(async (text, images) => {
+  const draft = createDraft(async (text, attached) => {
     const targets = noted();
     const wish = isOne() && versions() ? { versions: versions() } : {};
-    const result = await addNote(targets, text, await images, wish);
+    const result = await addNote(targets, text, await attached, wish);
     if (result.ok) setVersions("");
 
     return result;
@@ -55,11 +55,11 @@ export function Leave() {
           name="note"
           aria-label="Note for an agent"
           placeholder="What should change here?"
-          title="Enter leaves the note. Paste or drop an image to add it."
+          title="Enter leaves the note. Paste or drop an image or a file to add it."
           value={draft.text()}
           onInput={(event) => draft.setText(event.currentTarget.value)}
         />
-        <DraftImages draft={draft} />
+        <DraftAttached draft={draft} />
         <Show when={!draft.isEmpty()}>
           <Show when={isOne()}>
             <Versions
@@ -73,7 +73,7 @@ export function Leave() {
             <Button type="submit" disabled={draft.text().trim() === ""}>
               Leave note
             </Button>
-            <AddImage draft={draft} />
+            <AddFile draft={draft} />
           </div>
         </Show>
       </form>

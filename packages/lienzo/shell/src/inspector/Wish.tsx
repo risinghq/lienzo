@@ -12,10 +12,10 @@ const WHERE = { before: "Before", after: "After", inside: "Inside" };
 export function Wish(props: { gap: Gap }) {
   const [versions, setVersions] = createSignal("");
 
-  const draft = createDraft(async (text, images) => {
+  const draft = createDraft(async (text, attached) => {
     const { target, place } = props.gap;
     const wish = { place, ...(versions() && { versions: versions() }) };
-    const result = await addNote([target], text, await images, wish);
+    const result = await addNote([target], text, await attached, wish);
     if (result.ok) setGap(undefined);
 
     return result;

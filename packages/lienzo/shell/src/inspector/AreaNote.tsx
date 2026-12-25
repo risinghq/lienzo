@@ -6,9 +6,9 @@ import { Ask } from "./Ask.tsx";
 
 // Asks an agent to change a part of the page that the user drew.
 export function AreaNote(props: { area: Area }) {
-  const draft = createDraft(async (text, images) => {
+  const draft = createDraft(async (text, attached) => {
     const { area } = props;
-    const result = await addAreaNote(area, text, await images);
+    const result = await addAreaNote(area, text, await attached);
     if (result.ok) setArea(undefined);
 
     return result;

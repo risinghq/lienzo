@@ -1,55 +1,90 @@
 import { For, Show } from "solid-js";
-import { API } from "../../../src/protocol.ts";
+import { API, calledOf, isFile } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import type { Draft } from "./draft.ts";
 
-const urlOf = (name: string) => `${API}picture/${name}`;
+const urlOf = (name: string) =>
+  `${API}${isFile(name) ? "file" : "picture"}/${encodeURIComponent(name)}`;
 
 const THUMBNAIL = "block size-12 rounded border border-line object-cover";
+const CHIP = "flex max-w-full gap-2 rounded border border-line px-2 py-1 hover:border-muted";
 
-// The images of a message that was sent.
-export function Attached(props: { images: string[] }) {
+// Windows calls a CSV an Excel file, so extensions stand beside the types.
+const ACCEPTED = "image/*,application/pdf,text/*,.csv,.json,.md";
+
+// The images and files of a message that was sent.
+export function Attached(props: { names: string[] }) {
   return (
-    <div class="mt-2 flex flex-wrap gap-2" data-attached>
-      <For each={props.images}>
-        {(name, index) => (
-          <a href={urlOf(name)} target="_blank" title="Open at full size">
-            <img class={THUMBNAIL} src={urlOf(name)} alt={`Image ${index() + 1}`} />
-          </a>
-        )}
-      </For>
-    </div>
+    <Show when={props.names.length > 0}>
+      <div class="mt-2 flex flex-wrap items-center gap-2" data-attached>
+        <For each={props.names}>
+          {(name, index) => (
+            <Show
+              when={isFile(name)}
+              fallback={
+                <a href={urlOf(name)} target="_blank" title="Open at full size">
+                  <img class={THUMBNAIL} src={urlOf(name)} alt={`Image ${index() + 1}`} />
+                </a>
+              }
+            >
+              <a class={CHIP} href={urlOf(name)} target="_blank" title={`Open ${calledOf(name)}`}>
+                <span class="truncate">{calledOf(name)}</span>
+              </a>
+            </Show>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }
 
-// The images of a draft, each a button that takes it out.
-export function DraftImages(props: { draft: Draft }) {
+function DraftImage(props: { name: string }) {
+  return (
+    <>
+      <img class={THUMBNAIL} src={urlOf(props.name)} alt="" />
+      <span aria-hidden="true" class="absolute top-0 right-0 rounded-bl bg-raised px-1 leading-4">
+        ×
+      </span>
+    </>
+  );
+}
+
+function DraftFile(props: { name: string }) {
+  return (
+    <span class={CHIP}>
+      <span class="truncate">{calledOf(props.name)}</span>
+      <span aria-hidden="true">×</span>
+    </span>
+  );
+}
+
+// The images and files of a draft, each a button that takes it out.
+export function DraftAttached(props: { draft: Draft }) {
+  const removal = (name: string, index: number) =>
+    `Remove ${isFile(name) ? calledOf(name) : `image ${index + 1}`}`;
+
   function remove(button: HTMLButtonElement, name: string) {
-    // The button goes away with its image, and the focus would go with it.
+    // The button goes away with what it shows, and the focus would go with it.
     button.form?.querySelector<HTMLElement>("input:not([type=file])")?.focus();
     props.draft.remove(name);
   }
 
   return (
     <>
-      <Show when={props.draft.images().length > 0}>
-        <div class="mt-2 flex flex-wrap gap-2" data-draft-images>
-          <For each={props.draft.images()}>
+      <Show when={props.draft.attached().length > 0}>
+        <div class="mt-2 flex flex-wrap items-center gap-2" data-draft-attached>
+          <For each={props.draft.attached()}>
             {(name, index) => (
               <button
                 type="button"
-                class="relative"
-                aria-label={`Remove image ${index() + 1}`}
-                title="Remove"
+                class="relative max-w-full"
+                aria-label={removal(name, index())}
+                title={removal(name, index())}
                 onClick={(event) => remove(event.currentTarget, name)}
               >
-                <img class={THUMBNAIL} src={urlOf(name)} alt="" />
-                <span
-                  aria-hidden="true"
-                  class="absolute top-0 right-0 rounded-bl bg-raised px-1 leading-4"
-                >
-                  ×
-                </span>
+                <Show when={isFile(name)} fallback={<DraftImage name={name} />}>
+                  <DraftFile name={name} />
+                </Show>
               </button>
             )}
           </For>
@@ -57,14 +92,14 @@ export function DraftImages(props: { draft: Draft }) {
       </Show>
       <Show when={!props.draft.isEmpty()}>
         <p aria-live="polite" class="text-muted">
-          {props.draft.isAdding() ? "Adding the image…" : ""}
+          {props.draft.isAdding() ? "Adding the file…" : ""}
         </p>
       </Show>
     </>
   );
 }
 
-export function AddImage(props: { draft: Draft }) {
+export function AddFile(props: { draft: Draft }) {
   let input!: HTMLInputElement;
 
   function add() {
@@ -78,15 +113,18 @@ export function AddImage(props: { draft: Draft }) {
       <input
         ref={input}
         type="file"
-        name="images"
-        aria-label="Images"
-        accept="image/*"
+        name="files"
+        aria-label="Files"
+        accept={ACCEPTED}
         multiple
         hidden
         onChange={add}
       />
-      <Button title="You can also paste or drop one" onClick={() => input.click()}>
-        Add image
+      <Button
+        title="An image, a PDF or text such as a CSV. You can also paste or drop one."
+        onClick={() => input.click()}
+      >
+        Add file
       </Button>
     </>
   );
