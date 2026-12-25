@@ -36,9 +36,10 @@ export function record(told: (step: Step) => void) {
     if (field && node) told({ do: "fill", ...where(node), value: field.value });
   }
 
+  // A replay runs the page, so it repeats the clicks the page scripts itself.
   function click(event: Event) {
     const node = target(event);
-    if (!on || !node) return;
+    if (!on || !node || !event.isTrusted) return;
     typed();
     told({ do: "click", ...where(node) });
   }

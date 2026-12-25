@@ -466,8 +466,10 @@ function panWithMiddle() {
   document.addEventListener("pointerup", () => (last = undefined));
 }
 
+// An event a script of the page dispatched, as a carousel clicks its own arrow,
+// is the page at work and not the person at the canvas.
 function swallow(event: Event) {
-  if (recording.on && !isMiddle(event)) return;
+  if (!event.isTrusted || (recording.on && !isMiddle(event))) return;
   event.preventDefault();
   event.stopPropagation();
 }
@@ -521,7 +523,7 @@ function wire() {
   document.addEventListener(
     "click",
     (event) => {
-      if (recording.on) return;
+      if (!event.isTrusted || recording.on) return;
       swallow(event);
       const ref = event.target instanceof Element ? refOf(event.target) : null;
       tell("select", { ref, add: event.shiftKey });

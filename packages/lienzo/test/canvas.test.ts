@@ -338,6 +338,25 @@ test("a computed class shows as not editable", async () => {
   expect(await inspector().locator("input[name=class]").count()).toBe(0);
 }, 30_000);
 
+test("a click the page scripts itself reaches the page and selects nothing", async () => {
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+
+  const heard = await phone()
+    .locator("#save")
+    .evaluate((save: HTMLElement) => {
+      let clicks = 0;
+      save.addEventListener("click", () => clicks++);
+      save.click();
+
+      return clicks;
+    });
+  expect(heard).toBe(1);
+
+  await phone().locator("h1").hover();
+  expect(await inspector().getByText("src/App.tsx:18:7").count()).toBe(1);
+}, 30_000);
+
 test("text typed in the inspector lands in source", async () => {
   const before = await source();
   await phone().locator("#plain").click();
