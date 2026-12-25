@@ -1,26 +1,28 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { Followed, Moved, Placed, Result } from "../protocol.ts";
+import { contentAt, textIn, writeContent } from "./content.ts";
 import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session, Written } from "./project.ts";
 
 type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
 
 // A text that is undefined is a file that is not there.
-type Step = { file: string; expected?: string; wanted?: string };
+type Step = { file: string; expected?: string; wanted?: string; bytes?: boolean };
 
 // What a run of changes comes to: one change per file, from its text before
 // the first to its text after the last.
 export function perFile(changes: Change[]): Change[] {
   const files = new Map<string, Change>();
 
-  for (const { file, before, after, created } of changes) {
-    const first = files.get(file) ?? { before, created };
+  for (const { file, before, after, created, bytes } of changes) {
+    const first = files.get(file) ?? { before, created, bytes };
     files.set(file, {
       file,
       before: first.before,
       after,
       ...(first.created && { created: true }),
+      ...(first.bytes && { bytes: true }),
     });
   }
 
@@ -55,50 +57,54 @@ export function history(project: Project, written: (file: string) => void = () =
   const texts = new Map<string, Set<number | bigint>>();
   const people = new Map<string, number>();
 
-  async function textOf(file: string): Promise<string | undefined> {
-    const source = Bun.file(path.join(project.root, file));
-
-    return (await source.exists()) ? source.text() : undefined;
-  }
-
   // Every file is checked before any is written, so a refusal leaves the whole
   // edit in place.
   async function write(steps: Step[], select: Placed | Followed | undefined): Promise<Result> {
-    for (const { file, expected } of steps) {
-      if ((await textOf(file)) === expected) continue;
+    for (const { file, expected, bytes } of steps) {
+      if ((await contentAt(path.join(project.root, file), bytes)) === expected) continue;
 
       done.length = 0;
       undone.length = 0;
       return { ok: false, reason: `${file} changed outside lienzo; history cleared` };
     }
 
-    for (const { file, expected, wanted } of steps) {
+    for (const { file, expected, wanted, bytes } of steps) {
       const whole = path.join(project.root, file);
       if (wanted === undefined) {
         await rm(whole);
         removed(file);
+        people.set(file, Date.now());
       } else {
-        await Bun.write(whole, wanted);
-        wrote(file, expected ?? "", wanted, "human");
+        await writeContent(whole, wanted, bytes);
+        const created = expected === undefined;
+        wrote({ file, before: expected ?? "", after: wanted, created, bytes }, "human");
       }
     }
 
     return { ok: true, changed: steps.map(({ file }) => file), data: select };
   }
 
-  function wrote(file: string, before: string, after: string, by: Actor) {
+  function wrote({ file, before, after, created, bytes }: Change, by: Actor) {
     const known = writes.get(file);
     const seen = texts.get(file) ?? new Set();
 
     texts.set(file, seen.add(Bun.hash(before)).add(Bun.hash(after)));
     if (by === "human") people.set(file, Date.now());
-    writes.set(file, { file, base: known?.base ?? before, wrote: after });
+    writes.set(file, {
+      file,
+      base: known?.base ?? before,
+      wrote: after,
+      created: known ? known.created : created,
+      bytes,
+    });
     written(path.join(project.root, file));
   }
 
+  // A commit can have taken the file already, and the next one then removes it.
   function removed(file: string) {
-    writes.delete(file);
-    people.set(file, Date.now());
+    const known = writes.get(file);
+    if (known && !known.created) writes.set(file, { ...known, wrote: undefined });
+    else writes.delete(file);
   }
 
   // Forgets an agent's edits to these files, whose texts are no longer theirs.
@@ -120,7 +126,11 @@ export function history(project: Project, written: (file: string) => void = () =
     committed(files) {
       for (const file of files) {
         const known = writes.get(file);
-        if (known) writes.set(file, { ...known, base: known.wrote });
+        if (known?.wrote === undefined) writes.delete(file);
+        else {
+          const base = textIn(known.wrote, known.bytes);
+          writes.set(file, { ...known, base, created: false });
+        }
       }
     },
 
@@ -130,10 +140,13 @@ export function history(project: Project, written: (file: string) => void = () =
       forget(files, since);
 
       for (const file of files) {
-        const now = await textOf(file);
-        if (now === undefined) continue;
-
         const known = writes.get(file);
+        const now = await contentAt(path.join(project.root, file), known?.bytes);
+        if (now === undefined) {
+          removed(file);
+          continue;
+        }
+
         if (known && texts.get(file)?.has(Bun.hash(now)))
           writes.set(file, { ...known, wrote: now });
         written(path.join(project.root, file));
@@ -149,7 +162,7 @@ export function history(project: Project, written: (file: string) => void = () =
 
       done.push({ changes, by, moved, time: Date.now() });
       undone.length = 0;
-      for (const { file, before, after } of perFile(changes)) wrote(file, before, after, by);
+      for (const change of perFile(changes)) wrote(change, by);
     },
 
     async undo(): Promise<Result> {
@@ -160,6 +173,7 @@ export function history(project: Project, written: (file: string) => void = () =
         file: change.file,
         expected: change.after,
         wanted: textBefore(change),
+        bytes: change.bytes,
       }));
       const result = await write(steps, selectedBefore(edit));
       if (result.ok) undone.push(done.pop()!);
@@ -175,6 +189,7 @@ export function history(project: Project, written: (file: string) => void = () =
         file: change.file,
         expected: textBefore(change),
         wanted: change.after,
+        bytes: change.bytes,
       }));
       const result = await write(steps, selectedAfter(edit));
       if (result.ok) done.push(undone.pop()!);

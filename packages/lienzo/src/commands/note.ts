@@ -38,9 +38,9 @@ import { refusalOf } from "./variation.ts";
 // The variation that holds the versions a note asked for.
 const variationOf = (id: number) => `note-${id}`;
 
-const ID = "the note's number, as note.list gives it";
+export const ID = "the note's number, as note.list gives it";
 
-function idOf(params: Params): number {
+export function idOf(params: Params): number {
   const id = Number(need(params, "id"));
   if (!Number.isInteger(id)) throw new Error(`"${params.id}" is not a note's number`);
 
@@ -263,7 +263,7 @@ const NOTHING_NEAR: Nearby = { source: [], rules: [], uses: [], tokens: {} };
 
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. data.nearby holds the source around them, the CSS rules of those lines, where else their classes are used, and the project's tokens. The images of its thread come with the answer, and its files are saved on this machine, where the answer says. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. data.nearby holds the source around them, the CSS rules of those lines, where else their classes are used, and the project's tokens. The images of its thread come with the answer, and its files are saved on this machine, where the answer says. To use one on a page, call note.copy. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {

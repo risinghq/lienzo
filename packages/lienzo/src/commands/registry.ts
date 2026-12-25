@@ -28,6 +28,7 @@ import {
   noteTake,
   noteUndo,
 } from "./note.ts";
+import { noteCopy } from "./note-copy.ts";
 import { propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import type { Dispatch } from "./stage.ts";
@@ -77,6 +78,7 @@ export const commands: Command[] = [
   noteAdd,
   noteList,
   noteTake,
+  noteCopy,
   noteReply,
   noteResolve,
   noteStop,

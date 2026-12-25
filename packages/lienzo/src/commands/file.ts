@@ -1,4 +1,5 @@
 import path from "node:path";
+import { writeContent } from "../project/content.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Placed, Result } from "../protocol.ts";
 import { formatLocation, parseLocation, positionOf, type Location } from "../source/location.ts";
@@ -86,6 +87,19 @@ export async function createFile(
     await Bun.write(file, code);
   }
   project.record?.([{ file: relative, before: "", after: code, created: true }]);
+
+  return { ok: true, changed: [relative] };
+}
+
+// Copies bytes into a file the project does not have, as `createFile` does with
+// code. A staged edit holds text only, so no list of calls may do this.
+export async function copyIn(project: Project, relative: string, from: Blob): Promise<Result> {
+  if (await exists(project, relative)) return { ok: false, reason: `${relative} exists` };
+
+  const after = Buffer.from(await from.arrayBuffer()).toString("latin1");
+  project.claim?.([relative]);
+  await writeContent(path.resolve(project.root, relative), after, true);
+  project.record?.([{ file: relative, before: "", after, created: true, bytes: true }]);
 
   return { ok: true, changed: [relative] };
 }

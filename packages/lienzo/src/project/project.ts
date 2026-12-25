@@ -14,6 +14,10 @@ export type Change = {
 
   // Whether the edit created the file. `before` is then empty.
   created?: boolean;
+
+  // Whether the texts hold one character per byte, for a file that was copied
+  // in and may not be text.
+  bytes?: boolean;
 };
 
 // Who made an edit: a person at the canvas, or an agent through MCP.
@@ -23,8 +27,15 @@ export type Actor = "human" | "agent";
 export type Edit = { file: string; by: Actor };
 
 // A file a dev server's commands wrote: its text before lienzo's first write
-// since the last commit, and the text lienzo wrote last.
-export type Written = { file: string; base: string; wrote: string };
+// since the last commit, and the text lienzo wrote last, none for a file whose
+// making it undid. `created` until a commit takes a file lienzo made.
+export type Written = {
+  file: string;
+  base: string;
+  wrote?: string;
+  created?: boolean;
+  bytes?: boolean;
+};
 
 // What one dev server wrote, which only it knows.
 export type Session = {

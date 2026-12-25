@@ -363,7 +363,8 @@ To show what you mean, or to give the agent something to work from, paste or
 drop an image or a file into the note, or press "Add file". A file is a PDF or a
 text, such as a CSV, of up to 10 MB. Save a spreadsheet as CSV first. A note or
 a reply takes up to 6 images and files. A large image is made smaller first.
-Press an image or a file to take it out before you send it.
+Press an image or a file to take it out before you send it. Ask for it on the
+page, such as "Link our menu here", and the agent copies it into the project.
 
 Each note has a number, pinned to its elements or its area in every frame that
 draws them. The "Notes" tab lists the notes with their threads. Press a pin to

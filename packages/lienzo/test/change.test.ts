@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { changeCommit, changeList, changePropose } from "../src/commands/change.ts";
-import { editFile } from "../src/commands/file.ts";
+import { copyIn, editFile } from "../src/commands/file.ts";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import type { Project } from "../src/project/project.ts";
@@ -97,6 +97,34 @@ test("an edit undone back to the last commit is no change", async () => {
     ok: false,
     reason: "lienzo changed nothing since the last commit",
   });
+});
+
+test("a commit takes a file lienzo created, and the next one its removal", async () => {
+  const { root, top, past, session } = await repository();
+  const bytes = Buffer.from("%PDF-\xff\x00", "latin1");
+  const hook = path.join(top, ".git", "hooks", "pre-commit");
+  await copyIn(session, "public/menu.pdf", new Blob([bytes]));
+
+  expect(await changeList.run(session, {})).toMatchObject({
+    data: [{ file: "public/menu.pdf", foreign: null, diff: expect.stringContaining("Binary") }],
+  });
+  await mkdir(path.dirname(hook), { recursive: true });
+  await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  expect(await changeCommit.run(session, { message: "site: add it" })).toMatchObject({ ok: false });
+  expect(git(top, "status", "--porcelain")).toBe("?? apps/site/public/\n");
+  await rm(hook);
+
+  expect(await changeCommit.run(session, { message: "site: add it" })).toMatchObject({ ok: true });
+  expect(await readFile(path.join(root, "public/menu.pdf"))).toEqual(bytes);
+  expect(git(top, "status", "--porcelain")).toBe("");
+  expect(await changeList.run(session, {})).toMatchObject({ data: [] });
+
+  await past.undo();
+  expect(await changeList.run(session, {})).toMatchObject({
+    data: [{ file: "public/menu.pdf", foreign: null }],
+  });
+  expect(await changeCommit.run(session, { message: "site: drop it" })).toMatchObject({ ok: true });
+  expect(git(top, "status", "--porcelain")).toBe("");
 });
 
 test("a file with changes lienzo did not make is listed, and the commit refuses it", async () => {

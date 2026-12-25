@@ -77,9 +77,10 @@ first write and after its last. That is the project's `session`, which only the
 middleware sets. [change.ts](../src/commands/change.ts) compares both with the
 file now and with `HEAD` ([git.ts](../src/project/git.ts)). A file whose first
 text is not `HEAD`'s, or whose text now is not lienzo's last write, holds work
-lienzo did not make, so `change.commit` refuses it. The commit runs
-`git commit --only` on the listed files from the root, which leaves the index's
-other staged files out and works in a folder of a larger repository.
+lienzo did not make, so `change.commit` refuses it. One that `HEAD` lacks is
+taken when lienzo created it. The commit runs `git commit --only` on the listed
+files from the root, which leaves the index's other staged files out and works
+in a folder of a larger repository.
 
 The middleware also sets the project's `site`, the origin of each request it
 runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
@@ -179,6 +180,13 @@ folder to itself. The runner opens those folders to the agent's session
 writes ([permission.ts](../src/attend/permission.ts)). The API serves such a
 file as a PDF or as plain text, whatever its name says, so that a page someone
 adds never runs on the canvas's origin.
+
+An agent has no shell, so [note-copy.ts](../src/commands/note-copy.ts) puts an
+image or a file of the thread in the project. It works where the notes are kept,
+not on the agent's machine. The edit log holds its content as one character per
+byte ([content.ts](../src/project/content.ts)), so undo and redo give back the
+same file. A guest may not copy one: a config file runs on the developer's
+machine once it is in the project.
 
 Starting an agent turns a note into work on the developer's machine, so two
 checks stand before it. A share marks each request it relays

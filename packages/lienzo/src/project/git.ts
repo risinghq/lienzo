@@ -25,16 +25,40 @@ export async function headText(root: string, file: string): Promise<string | und
   return shown.ok ? shown.out : undefined;
 }
 
-// The file's changes since the last commit, as `git diff` writes them.
-export async function diffOf(root: string, file: string): Promise<string> {
-  return (await git(root, ["diff", "--no-color", "--no-ext-diff", "HEAD", "--", file])).out;
+// The file's changes since the last commit, as `git diff` writes them. Git
+// does not know a new file yet, so that one is compared with nothing.
+export async function diffOf(root: string, file: string, isNew: boolean): Promise<string> {
+  const between = isNew ? ["--no-index", "--", "/dev/null", file] : ["HEAD", "--", file];
+
+  return (await git(root, ["diff", "--no-color", "--no-ext-diff", ...between])).out;
+}
+
+// The files git does not track, which a commit cannot name.
+async function untracked(root: string, files: string[]): Promise<string[]> {
+  const known = await git(root, ["ls-files", "-z", "--", ...files]);
+  const tracked = new Set(known.out.split("\0"));
+
+  return files.filter((file) => !tracked.has(file));
 }
 
 // Commits the files as they stand, and only them, whatever else is staged.
 // Returns the new commit's hash, or the reason git gave.
 export async function commitFiles(root: string, files: string[], message: string): Promise<Made> {
+  const added = await untracked(root, files);
+  if (added.length > 0) {
+    const tracked = done(
+      await git(root, ["add", "--intent-to-add", "--", ...added]),
+      "git add failed",
+    );
+    if (!tracked.ok) return tracked;
+  }
+
   const made = await git(root, ["commit", "--only", "--quiet", "-m", message, "--", ...files]);
-  if (!made.ok) return { ok: false, reason: made.err || "git commit failed" };
+  if (!made.ok) {
+    if (added.length > 0) await git(root, ["reset", "--quiet", "--", ...added]);
+
+    return { ok: false, reason: made.err || "git commit failed" };
+  }
 
   const head = await git(root, ["rev-parse", "--short", "HEAD"]);
 
