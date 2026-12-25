@@ -48,6 +48,10 @@ const resolve = () => fetch(process.argv[2] + "run", {
   body: JSON.stringify({ name: "note.resolve", params: { id: String(id) } }),
 });
 if (order === "do it") await resolve();
+if (order === "talk on") {
+  await resolve();
+  await Bun.sleep(60_000);
+}
 if (order === "ask") {
   await say("Let me look.");
   await client.notify(methods.client.session.update, {
@@ -299,6 +303,14 @@ test("an agent that asks to write does notes on different files at once, and tho
 
   await call("note.stop", { id: `${first.id}` });
   await noteWhen(same.id, ({ state }) => state === "resolved");
+});
+
+test("a note does not wait for the last words of the agent before it on its file", async () => {
+  start({ asksToWrite: true });
+  const first = await add("talk on");
+  const same = await add("do it");
+  await noteWhen(same.id, ({ state }) => state === "resolved");
+  expect(await runs()).toEqual([`${first.id} talk on`, `${same.id} do it`]);
 });
 
 // Sends what lienzo sends for the agent it started on a note.

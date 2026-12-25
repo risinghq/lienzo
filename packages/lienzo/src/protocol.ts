@@ -126,11 +126,12 @@ export type PlacesData = { beside: string[]; inside: string[] };
 export type TokenData = { name: string; value: string; file: string; theme?: string };
 
 // What `rule.get` returns: the rule a CSS module class names. `file` is the
-// stylesheet; `condition` is the at-rules around the rule, outermost first, as
-// `@media (width < 40rem)`, or "" for none; the declarations keep their source
-// order.
+// stylesheet and `line` where the rule starts in it; `condition` is the at-rules
+// around the rule, outermost first, as `@media (width < 40rem)`, or "" for none;
+// the declarations keep their source order.
 export type RuleData = {
   file: string;
+  line: number;
   selector: string;
   condition: string;
   declarations: { property: string; value: string }[];
@@ -161,6 +162,7 @@ export type StyleData =
   | {
       source: "rule";
       file: string;
+      line: number;
       selector: string;
       declarations: StyleDeclaration[];
       breakpoints: Breakpoint[];

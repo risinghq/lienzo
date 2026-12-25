@@ -1,6 +1,6 @@
 import type { Project } from "../project/project.ts";
 import type { FrameData, Question, Result } from "../protocol.ts";
-import { screenshot } from "../serve/screenshot.ts";
+import { screenshot, versionShots } from "../serve/screenshot.ts";
 import { need, type Command } from "./command.ts";
 
 // What only the open canvas knows, asked of it through the dev server.
@@ -42,6 +42,10 @@ export const frameScreenshot: Command = {
     const frame = (listed.data as FrameData[]).find((candidate) => candidate.id === id);
     if (!frame) return { ok: false, reason: `the canvas has no frame "${id}"` };
 
-    return { ok: true, changed: [], data: { file: await screenshot(frame) } };
+    const [file] = frame.shows
+      ? await versionShots(frame, [frame.shows])
+      : [await screenshot(frame)];
+
+    return { ok: true, changed: [], data: { file } };
   },
 };

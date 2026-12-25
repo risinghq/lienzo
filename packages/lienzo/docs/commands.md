@@ -434,7 +434,7 @@ canvas, and an agent does it.
 | `note.add`        | `elements`, `text` | Leaves a note. `elements` is a JSON array of `{ "at", "index" }`. Also takes `page`, `width`, `height`, `place`, `versions`, `area`. |
 | `note.list`       | none               | Lists the notes not resolved, oldest first. `--resolved true` lists the resolved ones too.                                           |
 | `note.take`       | `id`               | Marks an open note as taken and reads the tag, classes, text and style of each element, as `details`.                                |
-| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.file` is the PNG.                                 |
+| `note.screenshot` | `id`               | Draws the note's page, scrolled to its elements with an outline around them. `data.files` holds the PNG.                             |
 | `note.reply`      | `id`, `text`       | Adds a message. A person's reply opens the note again. An agent's leaves its state as it is.                                         |
 | `note.resolve`    | `id`               | Marks a note as done. `text` adds a last message.                                                                                    |
 | `note.stop`       | `id`               | Stops the agent lienzo started on a note, until a person replies.                                                                    |
@@ -503,9 +503,13 @@ once, the work on each one starts where the last one was resolved. Without a git
 repository, `changed` stays `null`. Files that git ignores are not counted.
 
 `note.screenshot` needs `lienzo dev` serving the root, and a note with a `page`.
-The other note commands need neither. With `version`, it draws the page around
-that version of the note's variation, `note-<id>`, with no outline. It works
-with no canvas open.
+The other note commands need neither. It works with no canvas open. With
+`versions`, names separated by commas, it draws the page around each of those
+versions of the note's variation, `note-<id>`, with no outline. `data.files` has
+one PNG for each, in that order.
+
+When an agent resolves a note with `versions`, the open canvas opens them as
+`variation.open` does.
 
 Notes stay out of the project. They are in `lienzo/<folder>-<hash>/notes.json`
 under `$XDG_STATE_HOME`, or `~/.local/state`, on the machine that holds the
@@ -688,6 +692,7 @@ bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
   "changed": [],
   "data": {
     "file": "src/card.module.css",
+    "line": 1,
     "selector": ".card",
     "condition": "",
     "declarations": [
@@ -698,9 +703,10 @@ bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
 }
 ```
 
-`file` is relative to the project root, and the declarations keep their source
-order. `rule.set` adds a property the rule does not declare after the rule's
-last declaration, in that declaration's indentation.
+`file` is relative to the project root, `line` is where the rule starts in it,
+and the declarations keep their source order. `rule.set` adds a property the
+rule does not declare after the rule's last declaration, in that declaration's
+indentation.
 
 ## Style
 
@@ -782,7 +788,7 @@ breakpoint. A theme value is resolved, so `p-8` reads as `calc(0.25rem * 8)`.
 }
 ```
 
-For a CSS module rule, `data` is the rule's `file`, `selector` and
+For a CSS module rule, `data` is the rule's `file`, `line`, `selector` and
 `declarations`, each with `variant: ""`. Its `breakpoints` have `name: ""`. They
 are the widths of the `min-width` queries in the project's stylesheets, or 640,
 768, 1024 and 1280 when they have none.

@@ -161,15 +161,17 @@ The runner also has the server draw the note's elements before and after the
 work ([pictures.ts](../src/serve/pictures.ts)). The prompt waits for the first
 picture and carries it, so the agent sees the element and cannot change it
 before it is drawn. The note names its pictures, and taking it again after it
-was done drops them. The images a person adds to a message are files in the same
-folder ([images.ts](../src/serve/images.ts)), and the message holds their names.
-The prompt and the answer to `note.take` carry the images themselves, since an
-agent may have no access to that folder. Starting an agent turns a note into
-work on the developer's machine, so two checks stand before it. A share marks
-each request it relays ([exchange.ts](../src/share/exchange.ts)), and a note
-whose last message is a guest's starts nothing. The API refuses a request from
-another site's page ([middleware.ts](../src/serve/middleware.ts)), which a
-browser would otherwise send to a dev server on localhost.
+was done drops them. A note that asks for versions keeps no pictures, since its
+versions open in frames, and its prompt carries what `note.screenshot` draws.
+The images a person adds to a message are files in the same folder
+([images.ts](../src/serve/images.ts)), and the message holds their names. The
+prompt and the answer to `note.take` carry the images themselves, since an agent
+may have no access to that folder. Starting an agent turns a note into work on
+the developer's machine, so two checks stand before it. A share marks each
+request it relays ([exchange.ts](../src/share/exchange.ts)), and a note whose
+last message is a guest's starts nothing. The API refuses a request from another
+site's page ([middleware.ts](../src/serve/middleware.ts)), which a browser would
+otherwise send to a dev server on localhost.
 
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's
@@ -215,7 +217,8 @@ edit writes it as `class.set` does.
 ## Two notes at once
 
 The runner starts a second note only when none of its elements are in a file of
-the note under way, and only for an agent that asks before each write
+the note under way, or once that note is resolved and its agent has only its
+last words left. It does so only for an agent that asks before each write
 (`asksToWrite` in [agents.ts](../src/attend/agents.ts)). While they run, the
 server gives each file to one note at a time
 ([holds.ts](../src/project/holds.ts)). An agent asks for a file in two ways: its

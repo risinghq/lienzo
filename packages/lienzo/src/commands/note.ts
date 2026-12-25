@@ -25,7 +25,8 @@ import {
 } from "../protocol.ts";
 import { isKept } from "../serve/images.ts";
 import { urlOf } from "../serve/pictures.ts";
-import { screenshot } from "../serve/screenshot.ts";
+import { screenshot, versionShots } from "../serve/screenshot.ts";
+import { asked } from "./canvas.ts";
 import { need, type Command, type Params } from "./command.ts";
 import { elementGet } from "./element.ts";
 import { styleGet } from "./style.ts";
@@ -182,7 +183,7 @@ function howOf(note: NoteData): string | null {
     ? `Write ${count} of something new ${where}. None of them is "original": hide all but the first.`
     : `Write ${count} of the element beside it, and keep the element as the original.`;
 
-  return `${what} Mark them the way variation.open says, with "${variationOf(id)}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. Look at each with note.screenshot, with its name as \`version\`. Then call variation.open. When it says that no canvas is open, resolve the note all the same: the person finds the versions on opening the page. When they are in the source already, change them as the last message says.`;
+  return `${what} Mark them the way variation.open says, with "${variationOf(id)}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. The canvas shows one version at a time and hides the others itself, so write no CSS for \`hidden\`. Look at all you wrote with one call of note.screenshot, with their names in \`versions\`. Do not call variation.open: note.resolve opens them on the canvas. When they are in the source already, change them as the last message says.`;
 }
 
 export const noteAdd: Command = {
@@ -278,12 +279,17 @@ export const noteReply: Command = {
 
 export const noteResolve: Command = {
   name: "note.resolve",
-  does: "Marks a note as done.",
+  does: "Marks a note as done. When the note asked an agent for versions, the open canvas shows them side by side.",
   params: { id: ID },
   optional: { text: "a last message, such as what changed" },
 
   async run(project, params): Promise<Result> {
     const data = await resolveNote(project, idOf(params), params.text?.trim());
+    // Not awaited: the canvas can need a command that waits behind this one. A
+    // canvas opened later finds the versions in the page.
+    if (data.versions && project.by === "agent") {
+      void asked(project, "variation", variationOf(data.id));
+    }
 
     return { ok: true, changed: [], data };
   },
@@ -327,9 +333,12 @@ export const noteRedo: Command = {
 
 export const noteScreenshot: Command = {
   name: "note.screenshot",
-  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements or its area and with an outline around them, and writes a PNG; returns its path. With a version, draws that one of the versions written for the note, with no outline.",
+  does: "Draws the page a note was left on in headless Chrome, scrolled to the note's elements or its area and with an outline around them, and writes a PNG; returns its path in data.files. With versions, draws a PNG of each of those written for the note, in that order and with no outline.",
   params: { id: ID },
-  optional: { version: "the version's name, as data-lienzo-version has it" },
+  optional: {
+    versions:
+      "the names of the versions to draw, as data-lienzo-version has them, separated by commas",
+  },
   beside: true,
 
   async run(project, params): Promise<Result> {
@@ -337,17 +346,21 @@ export const noteScreenshot: Command = {
     const { id, page, area } = note;
     if (!page) return { ok: false, reason: `note ${id} does not name its page` };
 
-    const { version } = params;
-    const reason = version === undefined ? null : refusalOf(version);
+    const versions = params.versions?.split(",").map((name) => name.trim());
+    const reason = versions?.map(refusalOf).find((refusal) => refusal !== null);
     if (reason) return { ok: false, reason };
 
-    // An outline would cover the edges of the version it is there to judge.
-    const shows = version === undefined ? undefined : { variation: variationOf(id), version };
-    const marked = { refs: shows ? [] : shownOn(note), area };
     const { width, height } = page;
-    const url = urlOf(project, page);
-    const file = await screenshot({ id: `note-${id}`, url, width, height, shows }, marked);
+    const frame = { id: `note-${id}`, url: urlOf(project, page), width, height };
+    const variation = variationOf(id);
+    // An outline would cover the edges of the version it is there to judge.
+    const files = versions
+      ? await versionShots(
+          frame,
+          versions.map((version) => ({ variation, version })),
+        )
+      : [await screenshot(frame, { refs: shownOn(note), area })];
 
-    return { ok: true, changed: [], data: { file } };
+    return { ok: true, changed: [], data: { files } };
   },
 };

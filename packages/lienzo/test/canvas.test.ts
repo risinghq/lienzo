@@ -1870,7 +1870,7 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
   await page.locator("[data-note]").waitFor({ state: "detached" });
 }, 60_000);
 
-test("an agent draws each version of a note, at the end of its opening animation", async () => {
+test("an agent draws the versions of a note after their opening animation, and resolving it opens them", async () => {
   const before = await source();
   const added = cli(
     "note.add",
@@ -1878,6 +1878,8 @@ test("an agent draws each version of a note, at the end of its opening animation
     '[{"at":"src/App.tsx:1:1"}]',
     "--text",
     "two ideas",
+    "--versions",
+    "2",
     "--page",
     "/",
     "--width",
@@ -1890,12 +1892,9 @@ test("an agent draws each version of a note, at the end of its opening animation
     `<div data-lienzo-variation="note-${id}" data-lienzo-version="${name}" className="${name}"${rest} />`;
   const styles = await Bun.file(path.join(root, "src/style.css")).text();
 
-  // The middle pixel of the PNG, where the version is.
-  const middle = async (name: string) => {
-    const shot = cli("note.screenshot", "--id", id, "--version", name) as {
-      data: { file: string };
-    };
-    const png = Buffer.from(await Bun.file(shot.data.file).arrayBuffer()).toString("base64");
+  // The middle pixel of a PNG, where the version is.
+  const middle = async (file: string) => {
+    const png = Buffer.from(await Bun.file(file).arrayBuffer()).toString("base64");
     return page.evaluate(async (url) => {
       const image = new Image();
       image.src = url;
@@ -1920,12 +1919,26 @@ test("an agent draws each version of a note, at the end of its opening animation
       before.replace("<h1 className={tone}>Fixture</h1>", both),
     );
 
-    expect(await middle("original")).toEqual([0, 0, 255]);
-    expect(await middle("late")).toEqual([255, 0, 0]);
-    expect(cli("note.screenshot", "--id", id, "--version", "none")).toMatchObject({
+    const { data } = cli("note.screenshot", "--id", id, "--versions", "late, original") as {
+      data: { files: string[] };
+    };
+    expect(await Promise.all(data.files.map(middle))).toEqual([
+      [255, 0, 0],
+      [0, 0, 255],
+    ]);
+    expect(cli("note.screenshot", "--id", id, "--versions", "late,none")).toMatchObject({
       ok: false,
       reason: expect.stringContaining(`the page draws no version "none" of "note-${id}"`),
     });
+
+    const frames = await page.locator("iframe").count();
+    await fetch(new URL(`${API}run`, page.url()), {
+      method: "POST",
+      headers: { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" },
+      body: JSON.stringify({ name: "note.resolve", params: { id } }),
+    });
+    await page.getByRole("button", { name: "Close versions" }).click();
+    await until(async () => (await page.locator("iframe").count()) === frames);
   } finally {
     await save(path.join(root, "src/App.tsx"), before);
     await save(path.join(root, "src/style.css"), styles);

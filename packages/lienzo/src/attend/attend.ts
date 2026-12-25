@@ -83,6 +83,22 @@ async function draw({ canvas, launch, signal }: Options, note: number, when: "be
   return ((await reply.json()) as { file: string | null }).file ?? undefined;
 }
 
+// The picture that goes with the prompt. A note that asks for versions keeps no
+// pictures, so its page is drawn for the agent alone.
+async function pictureFor(options: Options, { id, versions }: NoteData) {
+  if (!versions) return draw(options, id, "before");
+
+  const { canvas, launch } = options;
+  const drawn = await runOn(
+    canvas,
+    "note.screenshot",
+    { id: `${id}` },
+    { agent: launch.name },
+  ).catch(() => undefined);
+
+  return drawn?.ok ? (drawn.data as { files: string[] }).files[0] : undefined;
+}
+
 // Has the canvas hold files for the note, once no other note's agent does.
 async function hold({ canvas, launch, signal }: Options, note: number, files: string[]) {
   const reply = await fetch(new URL(`${API}hold`, canvas), {
@@ -97,10 +113,11 @@ async function hold({ canvas, launch, signal }: Options, note: number, files: st
 
 const filesOf = ({ elements }: NoteData) => elements.map(({ at }) => parseLocation(at).file);
 
-// The oldest note that waits for an agent and is on none of the files of the
-// notes under way, whose agents would keep this one waiting.
-function nextOf(notes: NoteData[], underWay: Map<number, NoteData>): NoteData | undefined {
-  const busy = new Set([...underWay.values()].flatMap(filesOf));
+// The oldest of the unresolved notes that waits for an agent and is on none of
+// the files of those under way, whose agents would keep this one waiting. An
+// agent that resolved its note has only its last words left, and keeps nobody.
+function nextOf(notes: NoteData[], underWay: Set<number>): NoteData | undefined {
+  const busy = new Set(notes.filter(({ id }) => underWay.has(id)).flatMap(filesOf));
 
   return notes.find(
     (note) =>
@@ -162,7 +179,7 @@ export async function attend(options: Options): Promise<void> {
       canvas,
       note: note.id,
       prompt: promptOf(note),
-      picture: draw(options, note.id, "before"),
+      picture: pictureFor(options, note),
       attached: attachedTo(note.thread, (image) => imageOn(canvas, image)),
       heard: (call) => report(doingOf(call)),
       hold: (files) => hold(options, note.id, files),
@@ -216,13 +233,13 @@ export async function attend(options: Options): Promise<void> {
   }
 
   const together = launch.asksToWrite ? 2 : 1;
-  const underWay = new Map<number, NoteData>();
+  const underWay = new Set<number>();
   const works = new Set<Promise<void>>();
 
   // A note that could not be taken waits for `news`, or it would be tried again
   // at once.
   function begin(note: NoteData, news: Promise<void>) {
-    underWay.set(note.id, note);
+    underWay.add(note.id);
     const work = take(note)
       .then((taken) => (taken ? undefined : news))
       .catch((error: unknown) => tell(`note ${note.id}  ${String(error)}`))
