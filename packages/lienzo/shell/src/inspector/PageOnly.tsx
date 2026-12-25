@@ -15,14 +15,12 @@ export function PageOnly(props: { target: Target }) {
 
   return (
     <section class="px-3 py-3" data-page-only>
-      <div class="font-mono" style={{ "font-size": "13px" }}>
-        &lt;{tag()}&gt;
-      </div>
+      <div class="font-mono font-medium">&lt;{tag()}&gt;</div>
       <p class="mt-1 text-muted">
         No line of this project's code renders this element (a library renders it, or the page is
         not part of the project), so it is read-only.
       </p>
-      <dl class="mt-2 font-mono" style={{ "font-size": "11px" }}>
+      <dl class="mt-2 font-mono text-small">
         <For each={Object.entries(values.latest ?? {})}>
           {([name, value]) => (
             <div class="flex justify-between gap-2">

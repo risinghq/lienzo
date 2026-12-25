@@ -1,85 +1,114 @@
-import { createResource, For, Show } from "solid-js";
+import Blend from "lucide-solid/icons/blend";
+import Fill from "lucide-solid/icons/paint-bucket";
+import Radius from "lucide-solid/icons/square-round-corner";
+import { For, Show, type JSX } from "solid-js";
 import { Field } from "../parts/Field.tsx";
-import { ValueRow } from "../parts/ValueRow.tsx";
-import { ask } from "../state/bridge.ts";
-import { revision } from "../state/edits.ts";
-import { pageChanges } from "../state/layers.ts";
+import { Letter, SpaceGlyph, type SideName } from "../parts/Glyphs.tsx";
+import { info } from "../state/project.ts";
 import type { Target } from "../state/selection.ts";
-import { everywhere, narrowReach, setEverywhere, setStyle } from "../state/writing.ts";
-import { TokenPicker } from "../tokens/TokenPicker.tsx";
-import { edited, groups, shownValue } from "./properties.ts";
+import { narrowReach } from "../state/writing.ts";
+import { classesIn } from "./Classes.tsx";
+import { holdsBoxes, Layout } from "./Layout.tsx";
+import { lookOf, type Look } from "./look.ts";
+import { Reach } from "./Reach.tsx";
+import { scales, type Scale } from "./scales.ts";
+import { Steps } from "./Steps.tsx";
+import { Typography } from "./Typography.tsx";
+import { Value } from "./Value.tsx";
 
-function computedOf(target: () => Target) {
-  const [computed] = createResource(
-    () => ({ target: target(), page: pageChanges(), revision: revision() }),
-    ({ target: node }) =>
-      ask(node.frame, "computed", { ref: node, properties: [...edited] }).catch(() => null),
-  );
+const SIDES: SideName[] = ["top", "bottom", "left", "right"];
 
-  return (): Record<string, string> => computed.latest ?? {};
-}
-
-function Reach(props: { narrow: string }) {
-  const option = (wide: boolean, label: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={everywhere() === wide}
-      class="rounded border px-2 py-1"
-      classList={{
-        "border-accent bg-accent text-on-accent": everywhere() === wide,
-        "border-line hover:border-muted": everywhere() !== wide,
-      }}
-      onClick={() => setEverywhere(wide)}
-    >
-      {label}
-    </button>
-  );
-
+function Space(props: { of: "padding" | "margin"; look: Look }) {
   return (
-    <div role="radiogroup" aria-label="Where it applies" class="flex flex-wrap gap-1">
-      {option(false, props.narrow)}
-      {option(true, "All screens")}
+    <div class="grid grid-cols-2 gap-1.5">
+      <For each={SIDES}>
+        {(side) => (
+          <Value
+            of={`${props.of}-${side}` as const}
+            look={props.look}
+            sign={<SpaceGlyph side={side} outside={props.of === "margin"} />}
+          />
+        )}
+      </For>
     </div>
   );
 }
 
-export function Style(props: { target: Target }) {
-  const computed = computedOf(() => props.target);
+// The look of an element. Its values show when the source has a place to write
+// them, the steps when it states Tailwind classes, and either can be missing.
+export function Style(props: { target: Target; classes: string | null; isWritable: boolean }) {
+  const look = lookOf(() => props.target);
+
+  const hasSteps = () => props.classes !== null && info()?.tailwind === true;
+  const steps = (scale: Scale) => (
+    <Show when={hasSteps()}>
+      <Steps at={props.target.at} scale={scale} classes={classesIn(props.classes ?? "")} />
+    </Show>
+  );
+  const group = (label: string, values: () => JSX.Element, scale?: Scale) => (
+    <Show when={props.isWritable || (scale && hasSteps())}>
+      <Field label={label}>
+        <Show when={props.isWritable}>{values()}</Show>
+        {scale && steps(scale)}
+      </Field>
+    </Show>
+  );
 
   return (
     <div data-style>
-      <Show when={narrowReach()}>
+      <Show when={props.isWritable && narrowReach()}>
         {(label) => (
-          <Field label="Style">
+          <div class="border-b border-line p-3">
             <Reach narrow={label()} />
-          </Field>
+          </div>
         )}
       </Show>
 
-      <For each={groups}>
-        {(group) => (
-          <Field label={group.label}>
-            <For each={group.properties}>
-              {(property) => (
-                <ValueRow
-                  name={`style-${property}`}
-                  label={property}
-                  value={shownValue(computed()[property] ?? "")}
-                  title={`${property}, as the browser computes it in this frame`}
-                  set={(value) => void setStyle(property, value)}
-                >
-                  <TokenPicker
-                    property={property}
-                    value={shownValue(computed()[property] ?? "")}
-                    set={(value) => void setStyle(property, value)}
-                  />
-                </ValueRow>
-              )}
-            </For>
-          </Field>
-        )}
-      </For>
+      {group("Layout", () => (
+        <>
+          <Layout look={look} />
+          <Show when={holdsBoxes(look)}>{steps(scales.gap)}</Show>
+        </>
+      ))}
+
+      {group("Size", () => (
+        <div class="grid grid-cols-2 gap-1.5">
+          <Value of="width" look={look} sign={<Letter>W</Letter>} />
+          <Value of="height" look={look} sign={<Letter>H</Letter>} />
+        </div>
+      ))}
+
+      {group(
+        "Padding",
+        () => (
+          <Space of="padding" look={look} />
+        ),
+        scales.padding,
+      )}
+      {group("Margin", () => (
+        <Space of="margin" look={look} />
+      ))}
+      {group(
+        "Text",
+        () => (
+          <Typography look={look} />
+        ),
+        scales.text,
+      )}
+
+      {group(
+        "Fill and corners",
+        () => (
+          <div class="grid grid-cols-2 gap-1.5">
+            <div class="col-span-2 flex">
+              <Value of="background-color" look={look} sign={<Fill size={13} />} />
+            </div>
+            <Value of="border-radius" look={look} sign={<Radius size={13} />} />
+            <Value of="opacity" look={look} sign={<Blend size={13} />} />
+          </div>
+        ),
+        scales.radius,
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { createSignal, Show } from "solid-js";
 import { addNote, noted } from "../state/notes.ts";
 import { selected } from "../state/selection.ts";
 
-const button = "rounded bg-ground/15 px-2 py-1 hover:bg-ground/25";
+const button = "rounded-md bg-panel/15 px-2 py-1 font-medium hover:bg-panel/25";
 
 // The elements the refused edit was to. It can name one that is not selected,
 // as a drag in the layers does.

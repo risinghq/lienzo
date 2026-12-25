@@ -1,3 +1,4 @@
+import X from "lucide-solid/icons/x";
 import { For, Show } from "solid-js";
 import { API, calledOf, isFile } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
@@ -6,8 +7,9 @@ import type { Draft } from "./draft.ts";
 const urlOf = (name: string) =>
   `${API}${isFile(name) ? "file" : "picture"}/${encodeURIComponent(name)}`;
 
-const THUMBNAIL = "block size-12 rounded border border-line object-cover";
-const CHIP = "flex max-w-full gap-2 rounded border border-line px-2 py-1 hover:border-muted";
+const THUMBNAIL = "block size-12 rounded-md border border-line object-cover";
+const CHIP =
+  "flex max-w-full items-center gap-1.5 rounded-md bg-raised px-2 py-1 text-small hover:bg-line";
 
 // Windows calls a CSV an Excel file, so extensions stand beside the types.
 const ACCEPTED = "image/*,application/pdf,text/*,.csv,.json,.md";
@@ -42,8 +44,11 @@ function DraftImage(props: { name: string }) {
   return (
     <>
       <img class={THUMBNAIL} src={urlOf(props.name)} alt="" />
-      <span aria-hidden="true" class="absolute top-0 right-0 rounded-bl bg-raised px-1 leading-4">
-        ×
+      <span
+        aria-hidden="true"
+        class="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-ink text-panel"
+      >
+        <X size={10} stroke-width={2.5} />
       </span>
     </>
   );
@@ -53,7 +58,7 @@ function DraftFile(props: { name: string }) {
   return (
     <span class={CHIP}>
       <span class="truncate">{calledOf(props.name)}</span>
-      <span aria-hidden="true">×</span>
+      <X size={12} aria-hidden="true" class="shrink-0 text-muted" />
     </span>
   );
 }

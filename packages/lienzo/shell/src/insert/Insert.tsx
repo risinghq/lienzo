@@ -1,7 +1,11 @@
+import Component from "lucide-solid/icons/component";
+import MessageSquarePlus from "lucide-solid/icons/message-square-plus";
 import { createResource, createSignal, For, Show } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import type { InsertableData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { carryFrom } from "../canvas/carrying.ts";
+import { iconOf } from "../layers/kinds.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -39,6 +43,11 @@ function place(cargo: New) {
 function Row(props: { cargo: New; note?: string; missing?: string[] }) {
   const missing = () => props.missing ?? [];
   const isOff = () => missing().length > 0;
+  const icon = () => {
+    if (!("item" in props.cargo)) return MessageSquarePlus;
+
+    return props.cargo.item.from ? Component : iconOf(props.cargo.item.tag);
+  };
 
   function press(event: PointerEvent) {
     if (event.button !== 0 || isOff()) return;
@@ -49,24 +58,30 @@ function Row(props: { cargo: New; note?: string; missing?: string[] }) {
   return (
     <button
       type="button"
-      class="block w-full touch-none rounded px-1.5 py-1 text-left hover:bg-line aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+      class="-mx-1.5 flex w-[calc(100%+12px)] touch-none items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-raised aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
       style={{ cursor: moving() ? (moving()?.landing ? "grabbing" : "no-drop") : undefined }}
       aria-disabled={isOff()}
       onPointerDown={press}
       // A pointer places the item when it comes up. A key has no pointer.
       onClick={(event) => event.detail === 0 && !isOff() && place(props.cargo)}
     >
-      <Show
-        when={"item" in props.cargo && props.cargo.item}
-        fallback={<span class="block">Ask an agent</span>}
-      >
-        {(item) => <span class="block truncate font-mono">{item().tag}</span>}
-      </Show>
-      <Show when={props.note}>
-        <span class="block truncate text-muted" style={{ "font-size": "11px" }} title={props.note}>
-          {isOff() ? `Needs ${missing().join(", ")} from code` : props.note}
-        </span>
-      </Show>
+      <span class="grid size-7 shrink-0 place-items-center rounded-md border border-line text-muted">
+        <Dynamic component={icon()} size={15} stroke-width={1.75} />
+      </span>
+
+      <span class="min-w-0 flex-1">
+        <Show
+          when={"item" in props.cargo && props.cargo.item}
+          fallback={<span class="block">Ask an agent</span>}
+        >
+          {(item) => <span class="block truncate font-mono text-small">{item().tag}</span>}
+        </Show>
+        <Show when={props.note}>
+          <span class="block truncate text-small text-muted" title={props.note}>
+            {isOff() ? `Needs ${missing().join(", ")} from code` : props.note}
+          </span>
+        </Show>
+      </span>
     </button>
   );
 }
@@ -82,7 +97,7 @@ export function Insert() {
 
   return (
     <div data-insert>
-      <div class="border-b border-line p-3">
+      <div class="border-b border-line px-3 pb-3">
         <TextField
           type="search"
           name="insert"
@@ -91,7 +106,9 @@ export function Insert() {
           value={search()}
           onInput={(event) => setSearch(event.currentTarget.value)}
         />
-        <p class="mt-2 text-muted">Drag onto a page, or click to put it after the selection.</p>
+        <p class="mt-2 text-small text-muted">
+          Drag onto a page, or click to put it after the selection.
+        </p>
       </div>
 
       <Field label="Something new">

@@ -32,8 +32,8 @@ export function Ruler(props: { frame: Rect; scale: number; found: Distances }) {
             style={place(scaled(line, props.scale))}
           >
             <span
-              class="absolute rounded bg-red-600 px-1 font-mono whitespace-nowrap text-white"
-              style={{ ...besideLine(line), "font-size": "10px", "line-height": "16px" }}
+              class="absolute rounded bg-red-600 px-1 font-mono text-tag whitespace-nowrap text-white"
+              style={besideLine(line)}
             >
               {rounded(line.value)}
             </span>

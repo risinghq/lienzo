@@ -343,10 +343,7 @@ export function Overlay() {
             data-selection
             style={place(box())}
           >
-            <span
-              class="absolute left-0 bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
-              style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
-            >
+            <span class="absolute bottom-[calc(100%+4px)] -left-0.5 rounded bg-accent px-1.5 py-px font-mono text-tag whitespace-nowrap text-on-accent">
               <Show
                 when={grip()}
                 fallback={
@@ -372,7 +369,7 @@ export function Overlay() {
             <For each={shown().bands}>
               {(band) => (
                 <div
-                  class="absolute flex items-center justify-center overflow-hidden font-mono"
+                  class="absolute flex items-center justify-center overflow-hidden font-mono text-tag text-black"
                   classList={{
                     "bg-orange-400/40": band.kind === "margin",
                     "bg-green-400/40": band.kind === "padding",
@@ -384,7 +381,6 @@ export function Overlay() {
                     top: `${band.y}px`,
                     width: `${band.width}px`,
                     height: `${band.height}px`,
-                    "font-size": "10px",
                   }}
                 >
                   <Show when={hasRoom(band, shown().handles.length > 0)}>
@@ -428,10 +424,7 @@ export function Overlay() {
           >
             <Show when={mark().file}>
               {(file) => (
-                <span
-                  class="absolute left-0 bg-red-500 px-1 font-mono whitespace-nowrap text-ground"
-                  style={{ bottom: "100%", "font-size": "10px", "line-height": "16px" }}
-                >
+                <span class="absolute bottom-[calc(100%+2px)] left-0 rounded bg-red-600 px-1.5 py-px font-mono text-tag whitespace-nowrap text-on-accent">
                   {file()}
                 </span>
               )}

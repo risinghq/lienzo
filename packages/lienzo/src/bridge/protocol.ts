@@ -44,8 +44,9 @@ export type Boxes = {
   guides: Guide[];
 };
 
-// A stamped node and the stamped nodes nearest below it.
-export type PageLayer = { ref: Ref; tag: string; children: PageLayer[] };
+// A stamped node, what it says by itself, and the stamped nodes nearest below
+// it.
+export type PageLayer = { ref: Ref; tag: string; text: string; children: PageLayer[] };
 
 // A component's tag that drew a node: its location, and the version of the file
 // that location was read from.

@@ -27,7 +27,7 @@ function Choices(props: { frame: Frame; variation: PageVariation; named: boolean
       <For each={props.variation.versions}>
         {({ name }) => (
           <Button
-            class="max-w-full truncate bg-panel aria-pressed:bg-ink aria-pressed:text-panel"
+            class="max-w-full truncate aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             title={name}
             aria-pressed={props.variation.shown === name}
             onClick={() => pick(props.frame, { variation: props.variation.name, version: name })}
@@ -38,7 +38,7 @@ function Choices(props: { frame: Frame; variation: PageVariation; named: boolean
       </For>
 
       <Button
-        class="border-transparent"
+        class="border-transparent bg-transparent"
         title={`Open the ${props.variation.versions.length} versions of ${props.variation.name} side by side`}
         onClick={() => compare(props.frame, props.variation)}
       >
@@ -75,7 +75,9 @@ export function Versions(props: { frame: Frame }) {
       </For>
 
       <Show when={canKeep()}>
-        <Button onClick={() => void keep(props.frame)}>Keep</Button>
+        <Button main onClick={() => void keep(props.frame)}>
+          Keep
+        </Button>
       </Show>
 
       <Show when={comparing()}>

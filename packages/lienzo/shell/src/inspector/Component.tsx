@@ -51,7 +51,7 @@ export function Component() {
               <Show when={all().length > 1}>
                 <select
                   aria-label="Component"
-                  class="mb-1 w-full rounded border border-line bg-raised px-2 py-1.5"
+                  class="select mb-1"
                   onChange={(event) => chooseComponent(Number(event.currentTarget.value))}
                 >
                   <For each={all()}>
@@ -65,9 +65,7 @@ export function Component() {
               </Show>
 
               <Show when={all().length === 1}>
-                <div class="mb-1 font-mono break-all text-muted" style={{ "font-size": "11px" }}>
-                  {component().at}
-                </div>
+                <div class="mb-1 font-mono text-small break-all text-muted">{component().at}</div>
               </Show>
 
               <Props component={component()} />

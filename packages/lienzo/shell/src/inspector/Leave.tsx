@@ -17,7 +17,7 @@ export function Versions(props: {
     <select
       name="versions"
       aria-label="Versions"
-      class="mt-2 w-full rounded border border-line bg-raised px-2 py-1.5"
+      class="select mt-2"
       onChange={(event) => props.set(event.currentTarget.value)}
     >
       <option value="" selected={props.value === ""}>
@@ -73,7 +73,7 @@ export function Leave() {
             />
           </Show>
           <div class="mt-2 flex gap-2">
-            <Button type="submit" disabled={draft.text().trim() === ""}>
+            <Button main type="submit" disabled={draft.text().trim() === ""}>
               Leave note
             </Button>
             <AddFile draft={draft} />

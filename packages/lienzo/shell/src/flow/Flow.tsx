@@ -1,6 +1,12 @@
+import ArrowDown from "lucide-solid/icons/arrow-down";
+import ArrowUp from "lucide-solid/icons/arrow-up";
+import Circle from "lucide-solid/icons/circle";
+import Square from "lucide-solid/icons/square";
+import X from "lucide-solid/icons/x";
 import { createSignal, For, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { ask } from "../state/bridge.ts";
 import { apply } from "../state/edits.ts";
@@ -56,10 +62,10 @@ export function Flow() {
 
   return (
     <div data-flow>
-      <div class="border-b border-line px-3 py-2">
+      <div class="flex gap-2 border-b border-line px-3 pb-3">
         <select
           aria-label="Frame"
-          class="w-full rounded border border-line bg-raised px-2 py-1.5"
+          class="select min-w-0 flex-1"
           disabled={recording() !== undefined}
           value={frame()?.id}
           onChange={(event) => setChosen(event.currentTarget.value)}
@@ -72,7 +78,13 @@ export function Flow() {
             )}
           </For>
         </select>
-        <Button class="mt-2" disabled={!frame()} onClick={() => void toggle()}>
+        <Button main={steps.length === 0} disabled={!frame()} onClick={() => void toggle()}>
+          <Show
+            when={recording() === undefined}
+            fallback={<Square size={10} fill="currentColor" aria-hidden="true" />}
+          >
+            <Circle size={10} fill="currentColor" aria-hidden="true" class="text-red-500" />
+          </Show>
           {recording() === undefined ? "Record" : "Stop"}
         </Button>
       </div>
@@ -81,43 +93,32 @@ export function Flow() {
         when={steps.length > 0}
         fallback={<Hint>Press Record and use the page: each click, text and key is a step.</Hint>}
       >
-        <ol class="border-b border-line">
+        <ol class="border-b border-line py-1.5">
           <For each={steps}>
             {(step, index) => (
-              <li data-step class="flex items-center gap-1 border-b border-line px-3 py-1.5">
-                <span class="min-w-0 flex-1 break-all">{describe(step)}</span>
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  class="px-1 disabled:opacity-30"
-                  disabled={index() === 0}
-                  onClick={() => moveStep(index(), -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  class="px-1 disabled:opacity-30"
-                  disabled={index() === steps.length - 1}
-                  onClick={() => moveStep(index(), 1)}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove"
-                  class="px-1"
-                  onClick={() => removeStep(index())}
-                >
-                  ×
-                </button>
+              <li data-step class="group flex items-start py-0.5 pr-1.5 pl-3 hover:bg-raised">
+                <span class="min-w-0 flex-1 py-[5px] break-words">{describe(step)}</span>
+                <span class="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+                  <IconButton
+                    icon={ArrowUp}
+                    label="Move up"
+                    disabled={index() === 0}
+                    onClick={() => moveStep(index(), -1)}
+                  />
+                  <IconButton
+                    icon={ArrowDown}
+                    label="Move down"
+                    disabled={index() === steps.length - 1}
+                    onClick={() => moveStep(index(), 1)}
+                  />
+                  <IconButton icon={X} label="Remove" onClick={() => removeStep(index())} />
+                </span>
               </li>
             )}
           </For>
         </ol>
 
-        <form class="px-3 py-2" onSubmit={(event) => void save(event)}>
+        <form class="px-3 py-3" onSubmit={(event) => void save(event)}>
           <TextField
             name="id"
             aria-label="Frame name"
@@ -126,6 +127,7 @@ export function Flow() {
             onInput={(event) => setName(event.currentTarget.value)}
           />
           <Button
+            main
             type="submit"
             class="mt-2"
             disabled={saving() || recording() !== undefined || name().trim() === ""}

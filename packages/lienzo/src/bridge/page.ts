@@ -91,6 +91,24 @@ function layers(): PageLayer[] {
 
 const HIDDEN_TAGS = new Set(["script", "style", "link", "meta", "noscript", "template"]);
 const MAX_DOM_LAYERS = 3000;
+const MAX_LAYER_TEXT = 48;
+
+// What tells a node from its siblings: its own words, not those of the nodes
+// in it, or the name it gives itself.
+function wordsOf(node: Element): string {
+  const own = [...node.childNodes]
+    .filter((child) => child.nodeType === Node.TEXT_NODE)
+    .map((child) => child.textContent)
+    .join(" ");
+  const name = node.getAttribute("alt") ?? node.getAttribute("aria-label") ?? "";
+  const words = (own.trim() || name).replace(/\s+/g, " ").trim();
+
+  return words.slice(0, MAX_LAYER_TEXT);
+}
+
+function layerOf(node: Element, ref: Ref): PageLayer {
+  return { ref, tag: node.localName, text: wordsOf(node), children: [] };
+}
 
 function domLayers(): PageLayer[] {
   const roots: PageLayer[] = [];
@@ -101,7 +119,7 @@ function domLayers(): PageLayer[] {
     .forEach((node, index) => {
       if (HIDDEN_TAGS.has(node.localName)) return;
 
-      const layer: PageLayer = { ref: { at: UNSTAMPED, index }, tag: node.localName, children: [] };
+      const layer = layerOf(node, { at: UNSTAMPED, index });
       built.set(node, layer);
 
       const parent = node.parentElement && built.get(node.parentElement);
@@ -121,7 +139,7 @@ function stampedLayers(): PageLayer[] {
     const index = counts.get(at) ?? 0;
     counts.set(at, index + 1);
 
-    const layer: PageLayer = { ref: { at, index }, tag: node.localName, children: [] };
+    const layer = layerOf(node, { at, index });
     built.set(node, layer);
 
     // Document order puts every ancestor in `built` before its descendants.
@@ -415,14 +433,15 @@ function wire() {
     variations.refresh();
     notify();
   });
-  // The nodes and their classes, and the stylesheets a hot update swaps.
+  // The nodes, their words and their classes, and the stylesheets a hot update
+  // swaps.
   watch.observe(document.documentElement, {
     childList: true,
+    characterData: true,
     subtree: true,
     attributes: true,
     attributeFilter: [ATTRIBUTE, VARIATION, VERSION, "class", "style", "hidden"],
   });
-  watch.observe(document.head ?? document.documentElement, { characterData: true, subtree: true });
 
   document.addEventListener("mousemove", (event) =>
     tell("hover", event.target instanceof Element ? refOf(event.target) : null),

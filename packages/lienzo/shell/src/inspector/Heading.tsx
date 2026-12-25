@@ -1,5 +1,11 @@
+import ArrowDown from "lucide-solid/icons/arrow-down";
+import ArrowUp from "lucide-solid/icons/arrow-up";
+import Copy from "lucide-solid/icons/copy";
+import Trash from "lucide-solid/icons/trash";
 import { createResource, Show } from "solid-js";
-import { Button } from "../parts/Button.tsx";
+import { Dynamic } from "solid-js/web";
+import { iconOf } from "../layers/kinds.ts";
+import { IconButton } from "../parts/IconButton.tsx";
 import { ask } from "../state/bridge.ts";
 import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
@@ -12,53 +18,66 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
     ({ target }) => ask(target.frame, "count", { at: target.at }).catch(() => 0),
   );
   const repeats = () => count.latest ?? 0;
-  const at = () => props.target.at;
   const several = () => selection().length > 1;
+  const move = (place: "earlier" | "later") =>
+    void apply("element.move", { at: props.target.at, place });
 
   return (
-    <section class="border-b border-line px-3 py-3">
-      <div class="font-mono" style={{ "font-size": "13px" }}>
-        {props.tag ? `<${props.tag}>` : "…"}
+    <section class="border-b border-line py-2 pr-2 pl-3">
+      <div class="flex h-7 items-center gap-1.5">
+        <Dynamic
+          component={iconOf(props.tag ?? "")}
+          size={15}
+          stroke-width={1.75}
+          class="shrink-0 text-accent-ink"
+        />
+        <span class="min-w-0 flex-1 truncate font-mono font-medium">
+          {props.tag ? `<${props.tag}>` : "…"}
+        </span>
+
+        <div class="flex">
+          <Show when={!several()}>
+            <IconButton
+              icon={ArrowUp}
+              label="Move up"
+              keys="Alt ↑"
+              onClick={() => move("earlier")}
+            />
+            <IconButton
+              icon={ArrowDown}
+              label="Move down"
+              keys="Alt ↓"
+              onClick={() => move("later")}
+            />
+          </Show>
+          <IconButton
+            icon={Copy}
+            label="Duplicate"
+            keys="Ctrl D"
+            onClick={() => void duplicateSelected()}
+          />
+          <IconButton
+            icon={Trash}
+            label="Delete"
+            keys="Del"
+            onClick={() => void removeSelected()}
+          />
+        </div>
       </div>
 
-      <div class="mt-1 font-mono break-all text-muted" style={{ "font-size": "11px" }}>
-        {props.target.at}
-      </div>
+      <div class="font-mono text-small break-all text-muted">{props.target.at}</div>
 
       <Show when={repeats() > 1}>
-        <p class="mt-2 text-muted">
+        <p class="mt-1.5 text-small text-muted">
           This tag renders {repeats()} times here. A change reaches all of them.
         </p>
       </Show>
 
       <Show when={several()}>
-        <p class="mt-2 text-muted" data-selected-count>
+        <p class="mt-1.5 text-small text-muted" data-selected-count>
           {selection().length} elements selected. A style change reaches all of them.
         </p>
       </Show>
-
-      <div class="mt-2 flex flex-wrap gap-2">
-        <Button title="Ctrl+D" onClick={() => void duplicateSelected()}>
-          Duplicate
-        </Button>
-        <Button title="Del" onClick={() => void removeSelected()}>
-          Delete
-        </Button>
-        <Show when={!several()}>
-          <Button
-            title="Alt+↑"
-            onClick={() => void apply("element.move", { at: at(), place: "earlier" })}
-          >
-            Move up
-          </Button>
-          <Button
-            title="Alt+↓"
-            onClick={() => void apply("element.move", { at: at(), place: "later" })}
-          >
-            Move down
-          </Button>
-        </Show>
-      </div>
     </section>
   );
 }

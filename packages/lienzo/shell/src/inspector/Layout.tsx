@@ -1,0 +1,146 @@
+import AlignCenterH from "lucide-solid/icons/align-center-horizontal";
+import AlignCenterV from "lucide-solid/icons/align-center-vertical";
+import AlignEndH from "lucide-solid/icons/align-end-horizontal";
+import AlignEndV from "lucide-solid/icons/align-end-vertical";
+import JustifyCenterH from "lucide-solid/icons/align-horizontal-justify-center";
+import JustifyEndH from "lucide-solid/icons/align-horizontal-justify-end";
+import JustifyStartH from "lucide-solid/icons/align-horizontal-justify-start";
+import BetweenH from "lucide-solid/icons/align-horizontal-space-between";
+import AlignStartH from "lucide-solid/icons/align-start-horizontal";
+import AlignStartV from "lucide-solid/icons/align-start-vertical";
+import JustifyCenterV from "lucide-solid/icons/align-vertical-justify-center";
+import JustifyEndV from "lucide-solid/icons/align-vertical-justify-end";
+import JustifyStartV from "lucide-solid/icons/align-vertical-justify-start";
+import BetweenV from "lucide-solid/icons/align-vertical-space-between";
+import ArrowDown from "lucide-solid/icons/arrow-down";
+import ArrowRight from "lucide-solid/icons/arrow-right";
+import StretchH from "lucide-solid/icons/stretch-horizontal";
+import StretchV from "lucide-solid/icons/stretch-vertical";
+import { For, Show, type JSX } from "solid-js";
+import { Choices, type Choice } from "../parts/Choices.tsx";
+import { setStyle } from "../state/writing.ts";
+import type { Look } from "./look.ts";
+import type { Edited } from "./properties.ts";
+import { Value } from "./Value.tsx";
+
+const DISPLAYS = ["block", "flex", "grid", "inline", "inline-block", "inline-flex", "none"];
+
+const DIRECTIONS: Choice[] = [
+  { value: "row", label: "In a row", icon: ArrowRight },
+  { value: "column", label: "In a column", icon: ArrowDown },
+];
+
+// Pictures of a row, then the same turned for a column.
+const ALIGNS: [Choice[], Choice[]] = [
+  [
+    { value: "flex-start", label: "Align to the top", icon: AlignStartH },
+    { value: "center", label: "Align to the middle", icon: AlignCenterH },
+    { value: "flex-end", label: "Align to the bottom", icon: AlignEndH },
+    { value: "stretch", label: "Stretch to the same height", icon: StretchV },
+  ],
+  [
+    { value: "flex-start", label: "Align to the left", icon: AlignStartV },
+    { value: "center", label: "Align to the center", icon: AlignCenterV },
+    { value: "flex-end", label: "Align to the right", icon: AlignEndV },
+    { value: "stretch", label: "Stretch to the same width", icon: StretchH },
+  ],
+];
+
+const JUSTIFIES: [Choice[], Choice[]] = [
+  [
+    { value: "flex-start", label: "Pack to the left", icon: JustifyStartH },
+    { value: "center", label: "Pack in the center", icon: JustifyCenterH },
+    { value: "flex-end", label: "Pack to the right", icon: JustifyEndH },
+    { value: "space-between", label: "Space between", icon: BetweenH },
+  ],
+  [
+    { value: "flex-start", label: "Pack to the top", icon: JustifyStartV },
+    { value: "center", label: "Pack in the middle", icon: JustifyCenterV },
+    { value: "flex-end", label: "Pack to the bottom", icon: JustifyEndV },
+    { value: "space-between", label: "Space between", icon: BetweenV },
+  ],
+];
+
+// What a value that names no choice comes to in a flex box or a grid.
+const MEANS: Record<string, string> = {
+  start: "flex-start",
+  end: "flex-end",
+};
+
+function Row(props: { label: string; children: JSX.Element }) {
+  return (
+    <div class="mt-1.5 flex items-center gap-2">
+      <span class="w-16 shrink-0 text-small text-muted">{props.label}</span>
+      <div class="min-w-0 flex-1">{props.children}</div>
+    </div>
+  );
+}
+
+export const holdsBoxes = (look: Look) => /flex|grid/.test(look("display"));
+
+export function Layout(props: { look: Look }) {
+  const isFlex = () => props.look("display").includes("flex");
+  const turned = () => (props.look("flex-direction").startsWith("column") && isFlex() ? 1 : 0);
+  const displays = () => [...new Set([...DISPLAYS, props.look("display")])].filter(Boolean);
+
+  const chosen = (property: Edited, normal: string) => {
+    const value = props.look(property);
+    return value === "normal" ? normal : (MEANS[value] ?? value);
+  };
+  const set = (property: Edited) => (value: string) => void setStyle(property, value);
+
+  return (
+    <>
+      <div class="flex items-center gap-2">
+        <span class="w-16 shrink-0 text-small text-muted">Display</span>
+        <select
+          name="style-display"
+          aria-label="Value of style-display"
+          class="select h-7 min-w-0 flex-1 py-0"
+          onChange={(event) => set("display")(event.currentTarget.value)}
+        >
+          <For each={displays()}>
+            {(display) => (
+              <option value={display} selected={display === props.look("display")}>
+                {display}
+              </option>
+            )}
+          </For>
+        </select>
+      </div>
+
+      <Show when={isFlex()}>
+        <Row label="Direction">
+          <Choices
+            label="flex-direction"
+            choices={DIRECTIONS}
+            value={props.look("flex-direction")}
+            set={set("flex-direction")}
+          />
+        </Row>
+      </Show>
+
+      <Show when={holdsBoxes(props.look)}>
+        <Row label="Align">
+          <Choices
+            label="align-items"
+            choices={ALIGNS[turned()]}
+            value={chosen("align-items", "stretch")}
+            set={set("align-items")}
+          />
+        </Row>
+        <Row label="Justify">
+          <Choices
+            label="justify-content"
+            choices={JUSTIFIES[turned()]}
+            value={chosen("justify-content", "flex-start")}
+            set={set("justify-content")}
+          />
+        </Row>
+        <Row label="Gap">
+          <Value of="gap" look={props.look} />
+        </Row>
+      </Show>
+    </>
+  );
+}

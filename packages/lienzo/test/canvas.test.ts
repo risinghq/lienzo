@@ -48,6 +48,8 @@ afterEach(() => {
 // The narrow frame, where the fixture's `md:` classes do not apply.
 const phone = () => page.frameLocator("iframe").first();
 const inspector = () => page.locator("[data-inspector]");
+const layerAt = (line: number) =>
+  page.locator(`[data-layers] [role=treeitem][title^="src/App.tsx:${line}:"]`);
 const padding = () =>
   phone()
     .locator("#save")
@@ -157,7 +159,7 @@ test("an unstamped page lists its elements, and a click selects one read-only", 
     await page.locator("[data-page-only]").waitFor();
 
     expect(await page.locator("[data-page-only]").textContent()).toContain("<button>");
-    expect(await page.locator("[data-inspector] button", { hasText: "Delete" }).count()).toBe(0);
+    expect(await inspector().getByRole("button", { name: "Delete" }).count()).toBe(0);
 
     // The panel reads nothing from source for an element the source lacks.
     await Bun.sleep(500);
@@ -406,7 +408,7 @@ test("a layer row selects the parent of the element picked in the frame", async 
   await phone().locator("#save").click();
 
   const layers = page.locator("[data-layers]");
-  await layers.locator("[aria-selected=true]", { hasText: "App.tsx:11" }).waitFor();
+  await layers.locator("[aria-selected=true]").and(layerAt(11)).waitFor();
 
   await layers.getByRole("treeitem").filter({ hasText: "main" }).click();
   await inspector().getByText("src/App.tsx:9:5").waitFor();
@@ -415,7 +417,7 @@ test("a layer row selects the parent of the element picked in the frame", async 
   );
 
   // The page is asked about an element selected here as about one picked in it.
-  await layers.getByRole("treeitem").filter({ hasText: "App.tsx:18" }).click();
+  await layerAt(18).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   await inspector().getByText("main > #plain").waitFor();
 }, 30_000);
@@ -423,7 +425,7 @@ test("a layer row selects the parent of the element picked in the frame", async 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
   await page.getByRole("tab", { name: "Layers" }).click();
   const before = await source();
-  const row = page.locator("[data-layers] [role=treeitem]", { hasText: "App.tsx:18" });
+  const row = layerAt(18);
   const visibility = () =>
     phone()
       .locator("#plain")
@@ -589,8 +591,8 @@ test("a token picked for a property is written by name, in a class and in a rule
 
   await phone().locator("#save").click();
   await open("padding-top");
-  const label = (await inspector().getByText("padding-top", { exact: true }).boundingBox())!;
-  expect(label.width).toBeGreaterThan(40);
+  const field = (await inspector().locator("input[name=style-padding-top]").boundingBox())!;
+  expect(field.width).toBeGreaterThan(40);
   expect(await inspector().evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
   expect(await menu("padding-top").getByRole("menuitemradio", { name: "brand" }).count()).toBe(0);
 
@@ -1523,12 +1525,8 @@ test("an element is dragged into another parent, by its label and in Layers", as
     await undo.click();
     await sourceBecomes(start);
 
-    const row = (tag: string, line: string) =>
-      page.locator("[data-layers] [role=treeitem]", { hasText: `App.tsx:${line}` }).filter({
-        hasText: tag,
-      });
-    const lineOf = (snippet: string) =>
-      String(start.slice(0, start.indexOf(snippet)).split("\n").length);
+    const row = (tag: string, line: number) => layerAt(line).filter({ hasText: tag });
+    const lineOf = (snippet: string) => start.slice(0, start.indexOf(snippet)).split("\n").length;
     await phone().locator("main > #plain").click();
     const from = row("p", lineOf(`<p id="plain"`));
     const onto = row("section", lineOf(`<section`));

@@ -5,7 +5,7 @@ import { frames } from "./frames.ts";
 import { selected, type Target } from "./selection.ts";
 import { perFrame } from "./told.ts";
 
-export type Layer = { target: Target; tag: string; children: Layer[] };
+export type Layer = { target: Target; tag: string; text: string; children: Layer[] };
 
 const [changes, setChanges] = createSignal(0, { equals: false });
 export const pageChanges = changes;
@@ -20,6 +20,7 @@ function layerOf(frame: string, page: PageLayer): Layer {
   return {
     target: { frame, ...page.ref },
     tag: page.tag,
+    text: page.text,
     children: page.children.map((child) => layerOf(frame, child)),
   };
 }

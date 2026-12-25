@@ -142,10 +142,10 @@ tag, its `file:line:column`, its text and its classes.
   brings it back and selects it again. To judge a removal first, hide the
   element in "Layers". "Move up" and "Move down" move it past its previous or
   next sibling, and keep it selected.
-- "New tag" names a tag, `div` by default. "Wrap" wraps the element in it,
-  "Insert inside" adds an empty one after its last child, and "Insert after"
-  adds one after the element. The new element is selected, so its text and
-  classes are edited next.
+- The field of "Wrap or insert" names a tag, `div` by default. "Wrap" wraps the
+  element in it, "Insert inside" adds an empty one after its last child, and
+  "Insert after" adds one after the element. The new element is selected, so its
+  text and classes are edited next.
 
 The "Insert" tab lists the components the project exports and the basic
 elements, with a search. Drag one onto any page: the line shows where it goes,
@@ -166,20 +166,21 @@ picks one, the nearest first. The edit reaches everything that tag draws. After
 an edit, a memoized component in the same file may ask you to reload the canvas
 before you edit it.
 
-Below them, the inspector shows each rule of the project's stylesheets that
-applies to the element, in the order the page holds them: its selector, its
-stylesheet and one row per declaration. The page finds them, and the source map
-of each stylesheet names the rule in source. So a plain stylesheet's
-`main > #plain` shows, though no class names it, and a CSS module class shows as
-`.card`. A Svelte or Vue component's scoped rule shows as its block writes it,
-`h1`, with the component as its file. A rule under `@media`, `@supports` or
-`@layer` shows when its conditions hold in the selected frame, and one under
-`@container` when the element's container matches, with the conditions above its
-selector. The rules of a `::before` or `::after` that the element draws come
-last, and only their own rows edit them: a style field below writes the element
-itself. A rule from Sass or an Astro component's style does not show. When the
-class is one CSS module class, such as `className={styles.card}`, its rule shows
-even where the page holds no source map, as in Next.
+Below the style section, the inspector shows each rule of the project's
+stylesheets that applies to the element, in the order the page holds them: its
+selector, its stylesheet and one row per declaration. The page finds them, and
+the source map of each stylesheet names the rule in source. So a plain
+stylesheet's `main > #plain` shows, though no class names it, and a CSS module
+class shows as `.card`. A Svelte or Vue component's scoped rule shows as its
+block writes it, `h1`, with the component as its file. A rule under `@media`,
+`@supports` or `@layer` shows when its conditions hold in the selected frame,
+and one under `@container` when the element's container matches, with the
+conditions above its selector. The rules of a `::before` or `::after` that the
+element draws come last, and only their own rows edit them: a field of the style
+section writes the element itself. A rule from Sass or an Astro component's
+style does not show. When the class is one CSS module class, such as
+`className={styles.card}`, its rule shows even where the page holds no source
+map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
   written when you leave the field. A hex colour has a swatch.
@@ -189,25 +190,26 @@ even where the page holds no source map, as in Next.
 When the code computes the class in any other way, the inspector says so and
 offers no field.
 
-Below the rules, the style section edits CSS properties by group: layout, size,
-padding, margin, text, and background and border. A field shows the value the
-browser computes for the element in the selected frame, so it shows the
-breakpoint that frame reaches. A new value is written when you leave the field,
-and an empty one removes the property. With Tailwind, the edit writes the class
-the project's theme names for the value. With a CSS module class, it writes the
-rule. Without either, it writes the last rule the inspector shows, which wins
-when the selectors are as specific.
+The style section edits CSS properties by group: layout, size, padding, margin,
+text, and fill and corners. A field shows the value the browser computes for the
+element in the selected frame, so it shows the breakpoint that frame reaches. A
+new value is written when you leave the field, and an empty one removes the
+property. With Tailwind, the edit writes the class the project's theme names for
+the value. With a CSS module class, it writes the rule. Without either, it
+writes the last rule the inspector shows, which wins when the selectors are as
+specific.
 
-The diamond beside a property lists the [tokens](#tokens) it can take, with the
-one in use marked. Spacing tokens show for sizes, padding, margin and gap,
-colours for colours, and so on. The edit writes the token by name: the class
-`pt-gutter` with Tailwind, `padding-top: var(--spacing-gutter)` in a rule. A
-property no token fits has no diamond.
+The diamond at the end of a field, shown while you point at it, lists the
+[tokens](#tokens) the property can take, with the one in use marked. Spacing
+tokens show for sizes, padding, margin and gap, colours for colours, and so on.
+The edit writes the token by name: the class `pt-gutter` with Tailwind,
+`padding-top: var(--spacing-gutter)` in a rule. A property no token fits has no
+diamond.
 
-In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the "Style"
-row offers "From 1280 px (xl)", the default, and "All screens". The first writes
-`xl:pt-5`, so narrower frames keep their style. The second writes `pt-5`. See
-[`style.set`](commands.md#style).
+In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the row over
+the style section offers "From 1280 px (xl)", the default, and "All screens".
+The first writes `xl:pt-5`, so narrower frames keep their style. The second
+writes `pt-5`. See [`style.set`](commands.md#style).
 
 A field that holds one amount takes a sum: `120*2`, `16px + 4` or `(8 + 4) * 2`.
 A number without a unit takes the unit the field showed. What CSS could read as
@@ -237,8 +239,8 @@ how many. An edit reaches all of them.
 
 ### State and animation
 
-The "State and animation" section, the last of the inspector, shows the selected
-element under a state a pointer or key would put it in, and lists the frame's
+The "State" section, near the end of the inspector, shows the selected element
+under a state a pointer or key would put it in, and lists the frame's
 animations.
 
 - The `:hover`, `:focus`, `:focus-visible` and `:active` buttons hold the
@@ -263,9 +265,10 @@ Neither changes the source, so nothing reaches Changes.
 The panel on the left has seven tabs: "Layers", "Insert", "Tokens", "Stories",
 "Flow", "Notes" and "Changes". "Layers" shows the page of the selected element's
 frame, or of the first frame, as a tree. A row is one element that a source tag
-drew, with its tag and its `file:line`. Nodes that no tag of the project drew,
-such as a library component's own markup, are left out, and their children move
-up to the nearest drawn element.
+drew, with its tag and its first words. The outermost element of a component
+carries the component's name, and the tooltip of a row its `file:line:column`.
+Nodes that no tag of the project drew, such as a library component's own markup,
+are left out, and their children move up to the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -281,10 +284,10 @@ source line is known for it.
   row moves, however many are selected.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
-- The dot at the end of a row hides every node of that element in the frame. The
+- The eye at the end of a row hides every node of that element in the frame. The
   source and the layout stay, and nothing reaches Changes. The frame keeps the
   element hidden while the canvas is open, across a reload of the page. A page
-  with no stamped element has no dot.
+  with no stamped element has no eye.
 
 The tree follows the page as it reloads.
 

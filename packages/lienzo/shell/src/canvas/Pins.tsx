@@ -1,8 +1,6 @@
 import { For, Index } from "solid-js";
 import { notes, showNote } from "../state/notes.ts";
 
-const SIZE = 18;
-
 // The numbers of the notes on one element or area, and where its top left
 // corner is on the screen. An element's label starts there, so the pin stands
 // to the left of it.
@@ -20,13 +18,7 @@ export function Pins(props: { pins: Pin[] }) {
             {(id) => (
               <button
                 type="button"
-                class="pointer-events-auto flex items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
-                style={{
-                  height: `${SIZE}px`,
-                  "min-width": `${SIZE}px`,
-                  padding: "0 4px",
-                  "font-size": "10px",
-                }}
+                class="pointer-events-auto grid h-5 min-w-5 place-items-center rounded-full rounded-br-sm bg-accent px-1 text-tag font-semibold text-on-accent shadow-md ring-2 ring-white"
                 title={notes().find((note) => note.id === id)?.thread[0]?.text}
                 aria-label={`Note ${id}`}
                 data-pin={id}
