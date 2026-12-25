@@ -14,3 +14,8 @@ export const CANVAS = "LIENZO_CANVAS";
 
 // The message that asks the dev script to stop.
 export const CLOSE = "lienzo:close";
+
+// Runs lienzo's own Vite entries. In a folder with nothing installed, Bun would
+// otherwise take `vite` from its global cache, at a path the preload does not
+// match, and that Vite would run without lienzo.
+export const OWN_VITE = ["bun", "--no-install", "--no-orphans"];

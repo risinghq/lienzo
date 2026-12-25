@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadProject } from "../src/project/project.ts";
 import { dev, serverOf, type Running } from "../src/serve/dev.ts";
@@ -216,6 +217,22 @@ test("a dev script that serves no server lienzo can reach fails in the bound", a
 
   await expect(running).rejects.toThrow("no server serving /__lienzo/ listened within 3s");
 }, 30_000);
+
+// Outside this repository no folder above has a node_modules, where Bun would
+// take Vite from its own cache.
+test("dev serves a folder of HTML with nothing installed", async () => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "lienzo-html-")));
+  copies.push(() => rm(root, { recursive: true, force: true }));
+  await Bun.write(path.join(root, "index.html"), "<!doctype html><h1>Hello</h1>");
+
+  const running = await dev(await loadProject(root), 0, 10_000);
+  try {
+    expect(await (await fetch(running.site)).text()).toContain("<h1>Hello</h1>");
+    expect((await fetch(running.canvas)).status).toBe(200);
+  } finally {
+    await running.close();
+  }
+}, 20_000);
 
 test("dev runs the script lienzo.json names", async () => {
   const running = serveFixture("plain", 30_000, {
