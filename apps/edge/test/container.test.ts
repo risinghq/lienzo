@@ -1,8 +1,17 @@
-import { afterAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { getPlatformProxy } from "wrangler";
+import { admit } from "../src/hours.ts";
+import { migrate } from "./d1.ts";
+
+const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
+const db = platform.env.DB;
+beforeAll(() => migrate(db));
+afterAll(() => platform.dispose());
 
 // Stands in for @cloudflare/containers: the runtime's container and the
 // library's scheduler, which bun cannot load.
 class FakeContainer {
+  env = { DB: db };
   ctx = {
     container: { running: false },
     storage: {
@@ -36,6 +45,7 @@ class FakeContainer {
   async stop() {
     this.ctx.container.running = false;
     this.stopped++;
+    await (this as unknown as { onStop(): Promise<void> }).onStop();
   }
 
   async schedule(_seconds: number, callback: string) {
@@ -52,7 +62,11 @@ const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/container.t
 type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
 
 const start = () =>
-  new Request("http://session/_lienzo_control/start", { method: "POST", body: "{}" });
+  new Request("http://session/_lienzo_control/start", {
+    method: "POST",
+    body: "{}",
+    headers: { "x-lienzo-session": session },
+  });
 const page = () =>
   new Request("http://localhost:8080/", { headers: { "sec-fetch-mode": "navigate" } });
 const command = () => new Request("http://localhost:8080/__lienzo/api/edit", { method: "POST" });
@@ -76,9 +90,18 @@ async function runChecks(runner: Runner) {
     await (runner as unknown as Record<string, () => Promise<void>>)[callback]!();
 }
 
+const rowOf = (id: string) =>
+  db
+    .prepare("SELECT seen, ended FROM sessions WHERE id = ?")
+    .bind(id)
+    .first<{ seen: number; ended: number | null }>();
+
 let runner: Runner;
-beforeEach(() => {
+let session: string;
+beforeEach(async () => {
   setSystemTime(now);
+  session = crypto.randomUUID();
+  await admit(db, { id: session, name: "site" }, now);
   runner = new (SessionRunner as unknown as new () => Runner)();
 });
 // Every test file runs in one process, so the clock would stay set for the next.
@@ -105,6 +128,41 @@ test("a canvas command renews the session", async () => {
   advance(SESSION_IDLE_SECONDS - 60);
   await runner.fetch(command());
   advance(120);
+  await runChecks(runner);
+
+  expect(runner.stopped).toBe(0);
+  expect(runner.scheduled).toEqual(["stopWhenIdle"]);
+});
+
+test("a session in use reports its hours, and stops after 8 of them", async () => {
+  const opened = now;
+  await runner.fetch(start());
+
+  for (let hour = 1; hour < 8; hour++) {
+    advance(3600);
+    await runner.fetch(command());
+    await runChecks(runner);
+  }
+  expect(await rowOf(session)).toEqual({ seen: opened + 7 * 3_600_000, ended: null });
+  expect(runner.stopped).toBe(0);
+
+  advance(3600);
+  await runner.fetch(command());
+  await runChecks(runner);
+  expect(runner.stopped).toBe(1);
+  expect((await rowOf(session))?.ended).toBe(now);
+});
+
+test("a session goes on while the registry is away", async () => {
+  await runner.fetch(start());
+  runner.env = {
+    DB: {
+      prepare: () => {
+        throw new Error("D1 is away");
+      },
+    } as unknown as D1Database,
+  };
+  advance(60);
   await runChecks(runner);
 
   expect(runner.stopped).toBe(0);

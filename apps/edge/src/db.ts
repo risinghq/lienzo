@@ -111,7 +111,13 @@ export type SessionRow = {
   owner: string | null;
   kind: Kind;
   epoch: number;
+
+  // Both are null for a share. hours.ts writes them for a session.
+  canvas: string | null;
+  base: string | null;
 };
+
+const COLUMNS = "label, id, owner, kind, epoch, canvas, base";
 
 // No vowels, so a label spells no word.
 const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";
@@ -133,8 +139,22 @@ export function labelFor(name: string): string {
   return `${slug}-${tail}`;
 }
 
-// Records a session under a fresh label and returns it. A label another
-// session holds is drawn again.
+// Runs `place` with a fresh label for `name`, and again with another while it
+// answers nothing, as it does when the label is taken.
+export async function withLabel<T>(
+  name: string,
+  place: (label: string) => Promise<T | undefined>,
+): Promise<T> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const placed = await place(labelFor(name));
+    if (placed !== undefined) return placed;
+  }
+
+  throw new Error("no free session label");
+}
+
+// Records a host under a fresh label and returns the label. A session that is
+// to run a container goes through `admit` (hours.ts) instead.
 export async function recordSession(
   db: D1Database,
   name: string,
@@ -143,23 +163,21 @@ export async function recordSession(
   now: number,
   kind: Kind = "session",
 ): Promise<string> {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const label = labelFor(name);
+  return withLabel(name, async (label) => {
     const placed = await db
       .prepare(
         "INSERT INTO sessions (label, id, owner, created, kind) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING label",
       )
       .bind(label, id, owner ?? null, now, kind)
       .first<{ label: string }>();
-    if (placed) return label;
-  }
 
-  throw new Error("no free session label");
+    return placed?.label;
+  });
 }
 
 export function sessionByLabel(db: D1Database, label: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE label = ?")
+    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE label = ?`)
     .bind(label)
     .first<SessionRow>();
 }
@@ -168,14 +186,14 @@ export function sessionByLabel(db: D1Database, label: string): Promise<SessionRo
 // container never starts one for a share's id.
 export function sessionById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND kind = 'session'")
+    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND kind = 'session'`)
     .bind(id)
     .first<SessionRow>();
 }
 
 export function shareById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND kind = 'share'")
+    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND kind = 'share'`)
     .bind(id)
     .first<SessionRow>();
 }
@@ -183,7 +201,7 @@ export function shareById(db: D1Database, id: string): Promise<SessionRow | null
 // The session or share of `id`, when `owner` owns it.
 export function hostOwnedBy(db: D1Database, id: string, owner: string): Promise<SessionRow | null> {
   return db
-    .prepare("SELECT label, id, owner, kind, epoch FROM sessions WHERE id = ? AND owner = ?")
+    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND owner = ?`)
     .bind(id, owner)
     .first<SessionRow>();
 }

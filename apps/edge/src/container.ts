@@ -1,9 +1,10 @@
 import { Container } from "@cloudflare/containers";
 import { BASE } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { CONTROL, START } from "./control.ts";
+import { CONTROL, SESSION_ID, START } from "./control.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
+import { recordEnd, report } from "./hours.ts";
 import { openUntil } from "./streams.ts";
 
 // Where the container finds Cloudflare's CA: egress to the registry is
@@ -65,8 +66,9 @@ const isUse = (request: Request) => {
 // The library never lets a container sleep while a request is in flight, and
 // an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
 // container running overnight. A session is idle when no use has come in for
-// SESSION_IDLE_SECONDS. Only START starts a container (see ended.ts).
-export class SessionRunner extends Container {
+// SESSION_IDLE_SECONDS. Only START starts a container (see ended.ts), and
+// hours.ts says how long one may run.
+export class SessionRunner extends Container<{ DB: D1Database }> {
   defaultPort = 8080;
   sleepAfter = SESSION_IDLE_SECONDS;
   enableInternet = false;
@@ -83,9 +85,37 @@ export class SessionRunner extends Container {
 
   async stopWhenIdle(): Promise<void> {
     if (!this.ctx.container?.running) return;
-    if (Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000) return this.stop();
 
+    const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
+    const mayRun = await this.reportHours();
+    if (isIdle || !mayRun) await this.stop();
+
+    // A container that is slow to stop is asked again.
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
+  }
+
+  // Answers whether the session may go on. The registry being away is no reason
+  // to end someone's session: the next report covers the minutes this one missed.
+  private async reportHours(): Promise<boolean> {
+    const id = await this.ctx.storage.get<string>(SESSION_ID);
+    if (id === undefined) return true;
+
+    try {
+      return await report(this.env.DB, id, Date.now());
+    } catch (error) {
+      console.error("the session's hours were not recorded", error);
+
+      return true;
+    }
+  }
+
+  override async onStop(): Promise<void> {
+    const id = await this.ctx.storage.get<string>(SESSION_ID);
+    if (id !== undefined) await recordEnd(this.env.DB, id, Date.now());
+  }
+
+  async end(): Promise<void> {
+    await this.stop();
   }
 
   // A stream already open would go on telling its reader about the project
@@ -108,7 +138,10 @@ export class SessionRunner extends Container {
 
   private async forward(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    if (!this.ctx.container?.running && url.pathname !== START) return ended();
+    if (!this.ctx.container?.running) {
+      if (url.pathname !== START) return ended();
+      await this.ctx.storage.put(SESSION_ID, request.headers.get(SESSION_ID));
+    }
     if (isUse(request)) this.lastUse = Date.now();
 
     await this.startAndWaitForPorts({

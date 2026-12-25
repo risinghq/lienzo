@@ -14,15 +14,22 @@ const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist:
 afterAll(() => platform.dispose());
 beforeAll(() => migrate(platform.env.DB));
 
-// What the session container was told to start.
+// What the session containers were told to start, which were ended, and how the
+// next one answers its start.
 const started: Record<string, unknown>[] = [];
+const ended: string[] = [];
+const opens = { ok: true, canvas: "/__lienzo/" };
+let answer: unknown = opens;
 const sessions = {
   idFromName: (name: string) => name,
-  get: () => ({
+  get: (id: string) => ({
     async fetch(request: Request) {
       started.push((await request.json()) as Record<string, unknown>);
 
-      return Response.json({ ok: true, canvas: "/__lienzo/" });
+      return Response.json(answer);
+    },
+    async end() {
+      ended.push(id);
     },
   }),
 } as unknown as DurableObjectNamespace;
@@ -186,8 +193,20 @@ test("an import with no folder finds the app in the repository and stores the co
   expect(stored.config.frames.map((frame) => frame.path).sort()).toEqual(["/", "/about"]);
 });
 
-const open = (id: string, ref: string, token: string) =>
-  call(`/project/${id}/open`, token, { method: "POST", body: new URLSearchParams({ ref }) });
+const open = (id: string, ref: string, token: string, end = "") =>
+  call(`/project/${id}/open`, token, { method: "POST", body: new URLSearchParams({ ref, end }) });
+
+async function importSite(token: string): Promise<string> {
+  const created = await call("/projects", token, {
+    method: "POST",
+    body: JSON.stringify({ repo: "acme/site", root: "web", config: { frames: [] } }),
+  });
+
+  return ((await created.json()) as { id: string }).id;
+}
+
+const sessionOf = (opened: Response) =>
+  new URL(opened.headers.get("location")!).pathname.split("/").at(-1)!;
 
 test("a project opens at its branch as a session in its folder with its stored config, and only its owner sees it", async () => {
   github();
@@ -214,8 +233,6 @@ test("a project opens at its branch as a session in its folder with its stored c
   expect(defaulted.status).toBe(303);
   const to = new URL(defaulted.headers.get("location")!);
   expect(to.pathname).toMatch(/^\/session\/[0-9a-f]{32}$/);
-  expect(to.searchParams.get("canvas")).toBe("/__lienzo/");
-  expect(to.searchParams.get("base")).toBe("main");
   expect(started.at(-1)).toMatchObject({
     repo: "https://github.com/acme/site",
     sha: MAIN,
@@ -223,24 +240,97 @@ test("a project opens at its branch as a session in its folder with its stored c
     config,
   });
 
-  const branch = await open(id, "dev", ana);
-  expect(started.at(-1)).toMatchObject({ sha: DEV });
-  expect(new URL(branch.headers.get("location")!).searchParams.get("base")).toBe("dev");
-
   expect((await open(id, "nope", ana)).status).toBe(422);
   expect((await open(id, "../x y", ana)).status).toBe(422);
   expect((await open(id, "", bob)).status).toBe(404);
 
-  const shell = await call(`${to.pathname}${to.search}`, ana);
+  const shell = await call(to.pathname, ana);
   const text = await shell.text();
   expect(text).toMatch(
     /src="https:\/\/site-[bcdfghjkmnpqrstvwxz2-9]{4}\.test\/__lz\/enter\?grant=/,
   );
   expect(text).toContain("next=%2F__lienzo%2F");
   expect(text).toContain('data-base="main"');
-  expect((await call(`${to.pathname}${to.search}`, bob)).status).toBe(404);
-  expect((await call(`${to.pathname}?canvas=//evil`, ana)).status).toBe(400);
+  expect((await call(to.pathname, bob)).status).toBe(404);
   expect((await call(to.pathname)).status).toBe(302);
+
+  const branch = await open(id, "dev", ana, sessionOf(defaulted));
+  expect(started.at(-1)).toMatchObject({ sha: DEV });
+  const onBranch = await call(`/session/${sessionOf(branch)}`, ana);
+  expect(await onBranch.text()).toContain('data-base="dev"');
+});
+
+test("a login with a session open is offered it, and opens another by ending it", async () => {
+  github();
+  const [gus, hal] = [await signIn("gus"), await signIn("hal")];
+  const [project, other] = [await importSite(gus), await importSite(hal)];
+  const first = sessionOf(await open(project, "", gus));
+
+  const busy = await open(project, "dev", gus);
+  expect(busy.status).toBe(409);
+  const page = await busy.text();
+  expect(page).toContain(`href="/session/${first}"`);
+  expect(page).toContain(`name="end" value="${first}"`);
+  expect(page).toContain('name="ref" value="dev"');
+
+  const running = started.length;
+  const sha = MAIN;
+  const refused = await call("/sessions", gus, {
+    method: "POST",
+    body: JSON.stringify({ repo: "acme/site", sha }),
+  });
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ ok: false, open: first });
+  expect(started.length).toBe(running);
+
+  // Another login's `end` leaves the session alone.
+  expect((await open(other, "", hal, first)).status).toBe(303);
+  const end = (token: string) => call(`/sessions/${first}/end`, token, { method: "POST" });
+  expect((await end(hal)).status).toBe(403);
+  expect(ended).not.toContain(first);
+
+  const second = await open(project, "dev", gus, first);
+  expect(second.status).toBe(303);
+  expect(ended).toContain(first);
+
+  const ending = await call(`/sessions/${sessionOf(second)}/end`, gus, { method: "POST" });
+  expect(await ending.json()).toEqual({ ok: true });
+  expect((await open(project, "", gus)).status).toBe(303);
+});
+
+test("a session that cannot start stops its container and leaves its owner's place free", async () => {
+  github();
+  const ivy = await signIn("ivy");
+  const project = await importSite(ivy);
+  const before = ended.length;
+
+  answer = { ok: false, reason: "the install failed" };
+  const failed = await open(project, "", ivy);
+  answer = opens;
+  expect(failed.status).toBe(422);
+  expect(await failed.text()).toContain("the install failed");
+  expect(ended.length).toBe(before + 1);
+
+  expect((await open(project, "", ivy)).status).toBe(303);
+});
+
+test("no session opens once the month's hours are used", async () => {
+  github();
+  const joe = await signIn("joe");
+  const project = await importSite(joe);
+  const date = new Date();
+  const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth());
+  await env.DB.prepare(
+    "INSERT INTO sessions (label, id, created, seen, ended) VALUES ('used', 'used', ?1, ?2, ?2)",
+  )
+    .bind(month, month + 100 * 3_600_000)
+    .run();
+
+  const refused = await open(project, "", joe);
+  await env.DB.prepare("DELETE FROM sessions WHERE id = 'used'").run();
+
+  expect(refused.status).toBe(429);
+  expect(await refused.text()).toContain("used their hours for this month");
 });
 
 test("a login that cannot read the repo opens no session and no proposal on it", async () => {

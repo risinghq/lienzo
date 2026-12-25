@@ -41,15 +41,12 @@ export async function startSample(
   }
 
   const { hostname } = new URL(request.url);
-  const started = await startSession(
-    env,
-    hostname,
-    pinned[1]!,
-    pinned[2]!,
-    SAMPLE_OWNER,
-    {},
-    false,
-  );
+  const started = await startSession(env, hostname, {
+    repo: pinned[1]!,
+    sha: pinned[2]!,
+    owner: SAMPLE_OWNER,
+    isPublic: true,
+  });
   if (!started.ok) return notice(started.reason, started.status);
 
   const session = await sessionById(env.DB, started.id);

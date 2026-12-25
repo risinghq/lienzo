@@ -2,12 +2,11 @@ import { canRead, type AccountEnv } from "./accounts.ts";
 import { findProject, sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
 import { readToken } from "./github.ts";
-import { startSession, type SessionEnv } from "./sessions.ts";
-import { Notice, ProjectView, SessionShell, render } from "./views.tsx";
+import { endSession, startSession, type SessionEnv } from "./sessions.ts";
+import { Busy, Notice, ProjectView, SessionShell, render } from "./views.tsx";
 
 const REF = /^[\w./-]+$/;
 const FULL = /^[0-9a-f]{40}$/;
-const CANVAS = /^\/[\w./-]*$/;
 const SESSION = /^[0-9a-f]{32}$/;
 
 const notice = (text: string, status: number) => render(<Notice text={text} />, status);
@@ -77,8 +76,9 @@ export async function projectPage(
   );
 }
 
-// POST /project/<id>/open: starts a session of the project at a ref, and sends
-// the owner to its page.
+// POST /project/<id>/open  form: {ref?, end?}: starts a session of the project
+// at a ref, and sends the owner to its page. `end` names the owner's session to
+// end first, since a login has one open at a time.
 export async function openProject(
   env: AccountEnv & SessionEnv,
   author: string | undefined,
@@ -93,36 +93,37 @@ export async function openProject(
   }
 
   const form = await request.formData().catch(() => undefined);
-  const given = form?.get("ref");
-  const resolved = await resolveRef(
-    env,
-    project.repo,
-    typeof given === "string" ? given : undefined,
-  );
+  const field = (name: string) => {
+    const value = form?.get(name);
+
+    return typeof value === "string" ? value : undefined;
+  };
+  const ref = field("ref");
+  const resolved = await resolveRef(env, project.repo, ref);
   if (typeof resolved === "string") return notice(resolved, 422);
 
-  const started = await startSession(
-    env,
-    new URL(request.url).hostname,
-    project.repo,
-    resolved.sha,
-    author,
-    {
-      root: project.root,
-      config: project.config,
-    },
-  );
-  if (!started.ok) return notice(started.reason, started.status);
+  const last = await sessionById(env.DB, field("end") ?? "");
+  if (last?.owner === author) await endSession(env, last.id);
 
-  const to = new URL(`/session/${started.id}`, request.url);
-  to.searchParams.set("canvas", started.canvas);
-  to.searchParams.set("base", resolved.base);
+  const { hostname } = new URL(request.url);
+  const started = await startSession(env, hostname, {
+    repo: project.repo,
+    sha: resolved.sha,
+    owner: author,
+    base: resolved.base,
+    root: project.root,
+    config: project.config,
+  });
+  if (started.ok) {
+    return Response.redirect(new URL(`/session/${started.id}`, request.url).toString(), 303);
+  }
+  if (!started.open) return notice(started.reason, started.status);
 
-  return Response.redirect(to.toString(), 303);
+  return render(<Busy open={started.open} project={project.id} at={ref} />, started.status);
 }
 
-// GET /session/<id>?canvas=&base=: the signed-in shell around a session's own
-// host, for the session's owner. The frame opens the host through a
+// GET /session/<id>: the signed-in shell around a session's own host, for the
+// session's owner. The frame opens the host through a
 // short-lived grant link; the shell adds the proposal button, which acts as the
 // signed-in login.
 export async function sessionPage(
@@ -134,22 +135,19 @@ export async function sessionPage(
   if (!author) return login(request);
   if (!SESSION.test(id)) return notice("Not a session.", 400);
 
-  const { searchParams, hostname } = new URL(request.url);
-  const canvas = searchParams.get("canvas") ?? "/";
-  const base = searchParams.get("base") ?? "";
-  if (!CANVAS.test(canvas) || !REF.test(base)) return notice("Bad canvas or base.", 400);
-
   const session = await sessionById(env.DB, id);
   if (!session || session.owner !== author) return notice("No such session.", 404);
   if (!env.SESSION_SECRET) return notice("No login.", 501);
 
-  const frame = await grantUrl(
-    env.SESSION_SECRET,
-    session,
-    "editor",
-    hostname.split(".").slice(1).join("."),
-    canvas,
-  );
+  const { base, canvas } = session;
+  if (base === null) return notice("This session was not opened from a project.", 404);
+  if (canvas === null) {
+    return notice("This session is still starting. Reload the page in a moment.", 409);
+  }
+
+  const { hostname } = new URL(request.url);
+  const domain = hostname.split(".").slice(1).join(".");
+  const frame = await grantUrl(env.SESSION_SECRET, session, "editor", domain, canvas);
 
   return render(<SessionShell id={id} login={author} base={base} frame={frame} />, 200, true);
 }
