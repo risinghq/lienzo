@@ -85,6 +85,12 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
         : { ...config.server, port: Number(port), strictPort: true },
   });
 
+  // Astro listens on the port of its own config, 4321 unless set, which Vite
+  // takes over the one above.
+  if (port !== undefined) {
+    const { listen: listenOn } = server;
+    server.listen = (_, isRestart) => listenOn(Number(port), isRestart);
+  }
   servers.add(server);
 
   return server;

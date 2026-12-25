@@ -114,11 +114,13 @@ test("a Nuxt project's pages carry data-lz", async () => {
 }, 120_000);
 
 // `astro dev` runs as the project's script, and Astro creates its Vite
-// server through the preload.
-test("an Astro project's pages carry data-lz", async () => {
+// server through the preload. Port 0 asks for any free one, which is never the
+// 4321 of Astro's own config.
+test("an Astro project's pages carry data-lz, on the port asked for", async () => {
   const running = await serveFixture("astro");
 
   try {
+    expect(new URL(running.site).port).not.toBe("4321");
     const page = await (await fetch(running.site)).text();
     expect(page).toContain('data-lz="src/pages/index.astro:13:7"');
     expect(page).toContain('data-lz="src/components/Card.astro:5:1"');
