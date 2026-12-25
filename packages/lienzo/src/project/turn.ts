@@ -1,5 +1,5 @@
 import type { Project } from "./project.ts";
-import { differing, overlaid, restore, snapshot } from "./snapshot.ts";
+import { between, differing, overlaid, restore, snapshot } from "./snapshot.ts";
 
 // What an agent did for one note: the project's tree before and after, and the
 // files between them that are the agent's.
@@ -24,14 +24,13 @@ export async function endTurn(project: Project, turn: Turn, others: string[]): P
   const after = await snapshot(project.root);
   if (after === undefined) return turn;
 
-  const kept = new Set([...others, ...(project.session?.byPeople(turn.since) ?? [])]);
-  const changed = await differing(project.root, turn.before, after);
+  const changed = (await differing(project.root, turn.before, after))
+    .map(({ file }) => file)
+    .filter((file) => !others.includes(file));
+  const byPeople = new Set(project.session?.byPeople(turn.since));
+  project.session?.worked(await between(project.root, turn.before, after, changed));
 
-  return {
-    ...turn,
-    after,
-    files: changed.map(({ file }) => file).filter((file) => !kept.has(file)),
-  };
+  return { ...turn, after, files: changed.filter((file) => !byPeople.has(file)) };
 }
 
 // Starts an open turn over from a tree, except for the files its agent holds,
@@ -80,7 +79,7 @@ export async function flipTurn(
 
   await restore(root, to, free);
   const changed = free.map(({ file }) => file);
-  await project.session?.restored(changed, turn.since);
+  project.session?.restored(await between(root, from, to, changed), turn.since);
 
   return { changed, left: turn.files.filter((file) => since.has(file)) };
 }

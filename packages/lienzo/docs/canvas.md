@@ -339,10 +339,11 @@ shows the reason, and the list stays for you to fix.
 ## Changes
 
 The "Changes" tab lists each file this canvas's dev server changed since the
-last commit, with its diff. Type a message and press "Create commit" to commit
-those files and no others. A file that also holds changes made outside lienzo
-shows why, and the button stays off until you commit that file by hand. The
-commands are in [commands.md](commands.md#changes).
+last commit, with its diff. The work on a note is listed once the note is done.
+Type a message and press "Create commit" to commit those files and no others. A
+file that also holds changes made outside lienzo shows why, and the button stays
+off until you commit that file by hand. The commands are in
+[commands.md](commands.md#changes).
 
 ## Notes
 

@@ -571,9 +571,11 @@ A file lienzo wrote and then undid back to the last commit is not listed.
 `foreign` is `null` when the file holds only lienzo's edits, and otherwise says
 why it does not: the file held uncommitted changes before lienzo's first edit,
 or it changed outside lienzo since lienzo last wrote it. A file lienzo created
-is listed and committed like the others. `change.commit` refuses while any
-listed file has a `foreign` reason, so a commit never carries work lienzo did
-not make. Commit those files by hand. The list lasts as long as the dev server.
+is listed and committed like the others. So is what changed in the source
+between `note.take` and `note.resolve`, whichever tool the agent used.
+`change.commit` refuses while any listed file has a `foreign` reason, so a
+commit never carries work lienzo did not make. Commit those files by hand. The
+list lasts as long as the dev server.
 
 `change.propose` opens a pull request as the person logged in to gh. On the
 repository's default branch, or with no branch checked out, it first starts a

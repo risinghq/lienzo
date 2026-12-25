@@ -7,6 +7,7 @@ import { copyIn, editFile } from "../src/commands/file.ts";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import type { Project } from "../src/project/project.ts";
+import type { ChangeData } from "../src/protocol.ts";
 
 function git(cwd: string, ...args: string[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd });
@@ -127,6 +128,53 @@ test("a commit takes a file lienzo created, and the next one its removal", async
   expect(git(top, "status", "--porcelain")).toBe("");
 });
 
+test("a commit takes the work on a note, however the agent edited, and its undo", async () => {
+  const { root, top, session, swap } = await repository();
+  const at = (file: string) => path.join(root, file);
+  const files = async () => {
+    const listed = await changeList.run(session, {});
+    if (!listed.ok) throw new Error(listed.reason);
+
+    return (listed.data as ChangeData[]).map(({ file, foreign }) => [file, foreign]);
+  };
+  const rewrite = async (file: string, from: string, to: string) =>
+    writeFile(at(file), (await readFile(at(file), "utf8")).replace(from, to));
+  const agent = { ...session, by: "agent" } as const;
+
+  await writeFile(at("C.tsx"), "<p>mine</p>\n");
+  await swap("A.tsx", `"a"`, `"a p-4"`);
+  await run(session, "note.add", { elements: `[{"at":"A.tsx:1:1"}]`, text: "do it" });
+  await run(agent, "note.take", { id: "1" });
+  await rewrite("A.tsx", ">A<", ">Agent<");
+  await swap("A.tsx", "p-4", "p-8");
+  await rm(at("B.tsx"));
+  await writeFile(at("C.tsx"), "<p>theirs</p>\n");
+  await writeFile(at("New.tsx"), "<p>new</p>\n");
+  await run(agent, "note.resolve", { id: "1" });
+
+  const held = "C.tsx is not in the last commit";
+  const done = [
+    ["A.tsx", null],
+    ["B.tsx", null],
+    ["C.tsx", held],
+    ["New.tsx", null],
+  ];
+  expect(await files()).toEqual(done);
+
+  expect(await run(session, "note.undo", { id: "1" })).toMatchObject({ ok: true });
+  expect(await files()).toEqual([
+    ["A.tsx", null],
+    ["C.tsx", held],
+  ]);
+  expect(await run(session, "note.redo", { id: "1" })).toMatchObject({ ok: true });
+  expect(await files()).toEqual(done);
+
+  await rm(at("C.tsx"));
+  expect(await changeCommit.run(session, { message: "site: do it" })).toMatchObject({ ok: true });
+  expect(git(top, "status", "--porcelain")).toBe("");
+  expect(git(top, "show", "HEAD:apps/site/A.tsx")).toBe(`<p className="a p-8">Agent</p>\n`);
+});
+
 test("a file with changes lienzo did not make is listed, and the commit refuses it", async () => {
   const { root, top, session, swap } = await repository();
   await writeFile(path.join(root, "B.tsx"), `<p className="b">Bee</p>\n`);
@@ -177,9 +225,15 @@ const bin = await mkdtemp(path.join(tmpdir(), "lienzo-gh-"));
 await writeFile(path.join(bin, "gh"), FAKE_GH);
 await chmod(path.join(bin, "gh"), 0o755);
 const PATH = process.env.PATH;
+const STATE = process.env.XDG_STATE_HOME;
+const state = await mkdtemp(path.join(tmpdir(), "lienzo-state-"));
 process.env.PATH = `${bin}:${PATH}`;
-afterAll(() => {
+process.env.XDG_STATE_HOME = state;
+afterAll(async () => {
   process.env.PATH = PATH;
+  if (STATE === undefined) delete process.env.XDG_STATE_HOME;
+  else process.env.XDG_STATE_HOME = STATE;
+  await rm(state, { recursive: true, force: true });
 });
 
 async function withOrigin() {

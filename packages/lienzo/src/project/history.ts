@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Followed, Moved, Placed, Result } from "../protocol.ts";
 import { contentAt, textIn, writeContent } from "./content.ts";
 import { movedBack } from "./moved.ts";
-import type { Actor, Change, Project, Session, Written } from "./project.ts";
+import type { Actor, Change, Project, Session, Worked, Written } from "./project.ts";
 
 type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
 
@@ -107,6 +107,22 @@ export function history(project: Project, written: (file: string) => void = () =
     else writes.delete(file);
   }
 
+  // Counts work on a file as lienzo's. It goes on from what lienzo wrote before
+  // when it began at a text lienzo gave the file. Otherwise it is a first write.
+  function credit({ file, before, after }: Worked) {
+    const seen = texts.get(file) ?? new Set();
+    const entry = writes.get(file);
+    const goesOn = before === undefined ? entry?.wrote === undefined : seen.has(Bun.hash(before));
+    const known = goesOn ? entry : undefined;
+    const base = known?.base ?? before ?? "";
+    const created = known ? known.created : before === undefined;
+
+    for (const text of [before, after]) if (text !== undefined) seen.add(Bun.hash(text));
+    texts.set(file, seen);
+    writes.set(file, { file, base, wrote: after, created });
+    if (after === undefined) removed(file);
+  }
+
   // Forgets an agent's edits to these files, whose texts are no longer theirs.
   function forget(files: string[], since: number) {
     const kept = done.filter(
@@ -136,21 +152,16 @@ export function history(project: Project, written: (file: string) => void = () =
 
     byPeople: (since) => [...people].filter(([, time]) => time > since).map(([file]) => file),
 
-    async restored(files, since) {
-      forget(files, since);
+    worked: (steps) => steps.forEach(credit),
 
-      for (const file of files) {
-        const known = writes.get(file);
-        const now = await contentAt(path.join(project.root, file), known?.bytes);
-        if (now === undefined) {
-          removed(file);
-          continue;
-        }
-
-        if (known && texts.get(file)?.has(Bun.hash(now)))
-          writes.set(file, { ...known, wrote: now });
-        written(path.join(project.root, file));
-      }
+    restored(steps, since) {
+      forget(
+        steps.map(({ file }) => file),
+        since,
+      );
+      steps.forEach(credit);
+      for (const { file, after } of steps)
+        if (after !== undefined) written(path.join(project.root, file));
     },
   };
 

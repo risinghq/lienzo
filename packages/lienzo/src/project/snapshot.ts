@@ -2,6 +2,7 @@
 // project's repository is only read, to learn which files are its.
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
+import type { Worked } from "./project.ts";
 import { spawnIn } from "./spawn.ts";
 import { stateFolder } from "./state.ts";
 
@@ -114,6 +115,25 @@ export async function differing(root: string, from: string, to: string): Promise
     file: fields[at * 2 + 1]!,
     gone: fields[at * 2] === "D",
   }));
+}
+
+// The files' texts in two trees.
+export async function between(
+  root: string,
+  from: string,
+  to: string,
+  files: string[],
+): Promise<Worked[]> {
+  const textIn = (tree: string, file: string) =>
+    git(root, ["cat-file", "blob", `${tree}:${file}`]).catch(() => undefined);
+
+  return Promise.all(
+    files.map(async (file) => {
+      const [before, after] = await Promise.all([textIn(from, file), textIn(to, file)]);
+
+      return { file, before, after };
+    }),
+  );
 }
 
 // A tree like `tree`, but with these files as `other` has them or lacks them.
