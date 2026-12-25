@@ -8,7 +8,7 @@ import {
   type NotePlace,
   type Result,
 } from "../../../src/protocol.ts";
-import { read } from "../api.ts";
+import { expect, read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
@@ -59,6 +59,12 @@ const namesOf = (attached: string[]) => ({
   images: JSON.stringify(attached.filter((name) => !isFile(name))),
   files: JSON.stringify(attached.filter(isFile)),
 });
+
+// Hears that a person starts a note on a frame's page.
+export function begin(frame: string | undefined) {
+  const page = frames.find(({ id }) => id === frame);
+  if (page) expect({ path: page.path, width: page.width, height: page.height });
+}
 
 export function addNote(
   targets: Target[],

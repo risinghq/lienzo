@@ -1,6 +1,6 @@
 import MagicString from "magic-string";
 import path from "node:path";
-import type { AtRule, ChildNode, Container, Declaration, Document, Root, Rule } from "postcss";
+import type { AtRule, ChildNode, Container, Declaration, Document, Rule } from "postcss";
 import { blocksOf } from "./blocks.ts";
 import { minWidthOf, type MinWidth } from "./breakpoints.ts";
 import { cleanValue, parseCss, valueOf } from "./css.ts";

@@ -24,7 +24,7 @@ import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
-import { drawNote, pictureFile } from "./pictures.ts";
+import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { places } from "./places.ts";
 import { sources } from "./sources.ts";
@@ -236,7 +236,7 @@ export function middleware(
     if (route === "events") {
       const agent = agentOf(request);
       if (agent !== undefined) {
-        open.attend(response, agent);
+        open.attend(response, agent, siteOf(request));
         // The first snapshot reads every file of the project, which the first
         // note would wait for. One that fails is reported by that note.
         void snapshot(project.root).catch(() => {});
@@ -308,6 +308,16 @@ export function middleware(
       if (!Array.isArray(wanted)) return sendStatus(response, 400, "the body is a list of files");
 
       return sendJson(response, { held: await held.wait(note, wanted.map(String)) });
+    }
+
+    if (route === "expect") {
+      if (isGuest(request)) return sendStatus(response, 403);
+
+      const { path, width, height } = await bodyOf(request);
+      const site = open.siteOfAgent();
+      const page = { path: String(path), width: Number(width), height: Number(height) };
+      if (site) expectNote({ ...served, site }, page);
+      return sendStatus(response, 204);
     }
 
     if (route === "draw") {

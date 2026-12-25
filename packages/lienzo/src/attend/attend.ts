@@ -85,22 +85,6 @@ async function draw({ canvas, launch, signal }: Options, note: number, when: "be
   return ((await reply.json()) as { file: string | null }).file ?? undefined;
 }
 
-// The picture that goes with the prompt. A note that asks for versions keeps no
-// pictures, so its page is drawn for the agent alone.
-async function pictureFor(options: Options, { id, versions }: NoteData) {
-  if (!versions) return draw(options, id, "before");
-
-  const { canvas, launch } = options;
-  const drawn = await runOn(
-    canvas,
-    "note.screenshot",
-    { id: `${id}` },
-    { agent: launch.name },
-  ).catch(() => undefined);
-
-  return drawn?.ok ? (drawn.data as { files: string[] }).files[0] : undefined;
-}
-
 // Has the canvas hold files for the note, once no other note's agent does.
 async function hold({ canvas, launch, signal }: Options, note: number, files: string[]) {
   const reply = await fetch(new URL(`${API}hold`, canvas), {
@@ -181,7 +165,7 @@ export async function attend(options: Options): Promise<void> {
       canvas,
       note: note.id,
       prompt: promptOf(note),
-      picture: pictureFor(options, note),
+      picture: draw(options, note.id, "before"),
       images: attachedTo(note.thread, (image) => imageOn(canvas, image)),
       files: filesFor(note.thread, (file) => fileOn(canvas, file)),
       heard: (call) => report(doingOf(call)),
