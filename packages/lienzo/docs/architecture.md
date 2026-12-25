@@ -77,7 +77,10 @@ before it to that of its text after it. An undo and a redo are steps, and so is
 the work of an agent on a note, which edits with its own tools too: when its run
 ends, [turn.ts](../src/project/turn.ts) reads the texts it began and ended with
 from the snapshots. The ledger is part of the project's `session`, which only
-the middleware sets.
+the middleware sets. Each step is also a line of `steps.jsonl` in lienzo's state
+folder ([steps.ts](../src/project/steps.ts)), which the next dev server of the
+project reads when it starts. The undo history ends with the server. An agent's
+run that the server's end cut short is not in the ledger.
 
 A file holds only lienzo's work when steps lead from its text in `HEAD`
 ([git.ts](../src/project/git.ts)) to its text now. Otherwise someone else

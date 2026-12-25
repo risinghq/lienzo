@@ -543,14 +543,14 @@ that.
 
 ## Changes
 
-The change commands review, commit and propose what the running `lienzo dev`
-wrote. They need `lienzo dev` serving the root, in a git repository with at
-least one commit. The root can be a folder of a larger repository, as in a
-monorepo.
+The change commands review, commit and propose what lienzo wrote, in this run of
+`lienzo dev` or an earlier one. They need `lienzo dev` serving the root, in a
+git repository with at least one commit. The root can be a folder of a larger
+repository, as in a monorepo.
 
 | Command          | Parameters | Does                                                                                                          |
 | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `change.list`    | none       | Lists each file the dev server's edits changed since the last commit: its `file`, its `diff` and `foreign`.   |
+| `change.list`    | none       | Lists each file lienzo and its agents changed since the last commit: its `file`, its `diff` and `foreign`.    |
 | `edits.list`     | none       | Lists the edits not undone, oldest first: each `file` and `by`, `human` or `agent`.                           |
 | `change.commit`  | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
 | `change.propose` | `message`  | Commits like `change.commit`, pushes the branch to `origin` and opens its pull request with gh.               |

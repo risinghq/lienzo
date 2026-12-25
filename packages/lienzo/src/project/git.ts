@@ -41,6 +41,20 @@ async function untracked(root: string, files: string[]): Promise<string[]> {
   return files.filter((file) => !tracked.has(file));
 }
 
+// Those of the files whose text may differ from the last commit's.
+export async function changedOf(root: string, files: string[]): Promise<string[]> {
+  if (files.length === 0) return [];
+
+  const names = ["--name-only", "--no-renames", "--relative", "-z"];
+  const [differing, added] = await Promise.all([
+    git(root, ["diff", ...names, "HEAD", "--", ...files]),
+    untracked(root, files),
+  ]);
+  const changed = new Set([...differing.out.split("\0"), ...added]);
+
+  return files.filter((file) => changed.has(file));
+}
+
 // Commits the files as they stand, and only them, whatever else is staged.
 // Returns the new commit's hash, or the reason git gave.
 export async function commitFiles(root: string, files: string[], message: string): Promise<Made> {

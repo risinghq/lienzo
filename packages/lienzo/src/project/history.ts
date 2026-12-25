@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { Followed, Moved, Placed, Result } from "../protocol.ts";
 import { contentAt, textIn, writeContent } from "./content.ts";
-import { ledger, type Step } from "./ledger.ts";
+import { ledger, type Step, type Steps } from "./ledger.ts";
 import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session } from "./project.ts";
 
@@ -67,11 +67,15 @@ function selectedAfter({ changes, moved }: Edit): Placed | Followed | undefined 
 // Undo and redo for one dev server. It refuses to step over a file that
 // changed since, because someone else's edit would be lost. Every write goes
 // into the ledger, an undo's too. `written` hears the absolute path of each file
-// once it is on disk.
-export function history(project: Project, written: (file: string) => void = () => {}) {
+// once it is on disk. Without `kept`, the ledger ends with the process.
+export function history(
+  project: Project,
+  written: (file: string) => void = () => {},
+  kept?: Steps,
+) {
   const done: Edit[] = [];
   const undone: Edit[] = [];
-  const steps = ledger();
+  const steps = ledger(kept);
 
   function wrote(step: Step, by: Actor) {
     steps.add(step, by);

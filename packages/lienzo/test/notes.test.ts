@@ -10,13 +10,7 @@ import { keepFile } from "../src/serve/files.ts";
 import { keepImage } from "../src/serve/images.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "notes-"));
-const home = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = path.join(folder, "state");
-afterAll(async () => {
-  if (home === undefined) delete process.env.XDG_STATE_HOME;
-  else process.env.XDG_STATE_HOME = home;
-  await rm(folder, { recursive: true, force: true });
-});
+afterAll(() => rm(folder, { recursive: true, force: true }));
 
 const source = `export const A = () => (
   <div>

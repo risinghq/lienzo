@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { loadProject } from "../src/project/project.ts";
@@ -27,13 +27,11 @@ export async function openCanvas(
     | "astro"
     | "storybook",
 ): Promise<Canvas> {
-  const root = path.join(repo, ".tmp", `canvas-${fixture}-${process.pid}`);
-  await mkdir(root, { recursive: true });
+  const copies = path.join(repo, ".tmp");
+  await mkdir(copies, { recursive: true });
+  // Its notes are kept by its path, so no two copies share one.
+  const root = await mkdtemp(path.join(copies, `canvas-${fixture}-`));
   await cp(path.join(repo, "fixture", fixture), root, { recursive: true });
-
-  // The copy's notes go beside it, not in the user's own state folder.
-  const state = `${root}-state`;
-  process.env.XDG_STATE_HOME = state;
 
   let running: Running | undefined;
   let browser: Browser | undefined;
@@ -42,7 +40,6 @@ export async function openCanvas(
     await browser?.close();
     await running?.close();
     await rm(root, { recursive: true, force: true });
-    await rm(state, { recursive: true, force: true });
   };
 
   try {

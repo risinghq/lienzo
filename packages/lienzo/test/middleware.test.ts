@@ -1,41 +1,44 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Project } from "../src/project/project.ts";
+import { stateFolder } from "../src/project/state.ts";
 import { API } from "../src/protocol.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
+async function serve(root: string) {
+  const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
+  const handle = middleware(project, null);
+  const server = createServer((request, response) =>
+    handle(request, response, () => {
+      response.statusCode = 404;
+      response.end();
+    }),
+  );
+  await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}${API}`;
+
+  const post = (route: string, body: unknown = {}) =>
+    fetch(base + route, { method: "POST", body: JSON.stringify(body) }).then(
+      (reply) => reply.json() as Promise<{ ok: boolean }>,
+    );
+
+  return { base, post, close: () => server.close() };
+}
+
 const root = await mkdtemp(path.join(tmpdir(), "lienzo-middleware-"));
-const home = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = path.join(root, "state");
 const original = `<p className="a">A</p>\n`;
 await writeFile(path.join(root, "A.tsx"), original);
-
-const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
-const handle = middleware(project, null);
-const server = createServer((request, response) =>
-  handle(request, response, () => {
-    response.statusCode = 404;
-    response.end();
-  }),
-);
-await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
-const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}${API}`;
+const { base, post, close } = await serve(root);
 
 afterAll(async () => {
-  server.close();
-  if (home === undefined) delete process.env.XDG_STATE_HOME;
-  else process.env.XDG_STATE_HOME = home;
+  close();
   await rm(root, { recursive: true, force: true });
 });
 
-const post = (route: string, body: unknown = {}) =>
-  fetch(base + route, { method: "POST", body: JSON.stringify(body) }).then(
-    (reply) => reply.json() as Promise<{ ok: boolean }>,
-  );
 const classSet = (name: string) =>
   post("run", { name: "class.set", params: { at: "A.tsx:1:1", class: name } });
 
@@ -223,6 +226,39 @@ test("a file added to a note is a PDF or text, and is served as no page", async 
     ok: true,
     data: { thread: [{ files: [csv.name] }] },
   });
+});
+
+test("what lienzo wrote is still its own work after a restart, even one that cut a write short", async () => {
+  const repository = await mkdtemp(path.join(tmpdir(), "lienzo-restart-"));
+  const git = (...args: string[]) => {
+    const author = ["-c", "user.name=lienzo test", "-c", "user.email=test@example.com"];
+    const run = Bun.spawnSync(["git", ...author, ...args], { cwd: repository });
+    if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+  };
+  const pad = (served: Awaited<ReturnType<typeof serve>>, name: string) =>
+    served.post("run", { name: "class.set", params: { at: "A.tsx:1:1", class: name } });
+  const own = { data: [{ file: "A.tsx", foreign: null }] };
+
+  await writeFile(path.join(repository, "A.tsx"), original);
+  git("init", "--quiet");
+  git("add", ".");
+  git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "start");
+
+  const first = await serve(repository);
+  expect(await pad(first, "p-4")).toMatchObject({ ok: true });
+  first.close();
+  await appendFile(path.join(stateFolder(repository), "steps.jsonl"), `{"file":"A.t`);
+
+  const second = await serve(repository);
+  expect(await second.post("run", { name: "change.list" })).toMatchObject(own);
+  expect(await pad(second, "m-2")).toMatchObject({ ok: true });
+  second.close();
+
+  // The step after the half line is whole too.
+  const third = await serve(repository);
+  expect(await third.post("run", { name: "change.list" })).toMatchObject(own);
+  third.close();
+  await rm(repository, { recursive: true, force: true });
 });
 
 test("an agent's edit through --canvas joins the canvas's undo history", async () => {
