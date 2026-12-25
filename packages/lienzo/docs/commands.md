@@ -690,15 +690,13 @@ A rule is named in one of two ways:
 | ----------- | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `rule.get`  | `at`, or `file`, `selector` and `condition` | Reads the stylesheet, the selector, the condition and each declaration. |
 | `rule.set`  | the same, `property`, `value`               | Replaces the property's value, or adds the property last.               |
-| `rule.find` | `css`, `rules`, `from`                      | Names the source of rules the browser holds from one stylesheet.        |
+| `rule.find` | `css`, `offsets`, `from`                    | Names the source of rules the browser holds from one stylesheet.        |
 
-`rule.find` takes a stylesheet as the dev server serves it, and `rules`, a JSON
-array of `{ index, selector }`: the index of a rule in it, and that rule's
-selector as served. The index counts rules as `cssRules` does, comments left
-out: `3` is the fourth top-level rule, and `3.0` the first rule inside it, when
-the fourth is a group such as `@media`. For each rule it reads the stylesheet's
-inline source map, finds the rule that starts where the map points, and reads it
-as `rule.get` does. The canvas turns on Vite's `css.devSourcemap` for this. Its
+`rule.find` takes a stylesheet as the dev server serves it, and `offsets`, a
+JSON array with the offset in that text at which each rule's selector starts,
+counted from 0 in UTF-16 units. For each rule it reads the stylesheet's inline
+source map, finds the rule that starts where the map points, and reads it as
+`rule.get` does. The canvas turns on Vite's `css.devSourcemap` for this. Its
 `data` is a list with an answer for each rule, in order: what `rule.get`
 returns, or a refusal, which leaves the others standing. An answer names the
 selector as the source states it, so a CSS module class comes back as `.card`,
@@ -871,8 +869,7 @@ A command refuses instead of guessing. The reasons:
 | `file` is outside the project or in `node_modules`.                                                                                      | the rule commands                                                                       |
 | `file` is neither a `.css` file nor a `.svelte` or `.vue` component.                                                                     | the rule commands                                                                       |
 | A style block of the component has a `lang` other than `css`.                                                                            | the rule commands                                                                       |
-| `index` is not numbers joined by `.`.                                                                                                    | `rule.find`                                                                             |
-| The served stylesheet has no rule with the selector at the index.                                                                        | `rule.find`                                                                             |
+| No rule of the served stylesheet starts at the offset.                                                                                   | `rule.find`                                                                             |
 | The source rule sits inside another rule or under an at-rule other than `@media`, `@supports`, `@container` or `@layer`.                 | `rule.find`                                                                             |
 | The served stylesheet has no source map.                                                                                                 | `rule.find`                                                                             |
 | The map names a relative source and `from` is not given.                                                                                 | `rule.find`                                                                             |

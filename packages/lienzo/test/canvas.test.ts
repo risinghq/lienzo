@@ -919,6 +919,46 @@ test("a plain stylesheet's rule that no class names is found in the page and wri
   expect(await stylesheet()).toBe("main > #plain {\n  letter-spacing: 1px;\n}\n");
 }, 30_000);
 
+// Chrome drops the rule with Firefox's pseudo-element, and states the last
+// selector as `#plain:not([hidden="until-found"])`.
+test("a rule is found past one the browser drops, under a selector it writes its own way", async () => {
+  const file = path.join(root, "src/plain.css");
+  const original = await Bun.file(file).text();
+  const start = `${original}
+@import url("data:text/css;base64,");
+.track::-moz-range-thumb {
+  color: red;
+}
+.quote:before {
+  content: "} a { b;";
+  background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=);
+  &:hover {
+    color: red;
+  }
+}
+@media screen {
+  .track::-moz-range-track {
+    color: red;
+  }
+  /* The one { to find; */
+  #plain:not([hidden=until-found]) {
+    word-spacing: 3px;
+  }
+}
+`;
+
+  try {
+    await save(file, start);
+    await framesShow("#plain", "wordSpacing", "3px", "3px");
+
+    await phone().locator("#plain").click();
+    await inspector().getByText("#plain:not([hidden=until-found])", { exact: true }).waitFor();
+  } finally {
+    await save(file, original);
+  }
+  await reload();
+}, 30_000);
+
 test("a style field in the wide frame writes the theme's class from its breakpoint up", async () => {
   const before = await source();
   await page.frameLocator("iframe").nth(1).locator("#save").click();

@@ -161,67 +161,59 @@ export type Origin = { file: string; line: number; column: number };
 // writes `App.svelte`. A path from `/` or a URL is not.
 const relative = (source: string) => !path.isAbsolute(source) && !/^[a-z][\w+.-]*:/i.test(source);
 
-// The node at `index` in a stylesheet: the first number counts the top-level
-// rules, and each next one the rules of the group before it. The CSSOM counts
-// them as `cssRules` does, without comments.
-function nodeAt(root: Root, index: number[]): ChildNode | undefined {
-  let nodes: ChildNode[] | undefined = root.nodes;
-  let node: ChildNode | undefined;
+// The rules of a stylesheet, by the offset each starts at.
+function rulesByStart(file: string, css: string): Map<number, Rule> {
+  const rules = new Map<number, Rule>();
+  parseCss(file, css).walkRules((rule) => {
+    rules.set(rule.source!.start!.offset, rule);
+  });
 
-  for (const at of index) {
-    node = (nodes ?? []).filter((child) => child.type !== "comment")[at];
-    nodes = node?.type === "atrule" ? node.nodes : undefined;
-  }
-
-  return node;
+  return rules;
 }
 
 const PARSED_SHEETS = 8;
-const parsedSheets = new Map<string, Root | null>();
+const parsedSheets = new Map<string, Map<number, Rule> | null>();
 
 // An inspector read asks for each matched rule, and most of them name the same
 // stylesheet text. Parsing it and decoding its source map is the cost, so a
-// parse is kept for the next ask. originOf only reads the tree.
-function parsedSheet(file: string, css: string): Root | null {
+// parse is kept for the next ask. originOf only reads the rules.
+function parsedSheet(file: string, css: string): Map<number, Rule> | null {
   const key = `${file}\0${css}`;
   const kept = parsedSheets.get(key);
   if (kept !== undefined) return kept;
 
-  let root: Root | null;
+  let rules: Map<number, Rule> | null;
   try {
-    root = parseCss(file, css);
+    rules = rulesByStart(file, css);
   } catch {
-    root = null;
+    rules = null;
   }
 
-  parsedSheets.set(key, root);
+  parsedSheets.set(key, rules);
   if (parsedSheets.size > PARSED_SHEETS) parsedSheets.delete(parsedSheets.keys().next().value!);
 
-  return root;
+  return rules;
 }
 
-// The source of the rule at `index` in a stylesheet the browser holds, as
-// nodeAt counts it. The dev server writes the source map into the text, and
-// `selector`, as the CSSOM states it, checks that the text is the one the
-// index counts in. `from` is the absolute path of the file the stylesheet was
-// served from, which a relative source in the map is resolved against.
+// The source of the rule that starts at an offset of a stylesheet, as the dev
+// server serves it with its source map in the text. `from` is the absolute path
+// of the file the stylesheet was served from, which a relative source in the
+// map is resolved against.
 export function originOf(
   css: string,
-  index: number[],
-  selector: string,
+  offset: number,
   from?: string,
 ): ({ ok: true } & Origin) | Refusal {
   if (from !== undefined && !path.isAbsolute(from))
     return refuse(`${from} is not an absolute path`);
 
-  const root = parsedSheet(from ?? "stylesheet", css);
-  if (!root) return refuse("the stylesheet does not parse");
+  const rules = parsedSheet(from ?? "stylesheet", css);
+  if (!rules) return refuse("the stylesheet does not parse");
 
-  const rule = nodeAt(root, index);
-  if (rule?.type !== "rule" || normal(rule.selector) !== normal(selector)) {
-    return refuse(`the stylesheet has no rule ${selector} at ${index.join(".")}`);
-  }
+  const rule = rules.get(offset);
+  if (!rule) return refuse(`no rule of the stylesheet starts at ${offset}`);
 
+  const { selector } = rule;
   const { input, start } = rule.source!;
   const mapped = input.map?.consumer().originalPositionFor({
     line: start!.line,

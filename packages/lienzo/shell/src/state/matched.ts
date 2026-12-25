@@ -5,8 +5,8 @@ import { read } from "../api.ts";
 const dataOf = <T>(results: Result[]) =>
   results.flatMap((result) => (result.ok ? [result.data as T] : []));
 
-const find = ({ css, from, rules }: Matched) =>
-  read("rule.find", { css, rules: JSON.stringify(rules), ...(from && { from }) });
+const find = ({ css, from, offsets }: Matched) =>
+  read("rule.find", { css, offsets: JSON.stringify(offsets), ...(from && { from }) });
 
 export async function rulesOf(applied: Matched[]): Promise<RuleData[]> {
   const sheets = dataOf<Result[]>(await Promise.all(applied.map(find)));

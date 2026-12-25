@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
-import type { HeldRule, Result } from "../src/protocol.ts";
+import type { Result } from "../src/protocol.ts";
 import { moduleClass } from "../src/source/modules.ts";
 import { patchRule, ruleOf } from "../src/source/rules.ts";
 
@@ -377,21 +377,21 @@ function mapped(selector: string, source: string, mappings: string) {
 const served = (selector: string, source: string) =>
   mapped(selector, path.join(root, source), "AAAA");
 
-async function findAll(css: string, rules: HeldRule[], from?: string): Promise<Result[]> {
-  const params = { css, rules: JSON.stringify(rules), ...(from && { from }) };
+async function findAll(css: string, offsets: number[], from?: string): Promise<Result[]> {
+  const params = { css, offsets: JSON.stringify(offsets), ...(from && { from }) };
   const result = await run(project, "rule.find", params);
   if (!result.ok) throw new Error(result.reason);
 
   return result.data as Result[];
 }
 
-const findOne = async (css: string, index: string, selector: string, from?: string) =>
-  (await findAll(css, [{ index, selector }], from))[0];
+const findOne = async (css: string, offset: number, from?: string) =>
+  (await findAll(css, [offset], from))[0];
 
 test("a rule the browser holds is found through its source map and written by selector", async () => {
   const css = served("._card_eoez1_1", "src/card.module.css");
 
-  expect(await findOne(css, "0", "._card_eoez1_1")).toEqual({
+  expect(await findOne(css, 0)).toEqual({
     ok: true,
     changed: [],
     data: {
@@ -412,7 +412,7 @@ const nav = ".nav { gap: 4px }\n\n@media (max-width: 640px) {\n  .nav { gap: 2px
 
 // "EAGE", on the third line, maps column 2, where the rule in `@media` starts,
 // to 4:3 of nav.module.css.
-test("a rule in a group is found by the group's index and its own, and written by its condition", async () => {
+test("a rule in a group is found by where it starts, and written by its condition", async () => {
   const map = {
     version: 3,
     sources: [path.join(root, "src/nav.module.css")],
@@ -422,10 +422,10 @@ test("a rule in a group is found by the group's index and its own, and written b
   const inline = Buffer.from(JSON.stringify(map)).toString("base64");
   const css = `._nav_1 { gap: 4px }\n@media (max-width: 640px) {\n  ._nav_1 { gap: 2px }\n}\n/*# sourceMappingURL=data:application/json;base64,${inline} */`;
   const condition = "@media (max-width: 640px)";
-  const asked = ["1", "1.0", "1."].map((index) => ({ index, selector: "._nav_1" }));
+  const asked = [css.indexOf("@media"), css.lastIndexOf("._nav_1")];
 
   expect(await findAll(css, asked)).toEqual([
-    { ok: false, reason: "the stylesheet has no rule ._nav_1 at 1" },
+    { ok: false, reason: "no rule of the stylesheet starts at 21" },
     {
       ok: true,
       changed: [],
@@ -437,7 +437,6 @@ test("a rule in a group is found by the group's index and its own, and written b
         declarations: [{ property: "gap", value: "2px" }],
       },
     },
-    { ok: false, reason: "1. is not an index" },
   ]);
 
   const address = { file: "src/nav.module.css", selector: ".nav", condition };
@@ -447,18 +446,18 @@ test("a rule in a group is found by the group's index and its own, and written b
   );
 });
 
-test("a rule whose source is not a stylesheet of the project, or not at its index, is refused", async () => {
-  expect(await findOne(served(".card", "src/card.scss"), "0", ".card")).toEqual({
+test("a rule whose source is not a stylesheet of the project, or an offset where none starts, is refused", async () => {
+  expect(await findOne(served(".card", "src/card.scss"), 0)).toEqual({
     ok: false,
     reason: "src/card.scss is not a stylesheet or a component with style blocks",
   });
-  expect(await findOne(served(".card", "../elsewhere.css"), "0", ".card")).toEqual({
+  expect(await findOne(served(".card", "../elsewhere.css"), 0)).toEqual({
     ok: false,
     reason: `${path.resolve(root, "../elsewhere.css")} is not a stylesheet of the project`,
   });
-  expect(await findOne(served(".card", "src/card.module.css"), "0", ".other")).toEqual({
+  expect(await findOne(served(".card", "src/card.module.css"), 3)).toEqual({
     ok: false,
-    reason: "the stylesheet has no rule .other at 0",
+    reason: "no rule of the stylesheet starts at 3",
   });
 });
 
@@ -468,7 +467,7 @@ test("a rule whose source is not a stylesheet of the project, or not at its inde
 test("a component's rule is found through a map that names it relative to the stylesheet", async () => {
   const from = path.join(root, "src/App.svelte");
   const find = (mappings: string, from?: string) =>
-    findOne(mapped("h1.svelte-x", "App.svelte", mappings), "0", "h1.svelte-x", from);
+    findOne(mapped("h1.svelte-x", "App.svelte", mappings), 0, from);
 
   expect(await find("AAOE", from)).toEqual({
     ok: true,
