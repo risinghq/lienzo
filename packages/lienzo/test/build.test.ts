@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
-import { cp, mkdir, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadProject } from "../src/project/project.ts";
 import { build } from "../src/serve/build.ts";
@@ -48,3 +49,16 @@ test.each([
   },
   60_000,
 );
+
+// Outside this repository no folder above has a node_modules, where Bun would
+// take Vite from its own cache.
+test("a folder of HTML with nothing installed builds with lienzo", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "lienzo-html-"));
+  copies.push(root);
+  await Bun.write(path.join(root, "index.html"), "<!doctype html><h1>Hello</h1>");
+
+  expect(await build(await loadProject(root))).toBe(0);
+
+  const page = await Bun.file(path.join(root, "dist", "index.html")).text();
+  expect(page).toContain("data-lienzo-bridge");
+}, 20_000);

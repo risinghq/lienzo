@@ -3,7 +3,7 @@ import path from "node:path";
 import { CONFIG, loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { BASE } from "../protocol.ts";
-import { CANVAS, CLOSE, PORT, PROJECT } from "./env.ts";
+import { CANVAS, CLOSE, OWN_VITE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";
 import { announce, ensureVacant } from "./running.ts";
 
@@ -129,7 +129,7 @@ async function commandOf(
 
   switch (server) {
     case "config":
-      return { command: ["bun", "--no-orphans", VITE], cwd: root };
+      return { command: [...OWN_VITE, VITE], cwd: root };
     case "nuxt": {
       const cwd = await workspaceOf(root);
       const command = ["bun", "--bun", "--no-orphans", NUXT, nuxtCliOf(root)];

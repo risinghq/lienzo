@@ -1,7 +1,7 @@
 import path from "node:path";
 import { CONFIG, loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
-import { BUILD, PROJECT } from "./env.ts";
+import { BUILD, OWN_VITE, PROJECT } from "./env.ts";
 
 const PRELOAD = path.join(import.meta.dir, "preload.ts");
 const VITE_BUILD = path.join(import.meta.dir, "vite-build.ts");
@@ -29,9 +29,7 @@ export async function build(project: Project): Promise<number> {
   }
 
   const command =
-    text === undefined
-      ? ["bun", "--no-orphans", VITE_BUILD]
-      : ["bun", "--bun", "run", "--no-orphans", name];
+    text === undefined ? [...OWN_VITE, VITE_BUILD] : ["bun", "--bun", "run", "--no-orphans", name];
   const preload = `--preload=${PRELOAD}`;
   const child = Bun.spawn(command, {
     cwd: project.root,
