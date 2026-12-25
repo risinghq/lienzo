@@ -48,7 +48,7 @@ test("a page whose clock and random numbers are fixed captures the same twice, a
 }, 90_000);
 
 test("a page that differs between two loads fails the run and names the frame", async () => {
-  const root = await copyOfReact({ ...frames, "src/main.tsx": mainOf("performance.now()") });
+  const root = await copyOfReact({ ...frames, "src/main.tsx": mainOf("crypto.randomUUID()") });
 
   expect(await snap(await loadProject(root))).toEqual({
     ok: false,
