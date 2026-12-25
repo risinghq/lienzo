@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #0f172a;
-  --spacing-gutter: 1.5rem;
+  --font-display: "Shippori Mincho", serif;
+  --font-sans: "Instrument Sans Variable", sans-serif;
+
+  --color-paper: #fbfaf7;
+  --color-ink: #1d2433;
+  --color-stone: #5f6573;
+  --color-line: #dfdcd3;
+  --color-blossom: #f4b8a4;
+  --color-indigo: #1f4b7a;
+  --color-vermilion: #b8322a;
+
+  --spacing-gutter: 2.5rem;
+}
+
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
 }

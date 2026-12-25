@@ -10,10 +10,11 @@ export function Structure(props: { at: string }) {
   const [tag, setTag] = createSignal("div");
 
   return (
-    <Field label="New tag">
+    <Field label="Wrap or insert">
       <TextField
         mono
         name="tag"
+        aria-label="New tag"
         list="lienzo-tags"
         value={tag()}
         onInput={(event) => setTag(event.currentTarget.value.trim())}

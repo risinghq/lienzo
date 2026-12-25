@@ -189,12 +189,11 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 />
                 <Show when={held()}>
                   <span
-                    class="absolute rounded bg-accent px-1 font-mono whitespace-nowrap text-on-accent"
+                    class="absolute rounded bg-accent px-1 font-mono text-tag whitespace-nowrap text-on-accent"
                     classList={{
                       "right-full mr-1": kind === "size",
                       "left-full ml-1": kind !== "size",
                     }}
-                    style={{ "font-size": "10px", "line-height": "16px" }}
                   >
                     {property} {handle().value}
                   </span>

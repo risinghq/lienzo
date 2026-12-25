@@ -42,17 +42,15 @@ function Piece(props: { at: string; piece: TextPiece }) {
       />
 
       <Show when={!props.piece.own && places().length === 1}>
-        <p class="mt-1 break-all text-muted" style={{ "font-size": "11px" }}>
-          Written in {places()[0]!.at}
-        </p>
+        <p class="mt-1 text-small break-all text-muted">Written in {places()[0]!.at}</p>
       </Show>
 
       <Show when={places().length > 1}>
-        <label class="mt-1 block text-muted" style={{ "font-size": "11px" }}>
+        <label class="mt-1 block text-small text-muted">
           Written in {places().length} places. Change it in
           <select
             name="place"
-            class="mt-1 w-full rounded border border-line bg-raised px-2 py-1.5 text-ink"
+            class="select mt-1 text-ink"
             onChange={(event) => setPick({ element: props.at, place: event.currentTarget.value })}
           >
             <Show when={!place()}>

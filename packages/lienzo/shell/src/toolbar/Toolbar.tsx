@@ -1,5 +1,9 @@
+import Plus from "lucide-solid/icons/plus";
+import Redo from "lucide-solid/icons/redo-2";
+import SquareDashed from "lucide-solid/icons/square-dashed-mouse-pointer";
+import Undo from "lucide-solid/icons/undo-2";
 import { For, Show } from "solid-js";
-import { Button } from "../parts/Button.tsx";
+import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
 import { stepBack, stepForward } from "../state/edits.ts";
@@ -10,6 +14,7 @@ import { fit, view } from "../state/view.ts";
 
 const WIDTHS = [390, 768, 1280, 1536];
 
+// The page to open and how wide, read as one address.
 function AddFrame() {
   let path!: HTMLInputElement;
   let width!: HTMLSelectElement;
@@ -22,22 +27,24 @@ function AddFrame() {
   }
 
   return (
-    <form class="ml-6 flex items-center gap-1" onSubmit={submit}>
+    <form
+      class="flex h-7 items-center divide-x divide-line rounded-md border border-line bg-raised focus-within:border-accent"
+      onSubmit={submit}
+    >
       <TextField
         mono
         ref={path}
         name="path"
         value="/"
         aria-label="Page path"
-        class="w-40 py-1"
-        style={{ "font-size": "12px" }}
+        class="h-full w-52 rounded-r-none border-0 bg-transparent py-0 text-small"
       />
 
       <Show when={stories().length > 0}>
         <select
           name="story"
           aria-label="Story"
-          class="w-44 rounded border border-line bg-raised px-1 py-1"
+          class="select h-full w-40 rounded-none border-y-0 border-l-0 bg-transparent py-0"
           onChange={(event) => {
             const id = event.currentTarget.value;
             path.value = id === "" ? "/" : storyPath(id);
@@ -58,47 +65,59 @@ function AddFrame() {
         ref={width}
         name="width"
         aria-label="Frame width"
-        class="rounded border border-line bg-raised px-1 py-1"
+        class="select h-full w-24 rounded-none border-y-0 border-l-0 bg-transparent py-0"
       >
         <For each={WIDTHS}>{(option) => <option value={option}>{option} px</option>}</For>
       </select>
 
-      <Button type="submit">Add frame</Button>
+      <button
+        type="submit"
+        class="flex h-full items-center gap-1 rounded-r-md pr-2.5 pl-2 font-medium hover:bg-line"
+      >
+        <Plus size={14} aria-hidden="true" />
+        Add frame
+      </button>
     </form>
   );
 }
 
-const quiet = "rounded border-transparent hover:bg-line";
-
 export function Toolbar() {
   return (
-    <header class="z-20 flex h-11 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
-      <span class="font-semibold">lienzo</span>
-      <span class="text-muted">{info()?.name}</span>
+    <header class="z-20 grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-panel px-3">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="font-semibold">lienzo</span>
+        <span class="text-line" aria-hidden="true">
+          /
+        </span>
+        <span class="truncate text-muted">{info()?.name}</span>
+      </div>
 
       <AddFrame />
 
-      <div class="ml-auto flex items-center gap-1">
-        <Button
-          class={isDrawing() ? "rounded border-accent text-accent" : quiet}
-          title="A. Draw a box on a page and write what should change in it."
+      <div class="flex items-center justify-end gap-0.5">
+        <IconButton
+          icon={SquareDashed}
+          label="Draw an area"
+          title="Draw a box on a page and write what should change in it (A)"
           aria-pressed={isDrawing()}
           onClick={() => (isDrawing() ? stopDrawing() : setIsDrawing(true))}
+        />
+
+        <span class="mx-1.5 h-4 w-px bg-line" />
+
+        <IconButton icon={Undo} label="Undo" keys="Ctrl Z" onClick={stepBack} />
+        <IconButton icon={Redo} label="Redo" keys="Ctrl Shift Z" onClick={stepForward} />
+
+        <span class="mx-1.5 h-4 w-px bg-line" />
+
+        <button
+          type="button"
+          class="h-7 w-14 rounded-md text-muted tabular-nums hover:bg-raised hover:text-ink"
+          title="Fit to window"
+          onClick={fit}
         >
-          Draw an area
-        </Button>
-
-        <Button class={quiet} title="Ctrl Z" onClick={stepBack}>
-          Undo
-        </Button>
-
-        <Button class={quiet} title="Ctrl Shift Z" onClick={stepForward}>
-          Redo
-        </Button>
-
-        <Button class={`${quiet} font-mono`} title="Fit to window" onClick={fit}>
           {Math.round(view().zoom * 100)}%
-        </Button>
+        </button>
       </div>
     </header>
   );

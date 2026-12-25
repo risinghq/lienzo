@@ -16,7 +16,7 @@ function tone(line: string): string {
   if (line.startsWith("+++") || line.startsWith("---")) return "text-muted";
   if (line.startsWith("+")) return "bg-added/10 text-added";
   if (line.startsWith("-")) return "bg-removed/10 text-removed";
-  if (line.startsWith("@@")) return "text-accent";
+  if (line.startsWith("@@")) return "text-muted";
 
   return "";
 }
@@ -30,15 +30,18 @@ function bodyOf(diff: string): string[] {
 
 function File(props: { change: ChangeData }) {
   return (
-    <section class="border-b border-line px-3 py-2" data-change={props.change.file}>
-      <div class="font-mono break-all" style={{ "font-size": "11px" }}>
-        {props.change.file}
-      </div>
-      <Show when={props.change.foreign}>{(why) => <p class="mt-1 text-removed">{why()}</p>}</Show>
-      <pre class="mt-1 overflow-x-auto font-mono" style={{ "font-size": "11px" }}>
-        <For each={bodyOf(props.change.diff)}>
-          {(line) => <div class={tone(line)}>{line || " "}</div>}
-        </For>
+    <section class="border-b border-line py-2.5" data-change={props.change.file}>
+      <div class="px-3 font-mono text-small font-medium break-all">{props.change.file}</div>
+      <Show when={props.change.foreign}>
+        {(why) => <p class="mt-1 px-3 text-removed">{why()}</p>}
+      </Show>
+      <pre class="mt-1.5 overflow-x-auto font-mono text-small">
+        {/* As wide as the longest line, so a line's tone reaches its end. */}
+        <div class="w-max min-w-full">
+          <For each={bodyOf(props.change.diff)}>
+            {(line) => <div class={`px-3 ${tone(line)}`}>{line || " "}</div>}
+          </For>
+        </div>
       </pre>
     </section>
   );
@@ -85,15 +88,23 @@ export function Changes() {
           <p class="border-b border-line px-3 py-2 text-muted">
             {pull().opened ? "Pull request opened" : "Pull request updated"} from{" "}
             <span class="font-mono">{pull().branch}</span>:{" "}
-            <a class="text-accent underline" href={pull().pull} target="_blank" rel="noreferrer">
+            <a
+              class="break-all text-accent-ink underline"
+              href={pull().pull}
+              target="_blank"
+              rel="noreferrer"
+            >
               {pull().pull}
             </a>
           </p>
         )}
       </Show>
 
-      <Show when={list().length > 0} fallback={<Hint>No changes since the last commit.</Hint>}>
-        <form class="border-b border-line px-3 py-2" onSubmit={(event) => void commit(event)}>
+      <Show
+        when={list().length > 0}
+        fallback={<Hint>lienzo and its agents changed nothing since the last commit.</Hint>}
+      >
+        <form class="border-b border-line px-3 pb-3" onSubmit={(event) => void commit(event)}>
           <TextField
             name="message"
             aria-label="Commit message"
@@ -102,7 +113,7 @@ export function Changes() {
             onInput={(event) => setMessage(event.currentTarget.value)}
           />
           <div class="mt-2 flex gap-2">
-            <Button type="submit" disabled={blocked()}>
+            <Button main type="submit" disabled={blocked()}>
               Create commit
             </Button>
             <Button disabled={blocked()} onClick={() => void propose()}>

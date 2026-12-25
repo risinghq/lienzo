@@ -37,12 +37,10 @@ export function Ask(props: {
           onInput={(event) => props.draft.setText(event.currentTarget.value)}
         />
         <DraftAttached draft={props.draft} />
-        <p class="mt-1 break-words text-muted" style={{ "font-size": "11px" }}>
-          {props.where}
-        </p>
+        <p class="mt-1.5 text-small break-words text-muted">{props.where}</p>
         {props.children}
         <div class="mt-2 flex gap-2">
-          <Button type="submit" disabled={props.draft.text().trim() === ""}>
+          <Button main type="submit" disabled={props.draft.text().trim() === ""}>
             Leave note
           </Button>
           <AddFile draft={props.draft} />

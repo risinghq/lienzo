@@ -1,3 +1,4 @@
+import X from "lucide-solid/icons/x";
 import { createEffect, on, onCleanup, type JSX } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
 import { tell } from "../state/bridge.ts";
@@ -42,9 +43,8 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 function Head(props: { frame: Frame; children: JSX.Element }) {
   return (
     <div
-      class="absolute bottom-full left-0 flex flex-col gap-1 pb-1.5 focus-within:z-10 hover:z-10"
+      class="absolute bottom-full left-0 flex flex-col gap-1 pb-1.5 text-small focus-within:z-10 hover:z-10"
       style={{
-        "font-size": "12px",
         width: `${props.frame.width * view().zoom}px`,
         transform: `scale(${1 / view().zoom})`,
         "transform-origin": "0 100%",
@@ -91,19 +91,19 @@ export function FrameView(props: { frame: Frame }) {
       <Head frame={props.frame}>
         <Versions frame={props.frame} />
         <div class="group relative flex w-full items-center gap-2 overflow-hidden whitespace-nowrap text-muted focus-within:w-max focus-within:min-w-full focus-within:bg-ground hover:w-max hover:min-w-full hover:bg-ground">
-          <span class="font-mono text-ink">{props.frame.path}</span>
+          <span class="font-medium text-ink">{props.frame.path}</span>
           <Size frame={props.frame} />
 
           <Theme frame={props.frame} />
 
           <button
             type="button"
-            class="ml-auto rounded px-1 opacity-0 hover:bg-line group-hover:opacity-100"
+            class="ml-auto grid size-5 place-items-center rounded opacity-0 group-hover:opacity-100 hover:bg-line hover:text-ink focus-visible:opacity-100"
             title="Remove frame"
             aria-label="Remove frame"
             onClick={() => removeFrames([props.frame.id])}
           >
-            ×
+            <X size={13} />
           </button>
         </div>
       </Head>
@@ -119,7 +119,7 @@ export function FrameView(props: { frame: Frame }) {
           src={source === "live" ? props.frame.path : undefined}
           srcdoc={source === "snapshot" ? blankPage() : undefined}
           onLoad={onFrameLoad}
-          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_48px_rgb(0_0_0/0.5)]"
+          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_var(--color-line),0_2px_4px_rgb(60_45_25/0.06),0_24px_60px_-12px_rgb(60_45_25/0.22)]"
           style={{
             width: `${props.frame.width}px`,
             height: `${props.frame.height}px`,

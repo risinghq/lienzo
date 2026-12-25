@@ -30,25 +30,24 @@ export function LiteralRow(props: {
   };
 
   const label = () => (
-    <span class="min-w-0 flex-1 truncate font-mono" style={{ "font-size": "11px" }}>
-      {props.name}
-    </span>
+    <span class="w-24 shrink-0 truncate text-small text-muted">{props.name}</span>
   );
 
   return (
     <Switch>
       <Match when={props.computed || props.kind === null}>
-        <div class="flex items-center gap-2 py-1" title={props.title}>
+        <div class="flex h-8 items-center gap-2" title={props.title}>
           {label()}
-          <span class="text-muted">computed</span>
+          <span class="text-small text-muted italic">computed</span>
         </div>
       </Match>
 
       <Match when={props.kind === "boolean"}>
-        <label class="flex items-center gap-2 py-1" title={props.title}>
+        <label class="flex h-8 items-center gap-2" title={props.title}>
           {label()}
           <input
             type="checkbox"
+            class="size-3.5 accent-accent"
             name={props.name}
             checked={(props.value ?? fallback()) === true}
             onChange={(event) => check(event.currentTarget.checked)}
@@ -57,12 +56,11 @@ export function LiteralRow(props: {
       </Match>
 
       <Match when={Array.isArray(props.kind)}>
-        <label class="flex items-center gap-2 py-1" title={props.title}>
+        <label class="flex items-center gap-2 py-0.5" title={props.title}>
           {label()}
           <select
             name={props.name}
-            class="w-24 shrink-0 rounded border border-line bg-raised px-1 py-1"
-            style={{ "font-size": "11px" }}
+            class="select min-w-0 flex-1 text-small"
             onChange={(event) => props.set(event.currentTarget.value || undefined)}
           >
             <option value="" selected={props.value === null}>

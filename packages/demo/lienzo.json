@@ -1,0 +1,8 @@
+{
+  "frames": [
+    { "id": "home", "path": "/", "width": 1280, "height": 800 },
+    { "id": "home-phone", "path": "/", "width": 390, "height": 844 },
+    { "id": "print", "path": "/prints/shower", "width": 1280, "height": 800 },
+    { "id": "studio", "path": "/studio", "width": 1280, "height": 800 }
+  ]
+}

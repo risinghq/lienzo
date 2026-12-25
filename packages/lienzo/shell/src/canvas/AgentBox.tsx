@@ -8,15 +8,7 @@ export function AgentBox(props: { agent: string; doing?: string; box: Rect }) {
       data-agent={props.agent}
       style={place(props.box)}
     >
-      <span
-        class="absolute bg-agent px-1 font-mono whitespace-nowrap text-on-accent"
-        style={{
-          bottom: "calc(100% + 2px)",
-          right: "-2px",
-          "font-size": "10px",
-          "line-height": "16px",
-        }}
-      >
+      <span class="absolute -right-1 bottom-[calc(100%+6px)] rounded bg-agent px-1.5 py-px text-tag font-medium whitespace-nowrap text-on-accent">
         {props.doing ? `${props.agent}: ${props.doing}` : props.agent}
       </span>
     </div>

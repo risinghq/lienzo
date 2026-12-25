@@ -7,7 +7,7 @@ export function Text(props: { at: string; text: string }) {
     <Field label="Element text">
       <TextArea
         name="text"
-        rows={2}
+        class="field-sizing-content"
         value={props.text}
         onChange={(event) => apply("text.set", { at: props.at, text: event.currentTarget.value })}
       />

@@ -4,7 +4,7 @@ import { showNote } from "../state/notes.ts";
 import { clearNotice, notice } from "../state/notice.ts";
 import { Handoff } from "./Handoff.tsx";
 
-const onInk = "rounded bg-ground/15 px-2 py-0.5 hover:bg-ground/25";
+const onInk = "rounded-md bg-panel/15 px-2 py-0.5 font-medium hover:bg-panel/25";
 
 export function Notice() {
   return (
@@ -12,7 +12,7 @@ export function Notice() {
       {(shown) => (
         <div
           role="status"
-          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded bg-ink px-3 py-2 text-ground"
+          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2.5 text-panel shadow-lg"
         >
           {shown().text}
           <Show when={shown().undoable}>

@@ -61,8 +61,7 @@ function Row(props: { token: TokenData }) {
         <Show when={missing().length > 0 && !adding()}>
           <button
             type="button"
-            class="hidden shrink-0 rounded px-1 text-muted hover:bg-line hover:text-ink group-focus-within:block group-hover:block"
-            style={{ "font-size": "11px" }}
+            class="absolute top-0 right-0 h-full rounded-r-md bg-raised px-1.5 text-small text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-accent-ink"
             aria-label={`Add a value of ${props.token.name} for ${names().join(", ")}`}
             onClick={() => setAdding(true)}
           >

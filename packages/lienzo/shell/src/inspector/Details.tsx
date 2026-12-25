@@ -19,7 +19,6 @@ export function Details(props: { target: Target; detail: Detail }) {
 
   return (
     <>
-      <Structure at={props.target.at} />
       <Show when={selection().length === 1}>
         <Component />
       </Show>
@@ -27,11 +26,17 @@ export function Details(props: { target: Target; detail: Detail }) {
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>
 
+      <Style
+        target={props.target}
+        classes={data().classes}
+        isWritable={props.detail.style !== undefined}
+      />
+
       <Show
         when={data().classes !== null}
         fallback={
           <Show when={rules().length === 0}>
-            <Hint>
+            <Hint class="border-b border-line text-small">
               Code computes this element's classes, so there is no single text to change. Ask an
               agent for the change with this location.
             </Hint>
@@ -45,11 +50,8 @@ export function Details(props: { target: Target; detail: Detail }) {
         {(key) => <Rule rule={shown().find((rule) => ruleKey(rule) === key)!} />}
       </For>
 
-      <Show when={props.detail.style}>
-        <Style target={props.target} />
-      </Show>
-
       <State target={props.target} />
+      <Structure at={props.target.at} />
     </>
   );
 }

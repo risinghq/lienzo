@@ -24,11 +24,11 @@ function Pseudo(props: { target: Target }) {
   }
 
   return (
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap gap-1.5">
       <For each={FORCED_STATES}>
         {(state) => (
           <Button
-            classList={{ "border-accent": states().includes(state) }}
+            class="px-2 font-mono text-small aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             aria-pressed={states().includes(state)}
             onClick={() => void toggle(state)}
           >
@@ -62,10 +62,7 @@ function Animations(props: { frame: string }) {
   }
 
   return (
-    <Show
-      when={(list.latest ?? []).length > 0}
-      fallback={<p class="mt-3 text-muted">No animation runs in this frame.</p>}
-    >
+    <Show when={(list.latest ?? []).length > 0}>
       <div class="mt-3 flex items-center justify-between">
         <span class="text-muted">{list.latest?.length} animations</span>
         <Button onClick={() => void toggle()}>{paused() ? "Resume" : "Pause"}</Button>
@@ -74,13 +71,13 @@ function Animations(props: { frame: string }) {
       <For each={shown()}>
         {(animation) => (
           <label class="mt-2 block">
-            <span class="flex justify-between font-mono" style={{ "font-size": "11px" }}>
+            <span class="flex justify-between font-mono text-small">
               <span class="truncate">{animation.name}</span>
               <span class="text-muted">{Math.round(animation.time)} ms</span>
             </span>
             <input
               type="range"
-              class="w-full"
+              class="w-full accent-accent"
               min={0}
               max={Math.max(animation.duration, animation.time)}
               value={animation.time}
@@ -101,7 +98,7 @@ function Animations(props: { frame: string }) {
 
 export function State(props: { target: Target }) {
   return (
-    <Field label="State and animation">
+    <Field label="State">
       <Show when={`${props.target.at}#${props.target.index}`} keyed>
         {(_element) => <Pseudo target={props.target} />}
       </Show>

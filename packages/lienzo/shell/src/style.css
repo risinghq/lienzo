@@ -1,19 +1,34 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 
+/* The shell follows the system's scheme. Linen for the ground, since a lienzo
+   is a painter's canvas, and one blue for what is selected. */
 @theme {
-  --color-ground: #08090a;
-  --color-panel: #0f1011;
-  --color-raised: #161718;
-  --color-line: rgb(255 255 255 / 8%);
-  --color-ink: #f7f8f8;
-  --color-muted: #8a8f98;
-  --color-accent: #7c8cff;
-  --color-on-accent: #0b0c14;
-  --color-agent: #2dd4bf;
-  --color-added: #27a644;
-  --color-removed: #f34e52;
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-ground: light-dark(oklch(92.5% 0.011 85), oklch(17% 0.006 70));
+  --color-panel: light-dark(oklch(99.2% 0.003 85), oklch(22% 0.006 70));
+  --color-raised: light-dark(oklch(95.8% 0.006 85), oklch(27.5% 0.007 70));
+  --color-line: light-dark(oklch(25% 0.015 70 / 12%), oklch(96% 0.01 85 / 11%));
+  --color-ink: light-dark(oklch(24% 0.012 70), oklch(94% 0.006 85));
+  --color-muted: light-dark(oklch(49% 0.014 70), oklch(71% 0.012 80));
+
+  /* `accent` lies over pages of any colour, so it is one value in both
+     schemes. `accent-ink` is the same blue as text on a panel. */
+  --color-accent: oklch(55% 0.21 258);
+  --color-accent-ink: light-dark(oklch(50% 0.2 258), oklch(75% 0.13 258));
+  --color-on-accent: oklch(100% 0 0);
+  --color-agent: oklch(50% 0.11 172);
+  --color-agent-ink: light-dark(oklch(46% 0.1 172), oklch(78% 0.12 172));
+  --color-added: light-dark(oklch(46% 0.13 150), oklch(78% 0.15 150));
+  --color-removed: light-dark(oklch(50% 0.19 27), oklch(74% 0.14 25));
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-small: 12px;
+  --text-small--line-height: 16px;
+  --text-tag: 11px;
+  --text-tag--line-height: 16px;
 }
 
 html,
@@ -23,7 +38,7 @@ body,
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light dark;
 }
 
 body {
@@ -32,17 +47,65 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 13px;
+  line-height: 18px;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
 /* In this layer so that a utility on the element always wins. */
 @layer components {
-  .field {
-    @apply w-full rounded border border-line bg-raised px-2 py-1.5 outline-none focus:border-accent disabled:opacity-50;
+  :where(button, a, select, input[type="checkbox"], [tabindex]):focus-visible {
+    @apply outline-2 outline-offset-1 outline-accent;
+  }
+
+  /* What a value is typed or chosen in. */
+  .field,
+  .select {
+    @apply w-full rounded-md border border-transparent bg-raised px-2 py-[5px] outline-none placeholder:text-muted hover:border-line focus:border-accent disabled:opacity-50;
+  }
+
+  .select {
+    @apply cursor-default appearance-none truncate bg-no-repeat pr-6;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23918b82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+    background-position: right 7px center;
+  }
+
+  /* The ground of the canvas: fine threads that cross. It stays still while the
+     frames move, so a pan repaints nothing. */
+  .linen {
+    --thread: light-dark(oklch(35% 0.03 70 / 3.5%), oklch(95% 0.02 85 / 2.5%));
+
+    background-image:
+      repeating-linear-gradient(var(--thread) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 3px);
+  }
+
+  .swatch {
+    @apply size-4 shrink-0 cursor-pointer appearance-none overflow-hidden rounded border-0 bg-transparent p-0;
+
+    &::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    &::-webkit-color-swatch {
+      @apply rounded border border-line;
+    }
+
+    &::-moz-color-swatch {
+      @apply rounded border border-line;
+    }
   }
 
   .button {
-    @apply rounded border border-line px-2 py-1 whitespace-nowrap hover:border-muted disabled:opacity-50;
+    @apply inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-2.5 font-medium whitespace-nowrap hover:bg-raised active:bg-line disabled:pointer-events-none disabled:opacity-45;
+  }
+
+  .button-main {
+    @apply border-ink bg-ink text-panel hover:bg-ink/85 active:bg-ink/75;
+  }
+
+  .icon-button {
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink active:bg-line disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-on-accent;
   }
 }

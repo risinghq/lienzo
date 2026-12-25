@@ -1,4 +1,4 @@
-import { Match, Show, Switch } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { detail, isLost } from "../state/read.ts";
 import { area, gap, isGone, selected, type Target } from "../state/selection.ts";
@@ -26,13 +26,34 @@ function Selected(props: { target: Target }) {
   );
 }
 
+const GESTURES = [
+  ["Select one more", "Shift click"],
+  ["Measure distances", "Hold Alt"],
+  ["Move the canvas", "Space drag"],
+  ["Ask for a change in an area", "A"],
+  ["Undo", "Ctrl Z"],
+];
+
 function Nothing() {
   return (
-    <Hint>
-      {isGone()
-        ? "The selected element is no longer in its file. Select another one to edit it."
-        : "Select an element in a frame to edit it."}
-    </Hint>
+    <>
+      <Hint>
+        {isGone()
+          ? "The selected element is no longer in its file. Select another one to edit it."
+          : "Select an element in a frame to edit it."}
+      </Hint>
+
+      <dl class="border-t border-line px-3 py-3 text-small">
+        <For each={GESTURES}>
+          {([does, keys]) => (
+            <div class="flex justify-between gap-3 py-1">
+              <dt class="text-muted">{does}</dt>
+              <dd>{keys}</dd>
+            </div>
+          )}
+        </For>
+      </dl>
+    </>
   );
 }
 

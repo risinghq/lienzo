@@ -55,9 +55,32 @@ function Picture(props: { name: string; file: string }) {
     <figure>
       <figcaption class="text-muted">{props.name}</figcaption>
       <a href={url()} target="_blank" title="Open at full size">
-        <img class="mt-1 block max-w-full border border-line" src={url()} alt={props.name} />
+        <img
+          class="mt-1 block max-w-full rounded-md border border-line"
+          src={url()}
+          alt={props.name}
+        />
       </a>
     </figure>
+  );
+}
+
+// What an agent says is set in from the edge, so a thread reads as two sides.
+function Message(props: { message: NoteData["thread"][number] }) {
+  const isAgent = () => props.message.by === "agent";
+
+  return (
+    <div class="mt-2.5" classList={{ "border-l-2 border-agent pl-2.5": isAgent() }}>
+      <Show when={isAgent()}>
+        <p class="text-small font-medium text-agent-ink">Agent</p>
+      </Show>
+      <Show when={!isAgent() && props.message.guest}>
+        <p class="text-small font-medium text-muted">Guest</p>
+      </Show>
+
+      <p class="break-words whitespace-pre-wrap select-text">{props.message.text}</p>
+      <Attached names={[...(props.message.images ?? []), ...(props.message.files ?? [])]} />
+    </div>
   );
 }
 
@@ -79,45 +102,38 @@ function Note(props: { note: NoteData }) {
     >
       <button
         type="button"
-        class="block w-full text-left"
+        class="flex w-full gap-2 text-left"
         title="Select its elements"
         onClick={() => selectNote(props.note)}
       >
-        <span class="font-semibold">{props.note.id}</span>{" "}
-        <span class="text-muted">
-          {stateOf(props.note)}
-          <Show when={props.note.versions}>
-            {(count) => `, ${count()} ${count() === 1 ? "version" : "versions"}`}
-          </Show>
-          <Show when={props.note.area}>
-            {(area) => `, an area of ${area().width} × ${area().height} px`}
-          </Show>
+        <span
+          class="grid h-[18px] min-w-[18px] shrink-0 place-items-center self-start rounded-full bg-accent px-1 text-tag font-semibold text-on-accent"
+          classList={{ "opacity-50": props.note.state === "resolved" }}
+        >
+          {props.note.id}
         </span>
-        <For each={props.note.area ? props.note.elements.slice(0, 1) : props.note.elements}>
-          {(element) => (
-            <span class="mt-1 block font-mono break-all text-muted" style={{ "font-size": "11px" }}>
-              {placeOf(element, props.note)}
-            </span>
-          )}
-        </For>
+
+        <span class="min-w-0 flex-1">
+          <span class="block font-medium">
+            {stateOf(props.note)}
+            <Show when={props.note.versions}>
+              {(count) => `, ${count()} ${count() === 1 ? "version" : "versions"}`}
+            </Show>
+            <Show when={props.note.area}>
+              {(area) => `, an area of ${area().width} × ${area().height} px`}
+            </Show>
+          </span>
+          <For each={props.note.area ? props.note.elements.slice(0, 1) : props.note.elements}>
+            {(element) => (
+              <span class="block font-mono text-small break-all text-muted">
+                {placeOf(element, props.note)}
+              </span>
+            )}
+          </For>
+        </span>
       </button>
 
-      <For each={props.note.thread}>
-        {(message) => (
-          <>
-            <p class="mt-2 break-words whitespace-pre-wrap select-text">
-              <Show when={message.by === "agent"}>
-                <span class="text-accent">Agent: </span>
-              </Show>
-              <Show when={message.by === "human" && message.guest}>
-                <span class="text-muted">Guest: </span>
-              </Show>
-              {message.text}
-            </p>
-            <Attached names={[...(message.images ?? []), ...(message.files ?? [])]} />
-          </>
-        )}
-      </For>
+      <For each={props.note.thread}>{(message) => <Message message={message} />}</For>
 
       <Show when={props.note.pictures} keyed>
         {(pictures) => (
@@ -164,7 +180,7 @@ function Note(props: { note: NoteData }) {
         <DraftAttached draft={draft} />
         <Show when={!draft.isEmpty()}>
           <div class="mt-2 flex gap-2">
-            <Button type="submit" disabled={draft.text().trim() === ""}>
+            <Button main type="submit" disabled={draft.text().trim() === ""}>
               Reply
             </Button>
             <AddFile draft={draft} />

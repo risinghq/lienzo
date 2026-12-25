@@ -40,8 +40,8 @@ function AddDeclaration(props: { set: Set }) {
         mono
         name="declaration"
         aria-label="Add declaration"
+        class="text-small"
         placeholder="Add, for example gap: 8px"
-        style={{ "font-size": "12px" }}
       />
     </form>
   );
@@ -62,18 +62,14 @@ export function Rule(props: { rule: RuleData }) {
   return (
     <Field label="CSS rule">
       <Show when={props.rule.condition}>
-        <div class="font-mono text-accent" style={{ "font-size": "11px" }} data-condition>
+        <div class="font-mono text-small text-accent-ink" data-condition>
           {props.rule.condition}
         </div>
       </Show>
 
-      <div class="font-mono" style={{ "font-size": "12px" }}>
-        {props.rule.selector}
-      </div>
+      <div class="font-mono text-small">{props.rule.selector}</div>
 
-      <div class="mt-1 mb-2 font-mono break-all text-muted" style={{ "font-size": "11px" }}>
-        {props.rule.file}
-      </div>
+      <div class="mb-2 font-mono text-small break-all text-muted">{props.rule.file}</div>
 
       <For each={props.rule.declarations.map((declaration) => declaration.property)}>
         {(property) => (

@@ -23,8 +23,7 @@ function Item(props: { token: Fitting; current: boolean; pick: () => void }) {
       role="menuitemradio"
       aria-checked={props.current}
       title={props.token.name}
-      class="flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-line focus:bg-line focus:outline-none"
-      classList={{ "text-accent": props.current }}
+      class="flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-raised focus:bg-raised focus:outline-none aria-checked:text-accent-ink"
       onClick={() => props.pick()}
     >
       <Show when={CSS.supports("color", props.token.value)}>
@@ -39,7 +38,9 @@ function Item(props: { token: Fitting; current: boolean; pick: () => void }) {
   );
 }
 
-// Lists the tokens a property can take. It draws nothing when none fits.
+// Lists the tokens a property can take. It draws nothing when none fits. Its
+// button lies over the end of a value field and shows when the field is pointed
+// at, so that a row of fields stays quiet.
 export function TokenPicker(props: {
   property: string;
   value: string;
@@ -112,7 +113,7 @@ export function TokenPicker(props: {
         aria-haspopup="menu"
         aria-expanded={open()}
         title="Use a token"
-        class="grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-raised hover:text-ink aria-expanded:bg-raised aria-expanded:text-ink"
+        class="absolute top-0 right-0 grid h-full w-6 place-items-center rounded-r-md bg-raised text-muted opacity-0 group-hover/value:opacity-100 hover:text-accent-ink focus-visible:opacity-100 aria-expanded:text-accent-ink aria-expanded:opacity-100"
         onClick={() => menu.togglePopover({ source: button })}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor">
@@ -125,8 +126,8 @@ export function TokenPicker(props: {
         popover="auto"
         role="menu"
         aria-label={`Tokens for ${props.property}`}
-        class="fixed m-0 overflow-y-auto rounded border border-line bg-raised p-1 font-mono text-ink shadow-lg"
-        style={{ "font-size": "11px", width: `${WIDTH}px`, "max-height": `${MOST}px` }}
+        class="fixed m-0 overflow-y-auto rounded-lg border border-line bg-panel p-1 font-mono text-small text-ink shadow-lg"
+        style={{ width: `${WIDTH}px`, "max-height": `${MOST}px` }}
         on:toggle={toggled}
         on:keydown={keyDown}
       >
