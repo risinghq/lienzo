@@ -40,6 +40,7 @@ const site = Bun.serve({
     if (pathname === "/socket") {
       return server.upgrade(request) ? undefined : new Response("no upgrade", { status: 400 });
     }
+    if (pathname === "/echo") return new Response(request.body);
     if (pathname !== "/events") return new Response("page");
 
     const body = new ReadableStream({
@@ -159,6 +160,18 @@ test("a page's websocket carries text and bytes both ways, and closes when the d
   const closed = event(socket, "close");
   opened.close();
   await closed;
+});
+
+// The canvas takes a file of up to 10 MB with a note, from a guest too.
+test("a file of 10 MB goes to the dev server and back whole", async () => {
+  const opened = await shared();
+  const page = await visit(opened.link);
+  const file = new Uint8Array(10 * 1024 * 1024).map((_, at) => at % 251);
+
+  const reply = await page.get("/echo", { method: "POST", body: file });
+  expect(reply.status).toBe(200);
+  expect(Bun.hash(await reply.arrayBuffer())).toBe(Bun.hash(file));
+  opened.close();
 });
 
 // Connects as a developer whose client answers nothing by itself.
