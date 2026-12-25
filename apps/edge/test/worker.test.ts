@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import { issueToken, recordSession, signUp } from "../src/db.ts";
+import { ended } from "../src/ended.ts";
 import { grantUrl } from "../src/hosts.ts";
 import { seal } from "../src/session.ts";
 import worker, { handle, type Env } from "../src/worker.ts";
@@ -355,6 +356,43 @@ test("a session's host reaches its dev server as localhost, and its control stay
   const empty = await post(`/sessions/${id}/proposal`, { base: "main", branch: "x", title: "t" });
   expect(empty.status).toBe(400);
   expect(seen.at(-1)).toBe("GET http://session/_lienzo_control/changed");
+});
+
+test("the host of a session that ended shows a person the way back, and tells a command why it failed", async () => {
+  const stopped = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => ended() }),
+  } as unknown as Env["SESSIONS"];
+  const edge: Env = {
+    ...env,
+    SESSIONS: stopped,
+    SESSION_SECRET: "edge-secret",
+    UI_HOST: "lienzo.rising.sh",
+  };
+  const id = "d".repeat(32);
+  const label = await recordSession(env.DB, "site", id, "ana", Date.now());
+  const cookie = `__Host-lz-session=${await seal("edge-secret", `host:${label}:editor:0`, 60)}`;
+  const send = (path: string, init: RequestInit) =>
+    handle(new Request(`https://${label}.rising.sh${path}`, init), edge);
+
+  const page = await send("/__lienzo/", { headers: { cookie, "sec-fetch-mode": "navigate" } });
+  expect(page.status).toBe(410);
+  expect(page.headers.get("content-type")).toStartWith("text/html");
+  expect(await page.text()).toContain('href="https://lienzo.rising.sh/app"');
+
+  const command = await send("/__lienzo/api/run", { method: "POST", headers: { cookie } });
+  expect(command.status).toBe(410);
+  expect(await command.text()).toContain("This session has ended");
+
+  const proposal = await handle(
+    new Request(`https://lienzo.rising.sh/sessions/${id}/proposal`, {
+      method: "POST",
+      headers: { authorization: "Bearer secret" },
+    }),
+    edge,
+  );
+  expect(proposal.status).toBe(410);
+  expect(await proposal.text()).toContain("This session has ended");
 });
 
 test("a host the route catches by its wildcard goes on to its origin", async () => {

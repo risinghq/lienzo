@@ -3,9 +3,11 @@ import { ACTOR, MCP, ROLE } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
+import { hasEnded } from "./ended.ts";
 import { EPOCH } from "./epoch.ts";
 import { DEVELOPER } from "./relay.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
+import { endedPage } from "./views.tsx";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
 // shape is a session only when the registry holds it: other sites under the
@@ -205,13 +207,17 @@ export async function serveSession(
   const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));
 
   // The dev server accepts only the host it was started for.
-  return container.fetch(
+  const answer = await container.fetch(
     new Request(`http://localhost:8080${url.pathname}${url.search}`, {
       method: request.method,
       headers,
       body: request.body,
     }),
   );
+  const isPage = request.headers.get("sec-fetch-mode") === "navigate";
+  if (!isPage || !hasEnded(answer)) return answer;
+
+  return endedPage(`https://${env.UI_HOST ?? url.host}/app`);
 }
 
 const agentToken = (request: Request) =>

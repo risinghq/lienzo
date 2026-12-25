@@ -1,7 +1,8 @@
 import { Container } from "@cloudflare/containers";
 import { BASE } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { CONTROL } from "./control.ts";
+import { CONTROL, START } from "./control.ts";
+import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
 import { openUntil } from "./streams.ts";
 
@@ -50,7 +51,7 @@ const isStream = (request: Request) =>
 // A request someone made: a page or frame loading, a canvas or agent command.
 // The rest come on their own from an open tab: the project's own polling,
 // assets, and the dev client's liveness ping.
-export const isUse = (request: Request) => {
+const isUse = (request: Request) => {
   if (isStream(request)) return false;
   if (request.headers.get("sec-fetch-mode") === "navigate") return true;
 
@@ -64,8 +65,7 @@ export const isUse = (request: Request) => {
 // The library never lets a container sleep while a request is in flight, and
 // an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
 // container running overnight. A session is idle when no use has come in for
-// SESSION_IDLE_SECONDS. Only a use wakes a stopped container, or a tab's
-// reconnecting socket or ping would restart it at once.
+// SESSION_IDLE_SECONDS. Only START starts a container (see ended.ts).
 export class SessionRunner extends Container {
   defaultPort = 8080;
   sleepAfter = SESSION_IDLE_SECONDS;
@@ -107,17 +107,14 @@ export class SessionRunner extends Container {
   }
 
   private async forward(request: Request): Promise<Response> {
-    if (isUse(request)) {
-      this.lastUse = Date.now();
-    } else if (!this.ctx.container?.running) {
-      return new Response("the session is asleep: reload the page", { status: 503 });
-    }
+    const url = new URL(request.url);
+    if (!this.ctx.container?.running && url.pathname !== START) return ended();
+    if (isUse(request)) this.lastUse = Date.now();
 
     await this.startAndWaitForPorts({
       ports: 8081,
       cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
     });
-    const url = new URL(request.url);
     if (url.pathname === MIRROR_PATH) return this.containerFetch(request, 8081);
     if (!url.pathname.startsWith(CONTROL)) return this.containerFetch(request, 8080);
 

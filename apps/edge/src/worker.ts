@@ -308,11 +308,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return refuse(403, "this session is not yours");
     }
     const changes = await askSession(env, id!, "/changed");
+    if (!changes.ok) return refuse(changes.status, await changes.text());
     const { repo, changed } = (await changes.json()) as {
       repo: string;
       changed: { path: string; content: string }[];
     };
-    if (!changes.ok) return refuse(changes.status, "the session is not running");
     const given = (await request.json().catch(() => undefined)) as Partial<Proposal> | undefined;
 
     return propose(env, author, guest, {
