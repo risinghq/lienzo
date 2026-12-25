@@ -14,6 +14,7 @@ import {
   MOST_IMAGES,
   shownOn,
   type ElementData,
+  type Nearby,
   type NoteArea,
   type NoteData,
   type NoteElement,
@@ -29,6 +30,7 @@ import { screenshot, versionShots } from "../serve/screenshot.ts";
 import { asked } from "./canvas.ts";
 import { need, type Command, type Params } from "./command.ts";
 import { elementGet } from "./element.ts";
+import { nearbyOf } from "./nearby.ts";
 import { styleGet } from "./style.ts";
 import { refusalOf } from "./variation.ts";
 
@@ -183,7 +185,7 @@ function howOf(note: NoteData): string | null {
     ? `Write ${count} of something new ${where}. None of them is "original": hide all but the first.`
     : `Write ${count} of the element beside it, and keep the element as the original.`;
 
-  return `${what} Mark them the way variation.open says, with "${variationOf(id)}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. The canvas shows one version at a time and hides the others itself, so write no CSS for \`hidden\`. Look at all you wrote with one call of note.screenshot, with their names in \`versions\`. Do not call variation.open: note.resolve opens them on the canvas. When they are in the source already, change them as the last message says.`;
+  return `${what} Mark them the way variation.open says, with "${variationOf(id)}" as the variation's name. Make each a different idea, in layout or in content, and not a different shade of one. Each must fit where it stands: before you write one that is wider or taller than what is there now, check that the elements around it leave the room. The canvas shows one version at a time and hides the others itself, so write no CSS for \`hidden\`. Look at all you wrote with one call of note.screenshot, with their names in \`versions\`. Do not call variation.open: note.resolve opens them on the canvas. When they are in the source already, change them as the last message says.`;
 }
 
 export const noteAdd: Command = {
@@ -247,17 +249,22 @@ async function detailsOf(project: Project, { elements }: NoteData) {
   return details;
 }
 
+// A file that does not parse still leaves a note an agent can do.
+const NOTHING_NEAR: Nearby = { source: [], rules: [], uses: [], tokens: {} };
+
 export const noteTake: Command = {
   name: "note.take",
-  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. The images of its thread come with the answer. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
+  does: "Takes a note to work on it, so nobody else does, and reads each of its elements: its tag, classes, text and style. data.nearby holds the source around them, the CSS rules of those lines, where else their classes are used, and the project's tokens.The images of its thread come with the answer. When the note asks for something new or for versions, or is on an area of the page, data.how says more. Call note.screenshot to see them. When the work is done, call note.resolve; to ask something, call note.reply.",
   params: { id: ID },
 
   async run(project, params): Promise<Result> {
     const note = await takeNote(project, idOf(params));
+    const places = note.elements.filter(({ lost }) => !lost).map(({ at }) => at);
     const data: TakenData = {
       ...note,
       how: howOf(note),
       details: await detailsOf(project, note),
+      nearby: await nearbyOf(project, places).catch(() => NOTHING_NEAR),
     };
 
     return { ok: true, changed: [], data };

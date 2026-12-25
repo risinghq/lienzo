@@ -330,6 +330,22 @@ export type FlippedData = { note: NoteData; left: string[] };
 export type TakenData = NoteData & {
   how: string | null;
   details: { at: string; element: ElementData | null; style: StyleData | null }[];
+  nearby: Nearby;
+};
+
+// Lines of a file as they are, from `line` on. `condition` is the at-rules
+// around a rule.
+export type Excerpt = { file: string; line: number; condition?: string; text: string };
+
+// What an agent looks up before it changes an element: the source around it,
+// the rules that style it and what is beside it, where else its own classes are
+// used, as `file:line: text`, and the value of each token, those the rules read
+// first. Each part is cut to what fits in a prompt.
+export type Nearby = {
+  source: Excerpt[];
+  rules: Excerpt[];
+  uses: string[];
+  tokens: Record<string, string>;
 };
 
 // `client` is the script that reloads a page when its source changes, which
