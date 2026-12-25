@@ -1690,13 +1690,12 @@ test("an agent's name is on what it edits and on the notes it has, in every fram
   const note = page.locator("[data-note]");
   await page.getByRole("tab", { name: "Notes" }).click();
   await note.getByText("Waits for an agent").waitFor();
-  const waits = new AbortController();
-  await fetch(new URL("/__lienzo/api/events", page.url()), {
+  // Bun closes the stream of a response that nothing holds any more.
+  const waits = await fetch(new URL("/__lienzo/api/events", page.url()), {
     headers: { "x-lienzo-actor": "agent", "x-lienzo-agent": "tester" },
-    signal: waits.signal,
   });
   await note.getByText("Next for tester").waitFor();
-  waits.abort();
+  await waits.body!.cancel();
   await note.getByText("Waits for an agent").waitFor();
   expect(await outlines.count()).toBe(0);
   const id = (await note.getAttribute("data-note"))!;
