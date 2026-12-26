@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .warp { fill: #1d1a15 }
+    .weft { fill: #1767e5 }
+    @media (prefers-color-scheme: dark) {
+      .warp { fill: #f1eee8 }
+      .weft { fill: #4f93ff }
+    }
+  </style>
+  <path class="warp" d="M6 0h6v18H6zM6 28h6v4H6zM20 0h6v4h-6zM20 14h6v18h-6z" />
+  <path class="weft" d="M0 6h4v6H0zM14 6h18v6H14zM0 20h18v6H0zM28 20h4v6h-4z" />
+</svg>

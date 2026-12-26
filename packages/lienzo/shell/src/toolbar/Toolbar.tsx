@@ -5,6 +5,7 @@ import Undo from "lucide-solid/icons/undo-2";
 import { For, Show } from "solid-js";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import mark from "../parts/mark.svg";
 import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
 import { stepBack, stepForward } from "../state/edits.ts";
 import { addFrame } from "../state/frames.ts";
@@ -85,6 +86,7 @@ export function Toolbar() {
   return (
     <header class="z-20 grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-line bg-panel px-3">
       <div class="flex min-w-0 items-center gap-2">
+        <img src={mark} alt="" class="size-4" />
         <span class="font-semibold">lienzo</span>
         <span class="text-line" aria-hidden="true">
           /
