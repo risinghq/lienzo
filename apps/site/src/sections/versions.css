@@ -1,0 +1,29 @@
+/* The picture's own ground is linen, so the band carries it on to the edges. */
+.versions {
+  padding-top: var(--chapter);
+  background: var(--linen);
+}
+
+.versions-head {
+  display: grid;
+  gap: 20px;
+}
+
+.versions-strip {
+  margin-top: 24px;
+  overflow-x: auto;
+}
+
+.versions-strip img {
+  display: block;
+  width: 100%;
+  min-width: 1080px;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .versions-head {
+    grid-template-columns: 2fr 1fr;
+    align-items: end;
+  }
+}

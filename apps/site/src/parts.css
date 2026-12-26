@@ -1,0 +1,72 @@
+.page {
+  padding-inline: var(--edge);
+}
+
+/* `hidden` does nothing on an SVG. */
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  border-radius: var(--radius);
+  padding: 0 24px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--ink-lifted);
+}
+
+.button:active {
+  background: var(--ink-pressed);
+}
+
+/* A command is one button: a press anywhere on it copies the text. */
+.command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 100%;
+  min-height: 52px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.command code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  text-wrap: balance;
+}
+
+/* A sentence of a heading starts on its own line. */
+.sentence {
+  display: block;
+}
+
+.command span {
+  min-width: 3.6em;
+  text-align: right;
+}
+
+.command:hover span {
+  text-decoration: underline;
+}
+
+.command:active {
+  background: rgb(0 0 0 / 10%);
+}

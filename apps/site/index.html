@@ -6,281 +6,320 @@
     <title>lienzo: design in the code</title>
     <meta
       name="description"
-      content="A design canvas over your real pages. Move an element and the source file that drew it changes."
+      content="A design canvas over your real pages. Change an element and the source file that drew it changes."
     />
-    <meta name="color-scheme" content="dark" />
-    <link rel="icon" type="image/svg+xml" href="/src/icon.svg" />
+    <meta name="theme-color" content="#e9ae33" />
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+    <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <header class="header">
-      <div class="page header-row">
-        <a class="wordmark" href="/">lienzo</a>
-        <nav class="header-links" aria-label="Main">
-          <a href="#widths">Canvas</a>
-          <a href="#agents">Agents</a>
-          <a href="#ways">Ways in</a>
-          <a class="button button-small" href="/_cloud/login?next=/app">Sign in</a>
-        </nav>
-      </div>
-    </header>
+    <svg class="symbols" aria-hidden="true">
+      <symbol id="mark" viewBox="0 0 32 32">
+        <path fill="#1d1a15" d="M6 0h6v18H6zM6 28h6v4H6zM20 0h6v4h-6zM20 14h6v18h-6z" />
+        <path fill="#1767e5" d="M0 6h4v6H0zM14 6h18v6H14zM0 20h18v6H0zM28 20h4v6h-4z" />
+      </symbol>
+    </svg>
 
     <main>
-      <section class="hero" aria-labelledby="hero-title" data-scene="hero">
-        <div class="page hero-head">
-          <h1 id="hero-title">Design in the code.<br />Ship the diff.</h1>
-          <div>
-            <p class="lead">
-              lienzo draws your real pages on a canvas. Move something, and the source file that
-              made it changes.
-            </p>
-            <div class="actions">
-              <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
-              <a class="button button-quiet" href="#ways">Run it locally</a>
-            </div>
-          </div>
-        </div>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-side">
+          <header class="hero-bar">
+            <a class="brand" href="/">
+              <svg width="26" height="26" aria-hidden="true"><use href="#mark" /></svg>
+              lienzo
+            </a>
+            <nav class="hero-links" aria-label="Main">
+              <a href="#agents">Agents</a>
+              <a href="#ways">Run it</a>
+              <a href="/_cloud/login?next=/app">Sign in</a>
+            </nav>
+          </header>
 
-        <div
-          class="window window-wide"
-          data-window
-          role="group"
-          aria-label="A working lienzo canvas"
-        >
-          <div class="window-bar">
-            <span class="window-title">mount-fuji</span>
-            <span class="window-hint">This one works. Click an element and drag a handle.</span>
-            <button class="tool" type="button" data-pilot>Play</button>
-            <button class="tool" type="button" data-undo>Undo</button>
-          </div>
-          <div class="hero-body">
-            <div class="hero-source">
-              <div class="fill" data-source></div>
-              <p class="agent-line"><span>agent</span><code data-typed></code></p>
-            </div>
-            <div class="stage stage-hero" data-stage></div>
-          </div>
-          <div class="toolbar">
-            <div class="toolbar-scales" data-inspector></div>
-            <div class="scale" role="group" aria-label="--color-sea">
-              <span class="scale-name">--color-sea</span>
-              <span class="swatches" data-tokens></span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="widths" class="page section" aria-labelledby="widths-title" data-scene="width">
-        <div class="section-head">
-          <h2 id="widths-title">Pull the edge until the layout changes.</h2>
-          <p>
-            Frames of any width sit side by side, all drawn by your own dev server. An edit in a
-            wide frame holds from that breakpoint up, so the phone keeps its layout.
+          <h1 id="hero-title">
+            <span class="sentence">Design in the code.</span>
+            <span class="sentence">Ship the diff.</span>
+          </h1>
+          <p class="hero-lead">
+            lienzo opens the pages your dev server already draws on one canvas. Change what you see,
+            and the source file that made it changes.
           </p>
-        </div>
-        <pre
-          class="classes"
-        ><code>className="grid <span data-from="0">grid-cols-1</span> <span data-from="768">md:grid-cols-2</span> <span data-from="1280">xl:grid-cols-4</span> gap-6"</code></pre>
-        <div class="stage-width" data-stage>
-          <div
-            class="grip"
-            data-grip
-            role="slider"
-            tabindex="0"
-            aria-label="Frame width in pixels"
-            aria-valuemin="390"
-            aria-valuemax="1280"
-          ></div>
-        </div>
-      </section>
-
-      <section class="page section split" aria-labelledby="move-title" data-scene="move">
-        <div class="stage-move" data-stage>
-          <img src="/src/prints/kajikazawa.webp" alt="" width="900" height="597" loading="lazy" />
-          <div class="guide guide-x" data-guide="x" hidden></div>
-          <div class="guide guide-y" data-guide="y" hidden></div>
-          <div class="placed" data-note>
-            <button class="placed-label" type="button" data-label aria-label="Move the caption">
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="M6 1v10M1 6h10M4.5 2.5 6 1l1.5 1.5M4.5 9.5 6 11l1.5-1.5M2.5 4.5 1 6l1.5 1.5M9.5 4.5 11 6 9.5 7.5"
-                />
-              </svg>
-              p
+          <div class="hero-actions">
+            <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+            <button class="command" type="button">
+              <code>bunx @risinghq/lienzo dev</code><span aria-live="polite">Copy</span>
             </button>
-            <p>Kajikazawa<br />in Kai Province</p>
           </div>
         </div>
-        <div class="split-copy">
-          <h2 id="move-title">Put it exactly there.</h2>
-          <p>
-            Drag an absolute element by its label. Red lines show what it lines up with: a sibling,
-            the parent, or equal space on both sides.
-          </p>
-          <pre class="classes"><code>className="<span data-class></span>"</code></pre>
-        </div>
+        <img
+          class="hero-picture"
+          src="/src/pictures/edit.webp"
+          width="2880"
+          height="1920"
+          fetchpriority="high"
+          alt="The lienzo canvas: a shop's page at desktop and phone width, its headline selected, and the headline's size, spacing and colour beside it."
+        />
       </section>
 
-      <section class="page section" aria-labelledby="refuse-title" data-scene="refuse">
-        <div class="section-head">
-          <h2 id="refuse-title">It tells you when it can’t.</h2>
-          <p>
-            Some classes are computed while the page runs. lienzo names the element and leaves the
-            file alone. Try to change the caption, then the frame around it.
-          </p>
+      <section class="line" aria-labelledby="line-title">
+        <div class="page">
+          <h2 id="line-title">
+            <span class="sentence">Resize the headline.</span>
+            <span class="sentence">Get one line to review.</span>
+          </h2>
         </div>
-        <div
-          class="window refuse"
-          data-window
-          role="group"
-          aria-label="An element with a computed class"
-        >
-          <div class="stage" data-stage></div>
-          <div class="refuse-side">
-            <div class="fill" data-source></div>
-            <p class="notice" data-notice role="status"></p>
-            <div class="toolbar"><div class="toolbar-scales" data-inspector></div></div>
-          </div>
+        <div class="diff">
+          <code class="diff-old"
+            >- &lt;h1 className="font-display <mark>text-5xl</mark> <span>leading-none</span>
+            <span>tracking-tight</span> <span>md:text-8xl"&gt;</span></code
+          >
+          <code class="diff-new"
+            >+ &lt;h1 className="font-display <mark data-size="36">text-4xl</mark
+            ><mark data-size="60">text-6xl</mark><mark data-size="72">text-7xl</mark>
+            <span>leading-none</span> <span>tracking-tight</span>
+            <span>md:text-8xl"&gt;</span></code
+          >
         </div>
-      </section>
-
-      <section id="agents" class="page section" aria-labelledby="agents-title" data-scene="agent">
-        <div class="section-head">
-          <h2 id="agents-title">Your agent works on the same canvas.</h2>
-          <p>
-            Every edit is a command, so an agent reaches all of them through the CLI or MCP. Its
-            changes and yours share one undo history.
-          </p>
-        </div>
-        <div class="window agent" data-window role="group" aria-label="A canvas an agent edits too">
-          <div class="agent-side">
-            <h3>Run one</h3>
-            <div class="commands" data-commands></div>
-            <div class="history-head">
-              <h3>History</h3>
-              <button class="tool" type="button" data-undo>Undo</button>
-            </div>
-            <ol class="history" data-history></ol>
-          </div>
-          <div class="stage" data-stage></div>
-        </div>
-      </section>
-
-      <section
-        class="page section split split-review"
-        aria-labelledby="review-title"
-        data-scene="review"
-      >
-        <div class="split-copy">
-          <h2 id="review-title">The designer asks. You press y.</h2>
-          <p>
-            Share your running page with a link. When the designer sends a change for review, the
-            question comes to your terminal, and your yes opens the pull request.
-          </p>
-        </div>
-        <div class="window">
-          <pre class="terminal"><code><span class="dim">$</span> bunx @risinghq/lienzo dev --share 1
-<span class="dim">share   https://site-k3m9.rising.sh/__lz/enter?grant=…</span>
-
-designer asks for change.propose: "Wider gap between prints". Accept? [y/N] <span data-typed></span></code></pre>
-          <div class="answers">
-            <button class="button button-quiet" type="button" data-answer="yes">y</button>
-            <button class="button button-quiet" type="button" data-answer="no">N</button>
-          </div>
-          <div class="outcome" aria-live="polite">
-            <p data-outcome="asked">The designer is waiting for your answer.</p>
-            <div data-outcome="yes" hidden>
-              <p>Pull request opened: Wider gap between prints</p>
-              <pre
-                class="diff"
-              ><code><span class="removed">- className="grid grid-cols-2 gap-4 p-6"</span><span class="added">+ className="grid grid-cols-2 gap-8 p-6"</span></code></pre>
-            </div>
-            <p data-outcome="no" hidden>
-              Nothing was committed. The designer sees that you did not accept it.
+        <div class="page line-proof">
+          <div>
+            <fieldset class="line-sizes">
+              <legend>The headline is 48 px. Make it</legend>
+              <div>
+                <label><input type="radio" name="size" value="36" />36 px</label>
+                <label><input type="radio" name="size" value="60" checked />60 px</label>
+                <label><input type="radio" name="size" value="72" />72 px</label>
+              </div>
+            </fieldset>
+            <p>
+              lienzo finds the name your theme has for that size, puts it in the class list that
+              holds the old one, and leaves every other byte alone.
             </p>
           </div>
+          <div class="line-pair">
+            <img
+              src="/src/pictures/size-48.webp"
+              width="860"
+              height="1120"
+              loading="lazy"
+              alt="The phone page before the edit, its headline on two lines."
+            />
+            <img
+              data-size="36"
+              src="/src/pictures/size-36.webp"
+              width="860"
+              height="1120"
+              loading="lazy"
+              alt="The same page with a smaller headline."
+            />
+            <img
+              data-size="60"
+              src="/src/pictures/size-60.webp"
+              width="860"
+              height="1120"
+              loading="lazy"
+              alt="The same page with a larger headline, on three lines."
+            />
+            <img
+              data-size="72"
+              src="/src/pictures/size-72.webp"
+              width="860"
+              height="1120"
+              loading="lazy"
+              alt="The same page with the largest headline."
+            />
+          </div>
         </div>
       </section>
 
-      <section class="page section" aria-labelledby="stacks-title">
-        <h2 id="stacks-title" class="stacks">
-          <span>Runs on the dev server you already have:</span> React, Next, Solid, Svelte,
-          SvelteKit, Vue, Nuxt and Astro.
-        </h2>
+      <section class="versions" aria-labelledby="versions-title">
+        <div class="page versions-head">
+          <h2 id="versions-title">Ask for three. Keep one.</h2>
+          <p>
+            An agent writes each version in your code, and the canvas opens them side by side. Press
+            Keep, and the others leave the source.
+          </p>
+        </div>
+        <div class="versions-strip" tabindex="0" role="group" aria-label="Four versions">
+          <img
+            src="/src/pictures/versions.webp"
+            width="3216"
+            height="1720"
+            loading="lazy"
+            alt="The top of a print shop's page in four versions, each with a Keep button: the original, one print over the full sheet, a rainy bridge on indigo, and four prints on a wall."
+          />
+        </div>
       </section>
 
-      <section id="ways" class="page section" aria-labelledby="ways-title">
-        <h2 id="ways-title">Four ways in.</h2>
-        <dl class="ways">
+      <section class="notes" id="agents" aria-labelledby="notes-title">
+        <div class="page">
+          <h2 id="notes-title">
+            <span class="sentence">Pin a note.</span>
+            <span class="sentence">Your agent starts on it.</span>
+          </h2>
+        </div>
+        <img
+          class="notes-picture"
+          src="/src/pictures/notes.webp"
+          width="2304"
+          height="1280"
+          loading="lazy"
+          alt="Two notes pinned to a studio's order page. Claude is editing the file behind the first, and has answered the second with a question."
+        />
+        <div class="page notes-foot">
+          <p>
+            The note carries the element's file and line, so the agent opens the right place. You
+            watch it work on the page, answer when it asks, and undo a note as one step.
+          </p>
           <div>
-            <dt>On your machine</dt>
-            <dd>
-              <p>Runs against your checkout. No code leaves it.</p>
-              <div class="command">
-                <code>bunx @risinghq/lienzo dev</code>
-                <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev">
-                  Copy
-                </button>
-              </div>
-            </dd>
+            <button class="command" type="button">
+              <code>bunx @risinghq/lienzo dev --agent claude</code
+              ><span aria-live="polite">Copy</span>
+            </button>
           </div>
-          <div>
-            <dt>Beside a designer</dt>
-            <dd>
-              <p>A link to your running page. You approve their commit at your terminal.</p>
-              <div class="command">
-                <code>bunx @risinghq/lienzo dev --share 1</code>
-                <button class="copy" type="button" data-copy="bunx @risinghq/lienzo dev --share 1">
-                  Copy
-                </button>
-              </div>
-            </dd>
+        </div>
+      </section>
+
+      <section class="tokens" aria-labelledby="tokens-title">
+        <div class="page">
+          <h2 id="tokens-title">
+            <span class="sentence">Change a colour once.</span>
+            <span class="sentence">See it everywhere.</span>
+          </h2>
+          <p class="tokens-lead">
+            A token is one line in your stylesheet. The shop, its phone page and the studio's chart
+            all read this one.
+          </p>
+          <fieldset class="tokens-choice">
+            <legend>--color-blossom</legend>
+            <label style="--swatch: #f4b8a4">
+              <input type="radio" name="blossom" value="rose" checked />#f4b8a4
+            </label>
+            <label style="--swatch: #e3ac3f">
+              <input type="radio" name="blossom" value="ochre" />#e3ac3f
+            </label>
+            <label style="--swatch: #a9c4a0">
+              <input type="radio" name="blossom" value="sage" />#a9c4a0
+            </label>
+          </fieldset>
+        </div>
+        <div class="tokens-pictures" tabindex="0" role="group" aria-label="Three pages of the shop">
+          <img
+            data-token="rose"
+            src="/src/pictures/token-rose.webp"
+            width="3200"
+            height="880"
+            loading="lazy"
+            alt="The shop, its phone page and the studio's chart in rose."
+          />
+          <img
+            data-token="ochre"
+            src="/src/pictures/token-ochre.webp"
+            width="3200"
+            height="880"
+            loading="lazy"
+            alt="The same three pages in ochre."
+          />
+          <img
+            data-token="sage"
+            src="/src/pictures/token-sage.webp"
+            width="3200"
+            height="880"
+            loading="lazy"
+            alt="The same three pages in sage."
+          />
+        </div>
+      </section>
+
+      <section class="page edits" aria-labelledby="edits-title">
+        <h2 id="edits-title">It writes what you would have written.</h2>
+        <dl>
+          <div class="edit">
+            <dt>Give the card 32 px of padding</dt>
+            <dd><del>p-6</del> <ins>p-8</ins></dd>
           </div>
-          <div>
-            <dt>From an agent</dt>
-            <dd>
-              <p>The same commands from the CLI or the MCP server.</p>
-              <div class="command">
-                <code>bunx @risinghq/lienzo class.set --at src/Pricing.tsx:42:7 --class p-8</code>
-                <button
-                  class="copy"
-                  type="button"
-                  data-copy="bunx @risinghq/lienzo class.set --at src/Pricing.tsx:42:7 --class p-8"
-                >
-                  Copy
-                </button>
-              </div>
-            </dd>
+          <div class="edit">
+            <dt>Resize a headline in the wide frame only</dt>
+            <dd><del>md:text-8xl</del> <ins>md:text-9xl</ins></dd>
           </div>
-          <div>
-            <dt>In the browser</dt>
-            <dd>
-              <p>
-                Connect a repository. A session clones it, and your edits arrive as a pull request.
-              </p>
-              <a class="button button-quiet" href="/_cloud/login?next=/app">Sign in with GitHub</a>
-            </dd>
+          <div class="edit">
+            <dt>Type over the words on the page</dt>
+            <dd><del>Edo, printed again by hand</del><br /><ins>Edo, printed by hand</ins></dd>
+          </div>
+          <div class="edit">
+            <dt>Move a paragraph below the buttons</dt>
+            <dd>The same four lines, five lines further down</dd>
+          </div>
+          <div class="edit">
+            <dt>Add a card that needs data it cannot invent</dt>
+            <dd>Refused: PrintCard needs print, which only its code can give it</dd>
           </div>
         </dl>
       </section>
 
-      <section class="closing" aria-labelledby="closing-title">
-        <img src="/src/prints/wave.webp" alt="" width="1800" height="1210" loading="lazy" />
-        <div class="page closing-copy">
-          <h2 id="closing-title">Your page is the canvas.</h2>
-          <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+      <section class="ways" id="ways" aria-labelledby="ways-title">
+        <div class="page">
+          <h2 id="ways-title">Open it on the project you have.</h2>
+          <dl>
+            <div class="way">
+              <dt>On your machine</dt>
+              <dd>
+                <p>It starts your own dev server. Your code stays in your checkout.</p>
+                <button class="command" type="button">
+                  <code>bunx @risinghq/lienzo dev</code><span aria-live="polite">Copy</span>
+                </button>
+              </dd>
+            </div>
+            <div class="way">
+              <dt>With a designer</dt>
+              <dd>
+                <p>
+                  They get a link to your running page. When they ask to commit, you answer at your
+                  terminal.
+                </p>
+                <button class="command" type="button">
+                  <code>bunx @risinghq/lienzo dev --share 1</code
+                  ><span aria-live="polite">Copy</span>
+                </button>
+              </dd>
+            </div>
+            <div class="way">
+              <dt>From an agent</dt>
+              <dd>
+                <p>Every edit on the canvas is also a command and an MCP tool.</p>
+                <button class="command" type="button">
+                  <code>bunx @risinghq/lienzo mcp</code><span aria-live="polite">Copy</span>
+                </button>
+              </dd>
+            </div>
+            <div class="way">
+              <dt>In the browser</dt>
+              <dd>
+                <p>Connect a repository. Your edits come back as a pull request.</p>
+                <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+              </dd>
+            </div>
+          </dl>
+          <p class="ways-stacks">
+            Works with React, Next, Solid, Svelte, SvelteKit, Vue, Nuxt and Astro.
+          </p>
         </div>
       </section>
     </main>
 
-    <footer class="footer">
-      <div class="page footer-row">
-        <span class="wordmark">lienzo</span>
-        <span class="footer-note">
-          Prints by Katsushika Hokusai, from The Metropolitan Museum of Art, Open Access.
-        </span>
+    <div class="closing">
+      <svg class="closing-mark" aria-hidden="true"><use href="#mark" /></svg>
+      <div class="page">
+        <h2>Your page is the canvas.</h2>
+        <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+        <footer class="footer">
+          <span>lienzo by rising.sh</span>
+          <span>
+            Prints by Utagawa Hiroshige and others, from The Metropolitan Museum of Art, Open
+            Access.
+          </span>
+        </footer>
       </div>
-    </footer>
+    </div>
   </body>
 </html>

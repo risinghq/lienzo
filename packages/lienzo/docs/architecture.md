@@ -596,9 +596,16 @@ State modules and what each owns:
 
 ## The site
 
-`apps/site` is the landing page: one `index.html`, `src/` for its styles and
-tokens. It has no state and no script, so it has no layers to split. It has its
-own tokens and shares nothing with the shell.
+`apps/site` is the landing page: one `index.html`, and `src/` with one
+stylesheet for each section. Its choices are radio buttons that CSS reads, and
+its one script copies a command. It has its own tokens and shares nothing with
+the shell but the fonts and the mark, which `apps/edge` serves to both from
+`public/assets/`.
+
+Every picture on it is the canvas itself, drawn by
+[site-pictures.ts](../scripts/site-pictures.ts) from edits it makes to a copy of
+the demo. [Development](development.md#draw-the-sites-pictures) says when to run
+it.
 
 ## Rules the code keeps
 

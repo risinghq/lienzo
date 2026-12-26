@@ -1,0 +1,146 @@
+/* The line an edit wrote is the largest thing here. It is 80 characters across
+   the page, so its size follows the width. */
+.line {
+  padding-block: var(--chapter);
+}
+
+/* The class and the picture of the size that is not chosen. */
+.line:has([value="36"]:checked) [data-size]:not([data-size="36"]),
+.line:has([value="60"]:checked) [data-size]:not([data-size="60"]),
+.line:has([value="72"]:checked) [data-size]:not([data-size="72"]) {
+  display: none;
+}
+
+.diff {
+  display: grid;
+  margin-top: 40px;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.diff code {
+  padding: 14px var(--edge);
+}
+
+.diff-old {
+  background: var(--removed-ground);
+  color: var(--removed);
+}
+
+.diff-new {
+  background: var(--added-ground);
+  color: var(--added);
+}
+
+.diff mark {
+  border-radius: 3px;
+  padding: 2px 3px;
+  background: var(--removed);
+  color: var(--paper);
+}
+
+.diff-new mark {
+  background: var(--added);
+}
+
+/* A browser breaks a class name after its hyphen. */
+.diff span {
+  white-space: nowrap;
+}
+
+.line-proof {
+  display: grid;
+  gap: 40px;
+  margin-top: 40px;
+}
+
+.line-proof p {
+  max-width: 24em;
+  margin-top: 28px;
+}
+
+.line-sizes {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.line-sizes legend {
+  margin-bottom: 14px;
+  padding: 0;
+  font-size: clamp(22px, 2.1vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.line-sizes div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.line-sizes label {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.line-sizes label:hover {
+  background: var(--linen);
+}
+
+.line-sizes label:has(:checked) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.line-sizes label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The label is the control a person sees and presses. */
+.line-sizes input {
+  position: absolute;
+  opacity: 0;
+  font: inherit;
+  pointer-events: none;
+}
+
+.line-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.line-pair img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (min-width: 960px) {
+  .diff {
+    font-size: 1.88vw;
+  }
+
+  .diff code {
+    padding-block: 0.7em;
+    white-space: nowrap;
+  }
+
+  .line-proof {
+    grid-template-columns: 1fr 2fr;
+    gap: 48px;
+  }
+
+  .line-pair {
+    gap: 24px;
+  }
+}

@@ -1,0 +1,53 @@
+.ways {
+  padding-block: var(--chapter);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ways dl {
+  display: grid;
+  gap: 48px;
+  margin: 56px 0 0;
+}
+
+.way dt {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.way dd {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  min-width: 0;
+  margin: 8px 0 0;
+}
+
+.way p {
+  max-width: 32em;
+  color: var(--paper-soft);
+}
+
+.way .button {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.way .button:hover {
+  background: var(--ochre);
+}
+
+.ways-stacks {
+  margin-top: 72px;
+  border-top: 1px solid oklch(98% 0.004 85 / 25%);
+  padding-top: 24px;
+  color: var(--paper-soft);
+}
+
+@media (min-width: 960px) {
+  .ways dl {
+    grid-template-columns: 1fr 1fr;
+    gap: 64px 48px;
+  }
+}
