@@ -6,7 +6,7 @@ import { run } from "../src/commands/registry.ts";
 import { canonicalizer } from "../src/project/canonical.ts";
 import { designOf } from "../src/project/design.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
-import { declarationsOf } from "../src/source/style.ts";
+import { declarationsOf, replacedBy } from "../src/source/style.ts";
 import type { StyleData } from "../src/protocol.ts";
 
 const root = path.join(tmpdir(), `lienzo-style-${process.pid}`);
@@ -113,6 +113,32 @@ test("a theme variable becomes its utility, and either replaces the other", asyn
   await set("color", "#fff");
   await set("margin-top", "");
   expect(await file("Page.tsx")).toBe(before);
+});
+
+test("a length the theme names as a text size becomes that size's utility", async () => {
+  const before = await file("Page.tsx");
+  const set = async (value: string, variant = "") => {
+    const params = { at: main, property: "font-size", value, variant };
+    const result = await run(project, "style.set", params);
+    return result.ok && result.data;
+  };
+
+  expect(await set("61px")).toEqual({ class: "text-[61px]" });
+  expect(await set("60px")).toEqual({ class: "text-6xl" });
+  expect(await set("1.125rem", "md")).toEqual({ class: "md:text-lg" });
+  expect(await file("Page.tsx")).toContain(`[scroll-snap-type:x_mandatory] text-6xl md:text-lg"`);
+
+  await set("");
+  await set("", "md");
+  expect(await file("Page.tsx")).toBe(before);
+});
+
+test("a text size leaves the leading that rules its line height", async () => {
+  const { system } = (await designOf(project, "src/Page.tsx"))!;
+
+  expect(replacedBy(system, "leading-none text-5xl [font-size:3rem]", "text-6xl")).toEqual(
+    new Set(["[font-size:3rem]"]),
+  );
 });
 
 test("an empty value removes the classes that set the property under that variant", async () => {

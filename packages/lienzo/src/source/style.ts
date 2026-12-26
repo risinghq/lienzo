@@ -101,10 +101,25 @@ export async function classFor(
   const canonical = await canonicalOf(written);
   if (!canonical.endsWith("]")) return { ok: true, name: canonical };
 
-  const themed = utilityOf(design, name, value.trim());
+  const size = name === "font-size" ? textSize(design, value) : undefined;
+  const themed = utilityOf(design, name, size ?? value.trim());
   if (!themed) return { ok: true, name: canonical };
 
   return { ok: true, name: variant ? `${variant}:${themed}` : themed };
+}
+
+// The theme's text size of a length, as its variable: `60px` is
+// `var(--text-6xl)`. Tailwind does not canonicalize to it, since the utility
+// sets a line height too.
+function textSize(design: DesignSystem, value: string): string | undefined {
+  const wanted = pixels(value);
+  if (wanted === undefined) return undefined;
+
+  for (const [name, length] of design.theme.namespace("--text")) {
+    if (name !== null && pixels(length) === wanted) return `var(--text-${name})`;
+  }
+
+  return undefined;
 }
 
 // A utility's own declarations, as Tailwind writes them.
@@ -149,17 +164,22 @@ function utilityOf(design: DesignSystem, property: string, value: string): strin
 // The classes of a list that `added` leaves nothing to do, for the names of the
 // project's theme, which `withClass` cannot know: `pt-gutter` under `pt-4`. A
 // utility that composes with others through `--tw-*` variables, as `ring-2`
-// does with `shadow-lg`, still has its part.
+// does with `shadow-lg` and `leading-none` with `text-6xl`, still has its part.
 export function replacedBy(design: DesignSystem, list: string, added: string): Set<string> {
   const covering = split(design, added);
   if (!covering) return new Set();
 
-  const covered = new Set(statedBy(design, covering.utility).map((one) => one.property));
+  const covers = statedBy(design, covering.utility);
+  const covered = new Set(covers.map((one) => one.property));
+  const reads = new Set(
+    covers.flatMap(({ value }) => [...value.matchAll(/var\((--tw-[\w-]+)/g)].map((one) => one[1]!)),
+  );
 
   return new Set(
     classesOf(list).filter((name) => {
       const parts = split(design, name);
       if (!parts || parts.variant !== covering.variant) return false;
+      if (variablesOf(design, parts.utility).some((one) => reads.has(one))) return false;
 
       const stated = statedBy(design, parts.utility);
 
@@ -169,6 +189,20 @@ export function replacedBy(design: DesignSystem, list: string, added: string): S
       );
     }),
   );
+}
+
+// The `--tw-*` variables a utility sets, which others read.
+function variablesOf(design: DesignSystem, utility: string): string[] {
+  const css = design.candidatesToCss([utility])[0];
+  const found: string[] = [];
+
+  if (css) {
+    parseCss(utility, css).walkDecls(/^--tw-/, ({ prop }) => {
+      found.push(prop);
+    });
+  }
+
+  return found;
 }
 
 // The list without the classes that set a property under a variant.
