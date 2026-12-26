@@ -1,0 +1,79 @@
+/* The section takes the colour that is chosen, as the demo's pages do. */
+.tokens {
+  --blossom: #f4b8a4;
+
+  padding-top: var(--chapter);
+  background: var(--blossom);
+}
+
+.tokens:has([value="ochre"]:checked) {
+  --blossom: #e3ac3f;
+}
+
+.tokens:has([value="sage"]:checked) {
+  --blossom: #a9c4a0;
+}
+
+.tokens-lead {
+  max-width: 32em;
+  margin-top: 20px;
+}
+
+.tokens-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px clamp(14px, 2vw, 28px);
+  margin: 32px 0 0;
+  border: 0;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.tokens-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: clamp(18px, 2.2vw, 32px);
+}
+
+.tokens-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.tokens-choice input {
+  appearance: none;
+  font: inherit;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.tokens-choice input:checked {
+  border-width: 9px;
+}
+
+.tokens-pictures {
+  margin-top: 32px;
+  overflow-x: auto;
+}
+
+.tokens-pictures img {
+  display: none;
+  width: 100%;
+  min-width: 1080px;
+  height: auto;
+}
+
+.tokens:has([value="rose"]:checked) [data-token="rose"],
+.tokens:has([value="ochre"]:checked) [data-token="ochre"],
+.tokens:has([value="sage"]:checked) [data-token="sage"] {
+  display: block;
+}

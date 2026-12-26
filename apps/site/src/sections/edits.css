@@ -1,0 +1,50 @@
+.edits {
+  padding-block: var(--chapter);
+}
+
+.edits dl {
+  margin: 48px 0 0;
+}
+
+.edit {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--rule);
+  padding-block: 22px;
+}
+
+.edit dt {
+  font-size: clamp(22px, 2.1vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.edit dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.edit del {
+  color: var(--removed);
+}
+
+.edit ins {
+  color: var(--added);
+  text-decoration: none;
+}
+
+@media (min-width: 960px) {
+  .edit {
+    grid-template-columns: 1fr 1fr;
+    align-items: baseline;
+    gap: 48px;
+  }
+
+  .edit dd {
+    font-size: clamp(18px, 1.6vw, 24px);
+  }
+}

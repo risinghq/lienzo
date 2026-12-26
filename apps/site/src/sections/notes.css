@@ -1,0 +1,40 @@
+/* The ground is the colour an agent has on the canvas. The picture runs off the
+   right edge. */
+.notes {
+  overflow: hidden;
+  padding-block: var(--chapter);
+  background: var(--agent);
+  color: var(--on-agent);
+}
+
+.notes-picture {
+  display: block;
+  width: 100%;
+  height: 420px;
+  margin-top: 40px;
+  object-fit: cover;
+  object-position: left top;
+}
+
+.notes-foot {
+  display: grid;
+  gap: 32px;
+  margin-top: 40px;
+}
+
+.notes-foot p {
+  max-width: 30em;
+}
+
+@media (min-width: 960px) {
+  .notes-picture {
+    width: calc(100% - var(--edge));
+    height: auto;
+    margin-left: var(--edge);
+  }
+
+  .notes-foot {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+}

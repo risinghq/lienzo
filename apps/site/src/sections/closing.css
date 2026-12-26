@@ -1,0 +1,48 @@
+/* The mark, large enough to read as cloth, runs off the right edge. */
+.closing {
+  position: relative;
+  overflow: hidden;
+  padding-block: var(--chapter) 32px;
+  background: var(--ochre);
+}
+
+.closing h2 {
+  max-width: 7em;
+  font-size: clamp(48px, 7.4vw, 120px);
+}
+
+.closing .button {
+  margin-top: 32px;
+}
+
+.closing-mark {
+  display: block;
+  width: 260px;
+  height: 260px;
+  margin: 0 -72px 40px auto;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 32px;
+  margin-top: 56px;
+  font-size: 15px;
+}
+
+@media (min-width: 960px) {
+  .closing-mark {
+    position: absolute;
+    top: 0;
+    right: -6vw;
+    width: 44vw;
+    height: 44vw;
+    margin: 0;
+  }
+
+  .footer {
+    position: relative;
+    margin-top: 15vw;
+  }
+}

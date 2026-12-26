@@ -28,6 +28,19 @@ The root runs oxlint and oxfmt over the whole repository: `bun run lint`,
 
 Rebuild the shell after a change under `shell/`.
 
+## Draw the site's pictures
+
+Run this after a change to how the canvas looks, and commit what it writes to
+`apps/site/src/pictures/`:
+
+```sh
+bun run build
+bun scripts/site-pictures.ts
+```
+
+It takes half a minute. Name `edit`, `tokens`, `versions` or `notes` to draw
+only those. It fails when an edit no longer writes the class the site shows.
+
 ## Add a command
 
 1. Write the source change as a function in `src/source/` that takes text and
