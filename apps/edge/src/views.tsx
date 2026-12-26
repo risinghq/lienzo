@@ -5,7 +5,7 @@ import type { Config } from "@risinghq/lienzo/config";
 import { SESSION_MAX_HOURS, type Open } from "./hours.ts";
 import { propose } from "./propose.ts";
 import { shareMenu } from "./share-menu.ts";
-import { color } from "./tokens.ts";
+import { color, FONT_FACE, MARK } from "./tokens.ts";
 
 export const INSTALL_URL = "https://github.com/apps/lienzo-rising/installations/new";
 
@@ -14,27 +14,37 @@ export const label = (repo: string, root: string) => (root ? `${repo}/${root}` :
 const page = css`
   background: ${color.canvas};
   color: ${color.ink};
-  color-scheme: dark;
+  color-scheme: light dark;
   font:
-    15px/1.5 Inter,
-    -apple-system,
-    "Segoe UI",
+    15px/1.5 Geist,
+    system-ui,
     sans-serif;
-  margin: 3rem auto;
+  margin: 1.5rem auto 3rem;
   max-width: 44rem;
   padding: 0 1.5rem;
+`;
+
+const brand = css`
+  align-items: center;
+  color: ${color.inkStrong};
+  display: inline-flex;
+  font-size: 1.1rem;
+  font-weight: 600;
+  gap: 0.5rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 2rem;
+  text-decoration: none;
 `;
 
 const frame = css`
   background: ${color.canvas};
   color: ${color.ink};
-  color-scheme: dark;
+  color-scheme: light dark;
   display: flex;
   flex-direction: column;
   font:
-    15px/1.5 Inter,
-    -apple-system,
-    "Segoe UI",
+    15px/1.5 Geist,
+    system-ui,
     sans-serif;
   height: 100vh;
   margin: 0;
@@ -181,20 +191,35 @@ const embed = css`
   flex: 1;
 `;
 
-const Layout: FC<{ body: string | Promise<string>; children?: Child }> = ({ body, children }) => (
+const Mark: FC<{ size: number }> = ({ size }) => (
+  <img src={MARK} alt="" width={size} height={size} />
+);
+
+// The canvas of a session names lienzo itself, so its page does not.
+const Layout: FC<{ session: boolean; children?: Child }> = ({ session, children }) => (
   <html lang="en">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width" />
       <title>lienzo</title>
+      <link rel="icon" type="image/svg+xml" href={MARK} />
+      <style dangerouslySetInnerHTML={{ __html: FONT_FACE }} />
       <Style />
     </head>
-    <body class={body}>{children}</body>
+    <body class={session ? frame : page}>
+      {session ? null : (
+        <a class={brand} href="/app" target="_top">
+          <Mark size={20} />
+          lienzo
+        </a>
+      )}
+      {children}
+    </body>
   </html>
 );
 
-export const render = async (view: Child, status = 200, shell = false) => {
-  const tree = await (<Layout body={shell ? frame : page}>{view}</Layout>).toString();
+export const render = async (view: Child, status = 200, session = false) => {
+  const tree = await (<Layout session={session}>{view}</Layout>).toString();
   const document = await resolveCallback(tree, HtmlEscapedCallbackPhase.Stringify, false, {});
 
   return new Response(`<!doctype html>${document}`, {
