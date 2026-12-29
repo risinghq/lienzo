@@ -1,5 +1,5 @@
 import type { __unstable__loadDesignSystem } from "@tailwindcss/node";
-import type { Container } from "postcss";
+import type { Container, Rule } from "postcss";
 import type { Breakpoint, StyleDeclaration } from "../protocol.ts";
 import { classesOf } from "./tailwind.ts";
 import { parseCss } from "./css.ts";
@@ -35,11 +35,36 @@ function resolved(design: DesignSystem, value: string): string {
   });
 }
 
-// Inside a rule of the utility's own: `@property`, which registers Tailwind's
-// variables, `@media`, as `container` sets its `max-width` per breakpoint, or
-// another element's, as `placeholder-white` sets the colour of `::placeholder`.
-function nested(node: Container | undefined): boolean {
-  return node?.type !== "rule" || node.parent?.type !== "root";
+// A class's CSS and each theme value it uses, through other theme values too.
+function cssOf(design: DesignSystem, name: string): string {
+  const parts = new Set([design.candidatesToCss([name])[0] ?? ""]);
+
+  for (const part of parts) {
+    for (const [variable] of part.matchAll(/--[\w-]+/g)) {
+      const value = design.resolveThemeValue(variable);
+      if (value !== undefined) parts.add(`${variable}: ${value}`);
+    }
+  }
+
+  return [...parts].join("\n");
+}
+
+// Whether a class means the same in two designs, such as before and after an
+// edit of the theme.
+export const isSameIn = (one: DesignSystem, other: DesignSystem, name: string) =>
+  cssOf(one, name) === cssOf(other, name);
+
+// A selector of one class and nothing more, escapes included: `.w-1\/2`.
+const ONE_CLASS = /^\.(?:\\[\da-f]+ |\\.|[^\s\\:>+~,])+$/i;
+
+// Whether a utility's declarations here hold for its element at any width. Not
+// in `@property`, which registers Tailwind's variables, nor in `@media`, as
+// `container` sets its `max-width` per breakpoint, nor in a rule for another
+// element, as `placeholder-white` sets the colour of `::placeholder`.
+function isOwnRule(node: Container | undefined): boolean {
+  return (
+    node?.type === "rule" && node.parent?.type === "root" && ONE_CLASS.test((node as Rule).selector)
+  );
 }
 
 // Each property a class list sets, with the class and its variant, in the
@@ -57,7 +82,7 @@ export function declarationsOf(design: DesignSystem, list: string): StyleDeclara
     const { variant } = parts;
 
     parseCss(name, css).walkDecls((declaration) => {
-      if (declaration.prop.startsWith("--tw-") || nested(declaration.parent)) return;
+      if (declaration.prop.startsWith("--tw-") || !isOwnRule(declaration.parent)) return;
 
       found.push({
         property: declaration.prop,
@@ -100,17 +125,12 @@ export async function classFor(
 
   const under = (utility: string) => (variant ? `${variant}:${utility}` : utility);
 
-  // The theme alone answers this one, so it does not wait for Tailwind's index.
+  // The theme alone names a token, so one does not wait for Tailwind's index.
   const size = name === "font-size" ? textSize(design, value) : undefined;
-  const sized = size && utilityOf(design, name, size);
-  if (sized) return { ok: true, name: under(sized) };
+  const themed = utilityOf(design, name, size ?? value.trim());
+  if (themed) return { ok: true, name: under(themed) };
 
-  const canonical = await canonicalOf(written);
-  if (!canonical.endsWith("]")) return { ok: true, name: canonical };
-
-  const themed = utilityOf(design, name, value.trim());
-
-  return { ok: true, name: themed ? under(themed) : canonical };
+  return { ok: true, name: await canonicalOf(written) };
 }
 
 // The theme's text size of a length, as its variable: `60px` is
@@ -134,7 +154,7 @@ function statedBy(design: DesignSystem, utility: string): { property: string; va
 
   if (css) {
     parseCss(utility, css).walkDecls((declaration) => {
-      if (declaration.prop.startsWith("--tw-") || nested(declaration.parent)) return;
+      if (declaration.prop.startsWith("--tw-") || !isOwnRule(declaration.parent)) return;
       found.push({ property: declaration.prop, value: declaration.value });
     });
   }
@@ -143,9 +163,8 @@ function statedBy(design: DesignSystem, utility: string): { property: string; va
 }
 
 // The utility that gives a property a theme variable: `pt-gutter` for
-// `padding-top: var(--spacing-gutter)`. Tailwind canonicalizes a colour or a
-// radius to its utility, but not a spacing or a text size. A text size sets
-// its paired line height too, as `var(--text-lg--line-height)`.
+// `padding-top: var(--spacing-gutter)`. A text size sets its paired line height
+// too, as `var(--text-lg--line-height)`.
 function utilityOf(design: DesignSystem, property: string, value: string): string | undefined {
   const variable = /^var\((--\w+-[\w-]+)\)$/.exec(value)?.[1];
   if (!variable) return undefined;

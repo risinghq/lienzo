@@ -1,6 +1,6 @@
 import { __unstable__loadDesignSystem } from "@tailwindcss/node";
 import path from "node:path";
-import type { DesignSystem } from "../source/style.ts";
+import { isSameIn, type DesignSystem } from "../source/style.ts";
 import { canonicalizer, type Canonicalizer } from "./canonical.ts";
 import { sourceFiles } from "./files.ts";
 import type { Project } from "./project.ts";
@@ -30,7 +30,15 @@ function shared(a: string, b: string): number {
 // Tailwind as one stylesheet of the project configures it.
 export type Design = { system: DesignSystem } & Pick<Canonicalizer, "warm" | "canonical">;
 
-type Loaded = { stamp: string; system: Promise<DesignSystem>; names: Canonicalizer };
+type Loaded = {
+  stamp: string;
+  system: Promise<DesignSystem>;
+  names: Canonicalizer;
+  isIndexed: boolean;
+
+  // The last design with an index, which answers until this one has its own.
+  before: Loaded | undefined;
+};
 
 const IMPORT = /@(?:import|reference)\s+["']([^"']+)["']/g;
 
@@ -64,16 +72,43 @@ function load(project: Project, entry: Stylesheet, all: Stylesheet[]): Loaded {
   const held = loaded.get(absolute);
   if (held?.stamp === stamp) return held;
 
-  held?.names.close();
+  const before = held?.isIndexed ? held : held?.before;
+  if (held !== before) held?.names.close();
+
   const base = path.dirname(absolute);
-  const next = {
+  const next: Loaded = {
     stamp,
     system: __unstable__loadDesignSystem(entry.source, { base }),
-    names: canonicalizer({ source: entry.source, base }),
+    names: canonicalizer({ source: entry.source, base }, () => {
+      next.isIndexed = true;
+      next.before?.names.close();
+      next.before = undefined;
+    }),
+    isIndexed: false,
+    before,
   };
   loaded.set(absolute, next);
+  if (before) next.names.warm();
 
   return next;
+}
+
+// The name Tailwind prefers for `written`. A theme edit changes few classes, so
+// the design before it still names one that means the same in both. A class it
+// has no name for may have one now, and waits for the new index.
+async function canonicalIn(design: Loaded, written: string): Promise<string> {
+  const { before, names } = design;
+  if (!before) return names.canonical(written);
+
+  const [name, old, system] = await Promise.all([
+    before.names.canonical(written),
+    before.system,
+    design.system,
+  ]);
+  const isNamed = !name.endsWith("]");
+  const holds = isNamed && [written, name].every((one) => isSameIn(old, system, one));
+
+  return holds ? name : names.canonical(written);
 }
 
 const entriesOf = (all: Stylesheet[]) => all.filter((sheet) => ENTRY.test(sheet.source));
@@ -92,9 +127,13 @@ export async function designOf(project: Project, file: string): Promise<Design |
   const entry = found.reduce((best, next) =>
     shared(next.file, file) > shared(best.file, file) ? next : best,
   );
-  const { system, names } = load(project, entry, all);
+  const design = load(project, entry, all);
 
-  return { system: await system, warm: names.warm, canonical: names.canonical };
+  return {
+    system: await design.system,
+    warm: design.names.warm,
+    canonical: (written) => canonicalIn(design, written),
+  };
 }
 
 // Readies the design the first edit will need. With several entries the page

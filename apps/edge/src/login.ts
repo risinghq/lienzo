@@ -1,3 +1,4 @@
+import { api } from "./github.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
 
 export type LoginEnv = {
@@ -52,6 +53,17 @@ export async function startLogin(
   return Response.redirect(authorize.toString(), 302);
 }
 
+const cookieFor = (name: string, value: string, seconds: number) =>
+  `${name}=${value}; Max-Age=${seconds}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+
+// POST /_cloud/logout: forgets the login in this browser.
+export function logout(request: Request): Response {
+  const headers = new Headers({ location: new URL("/", request.url).toString() });
+  for (const name of [COOKIE, TOKEN_COOKIE]) headers.append("set-cookie", cookieFor(name, "", 0));
+
+  return new Response(null, { status: 303, headers });
+}
+
 // The user's login and GitHub token when the App is installed where they can
 // see it, so they may read a review; undefined otherwise.
 async function reviewer(
@@ -70,20 +82,12 @@ async function reviewer(
   const { access_token } = (await exchanged.json().catch(() => ({}))) as { access_token?: string };
   if (!access_token) return undefined;
 
-  const ask = (path: string) =>
-    fetch(`https://api.github.com${path}`, {
-      headers: {
-        authorization: `Bearer ${access_token}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "lienzo-edge",
-      },
-    });
-  const installations = await ask("/user/installations");
+  const installations = await api("/user/installations", access_token);
   if (!installations.ok) return undefined;
   const { total_count } = (await installations.json()) as { total_count: number };
   if (total_count === 0) return undefined;
 
-  const user = await ask("/user");
+  const user = await api("/user", access_token);
 
   return user.ok
     ? { login: ((await user.json()) as { login: string }).login, token: access_token }
@@ -108,10 +112,7 @@ export async function finishLogin(request: Request, env: LoginEnv): Promise<Resp
     [TOKEN_COOKIE, who.token],
   ] as const) {
     const sealed = await seal(env.SESSION_SECRET, value, SESSION_SECONDS);
-    headers.append(
-      "set-cookie",
-      `${name}=${sealed}; Max-Age=${SESSION_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-    );
+    headers.append("set-cookie", cookieFor(name, sealed, SESSION_SECONDS));
   }
 
   return new Response(null, { status: 302, headers });

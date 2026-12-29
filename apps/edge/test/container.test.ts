@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
+import { addProject, findProject } from "../src/db.ts";
 import { admit } from "../src/hours.ts";
 import { migrate } from "./d1.ts";
 
@@ -25,6 +27,9 @@ class FakeContainer {
     },
   };
   reached: string[] = [];
+
+  // What the canvas holds, or null when the repository commits its own.
+  settings: unknown = null;
   started = 0;
   stopped = 0;
   scheduled: string[] = [];
@@ -38,8 +43,12 @@ class FakeContainer {
   }
 
   async containerFetch(request: Request, port: number) {
-    this.reached.push(`${request.method} ${port} ${new URL(request.url).pathname}`);
-    return new Response("from the container");
+    const { pathname } = new URL(request.url);
+    this.reached.push(`${request.method} ${port} ${pathname}`);
+
+    return pathname === "/settings"
+      ? Response.json({ ok: true, settings: this.settings })
+      : new Response("from the container");
   }
 
   async stop() {
@@ -167,6 +176,34 @@ test("a session goes on while the registry is away", async () => {
 
   expect(runner.stopped).toBe(0);
   expect(runner.scheduled).toEqual(["stopWhenIdle"]);
+});
+
+test("the frames drawn in a session are kept in its project, each minute and at its end", async () => {
+  const user = `owner-${session}`;
+  const project = { owner: user, repo: "acme/site", root: "", config: parseConfig("{}") };
+  await db.prepare("INSERT INTO users VALUES (?, 1, 0)").bind(user).run();
+  const id = await addProject(db, project, now);
+  const opened = crypto.randomUUID();
+  await admit(db, { id: opened, name: "site", owner: user, project: id }, now);
+  const framesOf = async () => (await findProject(db, id))!.config.frames.map(({ path }) => path);
+
+  session = opened;
+  await runner.fetch(start());
+  runner.settings = { dev: "rm", frames: [{ id: "home", path: "/" }] };
+  advance(60);
+  await runChecks(runner);
+  expect(await framesOf()).toEqual(["/"]);
+
+  // The container runs the project's code, so only frames that read as frames are kept.
+  runner.settings = { frames: "all of them" };
+  advance(60);
+  await runChecks(runner);
+  expect(await framesOf()).toEqual(["/"]);
+
+  runner.settings = { frames: [{ id: "about", path: "/about" }] };
+  await runner.end();
+  expect(await framesOf()).toEqual(["/about"]);
+  expect((await findProject(db, id))!.config.dev).toBe(project.config.dev);
 });
 
 test("nothing starts a stopped session again, since its clone is gone", async () => {

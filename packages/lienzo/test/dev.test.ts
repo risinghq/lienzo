@@ -116,19 +116,31 @@ test("a Nuxt project's pages carry data-lz", async () => {
 
 // `astro dev` runs as the project's script, and Astro creates its Vite
 // server through the preload. Port 0 asks for any free one, which is never the
-// 4321 of Astro's own config.
-test("an Astro project's pages carry data-lz, on the port asked for", async () => {
-  const running = await serveFixture("astro");
+// 4321 of Astro's own config. Started by an agent, Astro leaves its server
+// behind and exits unless lienzo tells it not to, whatever stands before it.
+test.each(["astro dev", "SITE_DATA=data astro dev"])(
+  "the pages of an Astro project served by `%s` carry data-lz and run their scripts",
+  async (script) => {
+    const manifest = await Bun.file(path.join(repo, "fixture", "astro", "package.json")).json();
+    const running = await serveFixture("astro", undefined, {
+      "package.json": JSON.stringify({ ...manifest, scripts: { dev: script } }),
+    });
 
-  try {
-    expect(new URL(running.site).port).not.toBe("4321");
-    const page = await (await fetch(running.site)).text();
-    expect(page).toContain('data-lz="src/pages/index.astro:13:7"');
-    expect(page).toContain('data-lz="src/components/Card.astro:5:1"');
-  } finally {
-    await running.close();
-  }
-}, 120_000);
+    try {
+      expect(new URL(running.site).port).not.toBe("4321");
+      const page = await (await fetch(running.site)).text();
+      expect(page).toContain('data-lz="src/pages/index.astro:13:7"');
+      expect(page).toContain('data-lz="src/components/Card.astro:5:1"');
+
+      const [, source] = /<script type="module" src="([^"]+type=script[^"]+)"/.exec(page) ?? [];
+      const code = await (await fetch(new URL(source!, running.site))).text();
+      expect(code).toContain("greet(document)");
+    } finally {
+      await running.close();
+    }
+  },
+  120_000,
+);
 
 // Turbopack by default, and webpack when the script asks for it. The last
 // script runs another Node server beside Next's, which serves no canvas.

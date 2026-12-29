@@ -12,7 +12,7 @@ canvas  http://localhost:8080/__lienzo/
 
 It runs these steps in order, in [sandbox.ts](../src/sandbox/sandbox.ts):
 
-1. It reads the project's [lienzo.json](configuration.md).
+1. It reads the project's [settings](configuration.md).
 2. It refuses when an env name the config lists is not set, before it installs
    anything.
 3. It installs the project's dependencies.
@@ -34,8 +34,14 @@ workspace's root ([install.ts](../src/sandbox/install.ts)):
 | `package-lock.json`           | `npm ci`                        |
 | `pnpm-lock.yaml`, `yarn.lock` | refused; set `install`          |
 
-An `install` in `lienzo.json` replaces the lockfile's command and runs with
-`sh -c` in the lockfile's folder, or in `--root` when there is no lockfile.
+An `install` in the settings replaces the lockfile's command and runs with
+`sh -c` in the lockfile's folder, or in `--root` when there is no lockfile. It
+is the command that makes a fresh clone ready to run, so a project that also
+generates code or fetches data says so there:
+
+```json
+{ "install": "bun install --frozen-lockfile && bun run codegen" }
+```
 
 ## The image
 

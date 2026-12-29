@@ -5,9 +5,10 @@ import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
 import { hasEnded } from "./ended.ts";
 import { EPOCH } from "./epoch.ts";
+import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
-import { endedPage } from "./views.tsx";
+import { showEnded } from "./views/opening.tsx";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
 // shape is a session only when the registry holds it: other sites under the
@@ -116,8 +117,6 @@ export function grantUrl(
   });
 }
 
-const refuse = (status: number, message: string) => new Response(message, { status });
-
 // A session host's dev server runs the project's own code, so the edge asks
 // who is calling before it forwards. Three callers may pass: a browser holding
 // the host's cookie, which a grant link gave it; the session's owner, signed in
@@ -219,7 +218,7 @@ export async function serveSession(
   const isPage = request.headers.get("sec-fetch-mode") === "navigate";
   if (!isPage || !hasEnded(answer)) return answer;
 
-  return endedPage(`https://${env.UI_HOST ?? url.host}/app`);
+  return showEnded({ site: `https://${env.UI_HOST ?? url.host}` });
 }
 
 const agentToken = (request: Request) =>

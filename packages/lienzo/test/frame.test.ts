@@ -1,18 +1,20 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
-import { parseConfig } from "../src/project/config.ts";
 import { history } from "../src/project/history.ts";
 import type { Project } from "../src/project/project.ts";
+import { loadConfig } from "../src/project/settings.ts";
 
 const roots: string[] = [];
 
-async function folder(config?: unknown) {
+// A project, with the lienzo.json its repository commits when one is given.
+async function folder(committed?: unknown) {
   const root = await mkdtemp(path.join(tmpdir(), "lienzo-frame-"));
   roots.push(root);
-  if (config !== undefined) await writeFile(path.join(root, "lienzo.json"), JSON.stringify(config));
+  if (committed !== undefined)
+    await writeFile(path.join(root, "lienzo.json"), JSON.stringify(committed));
   const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
   const past = history(project);
 
@@ -26,29 +28,38 @@ const steps = JSON.stringify([
   { do: "fill", at: "src/Form.tsx:9:5", value: "ana", nth: 1 },
 ]);
 
-const saved = async (root: string) =>
-  parseConfig(await readFile(path.join(root, "lienzo.json"), "utf8"));
+const idsOf = async (root: string) => (await loadConfig(root)).frames.map((frame) => frame.id);
 
-test("frame.add writes the frame with its steps, and the file is created when missing", async () => {
+test("a frame of a project without a lienzo.json is kept outside the repository, and removed again", async () => {
   const { root, project } = await folder();
-  const result = await run(project, "frame.add", { id: "menu", path: "/", steps });
 
-  expect(result).toMatchObject({ ok: true, changed: ["lienzo.json"] });
-  const { frames } = await saved(root);
-  expect(frames.map((frame) => frame.id)).toEqual(["home", "menu"]);
-  expect(frames[1]).toEqual({
-    id: "menu",
-    path: "/",
-    width: 1280,
-    height: 800,
-    steps: JSON.parse(steps),
+  const added = await run(project, "frame.add", { id: "menu", path: "/", steps });
+  expect(added).toEqual({ ok: true, changed: [] });
+  expect(await readdir(root)).toEqual([]);
+  expect((await loadConfig(root)).frames).toEqual([
+    { id: "home", path: "/", width: 1280, height: 800, steps: [] },
+    { id: "menu", path: "/", width: 1280, height: 800, steps: JSON.parse(steps) },
+  ]);
+
+  const removed = await run(project, "frame.remove", { id: "menu" });
+  expect(removed).toEqual({ ok: true, changed: [] });
+  expect(await idsOf(root)).toEqual(["home"]);
+  expect(await run(project, "frame.remove", { id: "menu" })).toEqual({
+    ok: false,
+    reason: 'the project has no frame "menu"',
   });
 });
 
 test("frame.add keeps the frames and fields a file has, and the implicit home frame when it lists none", async () => {
   const listed = await folder({ dev: "start", frames: [{ id: "home", path: "/", width: 400 }] });
-  await run(listed.project, "frame.add", { id: "b", path: "/b", steps: "[]", height: "600" });
-  const after = await saved(listed.root);
+  const added = await run(listed.project, "frame.add", {
+    id: "b",
+    path: "/b",
+    steps: "[]",
+    height: "600",
+  });
+  expect(added).toMatchObject({ ok: true, changed: ["lienzo.json"] });
+  const after = await loadConfig(listed.root);
   expect(after.dev).toBe("start");
   expect(after.frames.map((frame) => [frame.id, frame.width, frame.height])).toEqual([
     ["home", 400, 800],
@@ -57,7 +68,7 @@ test("frame.add keeps the frames and fields a file has, and the implicit home fr
 
   const bare = await folder({ dev: "start" });
   await run(bare.project, "frame.add", { id: "b", path: "/b", steps: "[]" });
-  expect((await saved(bare.root)).frames.map((frame) => frame.id)).toEqual(["home", "b"]);
+  expect(await idsOf(bare.root)).toEqual(["home", "b"]);
 });
 
 test("frame.add refuses what lienzo.json would not load, and writes nothing", async () => {
@@ -83,7 +94,7 @@ test("frame.add refuses what lienzo.json would not load, and writes nothing", as
   }
 });
 
-test("undoing frame.add restores the file", async () => {
+test("undoing frame.add restores the file the repository commits", async () => {
   const { root, project, past } = await folder({ frames: [{ id: "home", path: "/" }] });
   const before = await readFile(path.join(root, "lienzo.json"), "utf8");
 

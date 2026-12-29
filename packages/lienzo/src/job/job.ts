@@ -4,8 +4,8 @@ import type { Params } from "../commands/command.ts";
 import { run } from "../commands/registry.ts";
 import { snap } from "../capture/snap.ts";
 import type { Manifest, Store } from "../capture/manifest.ts";
-import { loadConfig } from "../project/config.ts";
 import { loadProject } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
 import { installOf } from "../sandbox/install.ts";
 
 // A command applied to the source before it is captured.

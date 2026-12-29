@@ -1,17 +1,23 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { git } from "../src/capture/refs.ts";
+import { run } from "../src/commands/registry.ts";
+import { loadProject } from "../src/project/project.ts";
+import { loadConfig } from "../src/project/settings.ts";
 import { sessionServer } from "../src/session/session.ts";
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "lienzo-session-"));
 afterAll(() => rm(scratch, { recursive: true, force: true }));
 
-async function committed(): Promise<{ origin: string; sha: string }> {
-  const origin = path.join(scratch, "origin");
-  await mkdir(origin);
-  await Bun.write(path.join(origin, "a.txt"), "one");
+// A repository of the files, with one commit.
+async function committed(
+  name: string,
+  files: Record<string, string>,
+): Promise<{ origin: string; sha: string }> {
+  const origin = path.join(scratch, name);
+  for (const [file, text] of Object.entries(files)) await Bun.write(path.join(origin, file), text);
   await git(origin, "init", "-q", "-b", "main");
   await git(origin, "add", "-A");
   await git(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
@@ -19,19 +25,27 @@ async function committed(): Promise<{ origin: string; sha: string }> {
   return { origin, sha: await git(origin, "rev-parse", "HEAD") };
 }
 
-test("a session clones the commit, opens the dev server in the clone, and lists what edits wrote", async () => {
-  const { origin, sha } = await committed();
+// A session server whose dev server is a stand-in. `opened` lists the folders
+// it was started in.
+function serve(name: string) {
   const opened: string[] = [];
   const server = sessionServer(
     async (dir) => {
       opened.push(dir);
       return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
     },
-    path.join(scratch, "work"),
+    path.join(scratch, name),
     0,
   );
   const call = (route: string, body?: unknown) =>
     fetch(new URL(route, server.url), body ? { method: "POST", body: JSON.stringify(body) } : {});
+
+  return { opened, call, stop: () => server.stop(true) };
+}
+
+test("a session clones the commit, opens the dev server in the clone, and lists what edits wrote", async () => {
+  const { origin, sha } = await committed("origin", { "a.txt": "one" });
+  const { opened, call, stop } = serve("work");
 
   try {
     expect((await call("/changed")).status).toBe(409);
@@ -39,14 +53,16 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
       ok: false,
     });
 
-    const started = await call("/start", { repo: origin, sha });
-    expect(await started.json()).toEqual({ ok: true, canvas: "/__lienzo/" });
-    expect(await (await call("/changed")).json()).toEqual({
-      ok: true,
-      repo: origin,
-      sha,
-      changed: [],
-    });
+    // A page that reloads asks again: both get the one canvas.
+    const starts = await Promise.all([
+      call("/start", { repo: origin, sha }),
+      call("/start", { repo: origin, sha }),
+    ]);
+    for (const started of starts) {
+      expect(await started.json()).toEqual({ ok: true, canvas: "/__lienzo/" });
+    }
+    expect(opened).toHaveLength(1);
+    expect((await call("/start", { repo: origin, sha: "b".repeat(40) })).status).toBe(409);
 
     // An edit to a tracked file and a new file both reach the proposal.
     await Bun.write(path.join(opened[0]!, "a.txt"), "two");
@@ -60,47 +76,44 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
         { path: "b.txt", content: "new" },
       ],
     });
-    expect((await call("/start", { repo: origin, sha })).status).toBe(409);
   } finally {
-    await server.stop(true);
+    await stop();
   }
 });
 
-test("a session opens the project's folder, seeds its stored config, and reports the config only once an edit changes it", async () => {
-  const origin = path.join(scratch, "folder-origin");
-  await mkdir(path.join(origin, "web"), { recursive: true });
-  await Bun.write(path.join(origin, "web/a.txt"), "one");
-  await git(origin, "init", "-q", "-b", "main");
-  await git(origin, "add", "-A");
-  await git(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
-  const sha = await git(origin, "rev-parse", "HEAD");
-  const opened: string[] = [];
-  const server = sessionServer(
-    async (dir) => {
-      opened.push(dir);
-      return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
-    },
-    path.join(scratch, "work-folder"),
-    0,
-  );
-  const call = (route: string, body?: unknown) =>
-    fetch(new URL(route, server.url), body ? { method: "POST", body: JSON.stringify(body) } : {});
-  const config = { frames: [{ id: "home", path: "/" }] };
-  const changed = async (): Promise<string[]> =>
-    ((await (await call("/changed")).json()) as { changed: { path: string }[] }).changed.map(
-      (file) => file.path,
-    );
+test("a session keeps the project's stored settings out of its changes, and reports a frame saved in it", async () => {
+  const { origin, sha } = await committed("folder-origin", { "web/a.txt": "one" });
+  const { opened, call, stop } = serve("work-folder");
+  const config = { dev: "start", frames: [{ id: "home", path: "/" }] };
 
   try {
     await call("/start", { repo: origin, sha, root: "web", config });
+    const project = opened[0]!;
+    expect(project.endsWith("/web")).toBe(true);
+    expect((await loadConfig(project)).dev).toBe("start");
 
-    expect(opened[0]!.endsWith("/web")).toBe(true);
-    expect(JSON.parse(await Bun.file(path.join(opened[0]!, "lienzo.json")).text())).toEqual(config);
-    expect(await changed()).toEqual([]);
+    await run(await loadProject(project), "frame.add", { id: "b", path: "/b", steps: "[]" });
 
-    await Bun.write(path.join(opened[0]!, "lienzo.json"), '{"frames":[]}');
-    expect(await changed()).toEqual(["web/lienzo.json"]);
+    expect(await (await call("/settings")).json()).toEqual({
+      ok: true,
+      settings: { dev: "start", frames: [...config.frames, { id: "b", path: "/b", steps: [] }] },
+    });
+    expect(await (await call("/changed")).json()).toMatchObject({ changed: [] });
   } finally {
-    await server.stop(true);
+    await stop();
+  }
+});
+
+test("a lienzo.json the repository commits wins over the stored settings", async () => {
+  const { origin, sha } = await committed("own-origin", { "lienzo.json": '{"dev":"site"}' });
+  const { opened, call, stop } = serve("work-own");
+
+  try {
+    await call("/start", { repo: origin, sha, config: { dev: "start" } });
+
+    expect((await loadConfig(opened[0]!)).dev).toBe("site");
+    expect(await (await call("/settings")).json()).toEqual({ ok: true, settings: null });
+  } finally {
+    await stop();
   }
 });

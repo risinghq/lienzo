@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import path from "node:path";
 import type { Page } from "playwright-core";
+import { loadConfig } from "../src/project/settings.ts";
 import { openCanvas, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
@@ -40,10 +40,10 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
 
   expect(await stepsBecome(0)).toEqual([]);
 
-  const saved = JSON.parse(await Bun.file(path.join(canvas.root, "lienzo.json")).text());
-  const frame = saved.frames.find((one: { id: string }) => one.id === "twice");
+  const { frames } = await loadConfig(canvas.root);
+  const frame = frames.find((one) => one.id === "twice")!;
   expect(frame.path).toBe("/");
-  expect(frame.steps.map((step: { do: string }) => step.do)).toEqual(["click", "click"]);
+  expect(frame.steps.map((step) => step.do)).toEqual(["click", "click"]);
 
   await page.getByRole("button", { name: "Record" }).click();
   await phone().locator("#save").click();

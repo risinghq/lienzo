@@ -1,7 +1,7 @@
 import { sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
 import { startSession, type SessionEnv } from "./sessions.ts";
-import { Notice, render } from "./views.tsx";
+import { showNotice } from "./views/opening.tsx";
 
 // Not a GitHub login, so no signed-in person owns a sample session.
 export const SAMPLE_OWNER = "~sample";
@@ -14,8 +14,6 @@ export type SampleEnv = SessionEnv & {
   // `owner/name@sha`: the public repository a visitor tries, at a fixed commit.
   SAMPLE?: string;
 };
-
-const notice = (text: string, status: number) => render(<Notice text={text} />, status);
 
 async function startedThisHour(db: D1Database, now: number) {
   const row = await db
@@ -35,9 +33,9 @@ export async function startSample(
   now = Date.now(),
 ): Promise<Response> {
   const pinned = PINNED.exec(env.SAMPLE ?? "");
-  if (!pinned || !env.SESSION_SECRET) return notice("There is no sample here.", 404);
+  if (!pinned || !env.SESSION_SECRET) return showNotice("There is no sample here", 404);
   if ((await startedThisHour(env.DB, now)) >= SAMPLES_PER_HOUR) {
-    return notice("The sample is busy. Try again in a few minutes.", 429);
+    return showNotice("The sample is busy. Try again in a few minutes.", 429);
   }
 
   const { hostname } = new URL(request.url);
@@ -47,10 +45,10 @@ export async function startSample(
     owner: SAMPLE_OWNER,
     isPublic: true,
   });
-  if (!started.ok) return notice(started.reason, started.status);
+  if (!started.ok) return showNotice(started.reason, started.status);
 
   const session = await sessionById(env.DB, started.id);
-  if (!session) return notice("The sample did not start.", 502);
+  if (!session) return showNotice("The sample did not start", 502);
 
   const frame = await grantUrl(
     env.SESSION_SECRET,

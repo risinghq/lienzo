@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { settingsFile, settingsText } from "../project/settings.ts";
 import type { Checkout } from "./link.ts";
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -22,12 +23,15 @@ export async function checkoutOf(dir: string): Promise<Checkout> {
   const read = async (file: string) =>
     readFile(path.join(top, file), "utf8").catch(() => undefined);
   const root = path.relative(top, path.resolve(dir)).split(path.sep).join("/");
+  const settings = await settingsFile(path.resolve(dir));
 
   return {
     repo: repoOf(await git(dir, "remote", "get-url", "origin")),
     root,
     paths: (await git(top, "ls-files", "-z")).split("\0").filter(Boolean),
     read,
-    config: await read(root === "" ? "lienzo.json" : `${root}/lienzo.json`),
+    settings: (await Bun.file(settings.file).exists())
+      ? { text: await settingsText(settings), committed: settings.committed }
+      : undefined,
   };
 }

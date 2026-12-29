@@ -1,7 +1,8 @@
 import http from "node:http";
 import path from "node:path";
-import { CONFIG, loadConfig } from "../project/config.ts";
+import { CONFIG } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
 import { CANVAS, CLOSE, OWN_VITE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";
@@ -28,6 +29,10 @@ const SHELL = /[;&|<>()`$]/;
 // `next dev` anywhere in a script, and one that is nothing else.
 const NEXT_DEV = /(?:^|\s)next\s+dev(?:\s|$)/;
 const ONLY_NEXT_DEV = /^next\s+dev(?:\s+-[^;&|<>()`$]*)?$/;
+
+// `astro dev` as the last command of a script, whatever env or command stands
+// before it.
+const LAST_ASTRO_DEV = /(?:^|[\s;&|])astro\s+dev(?:\s+[^;&|<>()`$]*)?$/;
 
 // How `dev` serves a project, by its `dev` script and its dependencies. With
 // no script, a Nuxt or Next project gets its framework's CLI and any other
@@ -153,7 +158,8 @@ async function commandOf(
       const command = ["bun", "--bun", "run", "--no-orphans", script.name];
       // Astro detaches its dev server and exits when it detects an AI agent in
       // the environment; `--ignore-lock` keeps it in the foreground lienzo owns.
-      if (/^astro\s+dev\b/.test((script.text ?? "").trim())) command.push("--ignore-lock");
+      // `bun run` adds the option at the script's end, so to its last command.
+      if (LAST_ASTRO_DEV.test((script.text ?? "").trim())) command.push("--ignore-lock");
 
       return { command, cwd: root };
     }

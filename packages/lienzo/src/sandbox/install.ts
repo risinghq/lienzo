@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { CONFIG } from "../project/config.ts";
 
 // What installs a project's dependencies, and the folder it runs in.
 export type Install = { command: string; cwd: string };
@@ -34,11 +33,13 @@ export async function installOf(root: string, configured?: string): Promise<Inst
   const found = await lockOf(root);
   if (!found) {
     if (configured) return { command: configured, cwd: root };
-    throw new Error(`no lockfile at or above the project; set install in ${CONFIG}`);
+    throw new Error("no lockfile at or above the project; set install in the project's settings");
   }
 
   const command = configured ?? LOCKS.find(([lock]) => lock === found.lock)![1];
-  if (!command) throw new Error(`${found.lock} has no default install; set install in ${CONFIG}`);
+  if (!command) {
+    throw new Error(`${found.lock} has no default install; set install in the project's settings`);
+  }
 
   return { command, cwd: found.dir };
 }

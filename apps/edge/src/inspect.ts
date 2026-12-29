@@ -1,22 +1,22 @@
-import { detect, folders, type Detected, type Read } from "@risinghq/lienzo/detect";
-import { readToken } from "./github.ts";
+import { CONFIG, parseConfig, type Config } from "@risinghq/lienzo/config";
+import { detect, folders, scriptsOf, type Read } from "@risinghq/lienzo/detect";
+import { api, readToken, type Credentials } from "./github.ts";
 
-type Credentials = { id: string; key: string };
+// A repository at the head of its default branch, read through the App.
+export type Tree = { paths: string[]; read: Read };
 
-export type Found = { root: string; detected: Detected | undefined };
+function readerOf(repo: string, token: string): Read {
+  return async (file) => {
+    const response = await api(`/repos/${repo}/contents/${file}`, token, {
+      accept: "application/vnd.github.raw+json",
+    });
 
-const github = (path: string, token: string, accept = "application/vnd.github+json") =>
-  fetch(`https://api.github.com${path}`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept,
-      "user-agent": "lienzo-edge",
-      "x-github-api-version": "2022-11-28",
-    },
-  });
+    return response.ok ? response.text() : undefined;
+  };
+}
 
 async function listFiles(repo: string, token: string): Promise<string[]> {
-  const response = await github(`/repos/${repo}/git/trees/HEAD?recursive=1`, token);
+  const response = await api(`/repos/${repo}/git/trees/HEAD?recursive=1`, token);
   if (!response.ok) return [];
 
   const { tree } = (await response.json()) as { tree: { path: string; type: string }[] };
@@ -24,35 +24,49 @@ async function listFiles(repo: string, token: string): Promise<string[]> {
   return tree.filter((entry) => entry.type === "blob").map((entry) => entry.path);
 }
 
-// What lienzo detects in `repo` at its default branch: the folder `root` names,
-// or when `root` is empty the repository's top if it is an app, else the
-// shallowest folder that is. `detected` is undefined when the App cannot read
-// the repository or no folder holds a stack lienzo knows.
-export async function inspect(
+// Undefined when the App cannot read the repository.
+export async function treeOf(credentials: Credentials, repo: string): Promise<Tree | undefined> {
+  const token = await readToken(credentials, repo);
+
+  return token ? { paths: await listFiles(repo, token), read: readerOf(repo, token) } : undefined;
+}
+
+// The folders of the repository that hold an app lienzo can open.
+export const appsIn = ({ paths, read }: Tree): Promise<string[]> => folders(paths, read);
+
+// The settings an app starts with, from its stack. Undefined when the folder
+// holds none lienzo knows.
+export async function settingsFor(
+  { paths, read }: Tree,
+  root: string,
+): Promise<Config | undefined> {
+  const detected = await detect(root, paths, read);
+
+  return detected && parseConfig(JSON.stringify(detected.config));
+}
+
+export type Folder = {
+  // The scripts of its package.json, one of which starts the dev server.
+  scripts: string[];
+
+  // It commits its own lienzo.json, which a session reads in place of the project's.
+  hasConfig: boolean;
+};
+
+export async function folderOf(
   credentials: Credentials,
   repo: string,
   root: string,
-): Promise<Found> {
+): Promise<Folder | undefined> {
   const token = await readToken(credentials, repo);
-  if (!token) return { root, detected: undefined };
+  if (!token) return undefined;
 
-  const paths = await listFiles(repo, token);
-  const read: Read = async (file) => {
-    const response = await github(
-      `/repos/${repo}/contents/${file}`,
-      token,
-      "application/vnd.github.raw+json",
-    );
+  const read = readerOf(repo, token);
+  const inside = (file: string) => (root === "" ? file : `${root}/${file}`);
+  const [manifest, config] = await Promise.all([
+    read(inside("package.json")),
+    read(inside(CONFIG)),
+  ]);
 
-    return response.ok ? response.text() : undefined;
-  };
-
-  const here = await detect(root, paths, read);
-  if (here || root !== "") return { root, detected: here };
-
-  const [first] = await folders(paths, read);
-
-  return first === undefined
-    ? { root, detected: undefined }
-    : { root: first, detected: await detect(first, paths, read) };
+  return { scripts: scriptsOf(manifest), hasConfig: config !== undefined };
 }

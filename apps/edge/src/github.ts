@@ -28,18 +28,57 @@ export async function appJwt(id: string, pem: string, now = Date.now()): Promise
   return `${unsigned}.${base64url(signature)}`;
 }
 
-type Credentials = { id: string; key: string };
+// The GitHub App that reads private repositories. Both are Worker secrets;
+// without them only public repositories are cloned.
+export type AppEnv = { GITHUB_APP_ID?: string; GITHUB_APP_KEY?: string };
 
-async function api(path: string, jwt: string, init: RequestInit = {}): Promise<Response> {
+export type Credentials = { id: string; key: string };
+
+export const credentialsOf = (env: AppEnv): Credentials | undefined =>
+  env.GITHUB_APP_ID && env.GITHUB_APP_KEY
+    ? { id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }
+    : undefined;
+
+// `owner/name`.
+export const REPO = /^[\w.-]+\/[\w.-]+$/;
+
+type Call = { method?: string; body?: string; accept?: string };
+
+// Every call to GitHub's API. `authorization` is the whole header, since one
+// endpoint takes the App's client secret and the rest take a token.
+export function github(
+  path: string,
+  authorization: string,
+  { method, body, accept = "application/vnd.github+json" }: Call = {},
+): Promise<Response> {
   return fetch(`https://api.github.com${path}`, {
-    ...init,
+    method,
+    body,
     headers: {
-      authorization: `Bearer ${jwt}`,
-      accept: "application/vnd.github+json",
+      authorization,
+      accept,
       "user-agent": "lienzo-edge",
       "x-github-api-version": "2022-11-28",
     },
   });
+}
+
+export const api = (path: string, token: string, call?: Call) =>
+  github(path, `Bearer ${token}`, call);
+
+// The data of a GraphQL query, or undefined when GitHub answers none.
+export async function graphql<T>(
+  token: string,
+  query: string,
+  variables: Record<string, unknown>,
+): Promise<T | undefined> {
+  const answer = await api("/graphql", token, {
+    method: "POST",
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!answer.ok) return undefined;
+
+  return ((await answer.json()) as { data?: T }).data;
 }
 
 // A token that reads `owner/name` and nothing else, for the hour at most.
@@ -52,7 +91,7 @@ export async function readToken(
   return installationToken(credentials, repo, { contents: "read" });
 }
 
-async function installationToken(
+export async function installationToken(
   { id, key }: Credentials,
   repo: string,
   permissions: Record<string, string>,
@@ -97,7 +136,7 @@ export async function openPullRequest(
   });
   if (token === undefined) return undefined;
 
-  const call = async (path: string, init?: RequestInit) => {
+  const call = async (path: string, init?: Call) => {
     const response = await api(`/repos/${repo}${path}`, token, init);
     if (!response.ok && !(init === undefined && response.status === 404)) {
       throw new Error(`GitHub refused ${init?.method ?? "GET"} ${path}: ${response.status}`);

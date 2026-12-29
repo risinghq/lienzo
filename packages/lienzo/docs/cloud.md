@@ -21,23 +21,23 @@ readable by you alone. `--edge` names another service than
 `https://lienzo.rising.sh`.
 
 A browser signs in at `/_cloud/login`. The service sets a cookie that lasts
-eight hours.
+eight hours. "Sign out", in the menu under your picture, clears it.
 
-## Dashboard
+## Add a project
 
-`/app` lists your projects. A browser that signed in with GitHub also holds your
-GitHub token in a second cookie, `__Host-lienzo-gh`, for the same eight hours.
-The page uses it to suggest the repositories the App is installed on and you can
-reach, up to 100 per installation, minus the ones you already imported.
+`/app` lists your projects, the one opened last first. "Add project" lists the
+repositories the Lienzo GitHub App is installed on and you can read, the one
+pushed to last first. Choose one to add it. Nothing is written to the
+repository: the service keeps the project's settings and frames.
 
-"Import a repository" takes `owner/name` and an optional folder, and registers
-them as `lienzo link` does. With no folder, the service reads the repository's
-default branch and picks the top when it is an app, else the shallowest folder
-that is, by the [same detection](#link-a-project) `lienzo link` uses. It stores
-the stack's build and output settings and a first list of frames. A
-`lienzo.json` in the repository still applies at the commit. The service refuses
-a repository the Lienzo GitHub App is not installed on, or that you cannot read.
-Importing opens the project's page.
+The service reads the default branch and looks for apps by the
+[same detection](#link-a-project) `lienzo link` uses. A repository with several
+asks which one to open, and each is a project of its own. The project starts
+with its stack's settings and a first list of frames.
+
+The list of repositories comes from your own GitHub token, which the browser
+holds in a second cookie, `__Host-lienzo-gh`, for the same eight hours. It shows
+up to 1000 for each installation.
 
 ## Sample
 
@@ -67,16 +67,30 @@ config is sent.
 
 ## Open a project
 
-`/project/<id>` is the owner's page. It lists the project's frames and its build
-and output settings, and holds the full config. It takes a branch or a commit,
-and the default branch when left empty. "Open canvas" starts a session at that
-commit and sends you to `/session/<id>`.
+`/project/<id>` is the owner's page. "Open canvas" opens the default branch. The
+list under it holds the other branches, the one committed to last first, each
+with its open pull request. GitHub answers up to 100 at a time, so in a larger
+repository the search field asks GitHub for the rest.
 
-`/session/<id>` shows the session's canvas, which runs in its own container at
-`<repo name>-<4 characters>.rising.sh`, such as `site-k3m9.rising.sh`. The
-session belongs to the login that opened it, and only that login sees the page.
-The page's "Propose" button asks for a title and opens a pull request with what
-you changed in the canvas. The pull request credits your GitHub login.
+Opening a branch starts a session at its latest commit and sends you to
+`/session/<id>`. The page says what it waits for, shows the canvas once it runs,
+and gives the reason when the project does not start.
+
+The canvas runs in its own container at `<repo name>-<4 characters>.rising.sh`,
+such as `site-k3m9.rising.sh`. The session belongs to the login that opened it,
+and only that login sees the page. The page's "Propose" button asks for a title
+and opens a pull request with what you changed in the canvas. The pull request
+targets the branch you opened and credits your GitHub login.
+
+The frames you add, move or remove in a session stay in the project, and the
+next session starts with them.
+
+"Settings" holds the script that starts the dev server and the install command.
+Without an install command, the lockfile decides it. "Remove project" deletes
+the project's settings and frames, and leaves the repository as it is.
+
+A repository that commits a `lienzo.json` keeps its settings and frames in that
+file, and the service then stores neither.
 
 A session lasts as long as its container. The container stops after 30 minutes
 in which nobody loaded a page or ran a command, after 8 hours in any case, and
@@ -232,8 +246,8 @@ lookup.
 | The service's token | Everything above, and run jobs and checks.                    |
 
 A login reads a repository when the GitHub App is installed on it and the login
-has access to it on GitHub. A call without either answers 401. A review page
-sends a visitor to sign in.
+has access to it on GitHub. A page sends a visitor to sign in, and an API call
+with no login answers 401.
 
 A login presents its CLI token as `Authorization: Bearer lz_...`, or the browser
 sends its cookie.

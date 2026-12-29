@@ -3,6 +3,7 @@ import { BASE } from "@risinghq/lienzo/protocol";
 import { hostOwnedBy, randomHex, recordSession, revokeHost, shareById } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { agentAccess, grantUrl } from "./hosts.ts";
+import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
 
 export type ShareEnv = AccountEnv & {
@@ -10,8 +11,6 @@ export type ShareEnv = AccountEnv & {
   SESSIONS: DurableObjectNamespace<EpochHolder>;
   UI_HOST?: string;
 };
-
-const refuse = (status: number, message: string) => new Response(message, { status });
 
 // A viewer link lasts a day. Following it sets the host's own cookie.
 const LINK_SECONDS = 24 * 60 * 60;

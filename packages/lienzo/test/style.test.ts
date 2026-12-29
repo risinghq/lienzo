@@ -76,12 +76,16 @@ test("style.get names each property, the class that sets it and its variant", as
   expect(data.source === "tailwind" && data.breakpoints[1]).toEqual({ name: "md", width: 768 });
 });
 
-test("what a utility sets on some screens only is left out", async () => {
+test("what a utility sets on some screens only, or on another element, is left out", async () => {
   const design = (await designOf(project, "src/Page.tsx"))!.system;
 
   expect(declarationsOf(design, "container md:container")).toEqual([
     { property: "width", value: "100%", variant: "", class: "container" },
     { property: "width", value: "100%", variant: "md", class: "md:container" },
+  ]);
+  expect(declarationsOf(design, "placeholder-brand divide-brand w-1/2 -mt-[3px]")).toEqual([
+    { property: "width", value: "calc(1 / 2 * 100%)", variant: "", class: "w-1/2" },
+    { property: "margin-top", value: "calc(3px * -1)", variant: "", class: "-mt-[3px]" },
   ]);
 });
 
@@ -94,6 +98,24 @@ test("a replaced design answers the edit in flight, and a broken one rejects it"
 
   const broken = canonicalizer({ source: `@import "./missing.css";`, base });
   await expect(broken.canonical("[padding:16px]")).rejects.toThrow();
+}, 30_000);
+
+test("an edit right after a token changed is named by the new theme", async () => {
+  const before = await file("Page.tsx");
+  const set = async (property: string, value: string) => {
+    const result = await run(project, "style.set", { at: main, property, value });
+    return result.ok && result.data;
+  };
+  await run(project, "token.set", { name: "--color-brand", value: "#123456" });
+
+  expect(await set("margin-top", "4px")).toEqual({ class: "mt-1" });
+  expect(await set("color", "#0f172a")).toEqual({ class: "text-[#0f172a]" });
+  expect(await set("color", "#123456")).toEqual({ class: "text-brand" });
+
+  // Named only once the first theme is indexed again, for the tests after this.
+  await run(project, "token.set", { name: "--color-brand", value: "#0f172a" });
+  expect(await set("color", "#0f172a")).toEqual({ class: "text-brand" });
+  await Bun.write(path.join(root, "src/Page.tsx"), before);
 }, 30_000);
 
 test("a theme variable becomes its utility, and either replaces the other", async () => {

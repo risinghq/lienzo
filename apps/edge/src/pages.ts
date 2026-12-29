@@ -1,0 +1,155 @@
+import { canRead, type AccountEnv } from "./accounts.ts";
+import { branchesOf } from "./branches.ts";
+import { recentProjects, removeProject, saveCommands } from "./db.ts";
+import { formOf } from "./form.ts";
+import { credentialsOf } from "./github.ts";
+import { openSessionOf } from "./hours.ts";
+import { folderOf } from "./inspect.ts";
+import { githubToken } from "./login.ts";
+import { importProject, ownProject } from "./projects.ts";
+import { reachableRepos } from "./repos.ts";
+import { showNotice } from "./views/opening.tsx";
+import { showProject, showSettings } from "./views/project.tsx";
+import { showApps, showProjects, showRepositories } from "./views/projects.tsx";
+
+const redirect = (request: Request, path: string) =>
+  Response.redirect(new URL(path, request.url).toString(), 303);
+
+export const notFoundPage = () => showNotice("There is no page at this address", 404);
+
+const noProject = (author: string) => showNotice("There is no such project", 404, author);
+
+async function repositories(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  problem?: { reason: string; status: number },
+): Promise<Response> {
+  const token = await githubToken(request, env);
+  const [projects, repos] = await Promise.all([
+    recentProjects(env.DB, author),
+    token ? reachableRepos(token) : [],
+  ]);
+  const added = new Set(projects.map((project) => project.repo));
+  const isFirst = projects.length === 0;
+
+  return showRepositories(
+    { login: author, repos, added, isFirst, problem: problem?.reason },
+    problem?.status,
+  );
+}
+
+// GET /app: the signed-in person's projects, or the repositories to choose the
+// first one from.
+export async function projectsPage(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+): Promise<Response> {
+  const [projects, open] = await Promise.all([
+    recentProjects(env.DB, author),
+    openSessionOf(env.DB, author, Date.now()),
+  ]);
+
+  return projects.length === 0
+    ? repositories(env, author, request)
+    : showProjects({ login: author, projects, running: open?.project ?? null });
+}
+
+// GET /app/new
+export const newProjectPage = (env: AccountEnv, author: string, request: Request) =>
+  repositories(env, author, request);
+
+// POST /app/new  form: {repo, root?}: opens the project of the repository's app,
+// or asks which when it holds several.
+export async function addRepository(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+): Promise<Response> {
+  const { repo, root } = await formOf(request);
+  const imported = await importProject(env, author, repo, root);
+  if (!imported.ok) return repositories(env, author, request, imported);
+
+  return "apps" in imported
+    ? showApps({ login: author, repo: repo!, apps: imported.apps })
+    : redirect(request, `/project/${imported.id}`);
+}
+
+// GET /project/<id>?q=: the branches the owner can open, those whose name holds
+// `q` when it is given.
+export async function projectPage(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+
+  // A person who lost the repository must not go on reading its branches.
+  if (!(await canRead(env, author, project.repo))) {
+    return showNotice(`You cannot read ${project.repo}`, 403, author);
+  }
+
+  const search = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const [branches, open] = await Promise.all([
+    branchesOf(credentialsOf(env)!, project.repo, search),
+    openSessionOf(env.DB, author, Date.now()),
+  ]);
+  const session = open?.project === project.id ? open : undefined;
+
+  return showProject({ login: author, project, branches, search, session });
+}
+
+// GET /project/<id>/settings
+export async function settingsPage(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+
+  // A project whose repository is gone can still be removed here.
+  const app = credentialsOf(env);
+  const isReadable = await canRead(env, author, project.repo);
+  const folder = app && isReadable ? await folderOf(app, project.repo, project.root) : undefined;
+  const isSaved = new URL(request.url).searchParams.has("saved");
+
+  return showSettings({ login: author, project, folder, isSaved });
+}
+
+// POST /project/<id>/settings  form: {dev, install}
+export async function saveSettings(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+
+  const { dev, install } = await formOf(request);
+  await saveCommands(env.DB, id, {
+    dev: dev || project.config.dev,
+    install: install || undefined,
+  });
+
+  return redirect(request, `/project/${id}/settings?saved`);
+}
+
+// POST /project/<id>/remove
+export async function removeOwnProject(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+  await removeProject(env.DB, id);
+
+  return redirect(request, "/app");
+}

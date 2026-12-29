@@ -11,6 +11,16 @@ export const color = {
   lineStrong: "light-dark(oklch(25% 0.005 70 / 22%), oklch(96% 0.005 85 / 20%))",
   accent: "light-dark(oklch(50% 0.2 258), oklch(75% 0.13 258))",
   accentInk: "light-dark(oklch(100% 0 0), oklch(22.5% 0.003 70))",
+  danger: "light-dark(oklch(52% 0.19 27), oklch(74% 0.14 25))",
+  good: "light-dark(oklch(62% 0.16 150), oklch(75% 0.16 150))",
+
+  // Under the pointer.
+  tint: "light-dark(oklch(25% 0.005 70 / 3.5%), oklch(96% 0.005 85 / 4%))",
+
+  // The shadow of a sheet on the page, and of a menu over it.
+  lift: "0 1px 2px rgb(0 0 0 / 5%)",
+  float:
+    "0 0 0 1px light-dark(oklch(25% 0.005 70 / 10%), oklch(96% 0.005 85 / 10%)), 0 8px 24px -6px rgb(0 0 0 / 18%)",
 } as const;
 
 // Files of the site (apps/site/public), whose names are not hashed.

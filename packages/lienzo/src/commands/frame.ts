@@ -1,13 +1,38 @@
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { CONFIG, withFrame, type NewFrame } from "../project/config.ts";
+import { CONFIG, withFrame, withoutFrame, type NewFrame } from "../project/config.ts";
+import type { Project } from "../project/project.ts";
+import { settingsFile, settingsText } from "../project/settings.ts";
+import type { Result } from "../protocol.ts";
+import type { Patch } from "../source/patch.ts";
 import { need, type Command } from "./command.ts";
 import { editFile } from "./file.ts";
 
+// Changes the project's settings where they are. The repository's own file is
+// an edit like any other. Lienzo's own is outside the repository, so it is
+// neither staged nor undone.
+async function changeSettings(project: Project, patch: (text: string) => Patch): Promise<Result> {
+  const settings = await settingsFile(project.root);
+  if (settings.committed) return editFile(project, CONFIG, patch);
+
+  if (project.staged) {
+    return { ok: false, reason: "a frame kept outside the repository cannot be in a transaction" };
+  }
+
+  const patched = patch(await settingsText(settings));
+  if (!patched.ok) return patched;
+
+  await mkdir(path.dirname(settings.file), { recursive: true });
+  await Bun.write(settings.file, patched.code);
+
+  return { ok: true, changed: [] };
+}
+
 export const frameAdd: Command = {
   name: "frame.add",
-  does: "Adds a frame to lienzo.json, creating the file when the project has none. A frame is a page path at a size, with the steps that act on it first.",
+  does: "Adds a frame to the project's settings: the repository's lienzo.json when it has one, else lienzo's own file outside the repository. A frame is a page path at a size, with the steps that act on it first.",
   params: {
-    id: "the frame's name, unique in lienzo.json",
+    id: "the frame's name, unique in the project",
     path: "the page path, starting with /",
     steps: "the interactions that run after the page loads, as a JSON array of steps",
   },
@@ -45,14 +70,17 @@ export const frameAdd: Command = {
       if (!played.ok) return played;
     }
 
-    // An empty object is a config of defaults, so undo of a created file
-    // leaves a project that behaves as it did.
-    const file = path.join(project.root, CONFIG);
-    if (project.staged?.get(file) === undefined && !(await Bun.file(file).exists())) {
-      if (project.staged) project.staged.set(file, "{}\n");
-      else await Bun.write(file, "{}\n");
-    }
+    return changeSettings(project, (text) => withFrame(text, frame));
+  },
+};
 
-    return editFile(project, CONFIG, (source) => withFrame(source, frame));
+export const frameRemove: Command = {
+  name: "frame.remove",
+  does: "Removes a frame that frame.add saved.",
+  params: { id: "the frame's name" },
+  run: async (project, params) => {
+    const id = need(params, "id");
+
+    return changeSettings(project, (text) => withoutFrame(text, id));
   },
 };
