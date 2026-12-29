@@ -1,7 +1,6 @@
 import type { AccountEnv } from "./accounts.ts";
 import { projectsOf } from "./db.ts";
 import { githubToken } from "./login.ts";
-import { login } from "./pages.tsx";
 import { registerProject } from "./projects.ts";
 import { reachableRepos } from "./repos.ts";
 import { Dashboard, render } from "./views.tsx";
@@ -33,22 +32,15 @@ async function show(
 
 // GET /app: the signed-in person's projects, the repositories they can import,
 // and the form that adds one.
-export async function dashboard(
-  env: AccountEnv,
-  author: string | undefined,
-  request: Request,
-): Promise<Response> {
-  return author ? show(env, author, request) : login(request);
-}
+export const dashboard = (env: AccountEnv, author: string, request: Request): Promise<Response> =>
+  show(env, author, request);
 
 // POST /app/import: registers the repo and folder, then opens the project.
 export async function importRepository(
   env: AccountEnv,
-  author: string | undefined,
+  author: string,
   request: Request,
 ): Promise<Response> {
-  if (!author) return login(request);
-
   const form = await request.formData().catch(() => undefined);
   const field = (name: string) => {
     const value = form?.get(name);

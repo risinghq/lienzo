@@ -31,7 +31,7 @@ const send = (path: string, init: RequestInit = {}, token = "secret") =>
 
 const sha = "a".repeat(40);
 
-test("only a GET of a page or a file of the site reaches it, and it needs no token", async () => {
+test("only a read of a page or a file of the site reaches it, and it needs no token", async () => {
   const reached: string[] = [];
   const site = {
     fetch: async (request: Request) => {
@@ -44,16 +44,48 @@ test("only a GET of a page or a file of the site reaches it, and it needs no tok
 
   const pages = ["/", "/canvas", "/agents", "/start", "/playground/page", "/assets/index.css"];
   for (const page of pages) expect((await call("GET", page)).status).toBe(200);
-  expect(reached).toEqual(pages.map((page) => `GET ${page}`));
+  const head = await call("HEAD", "/canvas");
+  expect([head.status, await head.text()]).toEqual([200, ""]);
+  expect(reached).toEqual([...pages.map((page) => `GET ${page}`), "HEAD /canvas"]);
+  reached.length = 0;
 
+  // An address that exists asks who is calling. One that does not says so.
   const refused = [
-    await call("POST", "/"),
     await call("GET", "/projects"),
-    await call("GET", "/canvas/other"),
     await call("GET", `/manifests/${sha}`),
+    await call("POST", "/"),
+    await call("GET", "/canvas/other"),
   ];
-  expect(refused.map((response) => response.status)).toEqual([401, 401, 401, 401]);
-  expect(reached).toHaveLength(pages.length);
+  expect(refused.map((response) => response.status)).toEqual([401, 401, 404, 404]);
+  expect(reached).toEqual([]);
+});
+
+test("an unknown address shows a browser a page and a command a line", async () => {
+  const visit = (accept: string) =>
+    handle(new Request("https://edge.test/elsewhere", { headers: { accept } }), env);
+
+  const page = await visit("text/html,application/xhtml+xml");
+  expect(page.status).toBe(404);
+  expect(page.headers.get("content-type")).toStartWith("text/html");
+  expect(await page.text()).toContain('href="/app"');
+
+  expect(await (await visit("*/*")).text()).toBe("not found");
+});
+
+test("another origin sends nothing here, and a form sent signed out returns to its page", async () => {
+  const post = (headers: Record<string, string>) =>
+    handle(new Request("https://edge.test/project/p1/open", { method: "POST", headers }), env);
+
+  expect((await post({ origin: "https://site-bcdf.edge.test" })).status).toBe(403);
+
+  const next = async (referer: string) => {
+    const signIn = await post({ origin: "https://edge.test", referer });
+    expect(signIn.status).toBe(303);
+
+    return new URL(signIn.headers.get("location")!).searchParams.get("next");
+  };
+  expect(await next("https://edge.test/project/p1")).toBe("/project/p1");
+  expect(await next("https://evil.test/project/p1")).toBe("/app");
 });
 
 test("a runner stores a capture and a reader gets it back, and nobody without the token gets anything", async () => {

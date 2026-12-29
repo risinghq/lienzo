@@ -1,3 +1,4 @@
+import { api } from "./github.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
 
 export type LoginEnv = {
@@ -70,20 +71,12 @@ async function reviewer(
   const { access_token } = (await exchanged.json().catch(() => ({}))) as { access_token?: string };
   if (!access_token) return undefined;
 
-  const ask = (path: string) =>
-    fetch(`https://api.github.com${path}`, {
-      headers: {
-        authorization: `Bearer ${access_token}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "lienzo-edge",
-      },
-    });
-  const installations = await ask("/user/installations");
+  const installations = await api("/user/installations", access_token);
   if (!installations.ok) return undefined;
   const { total_count } = (await installations.json()) as { total_count: number };
   if (total_count === 0) return undefined;
 
-  const user = await ask("/user");
+  const user = await api("/user", access_token);
 
   return user.ok
     ? { login: ((await user.json()) as { login: string }).login, token: access_token }

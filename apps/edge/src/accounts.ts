@@ -1,12 +1,8 @@
 import { issueToken, loginOfToken, signUp } from "./db.ts";
-import { readToken } from "./github.ts";
+import { api, credentialsOf, github, readToken, type AppEnv } from "./github.ts";
 import { signedIn, type LoginEnv } from "./login.ts";
 
-export type AccountEnv = LoginEnv & {
-  DB: D1Database;
-  GITHUB_APP_ID?: string;
-  GITHUB_APP_KEY?: string;
-};
+export type AccountEnv = LoginEnv & AppEnv & { DB: D1Database };
 
 const bearer = (request: Request) =>
   /^Bearer (lz_[0-9a-f]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -25,18 +21,6 @@ export async function identify(
 
   return token ? loginOfToken(env.DB, token, now) : undefined;
 }
-
-const github = (path: string, authorization: string, init: RequestInit = {}) =>
-  fetch(`https://api.github.com${path}`, {
-    ...init,
-    headers: {
-      authorization,
-      accept: "application/vnd.github+json",
-      "user-agent": "lienzo-edge",
-      "x-github-api-version": "2022-11-28",
-      ...init.headers,
-    },
-  });
 
 // GET /cli -> {clientId}: what `lienzo login` needs to start GitHub's device
 // flow. The id is public by design.
@@ -89,14 +73,13 @@ export async function exchange(
 // The App is installed on organizations, so installing does not by itself let
 // every signed-in person open every repository.
 export async function canRead(env: AccountEnv, login: string, repo: string): Promise<boolean> {
-  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return false;
-
-  const token = await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
+  const app = credentialsOf(env);
+  const token = app ? await readToken(app, repo) : undefined;
   if (!token) return false;
 
-  const asked = await github(
+  const asked = await api(
     `/repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`,
-    `Bearer ${token}`,
+    token,
   );
   if (!asked.ok) return false;
 

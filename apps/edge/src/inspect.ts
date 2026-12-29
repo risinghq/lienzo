@@ -1,22 +1,10 @@
 import { detect, folders, type Detected, type Read } from "@risinghq/lienzo/detect";
-import { readToken } from "./github.ts";
-
-type Credentials = { id: string; key: string };
+import { api, readToken, type Credentials } from "./github.ts";
 
 export type Found = { root: string; detected: Detected | undefined };
 
-const github = (path: string, token: string, accept = "application/vnd.github+json") =>
-  fetch(`https://api.github.com${path}`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept,
-      "user-agent": "lienzo-edge",
-      "x-github-api-version": "2022-11-28",
-    },
-  });
-
 async function listFiles(repo: string, token: string): Promise<string[]> {
-  const response = await github(`/repos/${repo}/git/trees/HEAD?recursive=1`, token);
+  const response = await api(`/repos/${repo}/git/trees/HEAD?recursive=1`, token);
   if (!response.ok) return [];
 
   const { tree } = (await response.json()) as { tree: { path: string; type: string }[] };
@@ -38,11 +26,9 @@ export async function inspect(
 
   const paths = await listFiles(repo, token);
   const read: Read = async (file) => {
-    const response = await github(
-      `/repos/${repo}/contents/${file}`,
-      token,
-      "application/vnd.github.raw+json",
-    );
+    const response = await api(`/repos/${repo}/contents/${file}`, token, {
+      accept: "application/vnd.github.raw+json",
+    });
 
     return response.ok ? response.text() : undefined;
   };

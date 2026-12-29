@@ -1,16 +1,14 @@
 import { parseConfig } from "@risinghq/lienzo/config";
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { findProject, projectsOf, saveProject } from "./db.ts";
+import { credentialsOf, REPO } from "./github.ts";
 import { inspect } from "./inspect.ts";
-
-const REPO = /^[\w.-]+\/[\w.-]+$/;
+import { refuse } from "./refuse.ts";
 
 // A folder inside the repository: relative, with no `..`. "" is the top.
 const FOLDER = /^(?:[\w.-]+\/)*[\w.-]+$/;
 const insideRepo = (root: string) =>
   root === "" || (FOLDER.test(root) && !root.split("/").includes(".."));
-
-const refuse = (status: number, message: string) => new Response(message, { status });
 
 // POST /projects {repo, root?, config?} -> {ok, id, url}
 //
@@ -72,8 +70,9 @@ export async function registerProject(
   }
 
   let root = asked;
-  if (detectStack && configInput === undefined && env.GITHUB_APP_ID && env.GITHUB_APP_KEY) {
-    const found = await inspect({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo, root);
+  const app = credentialsOf(env);
+  if (detectStack && configInput === undefined && app) {
+    const found = await inspect(app, repo, root);
     if (found.detected) {
       root = found.root;
       config = parseConfig(JSON.stringify(found.detected.config));

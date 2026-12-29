@@ -1,7 +1,7 @@
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { findProject, sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
-import { readToken } from "./github.ts";
+import { api, credentialsOf, readToken } from "./github.ts";
 import { endSession, startSession, type SessionEnv } from "./sessions.ts";
 import { renderSession } from "./session-view.tsx";
 import { Busy, Notice, ProjectView, render } from "./views.tsx";
@@ -12,13 +12,7 @@ const SESSION = /^[0-9a-f]{32}$/;
 
 const notice = (text: string, status: number) => render(<Notice text={text} />, status);
 
-export const login = (request: Request) => {
-  const here = new URL(request.url);
-  const to = new URL("/_cloud/login", here);
-  to.searchParams.set("next", here.pathname);
-
-  return Response.redirect(to.toString(), 302);
-};
+export const notFoundPage = () => notice("There is no page at this address.", 404);
 
 type Resolved = { sha: string; base: string };
 
@@ -30,19 +24,12 @@ export async function resolveRef(
   ref?: string,
 ): Promise<Resolved | string> {
   if (ref !== undefined && ref !== "" && !REF.test(ref)) return "not a ref";
-  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) return "no GitHub App";
+  const app = credentialsOf(env);
+  if (!app) return "no GitHub App";
 
-  const token = await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
+  const token = await readToken(app, repo);
   if (!token) return `the Lienzo App is not installed on ${repo}`;
-  const get = (path: string) =>
-    fetch(`https://api.github.com/repos/${repo}${path}`, {
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "user-agent": "lienzo-edge",
-        "x-github-api-version": "2022-11-28",
-      },
-    });
+  const get = (path: string) => api(`/repos/${repo}${path}`, token);
 
   const fallback = async (): Promise<string | undefined> => {
     const info = await get("");
@@ -62,13 +49,7 @@ export async function resolveRef(
 }
 
 // GET /project/<id>: the owner's page for a project, with the form that opens it.
-export async function projectPage(
-  env: AccountEnv,
-  author: string | undefined,
-  request: Request,
-  id: string,
-): Promise<Response> {
-  if (!author) return login(request);
+export async function projectPage(env: AccountEnv, author: string, id: string): Promise<Response> {
   const project = await findProject(env.DB, id);
   if (!project || project.owner !== author) return notice("No such project.", 404);
 
@@ -82,11 +63,10 @@ export async function projectPage(
 // end first, since a login has one open at a time.
 export async function openProject(
   env: AccountEnv & SessionEnv,
-  author: string | undefined,
+  author: string,
   request: Request,
   id: string,
 ): Promise<Response> {
-  if (!author) return login(request);
   const project = await findProject(env.DB, id);
   if (!project || project.owner !== author) return notice("No such project.", 404);
   if (!(await canRead(env, author, project.repo))) {
@@ -129,11 +109,10 @@ export async function openProject(
 // signed-in login.
 export async function sessionPage(
   env: AccountEnv,
-  author: string | undefined,
+  author: string,
   request: Request,
   id: string,
 ): Promise<Response> {
-  if (!author) return login(request);
   if (!SESSION.test(id)) return notice("Not a session.", 400);
 
   const session = await sessionById(env.DB, id);

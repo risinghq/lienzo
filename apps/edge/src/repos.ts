@@ -1,14 +1,9 @@
+import { api } from "./github.ts";
+
 const PAGE = 100;
 
 async function ask<T>(path: string, token: string): Promise<T | undefined> {
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: "application/vnd.github+json",
-      "user-agent": "lienzo-edge",
-      "x-github-api-version": "2022-11-28",
-    },
-  });
+  const response = await api(path, token);
 
   return response.ok ? ((await response.json()) as T) : undefined;
 }

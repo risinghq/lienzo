@@ -1,17 +1,15 @@
 import { CONTROL, SESSION_ID } from "./control.ts";
 import { randomHex } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
-import { readToken } from "./github.ts";
+import { credentialsOf, readToken, type AppEnv } from "./github.ts";
 import { admit, recordCanvas, recordEnd, type Open } from "./hours.ts";
 
 // The object of a hosted session: a host with a container that can be ended.
 export type SessionHolder = EpochHolder & { end(): Promise<void> };
 
-export type SessionEnv = {
+export type SessionEnv = AppEnv & {
   DB: D1Database;
   SESSIONS: DurableObjectNamespace<SessionHolder>;
-  GITHUB_APP_ID?: string;
-  GITHUB_APP_KEY?: string;
 };
 
 export type Started =
@@ -67,14 +65,11 @@ export async function startSession(
   host: string,
   wanted: Wanted,
 ): Promise<Started> {
-  if (!env.GITHUB_APP_ID || !env.GITHUB_APP_KEY) {
-    return { ok: false, status: 501, reason: "no GitHub App" };
-  }
+  const app = credentialsOf(env);
+  if (!app) return { ok: false, status: 501, reason: "no GitHub App" };
 
   const { repo, sha, owner, base, root, config, isPublic = false } = wanted;
-  const token = isPublic
-    ? undefined
-    : await readToken({ id: env.GITHUB_APP_ID, key: env.GITHUB_APP_KEY }, repo);
+  const token = isPublic ? undefined : await readToken(app, repo);
 
   const id = randomHex(16);
   const name = repo.split("/")[1]!;
