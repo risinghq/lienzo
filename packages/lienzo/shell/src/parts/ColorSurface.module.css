@@ -1,0 +1,27 @@
+.track,
+.area {
+  position: relative;
+  border-radius: var(--radius-sm);
+  touch-action: none;
+  cursor: crosshair;
+  outline-offset: calc(var(--spacing) * 1);
+}
+
+.track {
+  height: calc(var(--spacing) * 6);
+}
+
+.area {
+  height: calc(var(--spacing) * 36);
+}
+
+.thumb {
+  position: absolute;
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 3);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px black;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

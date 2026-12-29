@@ -5,6 +5,9 @@ import { TextField } from "../parts/TextField.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply } from "../state/edits.ts";
 import { setNotice } from "../state/notice.ts";
+import { tokens } from "../state/tokens.ts";
+import { tryRule } from "../state/writing.ts";
+import { fitting } from "../tokens/fits.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";
 
 type Set = (property: string, value: string) => Promise<Result>;
@@ -47,7 +50,7 @@ function AddDeclaration(props: { set: Set }) {
   );
 }
 
-export function Rule(props: { rule: RuleData }) {
+export function Rule(props: { rule: RuleData; background?: string }) {
   const set: Set = (property, value) =>
     apply("rule.set", {
       file: props.rule.file,
@@ -79,6 +82,9 @@ export function Rule(props: { rule: RuleData }) {
             property={property}
             value={valueOf(property)}
             set={(value) => set(property, value)}
+            colorTokens={fitting(tokens(), "color")}
+            background={property === "color" ? props.background : undefined}
+            attempt={() => tryRule(props.rule, property)}
           >
             <TokenPicker
               property={property}

@@ -16,6 +16,18 @@ import {
 } from "../state/tokens.ts";
 import { labelOf, namespaceOf, themeLabel } from "./names.ts";
 import { choiceOf } from "./themes.ts";
+import { fitting } from "./fits.ts";
+
+function coloursFor(name: string, theme?: string) {
+  const values = tokens().map(
+    (token) => themesOf(token).findLast((candidate) => candidate.theme === theme) ?? token,
+  );
+
+  return fitting(
+    values.filter((token) => token.name !== name),
+    "color",
+  );
+}
 
 function Value(props: { token: TokenData; label: string; children?: JSX.Element }) {
   const theme = () => props.token.theme;
@@ -35,6 +47,7 @@ function Value(props: { token: TokenData; label: string; children?: JSX.Element 
       value={props.token.value}
       title={`${name()} in ${props.token.file}`}
       set={set}
+      colorTokens={coloursFor(props.token.name, theme())}
     >
       {props.children}
     </ValueRow>
@@ -55,6 +68,7 @@ function Missing(props: { token: TokenData; place: string }) {
       placeholder={props.token.value}
       title={`${name()}, not set. A value is added to ${place()?.file}`}
       set={(value) => apply("token.set", { name: props.token.name, value, ...place() })}
+      colorTokens={coloursFor(props.token.name, place()?.theme)}
     />
   );
 }

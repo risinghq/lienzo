@@ -235,7 +235,9 @@ style does not show. When the class is one CSS module class, such as
 map, as in Next.
 
 - A row's field holds the value as the stylesheet states it. A new value is
-  written when you leave the field. A hex colour has a swatch.
+  written when you leave the field. A colour has a swatch. Transparency shows
+  over a checkerboard; `light-dark()` shows its light and dark colours side by
+  side. A project variable shows the colour it names.
 - The field under the rows adds a declaration typed as `property: value`, for
   example `gap: 8px`.
 
@@ -244,7 +246,8 @@ offers no field.
 
 The style section edits CSS properties by group: layout, size, padding, margin,
 text, and fill and corners. A field shows the value the browser computes for the
-element in the selected frame, so it shows the breakpoint that frame reaches. A
+element in the selected frame, so it shows the breakpoint that frame reaches.
+Colour fields keep the declaration where the edit writes, when one is known. A
 new value is written when you leave the field, and an empty one removes the
 property. With Tailwind, the edit writes the class the project's theme names for
 the value. With a CSS module class, it writes the rule. Without either, it
@@ -255,10 +258,26 @@ specific. It passes over a rule under a condition and one for a state, such as
 A rule can style other elements too. The row over the style section names the
 one an edit writes, as "Changes every `main > .cta`".
 
-The diamond at the end of a field, shown while you point at it, lists the
-[tokens](#tokens) the property can take, with the one in use marked. Spacing
-tokens show for sizes, padding, margin and gap, colours for colours, and so on.
-The edit writes the token by name: the class `pt-gutter` with Tailwind,
+The colour swatch opens a picker for lightness, chroma, hue and alpha. It keeps
+hex, `rgb()`, `hsl()` or `oklch()` notation, or lets you choose another.
+Adjusting a named colour or a variable uses the most common notation among the
+project's colour tokens, or hex when there is no clear choice. Out-of-sRGB OKLCH
+colours stay intact and are marked. Choose the light or dark half to edit it
+separately. The value can also be typed, or sampled from the screen where the
+browser offers an eyedropper. Text colours show a contrast ratio and a
+normal-text AA or AAA rating when their opaque background is known.
+
+Dragging previews the colour in the page; release writes one edit, so one undo
+takes it back. Escape during a drag restores the previous colour. Arrow keys
+adjust each control; Shift steps by ten. On the area, up and down change
+lightness and left and right change chroma. Closing returns focus to the swatch.
+The picker lists the project's colour tokens and adds search above twelve.
+Choosing one writes `var(--name)` in a rule.
+
+For other properties, the diamond at the end of a field, shown while you point
+at it, lists the [tokens](#tokens) the property can take, with the one in use
+marked. Spacing tokens show for sizes, padding, margin and gap, and so on. The
+edit writes the token by name: the class `pt-gutter` with Tailwind,
 `padding-top: var(--spacing-gutter)` in a rule. A property no token fits has no
 diamond.
 
@@ -372,7 +391,8 @@ their name. `--color-brand` shows as `brand` under `color`.
 
 - The field holds the value as the stylesheet states it. A new value is written
   when you leave the field.
-- A hex colour has a swatch that opens the browser's colour picker.
+- A colour swatch opens the same picker as an inspector field. A token has no
+  page preview: dragging changes the picker, and release writes the token once.
 - The value a theme gives a token has its own field under the token, as `dark`
   for `.dark` and `system dark` for a page that follows the system. Every
   element that uses the token changes in every frame.

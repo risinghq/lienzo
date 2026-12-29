@@ -1,5 +1,7 @@
 import { onCleanup, Show, type JSX } from "solid-js";
-import { hexOf } from "./color.ts";
+import { ColorPicker } from "./ColorPicker.tsx";
+import type { ColorToken } from "./colorValue.ts";
+import { isPicked } from "./colorPreview.ts";
 import { worked } from "./sum.ts";
 import { TextField } from "./TextField.tsx";
 import { stepped, typed, type Pace } from "./typed.ts";
@@ -28,6 +30,8 @@ export type ValueFieldProps = {
   set: (value: string) => void | Written;
   // Shows each step in the page before one is written.
   attempt?: () => Trial | undefined;
+  colorTokens?: ColorToken[];
+  background?: string;
   // What the value is of, drawn before it. An amount changes as it is dragged.
   sign?: JSX.Element;
   // Another way to set it, after it.
@@ -175,17 +179,21 @@ export function ValueField(props: ValueFieldProps) {
         </span>
       </Show>
 
-      <Show when={hexOf(props.value || (props.placeholder ?? ""))}>
-        {(hex) => (
-          <input
-            type="color"
-            aria-label={`Color of ${props.name}`}
-            class="swatch ml-1.5"
-            value={hex()}
-            onInput={(event) => attempt(event.currentTarget.value)}
-            onChange={(event) => void write(event.currentTarget.value)}
-          />
+      <Show
+        when={isPicked(
+          props.property,
+          props.value || (props.placeholder ?? ""),
+          props.colorTokens ?? [],
         )}
+      >
+        <ColorPicker
+          name={props.name}
+          value={props.value || props.placeholder || "transparent"}
+          tokens={props.colorTokens ?? []}
+          background={props.background}
+          set={props.set}
+          attempt={props.attempt}
+        />
       </Show>
 
       <TextField
@@ -194,7 +202,7 @@ export function ValueField(props: ValueFieldProps) {
         aria-label={`Value of ${props.name}`}
         title={props.value}
         placeholder={props.placeholder}
-        class={`h-full min-w-0 flex-1 border-0 bg-transparent py-0 text-small tabular-nums ${props.bare ? inPicture() : "px-1.5"}`}
+        class={`h-full min-w-0 flex-1 border-0 bg-transparent py-0 text-small tabular-nums max-sm:text-base ${props.bare ? inPicture() : "px-1.5"}`}
         value={props.value}
         onInput={() => field.setCustomValidity("")}
         onKeyDown={keyDown}

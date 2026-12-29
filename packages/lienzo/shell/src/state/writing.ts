@@ -1,6 +1,7 @@
-import type { Breakpoint, Result } from "../../../src/protocol.ts";
+import type { Breakpoint, Result, RuleData } from "../../../src/protocol.ts";
 import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
+import { sameRule } from "./matched.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
@@ -95,6 +96,33 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
     : { name: "rule.set", params: rule };
 }
 
+export function statedStyle(property: string): string | undefined {
+  const known = detail();
+  const style = known?.style;
+  if (!style) return undefined;
+
+  if (style.source === "tailwind") {
+    for (const variant of reachedVariants().toReversed()) {
+      const found = style.declarations.findLast(
+        (one) => one.property === property && one.variant === variant,
+      );
+      if (found) return found.value;
+    }
+    return undefined;
+  }
+
+  const edit = styleEdit(known, property, "");
+  if (edit?.name !== "rule.set") return undefined;
+  const rule = known.rules.find(
+    (one) =>
+      one.file === edit.params.file &&
+      one.selector === edit.params.selector &&
+      one.condition === edit.params.condition,
+  );
+
+  return rule?.declarations.findLast((one) => one.property === property)?.value;
+}
+
 const isEdit = (edit: Edit | undefined): edit is Edit => edit !== undefined;
 
 // One edit per element, or one for the elements that share a rule. A rule can
@@ -139,9 +167,9 @@ export const setStyles = (styles: Record<string, string>) =>
   );
 
 // A value the page shows while it is chosen, and the source takes once kept.
-export function tryStyle(property: string) {
+function tryDeclaration(property: string, write: (value: string) => Promise<Result | undefined>) {
   const target = selected();
-  if (!target || !writable()) return undefined;
+  if (!target) return undefined;
 
   const before = locations();
   const id = newPreview();
@@ -161,7 +189,7 @@ export function tryStyle(property: string) {
 
       let result: Result | undefined;
       try {
-        result = await setStyles({ [property]: value });
+        result = await write(value);
       } finally {
         await endPreview(showing(value), before, result);
       }
@@ -175,6 +203,21 @@ export function tryStyle(property: string) {
   };
 
   return trial;
+}
+
+export function tryStyle(property: string) {
+  return writable()
+    ? tryDeclaration(property, (value) => setStyles({ [property]: value }))
+    : undefined;
+}
+
+export function tryRule(rule: RuleData, property: string) {
+  if (detail()?.generated.some((one) => sameRule(one, rule))) return undefined;
+  const { file, selector, condition } = rule;
+
+  return tryDeclaration(property, (value) =>
+    apply("rule.set", { file, selector, condition, property, value }),
+  );
 }
 
 export const setStyle = async (property: string, value: string) => tryStyle(property)?.keep(value);
