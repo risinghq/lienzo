@@ -4,14 +4,17 @@ import type { Project } from "../project/project.ts";
 import { readModule, type Module } from "../source/component.ts";
 import { read } from "./file.ts";
 
-const SCRIPT = /\.([cm]?[jt]sx?|vue|svelte)$/;
+const SCRIPT = /\.([cm]?[jt]sx?|vue|svelte|astro)$/;
 
 export type Modules = {
   open(file: string): Promise<Module>;
 
-  // The project file a specifier names in a file. Nothing for a module outside
+  // The project's module a specifier names in a file. Nothing for one outside
   // the project, or in node_modules.
   resolve(file: string, specifier: string): Promise<string | undefined>;
+
+  // The same for any file, such as a stylesheet or a picture.
+  locate(file: string, specifier: string): Promise<string | undefined>;
 };
 
 // The project's modules as one command reads them, each parsed once.
@@ -25,14 +28,20 @@ export function modulesOf(project: Project): Modules {
     conditionNames: ["import", "browser", "development", "default"],
   });
 
-  async function resolve(file: string, specifier: string) {
+  async function locate(file: string, specifier: string) {
     const from = path.join(project.root, file);
     const { path: found } = await resolver.resolveFileAsync(from, specifier);
-    if (!found || !SCRIPT.test(found) || found.includes("/node_modules/")) return undefined;
+    if (!found || found.includes("/node_modules/")) return undefined;
 
     const next = path.relative(project.root, found).split(path.sep).join("/");
 
     return next.startsWith("..") ? undefined : next;
+  }
+
+  async function resolve(file: string, specifier: string) {
+    const found = await locate(file, specifier);
+
+    return found && SCRIPT.test(found) ? found : undefined;
   }
 
   async function load(file: string): Promise<Module> {
@@ -56,5 +65,5 @@ export function modulesOf(project: Project): Modules {
     return held;
   }
 
-  return { open, resolve };
+  return { open, resolve, locate };
 }

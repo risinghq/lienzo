@@ -22,9 +22,13 @@ example to follow.
    - `region` is the stretch of markup the element stands in, with the names
      that the code around it binds or tests. `inside` is set when a directive of
      the element itself starts the region of its children. `reads()` returns the
-     names its code uses, children included. A move compares them.
-   - `chained` is true for an element whose place among its siblings the
-     language fixes, such as Vue's `v-if` chain.
+     names its code uses, children included. A move compares them. `binds()`
+     returns the names its own code gives its children, such as a loop's `item`.
+     A region has a `binds()` too. A paste leaves those names alone and looks
+     for the others where the code lands.
+   - `chain` is set for an element whose place among its siblings the language
+     fixes. `"first"` starts such a run, as Vue's `v-if` does, and `"next"`
+     follows one, as `v-else` does.
    - `host` is true for an element the browser draws, and false for a component
      or a tag the framework consumes.
    - `attributes` holds each attribute with its span and the span of its value,

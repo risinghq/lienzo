@@ -5,6 +5,7 @@ import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import { keyOf } from "../literal.ts";
 import type { Region } from "../region.ts";
+import { boundBy, boundUnder, declaredBy, givenBy } from "../scope.ts";
 import type { Script, Single } from "../single.ts";
 import { svelteSignature } from "./signature.ts";
 
@@ -107,6 +108,37 @@ function blockNames(block: Node): Set<string> {
   return names;
 }
 
+const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isNode) : []);
+
+// What the nodes of a branch declare among themselves.
+const declaredAmong = (fragment: Node) =>
+  listOf(fragment.nodes).flatMap((node) => {
+    if (node.type === "SnippetBlock") return boundBy(node.expression);
+
+    return node.type === "ConstTag" ? declaredBy(node.declaration as Node) : [];
+  });
+
+function letNames(directive: Node): string[] {
+  const { name, expression } = directive;
+
+  return isNode(expression) ? [...namesIn([expression])] : [name as string];
+}
+
+// The names a node gives the markup inside it. The parser holds what `{#each}`,
+// `{#await}` and `{#snippet}` bind under different keys.
+function givenIn(node: Node): string[] {
+  const patterns = [node.context, node.value, node.error, ...listOf(node.parameters)];
+  const lets = listOf(node.attributes).filter((part) => part.type === "LetDirective");
+  const branches = Object.values(node).filter((value) => isNode(value) && isFragment(value));
+
+  return [
+    ...(node.type.endsWith("Block") ? patterns.flatMap(boundBy) : []),
+    ...(typeof node.index === "string" ? [node.index] : []),
+    ...lets.flatMap(letNames),
+    ...(branches as Node[]).flatMap(declaredAmong),
+  ];
+}
+
 // A block's branches, and what a component gives a value with `let:`, are
 // regions of their own.
 const startsRegion = (node: Node) =>
@@ -162,6 +194,7 @@ function element(
     end: node.end,
     ...place,
     reads: () => readsOf(node),
+    binds: () => boundUnder(node, (each) => [...givenBy(each), ...givenIn(each)]),
     host: node.type === "RegularElement" && !UNDRAWN.has(name),
     attributes: parts.flatMap((part) => attribute(source, part) ?? []),
     spread: parts.some((part) => part.type === "SpreadAttribute"),
@@ -191,7 +224,9 @@ export function elements(_file: string, source: string): Element[] {
     }
 
     const holds = !isFragment(node) && startsRegion(node);
-    const inside = holds ? { within: region, names: () => blockNames(node) } : region;
+    const inside = holds
+      ? { within: region, names: () => blockNames(node), binds: () => new Set(givenIn(node)) }
+      : region;
     if (isElement(node)) {
       found.push(element(source, node, { container: containers.get(node), region, inside }));
     }
@@ -201,7 +236,9 @@ export function elements(_file: string, source: string): Element[] {
       }
     }
   }
-  visit(parse(source).fragment);
+  const { fragment } = parse(source);
+  const top = { names: () => new Set<string>(), binds: () => new Set(declaredAmong(fragment)) };
+  visit(fragment, top);
 
   return found;
 }

@@ -67,6 +67,18 @@ function isOwnRule(node: Container | undefined): boolean {
   );
 }
 
+// The classes of a list that Tailwind writes CSS for, in the order of its
+// stylesheet: `p-4` before the `px-2` that overrides it.
+export function utilitiesOf(design: DesignSystem, list: string): string[] {
+  const known = design
+    .getClassOrder(classesOf(list))
+    .flatMap(([name, order]) => (order === null ? [] : [{ name, order }]));
+
+  return known
+    .toSorted((one, other) => Number(one.order > other.order) - Number(one.order < other.order))
+    .map(({ name }) => name);
+}
+
 // Each property a class list sets, with the class and its variant, in the
 // list's order. The utility is read without its variants, so a declaration
 // holds wherever the variant does. Tailwind's internal `--tw-*` variables and

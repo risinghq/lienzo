@@ -1,6 +1,6 @@
 import type { Signature } from "../component.ts";
 import { isNode, walk, type Node } from "../estree.ts";
-import { entryOf, nameOf } from "../literal.ts";
+import { entryOf, literalOf, nameOf } from "../literal.ts";
 
 const argumentsOf = (call: Node) => (call.arguments as Node[]).filter(isNode);
 
@@ -19,6 +19,55 @@ function optionsOf(program: Node): Node | undefined {
   const value = statement?.declaration as Node | undefined;
 
   return value?.type === "CallExpression" ? argumentsOf(value)[0] : value;
+}
+
+const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isNode) : []);
+
+const keysOf = (object: Node | undefined) =>
+  listOf(object?.properties).flatMap((property) => nameOf(property.key) ?? []);
+
+// The members of a type literal, or of the type of that name in the program.
+function membersOf(program: Node, type: Node | undefined): Node[] {
+  if (type?.type === "TSTypeLiteral") return listOf(type.members);
+
+  const name = nameOf(type?.typeName);
+  const statement = listOf(program.body).find((one) => name && nameOf(one.id) === name);
+  if (isNode(statement?.typeAnnotation)) return membersOf(program, statement.typeAnnotation);
+
+  return isNode(statement?.body) ? listOf(statement.body.body) : [];
+}
+
+// The objects that `data() { return {} }` and `setup() { return {} }` give.
+function returnedBy(method: Node | undefined): Node[] {
+  const found: Node[] = [];
+  if (method) {
+    walk(method, (node) => {
+      if (node.type === "ReturnStatement" && isNode(node.argument)) found.push(node.argument);
+    });
+  }
+
+  return found;
+}
+
+// The names a template reads from the component and no statement declares: the
+// props, and what the options hold.
+export function vueGives(program: Node): string[] {
+  const { type, stated } = vueSignature(program);
+  const options = optionsOf(program);
+  const objects = [
+    stated,
+    entryOf(options, "computed"),
+    entryOf(options, "methods"),
+    ...returnedBy(entryOf(options, "data")),
+    ...returnedBy(entryOf(options, "setup")),
+  ];
+  const listed = listOf(stated?.elements).flatMap((one) => String(literalOf(one) ?? ""));
+
+  return [
+    ...membersOf(program, type).flatMap((member) => nameOf(member.key) ?? []),
+    ...objects.flatMap(keysOf),
+    ...listed,
+  ];
 }
 
 // The props of a Vue component, from the program of its scripts.

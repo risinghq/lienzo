@@ -10,6 +10,7 @@ import {
   classFor,
   declarationsOf,
   replacedBy,
+  utilitiesOf,
   withoutProperty,
 } from "../source/style.ts";
 import { withClass } from "../source/tailwind.ts";
@@ -76,6 +77,7 @@ export const styleGet: Command = {
 
       const data: StyleData = {
         source: "tailwind",
+        utilities: utilitiesOf(system, styled.list),
         declarations: declarationsOf(system, styled.list),
         breakpoints: breakpointsOf(system),
       };

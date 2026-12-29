@@ -6,7 +6,7 @@ import { run } from "../src/commands/registry.ts";
 import { canonicalizer } from "../src/project/canonical.ts";
 import { designOf } from "../src/project/design.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
-import { declarationsOf, replacedBy } from "../src/source/style.ts";
+import { declarationsOf, replacedBy, utilitiesOf } from "../src/source/style.ts";
 import type { StyleData } from "../src/protocol.ts";
 
 const root = path.join(tmpdir(), `lienzo-style-${process.pid}`);
@@ -56,6 +56,16 @@ test("style.set writes the utility the theme names, in place of the one it overr
   // Tailwind indexes its utilities on the first canonicalization.
 }, 30_000);
 
+test("class.set replaces a class of the project's own theme, and the other way round", async () => {
+  const before = await file("Page.tsx");
+  const set = (name: string) => run(project, "class.set", { at: main, class: name });
+
+  await set("p-gutter");
+  expect(await file("Page.tsx")).toBe(before.replace("flex p-4 text", "flex p-gutter text"));
+  await set("p-4");
+  expect(await file("Page.tsx")).toBe(before);
+});
+
 test("style.get names each property, the class that sets it and its variant", async () => {
   const result = await run(project, "style.get", { at: main });
   const data = (result.ok && result.data) as StyleData;
@@ -74,6 +84,17 @@ test("style.get names each property, the class that sets it and its variant", as
     class: "bg-brand",
   });
   expect(data.source === "tailwind" && data.breakpoints[1]).toEqual({ name: "md", width: 768 });
+});
+
+test("utilities come in the order that keeps what they override, without other classes", async () => {
+  const design = (await designOf(project, "src/Page.tsx"))!.system;
+
+  expect(utilitiesOf(design, "md:p-8 card px-2 from-brand p-4")).toEqual([
+    "from-brand",
+    "p-4",
+    "px-2",
+    "md:p-8",
+  ]);
 });
 
 test("what a utility sets on some screens only, or on another element, is left out", async () => {

@@ -2,6 +2,7 @@ import { sourceFiles } from "../project/files.ts";
 import type { ComponentData, InsertableData, PropData, Result } from "../protocol.ts";
 import { componentsIn, propsOf, startOf, type Declared } from "../source/component.ts";
 import { patchUsage, usageAt, type Usage } from "../source/jsx/usage.ts";
+import { TEMPLATES } from "../source/language.ts";
 import { parseLiteral } from "../source/literal.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { versionOf } from "../source/version.ts";
@@ -100,18 +101,19 @@ const NOT_PARTS = /\.(stories|story|test|spec)\.\w+$|(^|\/)(__tests__|pages)\//;
 const ROUTE_FILE =
   /(^|\/)app\/(.*\/)?(page|layout|template|loading|error|global-error|not-found|default)\.[jt]sx$/;
 
-// What Vue, Nuxt or Svelte draws every page in, and SvelteKit's own files.
-const AROUND_PAGES = /(^|\/)((layouts\/.*|app|error)\.vue|(app|\+.*)\.svelte)$/i;
+// What Vue, Nuxt, Svelte or Astro draws every page in, and SvelteKit's own
+// files.
+const AROUND_PAGES = /(^|\/)(layouts\/.*\.(vue|astro)|(app|error)\.vue|(app|\+.*)\.svelte)$/i;
 
 export const componentList: Command = {
   name: "component.list",
-  does: "Lists the components the project's JSX, Vue and Svelte files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
+  does: "Lists the components the project's JSX, Vue, Svelte and Astro files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
   params: {},
   reads: true,
 
   async run(project): Promise<Result> {
     const modules = modulesOf(project);
-    const files = (await sourceFiles(project.root, ".tsx", ".jsx", ".vue", ".svelte")).filter(
+    const files = (await sourceFiles(project.root, ...TEMPLATES)).filter(
       (file) => ![NOT_PARTS, ROUTE_FILE, AROUND_PAGES].some((one) => one.test(file)),
     );
 

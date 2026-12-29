@@ -155,8 +155,16 @@ export type Breakpoint = { name: string; width: number };
 
 // What `style.get` returns. Tailwind utilities set the style of an element
 // with a class list the source states; a CSS module rule sets it otherwise.
+// `utilities` holds each class Tailwind writes CSS for, a class before the ones
+// that override it. One that only sets Tailwind's own variables, as
+// `from-sky-500` does, has no declaration.
 export type StyleData =
-  | { source: "tailwind"; declarations: StyleDeclaration[]; breakpoints: Breakpoint[] }
+  | {
+      source: "tailwind";
+      utilities: string[];
+      declarations: StyleDeclaration[];
+      breakpoints: Breakpoint[];
+    }
   | {
       source: "rule";
       file: string;
@@ -226,6 +234,9 @@ export type PropData = {
 // What `component.get` returns. `file` declares the component, or is null when
 // it comes from outside the project.
 export type ComponentData = { name: string; file: string | null; props: PropData[] };
+
+// What `element.code` returns: an element's code, and the file it is from.
+export type CodeData = { code: string; from: string };
 
 // One row of `component.list`: a component `element.insert` can place, the file
 // that exports it, and the required props that keep it from being placed.

@@ -44,6 +44,14 @@ function frameOf(event: MessageEvent): string | undefined {
   return undefined;
 }
 
+// The page cancels the press of a click, so the browser leaves the focus on the
+// control used last, and that control would take the next key. The focus does
+// not go to the page: what is typed after Ctrl+K has to reach the list it opens.
+function leaveControl() {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused.localName !== "iframe") focused.blur();
+}
+
 function heard(frame: string, notice: Notice) {
   const event = notice.event;
   const data = notice.data as Events[typeof event];
@@ -81,6 +89,7 @@ function heard(frame: string, notice: Notice) {
   }
 
   if (event === "select") {
+    leaveControl();
     const { ref, add } = data as Events["select"];
     select(ref ? { frame, ...ref } : undefined, add);
   }

@@ -91,14 +91,15 @@ export type Element = {
   // `{ok && <b />}` or `return <main />`, where a sibling breaks the code.
   container?: number;
 
-  // A Vue element with `v-if`, `v-else-if` or `v-else`, whose place in the
-  // chain the template fixes.
-  chained?: boolean;
+  // A Vue element with `v-if`, which starts a chain, or with `v-else-if` or
+  // `v-else`, which follows one. The template fixes its place.
+  chain?: "first" | "next";
 
-  // The region the element stands in, and every variable it names, those of
-  // what it holds included.
+  // The region the element stands in, every variable it names, those of what
+  // it holds included, and the names its own code binds among them.
   region?: Region;
   reads(): Set<string>;
+  binds(): Set<string>;
 
   // The region of its children, when a directive of the element starts one.
   inside?: Region;

@@ -14,13 +14,16 @@ function specificityOf({ selector }: RuleData): Specificity {
   return each.reduce((lowest, one) => (compare(one, lowest) < 0 ? one : lowest));
 }
 
-// The rule a style field writes, of those that apply to an element in the order
-// the page holds them: the one that wins on every screen, with nothing pointed
-// at or focused.
-export function writtenRule(rules: RuleData[]): RuleData | undefined {
+// The rules that hold on every screen, with nothing pointed at or focused, of
+// those that apply to an element in the order the page holds them. The last one
+// wins.
+export function restingRules(rules: RuleData[]): RuleData[] {
   return rules
     .filter(({ condition, selector }) => condition === "" && !PASSING.test(selector))
     .map((rule) => ({ rule, specificity: specificityOf(rule) }))
     .sort((one, other) => compare(one.specificity, other.specificity))
-    .at(-1)?.rule;
+    .map(({ rule }) => rule);
 }
+
+// The rule a style field writes.
+export const writtenRule = (rules: RuleData[]) => restingRules(rules).at(-1);
