@@ -5,9 +5,28 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "vite": "^8.3.8"
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource/shippori-mincho": "^6.0.1",
+    "@noble/hashes": "^2.5.1",
+    "@oxc-parser/binding-wasm32-wasip1": "0.160.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.5.0",
+    "@types/path-browserify": "^1.0.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "diff": "^10.0.1",
+    "path-browserify": "^1.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "solid-js": "^1.9",
+    "sucrase": "^3.35.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.3.8",
+    "vite-plugin-solid": "^2.11.17"
   }
 }

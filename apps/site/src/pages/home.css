@@ -1,0 +1,167 @@
+.hero {
+  background: var(--ochre);
+}
+
+.hero-words {
+  display: grid;
+  gap: 24px;
+  padding-block: 32px 40px;
+}
+
+.hero h1 {
+  font-size: clamp(46px, 6.1vw, 108px);
+  letter-spacing: -0.05em;
+  line-height: 0.94;
+}
+
+.hero-words p {
+  max-width: 27em;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.hero-canvas {
+  height: 400px;
+}
+
+/* Close under the canvas, so a press here and the change there are on one
+   screen. */
+.yours {
+  padding-block: 28px var(--chapter);
+}
+
+.yours-head {
+  display: grid;
+  gap: 20px;
+}
+
+.yours h2 {
+  font-size: clamp(28px, 2.6vw, 42px);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.yours-diff {
+  --diff-edge: var(--edge);
+
+  margin-top: 24px;
+}
+
+.yours-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-top: 24px;
+}
+
+.yours-foot button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.choose {
+  padding-top: var(--chapter);
+  background: var(--linen);
+}
+
+.choose-head {
+  display: grid;
+  gap: 24px;
+}
+
+.choose .strip {
+  margin-top: 48px;
+}
+
+/* Four phones side by side, cut below their first screen. */
+.choose [data-playground] {
+  aspect-ratio: 1596 / 760;
+  background: transparent;
+}
+
+/* The mark, large enough to read as cloth, runs off the right edge. */
+.closing {
+  position: relative;
+  overflow: hidden;
+  padding-top: var(--chapter);
+  background: var(--ochre);
+}
+
+.closing h2 {
+  max-width: 8em;
+  font-size: clamp(48px, 7.4vw, 120px);
+}
+
+.closing p {
+  margin-top: 24px;
+}
+
+.closing .button {
+  margin-top: 32px;
+}
+
+.closing-mark {
+  display: block;
+  width: 260px;
+  height: 260px;
+  margin: 0 -72px 40px auto;
+}
+
+.closing .footer {
+  margin-top: 56px;
+}
+
+@media (min-width: 960px) {
+  .hero-words {
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 48px;
+  }
+
+  /* The pages of the shop show without scrolling. */
+  .hero-canvas {
+    height: clamp(560px, 82svh, 900px);
+    margin-inline: var(--edge);
+    border-radius: 14px 14px 0 0;
+  }
+
+  .yours-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+  }
+
+  .choose-head {
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 48px;
+  }
+
+  .yours-diff {
+    font-size: clamp(16px, 1.55vw, 24px);
+  }
+
+  .closing-mark {
+    position: absolute;
+    top: 0;
+    right: -6vw;
+    width: 44vw;
+    height: 44vw;
+    margin: 0;
+  }
+
+  .closing .footer {
+    position: relative;
+    margin-top: 12vw;
+  }
+}

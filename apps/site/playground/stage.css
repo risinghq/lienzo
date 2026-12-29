@@ -1,0 +1,21 @@
+/* The pages stand in a row at one scale, which fills the width. */
+body {
+  display: flex;
+  gap: var(--gap);
+  margin: 0;
+  overflow: hidden;
+}
+
+.slot {
+  flex: none;
+  overflow: hidden;
+}
+
+/* Whoever looks at the page scrolls past it, so it takes no touch. */
+.slot iframe {
+  display: block;
+  border: 0;
+  background: white;
+  transform-origin: 0 0;
+  pointer-events: none;
+}

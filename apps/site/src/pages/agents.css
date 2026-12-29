@@ -1,0 +1,156 @@
+/* The ground is the colour an agent has on the canvas. */
+.run {
+  /* The mark's ink bars would sink into the green. */
+  --mark: var(--on-agent);
+
+  background: var(--agent);
+  color: var(--on-agent);
+}
+
+.run-words {
+  display: grid;
+  gap: 32px;
+  padding-block: 32px 40px;
+}
+
+.run-words h1 {
+  font-size: clamp(42px, 5.2vw, 88px);
+  letter-spacing: -0.045em;
+  line-height: 0.96;
+}
+
+/* The note the run answers, as a pin holds it on the canvas. */
+.run blockquote {
+  width: fit-content;
+  max-width: 24em;
+  margin: 0;
+  border-radius: 2px 14px 14px;
+  padding: 14px 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.run-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+
+.run .button {
+  border: 0;
+  background: var(--ochre);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.run .button:hover {
+  background: var(--paper);
+}
+
+.run .button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.run-canvas {
+  aspect-ratio: 390 / 440;
+}
+
+.run-facts {
+  display: grid;
+  gap: 32px;
+  margin: 0;
+  padding-block: 64px var(--chapter);
+}
+
+.run-facts dt {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.run-facts dd {
+  max-width: 24em;
+  margin: 8px 0 0;
+}
+
+.choose {
+  padding-top: var(--chapter);
+  background: var(--linen);
+}
+
+.choose-head {
+  display: grid;
+  gap: 24px;
+}
+
+.choose .strip {
+  margin-top: 40px;
+}
+
+.choose [data-playground] {
+  height: 760px;
+}
+
+.tools {
+  display: grid;
+  gap: 40px;
+  padding-block: var(--chapter);
+}
+
+.tools p {
+  max-width: 28em;
+  margin-block: 24px;
+}
+
+.terminal {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: var(--radius);
+  padding: 28px;
+  background: var(--ink);
+  color: var(--paper-soft);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.terminal b {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+@media (min-width: 960px) {
+  .run-words {
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 48px;
+  }
+
+  .run-canvas {
+    height: clamp(560px, 78svh, 860px);
+    aspect-ratio: auto;
+    margin-inline: var(--edge);
+    border-radius: 14px;
+  }
+
+  .run-facts {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 48px;
+  }
+
+  .choose-head {
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 48px;
+  }
+
+  .tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 64px;
+  }
+}

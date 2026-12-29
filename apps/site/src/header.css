@@ -1,0 +1,47 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.header-links {
+  display: flex;
+  margin-right: -12px;
+}
+
+.header-links a {
+  padding: 10px 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-links a:hover,
+.header-links [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* The mark alone says the name where four links need the room. */
+@media (max-width: 480px) {
+  .brand span {
+    display: none;
+  }
+
+  .header-links a {
+    padding-inline: 9px;
+    font-size: 16px;
+  }
+}

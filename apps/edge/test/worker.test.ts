@@ -31,7 +31,7 @@ const send = (path: string, init: RequestInit = {}, token = "secret") =>
 
 const sha = "a".repeat(40);
 
-test("only a GET of the root or an asset reaches the site, and it needs no token", async () => {
+test("only a GET of a page or a file of the site reaches it, and it needs no token", async () => {
   const reached: string[] = [];
   const site = {
     fetch: async (request: Request) => {
@@ -42,17 +42,18 @@ test("only a GET of the root or an asset reaches the site, and it needs no token
   const call = (method: string, path: string) =>
     handle(new Request(`https://edge.test${path}`, { method }), { ...env, SITE: site });
 
-  expect((await call("GET", "/")).status).toBe(200);
-  expect((await call("GET", "/assets/index.css")).status).toBe(200);
-  expect(reached).toEqual(["GET /", "GET /assets/index.css"]);
+  const pages = ["/", "/canvas", "/agents", "/start", "/playground/page", "/assets/index.css"];
+  for (const page of pages) expect((await call("GET", page)).status).toBe(200);
+  expect(reached).toEqual(pages.map((page) => `GET ${page}`));
 
   const refused = [
     await call("POST", "/"),
     await call("GET", "/projects"),
+    await call("GET", "/canvas/other"),
     await call("GET", `/manifests/${sha}`),
   ];
-  expect(refused.map((response) => response.status)).toEqual([401, 401, 401]);
-  expect(reached).toHaveLength(2);
+  expect(refused.map((response) => response.status)).toEqual([401, 401, 401, 401]);
+  expect(reached).toHaveLength(pages.length);
 });
 
 test("a runner stores a capture and a reader gets it back, and nobody without the token gets anything", async () => {

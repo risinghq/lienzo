@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- include head.html -->
+    <link rel="stylesheet" href="/src/pages/start.css" />
+    <title>Start: lienzo</title>
+    <meta
+      name="description"
+      content="Run lienzo on your own project: on your machine, with a designer, from an agent, or in the browser."
+    />
+    <meta name="theme-color" content="#e9ae33" />
+    <script type="module" src="/src/command.ts"></script>
+  </head>
+  <body>
+    <main>
+      <div class="first">
+        <!-- include header.html -->
+
+        <section class="page first-words" aria-labelledby="start-title">
+          <h1 id="start-title">Open it on the project you have.</h1>
+          <div>
+            <button class="command" type="button">
+              <code>bunx @risinghq/lienzo dev</code><span aria-live="polite">Copy</span>
+            </button>
+            <p>
+              Run it in your project. It starts your own dev server and prints the address of the
+              canvas. It needs <a href="https://bun.sh">Bun</a>, and it does not change your config.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section class="page ways" aria-labelledby="ways-title">
+        <h2 id="ways-title">Or bring someone in.</h2>
+        <dl>
+          <div class="way">
+            <dt>A designer</dt>
+            <dd>
+              <p>
+                They get a link to your running page. When they ask to commit, you answer at your
+                terminal.
+              </p>
+              <button class="command" type="button">
+                <code>bunx @risinghq/lienzo dev --share 1</code><span aria-live="polite">Copy</span>
+              </button>
+            </dd>
+          </div>
+          <div class="way">
+            <dt>Your agent</dt>
+            <dd>
+              <p>Each note you leave starts it. Claude Code and Codex both work.</p>
+              <button class="command" type="button">
+                <code>bunx @risinghq/lienzo dev --agent claude</code
+                ><span aria-live="polite">Copy</span>
+              </button>
+            </dd>
+          </div>
+          <div class="way">
+            <dt>Your team</dt>
+            <dd>
+              <p>
+                Connect a repository and work in the browser. Your edits come back as a pull
+                request.
+              </p>
+              <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="stacks" aria-labelledby="stacks-title">
+        <div class="page">
+          <h2 id="stacks-title">It reads your framework.</h2>
+          <ul>
+            <li>React</li>
+            <li>Next</li>
+            <li>Solid</li>
+            <li>Svelte</li>
+            <li>SvelteKit</li>
+            <li>Vue</li>
+            <li>Nuxt</li>
+            <li>Astro</li>
+          </ul>
+          <p>
+            It writes Tailwind classes, CSS modules, plain stylesheets and design tokens, whichever
+            your project has.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- include footer.html -->
+  </body>
+</html>

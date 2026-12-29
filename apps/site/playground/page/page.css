@@ -1,0 +1,9 @@
+/* The canvas shows no scrollbar in a page, whose width is the one it names. */
+html {
+  scrollbar-width: none;
+}
+
+/* The wheel moves the page around the playground until a press wakes this one. */
+html:not([data-awake]) {
+  overflow: hidden;
+}
