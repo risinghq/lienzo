@@ -8,7 +8,7 @@ import { EPOCH } from "./epoch.ts";
 import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
-import { endedPage } from "./views.tsx";
+import { showEnded } from "./views/opening.tsx";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
 // shape is a session only when the registry holds it: other sites under the
@@ -218,7 +218,7 @@ export async function serveSession(
   const isPage = request.headers.get("sec-fetch-mode") === "navigate";
   if (!isPage || !hasEnded(answer)) return answer;
 
-  return endedPage(`https://${env.UI_HOST ?? url.host}/app`);
+  return showEnded({ site: `https://${env.UI_HOST ?? url.host}` });
 }
 
 const agentToken = (request: Request) =>

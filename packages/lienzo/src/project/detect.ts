@@ -85,6 +85,10 @@ export function stackNamed(manifestText: string | undefined): Stack | undefined 
   return MARKERS.find(([, name]) => name in needs)?.[0];
 }
 
+// The scripts a manifest names, one of which starts the dev server.
+export const scriptsOf = (manifestText: string | undefined): string[] =>
+  Object.keys(manifestOf(manifestText)?.scripts ?? {});
+
 function stackOf(manifest: Manifest, root: string, paths: string[]): Stack | undefined {
   const needs = { ...manifest.dependencies, ...manifest.devDependencies };
 

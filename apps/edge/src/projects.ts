@@ -1,14 +1,41 @@
-import { parseConfig } from "@risinghq/lienzo/config";
+import { parseConfig, type Config } from "@risinghq/lienzo/config";
 import { canRead, type AccountEnv } from "./accounts.ts";
-import { findProject, projectsOf, saveProject } from "./db.ts";
+import { addProject, findProject, projectsOf, saveProject, type Project } from "./db.ts";
 import { credentialsOf, REPO } from "./github.ts";
-import { inspect } from "./inspect.ts";
+import { appsIn, settingsFor, treeOf } from "./inspect.ts";
 import { refuse } from "./refuse.ts";
 
 // A folder inside the repository: relative, with no `..`. "" is the top.
 const FOLDER = /^(?:[\w.-]+\/)*[\w.-]+$/;
 const insideRepo = (root: string) =>
   root === "" || (FOLDER.test(root) && !root.split("/").includes(".."));
+
+type Refused = { ok: false; status: number; reason: string };
+
+type Place = { repo: string; root: string };
+
+// The repo and folder a request names, when `login` may read them.
+async function placeOf(
+  env: AccountEnv,
+  login: string,
+  repo: unknown,
+  root: unknown = "",
+): Promise<Place | Refused> {
+  const isPlace =
+    typeof repo === "string" && REPO.test(repo) && typeof root === "string" && insideRepo(root);
+  if (!isPlace) {
+    return { ok: false, status: 400, reason: "repo is OWNER/NAME, root is a folder inside it" };
+  }
+  if (!(await canRead(env, login, repo))) {
+    return {
+      ok: false,
+      status: 403,
+      reason: `the Lienzo App is not installed on ${repo}, or ${login} cannot read it`,
+    };
+  }
+
+  return { repo, root };
+}
 
 // POST /projects {repo, root?, config?} -> {ok, id, url}
 //
@@ -25,61 +52,57 @@ export async function createProject(
   const body = (await request.json().catch(() => undefined)) as
     | { repo?: unknown; root?: unknown; config?: unknown }
     | undefined;
-  const made = await registerProject(env, login, body?.repo, body?.root, body?.config, now);
-  if (!made.ok) return refuse(made.status, made.reason);
 
-  return Response.json({
-    ok: true,
-    id: made.id,
-    url: `${new URL(request.url).origin}/project/${made.id}`,
-  });
+  let config: Config;
+  try {
+    config = parseConfig(JSON.stringify(body?.config ?? {}));
+  } catch (error) {
+    return refuse(400, (error as Error).message);
+  }
+
+  const place = await placeOf(env, login, body?.repo, body?.root);
+  if ("ok" in place) return refuse(place.status, place.reason);
+
+  const id = await saveProject(env.DB, { owner: login, ...place, config }, now);
+
+  return Response.json({ ok: true, id, url: `${new URL(request.url).origin}/project/${id}` });
 }
 
-export type Registered = { ok: true; id: string } | { ok: false; status: number; reason: string };
+// `apps` are the folders to choose from, when the repository holds several.
+export type Imported = { ok: true; id: string } | { ok: true; apps: string[] } | Refused;
 
-// The one place a project is validated and saved, for the JSON route and the
-// dashboard's form alike.
-export async function registerProject(
+// Adds the project of a repository's app, with the settings its stack starts
+// with. A project the login already has stays as it is. No `root` means the
+// repository's one app.
+export async function importProject(
   env: AccountEnv,
   login: string,
-  repoInput: unknown,
-  rootInput: unknown,
-  configInput: unknown,
+  repo: unknown,
+  root: string | undefined,
   now = Date.now(),
-  detectStack = false,
-): Promise<Registered> {
-  const repo = typeof repoInput === "string" && REPO.test(repoInput) ? repoInput : undefined;
-  const asked = rootInput === undefined ? "" : rootInput;
-  if (!repo || typeof asked !== "string" || !insideRepo(asked)) {
-    return { ok: false, status: 400, reason: "repo is OWNER/NAME, root is a folder inside it" };
-  }
+): Promise<Imported> {
+  const place = await placeOf(env, login, repo, root);
+  if ("ok" in place) return place;
 
-  let config;
-  try {
-    config = parseConfig(JSON.stringify(configInput ?? {}));
-  } catch (error) {
-    return { ok: false, status: 400, reason: (error as Error).message };
-  }
+  const tree = await treeOf(credentialsOf(env)!, place.repo);
+  const apps = !tree ? [] : root === undefined ? await appsIn(tree) : [root];
+  if (apps.length > 1) return { ok: true, apps };
 
-  if (!(await canRead(env, login, repo))) {
+  const [app] = apps;
+  const config = tree && app !== undefined ? await settingsFor(tree, app) : undefined;
+  if (app === undefined || !config) {
+    const where = root ? `${place.repo}/${root}` : place.repo;
+
     return {
       ok: false,
-      status: 403,
-      reason: `the Lienzo App is not installed on ${repo}, or ${login} cannot read it`,
+      status: 422,
+      reason: `No app was found in ${where}. Lienzo opens Vite, Next.js, Astro, Nuxt and SvelteKit projects.`,
     };
   }
 
-  let root = asked;
-  const app = credentialsOf(env);
-  if (detectStack && configInput === undefined && app) {
-    const found = await inspect(app, repo, root);
-    if (found.detected) {
-      root = found.root;
-      config = parseConfig(JSON.stringify(found.detected.config));
-    }
-  }
+  const project = { owner: login, repo: place.repo, root: app, config };
 
-  return { ok: true, id: await saveProject(env.DB, { owner: login, repo, root, config }, now) };
+  return { ok: true, id: await addProject(env.DB, project, now) };
 }
 
 export async function listProjects(env: AccountEnv, login: string): Promise<Response> {
@@ -88,10 +111,18 @@ export async function listProjects(env: AccountEnv, login: string): Promise<Resp
 
 // A project is its owner's alone. Another login gets the same answer as for an
 // id that does not exist.
-export async function showProject(env: AccountEnv, login: string, id: string): Promise<Response> {
+export async function ownProject(
+  env: AccountEnv,
+  login: string,
+  id: string,
+): Promise<Project | undefined> {
   const project = await findProject(env.DB, id);
 
-  return project && project.owner === login
-    ? Response.json(project)
-    : refuse(404, "no such project");
+  return project?.owner === login ? project : undefined;
+}
+
+export async function showProject(env: AccountEnv, login: string, id: string): Promise<Response> {
+  const project = await ownProject(env, login, id);
+
+  return project ? Response.json(project) : refuse(404, "no such project");
 }

@@ -53,6 +53,17 @@ export async function startLogin(
   return Response.redirect(authorize.toString(), 302);
 }
 
+const cookieFor = (name: string, value: string, seconds: number) =>
+  `${name}=${value}; Max-Age=${seconds}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+
+// POST /_cloud/logout: forgets the login in this browser.
+export function logout(request: Request): Response {
+  const headers = new Headers({ location: new URL("/", request.url).toString() });
+  for (const name of [COOKIE, TOKEN_COOKIE]) headers.append("set-cookie", cookieFor(name, "", 0));
+
+  return new Response(null, { status: 303, headers });
+}
+
 // The user's login and GitHub token when the App is installed where they can
 // see it, so they may read a review; undefined otherwise.
 async function reviewer(
@@ -101,10 +112,7 @@ export async function finishLogin(request: Request, env: LoginEnv): Promise<Resp
     [TOKEN_COOKIE, who.token],
   ] as const) {
     const sealed = await seal(env.SESSION_SECRET, value, SESSION_SECONDS);
-    headers.append(
-      "set-cookie",
-      `${name}=${sealed}; Max-Age=${SESSION_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-    );
+    headers.append("set-cookie", cookieFor(name, sealed, SESSION_SECONDS));
   }
 
   return new Response(null, { status: 302, headers });

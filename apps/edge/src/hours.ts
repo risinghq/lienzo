@@ -23,17 +23,24 @@ const monthOf = (now: number) => {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth());
 };
 
-export type Open = { id: string; label: string; base: string | null };
+export type Open = { id: string; label: string; base: string | null; project: string | null };
 
 export type Admitted = { label: string } | { refused: "month" } | { refused: "open"; open: Open };
 
-type Asked = { id: string; name: string; owner?: string; base?: string };
+type Asked = {
+  id: string;
+  name: string;
+  owner?: string;
+  base?: string;
+  project?: string;
+  sha?: string;
+};
 
 // Records a session that may start, or says why it may not. One statement
 // checks both limits and takes the place, so two requests at once cannot both
 // pass. A `~` owner is not a login: its visitors share it, so it holds many.
 export async function admit(db: D1Database, asked: Asked, now: number): Promise<Admitted> {
-  const { id, name, owner, base } = asked;
+  const { id, name, owner, base, project, sha } = asked;
   const refusal = async (): Promise<Admitted | undefined> => {
     const open = owner === undefined ? null : await openSessionOf(db, owner, now);
     if (open) return { refused: "open", open };
@@ -44,8 +51,8 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
   return withLabel(name, async (label) => {
     const placed = await db
       .prepare(
-        `INSERT INTO sessions (label, id, owner, created, seen, base)
-         SELECT ?1, ?2, ?3, ?4, ?4, ?5
+        `INSERT INTO sessions (label, id, owner, created, seen, base, project, sha)
+         SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?9, ?10
          WHERE (SELECT coalesce(sum(seen - max(created, ?6)), 0) FROM sessions WHERE seen >= ?6) < ?7
            AND NOT EXISTS (
              SELECT 1 FROM sessions
@@ -62,6 +69,8 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
         monthOf(now),
         HOURS_PER_MONTH * HOUR,
         now - LAPSE,
+        project ?? null,
+        sha ?? null,
       )
       .first<{ label: string }>();
 
@@ -69,11 +78,17 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
   });
 }
 
+// Whether a session no longer runs: it ended, or its reports lapsed.
+export const isOver = (
+  { ended, seen }: { ended: number | null; seen: number | null },
+  now: number,
+) => ended !== null || (seen ?? 0) <= now - LAPSE;
+
 // The session that holds `owner`'s one place, if any.
-function openSessionOf(db: D1Database, owner: string, now: number): Promise<Open | null> {
+export function openSessionOf(db: D1Database, owner: string, now: number): Promise<Open | null> {
   return db
     .prepare(
-      "SELECT id, label, base FROM sessions WHERE owner = ? AND owner NOT LIKE '~%' AND ended IS NULL AND seen > ?",
+      "SELECT id, label, base, project FROM sessions WHERE owner = ? AND owner NOT LIKE '~%' AND ended IS NULL AND seen > ?",
     )
     .bind(owner, now - LAPSE)
     .first<Open>();
@@ -106,6 +121,17 @@ export async function recordEnd(db: D1Database, id: string, now: number): Promis
   await db
     .prepare("UPDATE sessions SET seen = ?1, ended = ?1 WHERE id = ?2 AND ended IS NULL")
     .bind(now, id)
+    .run();
+}
+
+// Ends a session whose canvas did not start, and keeps the reason. One its
+// owner ended meanwhile did not fail.
+export async function recordFailure(db: D1Database, id: string, reason: string, now: number) {
+  await db
+    .prepare(
+      "UPDATE sessions SET failure = ?1, seen = ?2, ended = ?2 WHERE id = ?3 AND ended IS NULL",
+    )
+    .bind(reason, now, id)
     .run();
 }
 

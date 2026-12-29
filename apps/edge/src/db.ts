@@ -83,6 +83,73 @@ export async function saveProject(
   return found!.id;
 }
 
+// The project of the owner's repo and folder, new or as it stands: adding a
+// repository again must not lose the settings it was given.
+export async function addProject(
+  db: D1Database,
+  project: Omit<Project, "id">,
+  now: number,
+): Promise<string> {
+  const { owner, repo, root, config } = project;
+  const found = await db
+    .prepare(
+      "INSERT INTO projects (id, owner, repo, root, config, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (owner, repo, root) DO UPDATE SET repo = excluded.repo RETURNING id",
+    )
+    .bind(crypto.randomUUID(), owner, repo, root, JSON.stringify(config), now)
+    .first<{ id: string }>();
+
+  return found!.id;
+}
+
+export type Commands = Pick<Config, "dev" | "install">;
+
+// Changes the two commands and leaves the frames, which a running session may
+// be saving.
+export async function saveCommands(db: D1Database, id: string, { dev, install }: Commands) {
+  const changed =
+    install === undefined
+      ? "json_remove(json_set(config, '$.dev', ?2), '$.install')"
+      : "json_set(config, '$.dev', ?2, '$.install', ?3)";
+  const values = install === undefined ? [id, dev] : [id, dev, install];
+
+  await db
+    .prepare(`UPDATE projects SET config = ${changed} WHERE id = ?1`)
+    .bind(...values)
+    .run();
+}
+
+// Keeps the frames a session drew in the project it was opened from, when they
+// are not the ones the project holds.
+export async function saveFrames(db: D1Database, session: string, frames: Config["frames"]) {
+  await db
+    .prepare(
+      `UPDATE projects SET config = json_set(config, '$.frames', json(?1))
+       WHERE id = (SELECT project FROM sessions WHERE id = ?2)
+         AND json_extract(config, '$.frames') IS NOT json(?1)`,
+    )
+    .bind(JSON.stringify(frames), session)
+    .run();
+}
+
+export async function removeProject(db: D1Database, id: string) {
+  await db.prepare("DELETE FROM projects WHERE id = ?").bind(id).run();
+}
+
+export type Listed = Pick<Project, "id" | "repo" | "root"> & { opened: number | null };
+
+// The owner's projects, the one opened last first.
+export async function recentProjects(db: D1Database, owner: string): Promise<Listed[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, repo, root, (SELECT max(created) FROM sessions WHERE project = projects.id) AS opened
+       FROM projects WHERE owner = ? ORDER BY coalesce(opened, created) DESC`,
+    )
+    .bind(owner)
+    .all<Listed>();
+
+  return results;
+}
+
 export async function projectsOf(db: D1Database, owner: string): Promise<Project[]> {
   const { results } = await db
     .prepare("SELECT id, owner, repo, root, config FROM projects WHERE owner = ? ORDER BY created")
@@ -112,12 +179,22 @@ export type SessionRow = {
   kind: Kind;
   epoch: number;
 
-  // Both are null for a share. hours.ts writes them for a session.
+  // The rest are null for a share. hours.ts writes them for a session.
   canvas: string | null;
   base: string | null;
+
+  // What a page opened: the project and the commit. The API names neither.
+  project: string | null;
+  sha: string | null;
+
+  // Why the canvas did not start.
+  failure: string | null;
+
+  seen: number | null;
+  ended: number | null;
 };
 
-const COLUMNS = "label, id, owner, kind, epoch, canvas, base";
+const COLUMNS = "label, id, owner, kind, epoch, canvas, base, project, sha, failure, seen, ended";
 
 // No vowels, so a label spells no word.
 const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";

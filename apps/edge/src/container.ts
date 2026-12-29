@@ -1,7 +1,9 @@
 import { Container } from "@cloudflare/containers";
 import { BASE } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
+import { parseConfig } from "@risinghq/lienzo/config";
 import { CONTROL, SESSION_ID, START } from "./control.ts";
+import { saveFrames } from "./db.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
 import { recordEnd, report } from "./hours.ts";
@@ -42,6 +44,7 @@ export class JobRunner extends Container {
 
 export const SESSION_IDLE_SECONDS = 30 * 60;
 const IDLE_CHECK_SECONDS = 60;
+const SETTINGS_WAIT_MS = 3000;
 
 // A request held open for its whole life: the canvas's event stream, the
 // mirror's socket, the dev server's hot-reload socket.
@@ -87,7 +90,7 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     if (!this.ctx.container?.running) return;
 
     const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
-    const mayRun = await this.reportHours();
+    const [mayRun] = await Promise.all([this.reportHours(), this.keepFrames()]);
     if (isIdle || !mayRun) await this.stop();
 
     // A container that is slow to stop is asked again.
@@ -115,7 +118,33 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   }
 
   async end(): Promise<void> {
+    if (this.ctx.container?.running) await this.keepFrames();
     await this.stop();
+  }
+
+  // Saves the frames the canvas holds in the project it was opened from, since
+  // the container's disk goes with it. A repository that commits its
+  // lienzo.json keeps its own, and the control server then answers none.
+  private async keepFrames(): Promise<void> {
+    const id = await this.ctx.storage.get<string>(SESSION_ID);
+    if (id === undefined) return;
+
+    try {
+      const asked = new Request("http://session/settings", {
+        signal: AbortSignal.timeout(SETTINGS_WAIT_MS),
+      });
+      const answer = await this.containerFetch(asked, 8081);
+      if (!answer.ok) return;
+
+      const { settings } = (await answer.json()) as { settings: unknown };
+      if (settings === null) return;
+
+      // The container runs the project's code, so what it says is checked.
+      const { frames } = parseConfig(JSON.stringify(settings));
+      await saveFrames(this.env.DB, id, frames);
+    } catch (error) {
+      console.error("the session's frames were not saved", error);
+    }
   }
 
   // A stream already open would go on telling its reader about the project

@@ -1,0 +1,248 @@
+import type { FC } from "hono/jsx";
+import type { Branch, Branches } from "../branches.ts";
+import type { Project } from "../db.ts";
+import type { Open } from "../hours.ts";
+import type { Folder } from "../inspect.ts";
+import { danger, primary, quiet } from "./button.css.ts";
+import { Icon } from "./icons.tsx";
+import { Head, showPage } from "./page.tsx";
+import { section, wrong } from "./page.css.ts";
+import * as styles from "./project.css.ts";
+import { nameOf, PROJECTS } from "./projects.tsx";
+import { ago, FilteredSheet, RowText } from "./rows.tsx";
+import * as rows from "./rows.css.ts";
+
+const placeOf = ({ repo, root }: Project) => (root ? `${repo} · ${root}` : repo);
+
+// What was last done on a branch, and by whom.
+const detailOf = ({ subject, author, committed }: Branch) =>
+  [subject, author, ago(committed)].filter(Boolean).join(" · ");
+
+const Running: FC<{ session: Open }> = ({ session }) => (
+  <div class={rows.sheet}>
+    <div class={styles.main}>
+      <span class={rows.glyph}>
+        <Icon name="branch" />
+      </span>
+      <RowText name={session.base ?? session.label}>
+        <span class={rows.running}>Running</span>
+      </RowText>
+      <div class={styles.actions}>
+        <form method="post" action={`/session/${session.id}/end`}>
+          <button class={quiet} title="Changes you did not propose are lost">
+            End session
+          </button>
+        </form>
+        <a class={primary} href={`/session/${session.id}`}>
+          Return to canvas
+        </a>
+      </div>
+    </div>
+  </div>
+);
+
+const Main: FC<{ branch: Branch; open: string }> = ({ branch, open }) => (
+  <form class={rows.sheet} method="post" action={open}>
+    <div class={styles.main}>
+      <span class={rows.glyph}>
+        <Icon name="branch" />
+      </span>
+      <RowText name={branch.name} detail={detailOf(branch)} />
+      <div class={styles.actions}>
+        <button class={primary} name="branch" value={branch.name}>
+          Open canvas
+        </button>
+      </div>
+    </div>
+  </form>
+);
+
+const BranchRow: FC<{ branch: Branch }> = ({ branch }) => (
+  <li class={rows.item} data-name={`${branch.name} ${branch.pull?.title ?? ""}`}>
+    <button class={rows.row} name="branch" value={branch.name}>
+      <span class={rows.glyph}>
+        <Icon name="branch" />
+      </span>
+      <RowText name={branch.name} detail={branch.pull?.title ?? branch.subject}>
+        {branch.pull ? <span class={rows.side}>#{branch.pull.number}</span> : null}
+      </RowText>
+      <span class={rows.side}>{ago(branch.committed)}</span>
+    </button>
+  </li>
+);
+
+type Shown = {
+  login: string;
+  project: Project;
+
+  // Undefined when the App can no longer read the repository.
+  branches: Branches | undefined;
+  search: string;
+
+  // The session of this project that runs now.
+  session: Open | undefined;
+};
+
+export function showProject({ login, project, branches, search, session }: Shown) {
+  const open = `/project/${project.id}/open`;
+  const { main, others = [], total = 0 } = branches ?? {};
+  const listed = main && session?.base !== main.name && session ? [main, ...others] : others;
+  const shown = listed.filter((branch) => branch.name !== session?.base);
+
+  // The default branch is one of the total when nothing is searched for.
+  const isWhole = search === "" && total <= others.length + 1;
+
+  return showPage({
+    title: nameOf(project.repo),
+    crumbs: [PROJECTS, { name: nameOf(project.repo) }],
+    login,
+    children: (
+      <>
+        <Head title={nameOf(project.repo)} about={placeOf(project)}>
+          <a class={quiet} href={`/project/${project.id}/settings`}>
+            Settings
+          </a>
+        </Head>
+        {branches ? null : (
+          <p class={wrong} role="alert">
+            GitHub did not list the branches of {project.repo}. Check that the Lienzo App can still
+            read it, then reload the page.
+          </p>
+        )}
+        {session ? <Running session={session} /> : main ? <Main branch={main} open={open} /> : null}
+        {shown.length > 0 || search ? (
+          <>
+            <h2 class={section}>Open another branch</h2>
+            <FilteredSheet of="branch" search={search} isWhole={isWhole}>
+              <form method="post" action={open}>
+                <ul class={rows.list}>
+                  {shown.map((branch) => (
+                    <BranchRow branch={branch} />
+                  ))}
+                </ul>
+              </form>
+            </FilteredSheet>
+            {total > others.length + 1 ? (
+              <p class={styles.hint}>
+                {others.length} of {total} branches are listed. Press Enter to search them all.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </>
+    ),
+  });
+}
+
+type Settings = { login: string; project: Project; folder: Folder | undefined; isSaved: boolean };
+
+const Remove: FC<{ project: Project }> = ({ project }) => (
+  <>
+    <h2 class={section}>Remove project</h2>
+    <div class={rows.sheet}>
+      <div class={styles.main}>
+        <span class={rows.text}>
+          Its frames and settings are deleted here. The repository is not touched.
+        </span>
+        <button class={quiet} popovertarget="remove">
+          Remove…
+        </button>
+      </div>
+    </div>
+    <form
+      class={styles.confirm}
+      id="remove"
+      popover="auto"
+      method="post"
+      action={`/project/${project.id}/remove`}
+      aria-labelledby="question"
+    >
+      <h2 class={styles.question} id="question">
+        Remove {nameOf(project.repo)}?
+      </h2>
+      <p>Its frames and settings cannot be brought back.</p>
+      <div class={styles.answers}>
+        <button class={quiet} type="button" popovertarget="remove" popovertargetaction="hide">
+          Keep it
+        </button>
+        <button class={danger}>Remove project</button>
+      </div>
+    </form>
+  </>
+);
+
+const Commands: FC<Omit<Settings, "login">> = ({ project, folder, isSaved }) => {
+  const { dev, install } = project.config;
+  const scripts = [...new Set([dev, ...(folder?.scripts ?? [])])];
+
+  return (
+    <form class={rows.sheet} method="post">
+      <div class={styles.fields}>
+        <div>
+          <label class={styles.label} for="dev">
+            Dev server
+          </label>
+          <div class={styles.select}>
+            <select class={styles.input} id="dev" name="dev">
+              {scripts.map((script) => (
+                <option value={script} selected={script === dev}>
+                  {script}
+                </option>
+              ))}
+            </select>
+            <Icon name="down" />
+          </div>
+          <p class={styles.hint}>The script of package.json that starts it.</p>
+        </div>
+        <div>
+          <label class={styles.label} for="install">
+            Install command
+          </label>
+          <input
+            class={styles.input}
+            id="install"
+            name="install"
+            value={install ?? ""}
+            placeholder="Chosen from the lockfile"
+            autocomplete="off"
+            spellcheck={false}
+          />
+          <p class={styles.hint}>
+            Fill it in only when the project needs more than its packages to start.
+          </p>
+        </div>
+      </div>
+      <div class={styles.save}>
+        {isSaved ? <span role="status">Saved. The next session uses it.</span> : null}
+        <button class={primary}>Save</button>
+      </div>
+    </form>
+  );
+};
+
+export const showSettings = ({ login, project, folder, isSaved }: Settings) =>
+  showPage({
+    title: `Settings of ${nameOf(project.repo)}`,
+    crumbs: [
+      PROJECTS,
+      { name: nameOf(project.repo), to: `/project/${project.id}` },
+      { name: "Settings" },
+    ],
+    login,
+    children: (
+      <>
+        <Head title="Settings" about={placeOf(project)} />
+        {folder?.hasConfig ? (
+          <div class={rows.sheet}>
+            <p class={rows.empty}>
+              This repository has its own lienzo.json, so sessions use that file. Change the
+              settings there.
+            </p>
+          </div>
+        ) : (
+          <Commands project={project} folder={folder} isSaved={isSaved} />
+        )}
+        <Remove project={project} />
+      </>
+    ),
+  });

@@ -3,7 +3,9 @@ import { css } from "hono/css";
 import { propose } from "./propose.ts";
 import { shareMenu } from "./share-menu.ts";
 import { color } from "./tokens.ts";
-import { Document, respond } from "./views.tsx";
+import type { Project } from "./db.ts";
+import { Document, respond } from "./views/document.tsx";
+import { nameOf } from "./views/projects.tsx";
 
 const CARD_SHADOW = `0 0 0 1px ${color.line}, 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px -6px rgb(0 0 0 / 14%)`;
 
@@ -196,17 +198,25 @@ const SHARE = `(${shareMenu})(document.getElementById("share"), document.getElem
 // an open popover over the canvas. The frame taking the focus closes it.
 const CLOSE = `addEventListener("blur", () => { if (document.activeElement?.tagName === "IFRAME") document.querySelector(":popover-open")?.hidePopover(); })`;
 
-type Session = { id: string; login: string; base: string; frame: string };
+type Session = {
+  id: string;
+  login: string;
+  base: string;
+  frame: string;
+
+  // Undefined once its owner removed it.
+  project: Project | undefined;
+};
 
 // These controls act as the signed-in login. The canvas runs the project's own
 // code on another origin, so they stay in this document and off that one.
-const SessionShell: FC<Session> = ({ id, login, base, frame }) => (
+const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
   <>
     <iframe class={canvas} src={frame} title="Canvas" />
 
     <header class={controls}>
-      <a class={control} href="/app">
-        Projects
+      <a class={control} href={project ? `/project/${project.id}` : "/app"}>
+        {project ? nameOf(project.repo) : "Projects"}
       </a>
       <button class={control} popovertarget="share">
         Share
@@ -271,7 +281,10 @@ const SessionShell: FC<Session> = ({ id, login, base, frame }) => (
 
 export const renderSession = (session: Session) =>
   respond(
-    <Document body={body}>
+    <Document
+      title={`${session.base} · ${session.project ? nameOf(session.project.repo) : "lienzo"}`}
+      body={body}
+    >
       <SessionShell {...session} />
     </Document>,
   );

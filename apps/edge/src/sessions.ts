@@ -2,7 +2,7 @@ import { CONTROL, SESSION_ID } from "./control.ts";
 import { randomHex } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { credentialsOf, readToken, type AppEnv } from "./github.ts";
-import { admit, recordCanvas, recordEnd, type Open } from "./hours.ts";
+import { admit, recordCanvas, recordEnd, recordFailure, type Open } from "./hours.ts";
 
 // The object of a hosted session: a host with a container that can be ended.
 export type SessionHolder = EpochHolder & { end(): Promise<void> };
@@ -12,19 +12,18 @@ export type SessionEnv = AppEnv & {
   SESSIONS: DurableObjectNamespace<SessionHolder>;
 };
 
-export type Started =
-  | { ok: true; id: string; label: string; url: string; canvas: string }
-  | { ok: false; status: number; reason: string; open?: Open };
+export type Refused = { ok: false; status: number; reason: string; open?: Open };
 
-export type Wanted = {
+export type Placed = { ok: true; id: string; label: string } | Refused;
+
+export type Opened = { ok: true; canvas: string } | { ok: false; reason: string };
+
+export type Started = { ok: true; id: string; url: string; canvas: string } | Refused;
+
+// What a session's container checks out and serves.
+export type Source = {
   repo: string;
   sha: string;
-
-  // The login the session belongs to. The service's own token has none.
-  owner?: string;
-
-  // The branch a proposal from the session targets.
-  base?: string;
 
   // The project's folder in the repository, and its stored config.
   root?: string;
@@ -33,6 +32,18 @@ export type Wanted = {
   // Clones without the App's read token, so a public repository is all the
   // session can reach.
   isPublic?: boolean;
+};
+
+export type Place = {
+  repo: string;
+  sha: string;
+
+  // The login the session belongs to. The service's own token has none.
+  owner?: string;
+
+  // The branch a proposal from the session targets, and the project it is of.
+  base?: string;
+  project?: string;
 };
 
 const NO_HOURS =
@@ -57,62 +68,74 @@ export function askSession(
   );
 }
 
-// Starts a container for a repository at a commit and gives it a readable host,
-// `<repo name>-<4 characters>`. The host is no secret: the edge opens it only
-// for the owner (see hosts.ts).
+// Takes a place for a session of a repository at a commit and gives it a
+// readable host, `<repo name>-<4 characters>`. No container runs yet. The host
+// is no secret: the edge opens it only for the owner (see hosts.ts).
+export async function placeSession(env: SessionEnv, place: Place): Promise<Placed> {
+  if (!credentialsOf(env)) return { ok: false, status: 501, reason: "no GitHub App" };
+
+  const id = randomHex(16);
+  const { repo, ...asked } = place;
+  const admitted = await admit(env.DB, { ...asked, id, name: repo.split("/")[1]! }, Date.now());
+  if (!("refused" in admitted)) return { ok: true, id, label: admitted.label };
+
+  return admitted.refused === "open"
+    ? { ok: false, status: 409, reason: ONE_OPEN, open: admitted.open }
+    : { ok: false, status: 429, reason: NO_HOURS };
+}
+
+// Starts the container of a placed session and waits for its canvas. Asking
+// twice is harmless: the container answers both with the one canvas.
+export async function openSession(env: SessionEnv, id: string, source: Source): Promise<Opened> {
+  const opened = await askCanvas(env, id, source);
+  if (opened.ok) {
+    await recordCanvas(env.DB, id, opened.canvas);
+  } else {
+    await recordFailure(env.DB, id, opened.reason, Date.now());
+    await endSession(env, id);
+  }
+
+  return opened;
+}
+
+async function askCanvas(env: SessionEnv, id: string, source: Source): Promise<Opened> {
+  const { repo, sha, root, config, isPublic = false } = source;
+
+  try {
+    const token = isPublic ? undefined : await readToken(credentialsOf(env)!, repo);
+    const answer = await askSession(env, id, "/start", {
+      repo: `https://github.com/${repo}`,
+      sha,
+      token,
+      root,
+      config,
+    });
+    const result = (await answer.json().catch(() => undefined)) as Opened | undefined;
+
+    return result ?? { ok: false, reason: `the session answered ${answer.status}` };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// Places a session and waits for its canvas, for a caller with no page to wait on.
 export async function startSession(
   env: SessionEnv,
   host: string,
-  wanted: Wanted,
+  place: Place & Source,
 ): Promise<Started> {
-  const app = credentialsOf(env);
-  if (!app) return { ok: false, status: 501, reason: "no GitHub App" };
+  const { repo, sha, owner, base, project, ...how } = place;
+  const placed = await placeSession(env, { repo, sha, owner, base, project });
+  if (!placed.ok) return placed;
 
-  const { repo, sha, owner, base, root, config, isPublic = false } = wanted;
-  const token = isPublic ? undefined : await readToken(app, repo);
+  const { id, label } = placed;
+  const opened = await openSession(env, id, { repo, sha, ...how });
+  if (!opened.ok) return { ok: false, status: 422, reason: opened.reason };
 
-  const id = randomHex(16);
-  const name = repo.split("/")[1]!;
-  const place = await admit(env.DB, { id, name, owner, base }, Date.now());
-  if ("refused" in place) {
-    return place.refused === "open"
-      ? { ok: false, status: 409, reason: ONE_OPEN, open: place.open }
-      : { ok: false, status: 429, reason: NO_HOURS };
-  }
-
-  const project = { repo: `https://github.com/${repo}`, sha, token, root, config };
-  const canvas = await openCanvas(env, id, project);
-  if (typeof canvas !== "string") {
-    await endSession(env, id);
-
-    return { ok: false, status: 422, reason: canvas.reason };
-  }
-  await recordCanvas(env.DB, id, canvas);
-
-  const { label } = place;
   const domain = host.split(".").slice(1).join(".");
+  const { canvas } = opened;
 
-  return { ok: true, id, label, canvas, url: `https://${label}.${domain}${canvas}` };
-}
-
-// The path of the canvas the container opened, or why it opened none.
-async function openCanvas(
-  env: SessionEnv,
-  id: string,
-  project: unknown,
-): Promise<string | { reason: string }> {
-  try {
-    const answer = await askSession(env, id, "/start", project);
-    const result = (await answer.json().catch(() => undefined)) as
-      | { ok: true; canvas: string }
-      | { ok: false; reason: string }
-      | undefined;
-    if (result?.ok) return result.canvas;
-
-    return { reason: result?.reason ?? `the session answered ${answer.status}` };
-  } catch (error) {
-    return { reason: error instanceof Error ? error.message : String(error) };
-  }
+  return { ok: true, id, canvas, url: `https://${label}.${domain}${canvas}` };
 }
 
 // Frees the owner's place at once, then asks the container to stop.

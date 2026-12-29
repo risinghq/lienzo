@@ -10,15 +10,24 @@ import {
   showManifest,
   showReview,
 } from "./captures.ts";
-import { dashboard, importRepository } from "./dashboard.tsx";
 import type { EpochHolder } from "./epoch.ts";
 import { serveSession, sessionOf } from "./hosts.ts";
-import { finishLogin, startLogin } from "./login.ts";
-import { notFoundPage, openProject, projectPage, sessionPage } from "./pages.tsx";
+import { finishLogin, logout, startLogin } from "./login.ts";
+import {
+  addRepository,
+  newProjectPage,
+  notFoundPage,
+  projectPage,
+  projectsPage,
+  removeOwnProject,
+  saveSettings,
+  settingsPage,
+} from "./pages.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
 import { postEnd, postProposal, postSession, proposeSession } from "./proposals.ts";
 import { refuse } from "./refuse.ts";
-import { startSample } from "./sample.tsx";
+import { startSample } from "./sample.ts";
+import { endOwnSession, openProject, sessionPage, startOwnSession } from "./session-pages.ts";
 import type { SessionHolder } from "./sessions.ts";
 import { connectShare, hostLink, revoke, startShare } from "./shares.ts";
 
@@ -66,15 +75,34 @@ app.get("/cli", (c) => cliConfig(c.env));
 app.post("/cli/token", (c) => exchange(c.req.raw, c.env));
 
 // The pages of a signed-in person.
-app.get("/app", page, (c) => dashboard(c.env, c.var.author, c.req.raw));
-app.post("/app/import", page, (c) => importRepository(c.env, c.var.author, c.req.raw));
-app.get("/project/:id", page, (c) => projectPage(c.env, c.var.author, c.req.param("id")));
+app.get("/app", page, (c) => projectsPage(c.env, c.var.author, c.req.raw));
+app.get("/app/new", page, (c) => newProjectPage(c.env, c.var.author, c.req.raw));
+app.post("/app/new", page, (c) => addRepository(c.env, c.var.author, c.req.raw));
+app.get("/project/:id", page, (c) =>
+  projectPage(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
 app.post("/project/:id/open", page, (c) =>
   openProject(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.get("/project/:id/settings", page, (c) =>
+  settingsPage(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.post("/project/:id/settings", page, (c) =>
+  saveSettings(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.post("/project/:id/remove", page, (c) =>
+  removeOwnProject(c.env, c.var.author, c.req.raw, c.req.param("id")),
 );
 app.get("/session/:id", page, (c) =>
   sessionPage(c.env, c.var.author, c.req.raw, c.req.param("id")),
 );
+app.post("/session/:id/start", page, (c) =>
+  startOwnSession(c.env, c.var.author, c.req.param("id")),
+);
+app.post("/session/:id/end", page, (c) =>
+  endOwnSession(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.post("/_cloud/logout", (c) => logout(c.req.raw));
 app.post("/sample", (c) => startSample(c.env, c.req.raw));
 
 // The projects of a login.
