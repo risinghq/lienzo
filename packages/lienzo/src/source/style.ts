@@ -98,14 +98,19 @@ export async function classFor(
     return refuse(`Tailwind cannot write ${name}: ${value.trim()}${where}`);
   }
 
+  const under = (utility: string) => (variant ? `${variant}:${utility}` : utility);
+
+  // The theme alone answers this one, so it does not wait for Tailwind's index.
+  const size = name === "font-size" ? textSize(design, value) : undefined;
+  const sized = size && utilityOf(design, name, size);
+  if (sized) return { ok: true, name: under(sized) };
+
   const canonical = await canonicalOf(written);
   if (!canonical.endsWith("]")) return { ok: true, name: canonical };
 
-  const size = name === "font-size" ? textSize(design, value) : undefined;
-  const themed = utilityOf(design, name, size ?? value.trim());
-  if (!themed) return { ok: true, name: canonical };
+  const themed = utilityOf(design, name, value.trim());
 
-  return { ok: true, name: variant ? `${variant}:${themed}` : themed };
+  return { ok: true, name: themed ? under(themed) : canonical };
 }
 
 // The theme's text size of a length, as its variable: `60px` is
