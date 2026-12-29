@@ -1,4 +1,5 @@
 import { flat, isBlank } from "../source/pieces.ts";
+import { LANDING_MS, showAhead } from "./ahead.ts";
 
 // Text typed over in the page itself. The page's own text node stays where it
 // is, emptied, with a field beside it: a framework that lost its node would
@@ -54,8 +55,8 @@ function textAt(element: Element, { x, y }: { x: number; y: number }): Text | un
 export function writingIn({ began, ended }: Told) {
   let open: Open | undefined;
   let counter = 0;
-  // What a node said before, until the source has taken the new text.
-  const before = new Map<number, { node: Text; raw: string }>();
+  // The new texts, until the source has taken them.
+  const ahead = new Map<number, ReturnType<typeof showAhead>>();
 
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLE);
@@ -79,7 +80,6 @@ export function writingIn({ began, ended }: Told) {
     node.after(field, after);
 
     open = { id: ++counter, node, raw, shown, field, after, isVerbatim };
-    before.set(open.id, { node, raw });
     field.focus();
     getSelection()?.selectAllChildren(field);
     field.addEventListener("blur", () => end());
@@ -106,9 +106,17 @@ export function writingIn({ began, ended }: Told) {
     const typed = field.textContent ?? "";
     const text = isVerbatim ? typed.trim() : flat(typed);
     const isNew = keep && text !== "" && text !== shown;
-    node.data = isNew ? raw.replace(raw.trim(), () => text) : raw;
+    node.data = raw;
+    if (isNew) {
+      ahead.set(
+        id,
+        showAhead(
+          node,
+          raw.replace(raw.trim(), () => text),
+        ),
+      );
+    }
 
-    if (!isNew) before.delete(id);
     ended(id, isNew ? text : null);
   }
 
@@ -150,13 +158,15 @@ export function writingIn({ began, ended }: Told) {
       if (text) start(text);
     },
 
-    // The source has the text, or the page says the old one again.
+    // The source has the text, which the page is about to draw itself, or the
+    // page says the old one again.
     settle(id: number, keep: boolean) {
       if (open?.id === id && !keep) end(false);
 
-      const held = before.get(id);
-      before.delete(id);
-      if (held && !keep) held.node.data = held.raw;
+      const shown = ahead.get(id);
+      ahead.delete(id);
+      if (keep) setTimeout(() => shown?.back(), LANDING_MS);
+      else shown?.back();
     },
 
     // An update of the page can take the element, and the field with it.

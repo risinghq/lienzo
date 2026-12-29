@@ -1,4 +1,5 @@
-const LANDING_MS = 2000;
+import { LANDING_MS } from "./ahead.ts";
+
 const CHECK_MS = 16;
 
 // A constructed sheet, because the page's observer does not see it: the canvas

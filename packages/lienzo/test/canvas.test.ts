@@ -1704,6 +1704,7 @@ test("a double click types over a text in the page, and writes it where the sour
 
   try {
     await save(path.join(root, "src/App.tsx"), start);
+    await phone().locator("b", { hasText: "One" }).waitFor();
 
     // The letters are shortcuts of the canvas, and the space presses a button.
     await phone().locator("#save").dblclick();
@@ -1721,6 +1722,7 @@ test("a double click types over a text in the page, and writes it where the sour
     await sourceBecomes(start.replace(`"One"`, `"First"`));
     await undo.click();
     await sourceBecomes(start);
+    await phone().locator("b", { hasText: "One" }).waitFor();
 
     await phone().locator("#plain").click();
     await page.keyboard.press("Enter");
