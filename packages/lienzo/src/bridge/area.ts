@@ -1,4 +1,5 @@
 import { ATTRIBUTE } from "../protocol.ts";
+import { elementAt } from "./hit.ts";
 import type { Rect } from "./protocol.ts";
 
 const STAMPED = `[${ATTRIBUTE}]`;
@@ -26,7 +27,7 @@ function holds(node: Element, { x, y, width, height }: Rect): boolean {
 // The innermost stamped element around the whole area, of those under its
 // middle, or else the outermost of them.
 export function holderOf(area: Rect): Element | null {
-  const middle = document.elementFromPoint(area.x + area.width / 2, area.y + area.height / 2);
+  const middle = elementAt({ x: area.x + area.width / 2, y: area.y + area.height / 2 });
 
   let holder = middle?.closest(STAMPED) ?? document.body.querySelector(STAMPED);
   while (holder && !holds(holder, area)) {

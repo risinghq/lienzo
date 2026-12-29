@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { frames } from "./frames.ts";
-import { selected, type Target } from "./selection.ts";
+import { isSame, selected, type Target } from "./selection.ts";
 import { perFrame } from "./told.ts";
 
 export type Layer = { target: Target; tag: string; text: string; children: Layer[] };
@@ -58,7 +58,7 @@ export function filesOn(frame: string): string[] {
 
 export function pathTo(layers: Layer[], target: Target): Layer[] {
   for (const layer of layers) {
-    if (sameTarget(layer.target, target)) return [layer];
+    if (isSame(layer.target, target)) return [layer];
 
     const below = pathTo(layer.children, target);
     if (below.length > 0) return [layer, ...below];
@@ -69,8 +69,4 @@ export function pathTo(layers: Layer[], target: Target): Layer[] {
 
 export function keyOf(target: Target): string {
   return `${target.frame} ${target.at} ${target.index}`;
-}
-
-export function sameTarget(a: Target | undefined, b: Target | undefined): boolean {
-  return a !== undefined && b !== undefined && keyOf(a) === keyOf(b);
 }

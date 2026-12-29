@@ -73,6 +73,10 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
 | Hold Alt and point            | Measures from the selected element to the one under the pointer.           |
 
+A click or a pointer on a card whose link covers it with a `::before` or
+`::after` means the element drawn under that link. The link itself is picked on
+its own words.
+
 The percentage in the top bar fits every frame in the window.
 
 Around the selected element the canvas shades its margin in orange and its

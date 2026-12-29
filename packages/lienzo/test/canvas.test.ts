@@ -148,6 +148,26 @@ test("a click in a frame selects the element and does not reach the page", async
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
 
+// A card's link often stretches an `::after` over the whole card.
+test("a click through an element's stretched ::after selects what is seen there", async () => {
+  const stretched = await phone()
+    .locator("head")
+    .evaluateHandle((head) => {
+      const style = document.createElement("style");
+      style.textContent = `#save::after { content: ""; position: fixed; inset: 0; z-index: 1 }`;
+      head.append(style);
+      return style;
+    });
+
+  await phone().locator("#plain").click({ force: true });
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+
+  await phone().locator("#save").click({ force: true });
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+
+  await stretched.evaluate((style) => style.remove());
+}, 30_000);
+
 // A page whose source the plugin does not stamp still lists its elements and
 // selects one to read, and offers no edit.
 test("an unstamped page lists its elements, and a click selects one read-only", async () => {
@@ -439,6 +459,34 @@ test("a layer row selects the parent of the element picked in the frame", async 
   await layerAt(18).click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
   await inspector().getByText("main > #plain").waitFor();
+}, 30_000);
+
+test("a page of thousands of elements mounts the rows in view, and shows the selected one", async () => {
+  await page.getByRole("tab", { name: "Layers" }).click();
+  const rows = page.locator("[data-layers] [role=treeitem]");
+  await phone()
+    .locator("#plain")
+    .evaluate((plain) => {
+      const list = document.createElement("div");
+      list.id = "many";
+      for (let count = 0; count < 2000; count++) list.append(plain.cloneNode(true));
+      document.body.append(list);
+    });
+
+  await phone().locator("#many > :last-child").click();
+  const chosen = page.locator("[data-layers] [aria-selected=true]");
+  await chosen.waitFor();
+  const [row, tree] = [
+    await chosen.boundingBox(),
+    await page.locator("[data-layers]").boundingBox(),
+  ];
+  expect(row!.y).toBeGreaterThanOrEqual(tree!.y);
+  expect(row!.y + row!.height).toBeLessThanOrEqual(tree!.y + tree!.height);
+  expect(await rows.count()).toBeLessThan(200);
+
+  await phone()
+    .locator("#many")
+    .evaluate((list) => list.remove());
 }, 30_000);
 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
