@@ -3,15 +3,13 @@ import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.
 import { run } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { apply, revision } from "../state/edits.ts";
+import { listed } from "../state/listed.ts";
 import { inSession } from "../state/source.ts";
 
-async function read(): Promise<ChangeData[]> {
-  const result = await run("change.list", {});
-
-  return result.ok ? (result.data as ChangeData[]) : [];
-}
+const read = () => listed<ChangeData>(run("change.list", {}));
 
 function tone(line: string): string {
   if (line.startsWith("+++") || line.startsWith("---")) return "text-muted";
@@ -46,11 +44,11 @@ function File(props: { change: ChangeData }) {
 }
 
 export function Changes() {
-  const [changes] = createResource(revision, read);
+  const [changes, { refetch }] = createResource(revision, read);
   const [message, setMessage] = createSignal("");
   const [made, setMade] = createSignal<CommitData>();
   const [proposed, setProposed] = createSignal<ProposeData>();
-  const list = () => changes.latest ?? [];
+  const list = () => changes.latest?.items ?? [];
   const blocked = () => message().trim() === "" || list().some((change) => change.foreign !== null);
 
   async function commit(event: SubmitEvent) {
@@ -100,7 +98,18 @@ export function Changes() {
 
       <Show
         when={list().length > 0}
-        fallback={<Hint>lienzo and its agents changed nothing since the last commit.</Hint>}
+        fallback={
+          <Show
+            when={changes.latest?.problem}
+            fallback={
+              <Show when={changes.latest}>
+                <Hint>lienzo and its agents changed nothing since the last commit.</Hint>
+              </Show>
+            }
+          >
+            {(why) => <Problem what="The changes" why={why()} retry={() => void refetch()} />}
+          </Show>
+        }
       >
         {/* The host of a session proposes them, under the person's account. */}
         <Show

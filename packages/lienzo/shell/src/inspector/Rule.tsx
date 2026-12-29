@@ -76,8 +76,9 @@ export function Rule(props: { rule: RuleData }) {
           <ValueRow
             name={property}
             label={property}
+            property={property}
             value={valueOf(property)}
-            set={(value) => void set(property, value)}
+            set={(value) => set(property, value)}
           >
             <TokenPicker
               property={property}

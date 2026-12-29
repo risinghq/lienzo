@@ -102,7 +102,7 @@ export const styleGet: Command = {
 
 export const styleSet: Command = {
   name: "style.set",
-  does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS module rule. An empty value removes the Tailwind classes that set the property.",
+  does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS module rule. An empty value removes the Tailwind classes that set the property, or its declaration in the rule.",
   params: { at: AT, property: "the property, for example padding-top", value: "the new value" },
   optional: { variant: VARIANT, breakpoint: BREAKPOINT },
 

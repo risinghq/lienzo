@@ -2,9 +2,18 @@ import { createSignal, For, Show, type JSX } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Problem } from "../parts/Problem.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
 import { apply } from "../state/edits.ts";
-import { missingFor, placeOf, readingTokens, themesOf, tokens } from "../state/tokens.ts";
+import {
+  missingFor,
+  placeOf,
+  readingTokens,
+  readTokensAgain,
+  themesOf,
+  tokens,
+  tokensProblem,
+} from "../state/tokens.ts";
 import { labelOf, namespaceOf, themeLabel } from "./names.ts";
 import { choiceOf } from "./themes.ts";
 
@@ -93,10 +102,13 @@ export function Tokens() {
 
   return (
     <div data-tokens>
+      <Show when={tokensProblem()}>
+        {(why) => <Problem what="The tokens" why={why()} retry={readTokensAgain} />}
+      </Show>
       <Show
         when={groups().length > 0}
         fallback={
-          <Show when={!readingTokens()}>
+          <Show when={!readingTokens() && !tokensProblem()}>
             <Hint>This project declares no variables in @theme or :root.</Hint>
           </Show>
         }

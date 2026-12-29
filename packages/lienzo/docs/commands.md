@@ -753,11 +753,12 @@ the `min-width` queries in the project's stylesheets, or 640, 768, 1024 and 1280
 when they have none.
 
 `rule.set` adds a property the rule does not declare after the rule's last
-declaration, in that declaration's indentation. `breakpoint` is a width in px,
-such as `768`, for a rule outside any at-rule: the property then holds from that
-width up, under an `@media` query. When the stylesheet has no such rule,
-`rule.set` adds a block after the rule and after its blocks from smaller widths,
-so the larger width wins:
+declaration, in that declaration's indentation. An empty `value` removes the
+declaration, and the rule stays when it was the last one. `breakpoint` is a
+width in px, such as `768`, for a rule outside any at-rule: the property then
+holds from that width up, under an `@media` query. When the stylesheet has no
+such rule, `rule.set` adds a block after the rule and after its blocks from
+smaller widths, so the larger width wins:
 
 ```css
 .card {

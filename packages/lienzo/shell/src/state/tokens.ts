@@ -5,6 +5,7 @@ import { choiceOf, choicesOf, pageTheme } from "../tokens/themes.ts";
 import { read } from "../api.ts";
 import { revision } from "./edits.ts";
 import { frames, type Frame } from "./frames.ts";
+import { listed } from "./listed.ts";
 
 type Held = TokenData & { id: string };
 
@@ -24,12 +25,15 @@ function identified(tokens: TokenData[]): Held[] {
 
 const [held, setHeld] = createStore<{ all: Held[] }>({ all: [] });
 
+// Frames name their themes by the tokens, so a read that fails leaves the last.
 async function declared() {
-  const result = await read("token.list", {});
-  setHeld("all", reconcile(result.ok ? identified(result.data as TokenData[]) : [], { key: "id" }));
+  const { items, problem } = await listed<TokenData>(read("token.list", {}));
+  if (!problem) setHeld("all", reconcile(identified(items), { key: "id" }));
+
+  return { problem };
 }
 
-const [list] = createResource(revision, declared);
+const [list, { refetch }] = createResource(revision, declared);
 
 // Every declaration of each name, and the themes each stylesheet holds.
 const byName = createRoot(() => createMemo(() => Map.groupBy(held.all, ({ name }) => name)));
@@ -83,3 +87,5 @@ export const themeOf = ({ theme }: Pick<Frame, "theme">) =>
   theme === undefined ? undefined : pageTheme(theme, themes());
 
 export const readingTokens = () => list.loading;
+export const tokensProblem = () => list.latest?.problem;
+export const readTokensAgain = () => void refetch();

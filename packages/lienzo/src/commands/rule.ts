@@ -102,7 +102,7 @@ export const ruleGet: Command = {
 
 export const ruleSet: Command = {
   name: "rule.set",
-  does: "Sets a property in a CSS rule, named by an element's CSS module class or by stylesheet and selector, adding it when the rule lacks it.",
+  does: "Sets a property in a CSS rule, named by an element's CSS module class or by stylesheet and selector, adding it when the rule lacks it. An empty value removes it.",
   params: { property: "the property, for example padding", value: "the new value" },
   optional: { ...ADDRESS, breakpoint: BREAKPOINT },
 

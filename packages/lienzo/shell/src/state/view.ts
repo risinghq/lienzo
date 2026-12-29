@@ -15,8 +15,8 @@ const SIDE = 268;
 const INSPECTOR = 300;
 const TOOLS = 48;
 
-// A smaller page cannot be read. What does not fit is a pan away.
-const LEAST_ZOOM = 0.45;
+// The canvas opens on pages that can be read, though not all of them may fit.
+const READABLE = 0.45;
 
 // How far a small element is brought closer.
 const CLOSEST = 2;
@@ -101,13 +101,17 @@ function fitArea({ left, top, width, height }: Area, least: number, room = openR
   });
 }
 
-export function fit() {
+function fitAll(least: number) {
   const { surface, layer } = stage;
   if (!surface || !layer) return;
 
   const { offsetWidth: width, offsetHeight: height } = layer;
-  fitArea({ left: 0, top: 0, width, height }, LEAST_ZOOM);
+  fitArea({ left: 0, top: 0, width, height }, least);
 }
+
+export const fit = () => fitAll(0);
+
+export const openView = () => fitAll(READABLE);
 
 // The part of the selected element that its frame shows, or else the frame.
 export function fitSelection() {

@@ -3,7 +3,7 @@ import { isDrawing } from "../state/area.ts";
 import { frames } from "../state/frames.ts";
 import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
 import { setSelected } from "../state/selection.ts";
-import { fit, onCanvasWheel, pan, stage, view } from "../state/view.ts";
+import { onCanvasWheel, openView, pan, stage, view } from "../state/view.ts";
 import { AreaLayer } from "./AreaLayer.tsx";
 import { FrameView } from "./FrameView.tsx";
 
@@ -43,7 +43,7 @@ export function Canvas() {
     window.addEventListener("blur", releaseKeys);
     surface.addEventListener("wheel", onCanvasWheel, { passive: false });
 
-    fit();
+    openView();
   });
 
   onCleanup(() => {
