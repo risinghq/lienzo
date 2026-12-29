@@ -3,7 +3,8 @@ import { findProject, sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
 import { readToken } from "./github.ts";
 import { endSession, startSession, type SessionEnv } from "./sessions.ts";
-import { Busy, Notice, ProjectView, SessionShell, render } from "./views.tsx";
+import { renderSession } from "./session-view.tsx";
+import { Busy, Notice, ProjectView, render } from "./views.tsx";
 
 const REF = /^[\w./-]+$/;
 const FULL = /^[0-9a-f]{40}$/;
@@ -149,5 +150,5 @@ export async function sessionPage(
   const domain = hostname.split(".").slice(1).join(".");
   const frame = await grantUrl(env.SESSION_SECRET, session, "editor", domain, canvas);
 
-  return render(<SessionShell id={id} login={author} base={base} frame={frame} />, 200, true);
+  return renderSession({ id, login: author, base, frame });
 }

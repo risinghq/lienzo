@@ -75,8 +75,8 @@ commit and sends you to `/session/<id>`.
 `/session/<id>` shows the session's canvas, which runs in its own container at
 `<repo name>-<4 characters>.rising.sh`, such as `site-k3m9.rising.sh`. The
 session belongs to the login that opened it, and only that login sees the page.
-The page's "Propose changes" button opens a pull request with what you changed
-in the canvas. The pull request credits your GitHub login.
+The page's "Propose" button asks for a title and opens a pull request with what
+you changed in the canvas. The pull request credits your GitHub login.
 
 A session lasts as long as its container. The container stops after 30 minutes
 in which nobody loaded a page or ran a command, after 8 hours in any case, and

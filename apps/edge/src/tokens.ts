@@ -1,15 +1,16 @@
 // The colours of the canvas (packages/lienzo/shell/src/style.css), which these
 // pages open. They follow the system's scheme, as it does.
 export const color = {
-  canvas: "light-dark(oklch(95.5% 0.008 85), oklch(17% 0.006 70))",
-  surface: "light-dark(oklch(99.2% 0.003 85), oklch(22% 0.006 70))",
-  inkStrong: "light-dark(oklch(20% 0.012 70), oklch(97% 0.005 85))",
-  ink: "light-dark(oklch(28% 0.012 70), oklch(90% 0.006 85))",
-  inkMuted: "light-dark(oklch(47% 0.014 70), oklch(71% 0.012 80))",
-  line: "light-dark(oklch(25% 0.015 70 / 12%), oklch(96% 0.01 85 / 11%))",
-  lineStrong: "light-dark(oklch(25% 0.015 70 / 22%), oklch(96% 0.01 85 / 20%))",
+  canvas: "light-dark(oklch(94.5% 0.004 85), oklch(22.5% 0.003 70))",
+  surface: "light-dark(oklch(100% 0 0), oklch(27.5% 0.003 70))",
+  raised: "light-dark(oklch(96.3% 0.003 85), oklch(33.5% 0.003 70))",
+  inkStrong: "light-dark(oklch(22% 0.005 70), oklch(94% 0.003 85))",
+  ink: "light-dark(oklch(30% 0.005 70), oklch(89% 0.003 85))",
+  inkMuted: "light-dark(oklch(50% 0.006 70), oklch(74% 0.005 80))",
+  line: "light-dark(oklch(25% 0.005 70 / 10%), oklch(96% 0.005 85 / 10%))",
+  lineStrong: "light-dark(oklch(25% 0.005 70 / 22%), oklch(96% 0.005 85 / 20%))",
   accent: "light-dark(oklch(50% 0.2 258), oklch(75% 0.13 258))",
-  accentInk: "light-dark(oklch(100% 0 0), oklch(17% 0.006 70))",
+  accentInk: "light-dark(oklch(100% 0 0), oklch(22.5% 0.003 70))",
 } as const;
 
 // Files of the site (apps/site/public), whose names are not hashed.

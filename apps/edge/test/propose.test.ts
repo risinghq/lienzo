@@ -4,33 +4,37 @@ import { deployed } from "./deployed.ts";
 
 const propose = await deployed<typeof Propose>("propose.ts", "propose");
 
-function page() {
+function page(answer: () => Response | Promise<Response>) {
+  const sent: { url: string; body: unknown }[] = [];
   const links: { href: string; textContent: string | null }[] = [];
   const said = {
-    textContent: "x" as string | null,
+    textContent: "" as string | null,
     append: (node: { href: string; textContent: string | null }) => links.push(node),
   };
-  const button = {
+  const form = {
     dataset: { id: "0123456789abcdef", base: "main" },
-    onclick: undefined as unknown,
+    elements: { namedItem: () => ({ value: "Wider button" }) },
+    onsubmit: undefined as unknown,
   };
-  const makeLink = () => ({ href: "", textContent: null as string | null });
-  const click = () => (button.onclick as () => Promise<void>)();
-
-  return { links, said, button, makeLink, click };
-}
-
-test("proposing posts the session's changes on a branch named for it, and links the pull request", async () => {
-  const { links, said, button, makeLink, click } = page();
-  const sent: { url: string; body: unknown }[] = [];
   const send = (async (url: string, init: RequestInit) => {
     sent.push({ url, body: JSON.parse(String(init.body)) });
 
-    return Response.json({ url: "https://github.com/acme/site/pull/1" });
+    return answer();
   }) as unknown as typeof fetch;
 
-  propose(button, said, () => "Wider button", send, makeLink);
-  await click();
+  propose(form, said, send, () => ({ href: "", textContent: null }));
+  const submit = () =>
+    (form.onsubmit as (event: object) => Promise<void>)({ preventDefault: () => {} });
+
+  return { sent, links, said, submit };
+}
+
+test("proposing posts the session's changes on a branch named for it, and links the pull request", async () => {
+  const { sent, links, submit } = page(() =>
+    Response.json({ url: "https://github.com/acme/site/pull/1" }),
+  );
+
+  await submit();
 
   expect(sent).toEqual([
     {
@@ -43,21 +47,16 @@ test("proposing posts the session's changes on a branch named for it, and links 
   ]);
 });
 
-test("a cancelled title sends nothing, and a refused proposal shows its reason", async () => {
-  const { links, said, button, makeLink, click } = page();
-  let calls = 0;
-  const send = (async () => {
-    calls++;
+test("a second press waits for the first, and a refused proposal shows its reason", async () => {
+  const { sent, links, said, submit } = page(
+    () => new Response("nothing changed", { status: 400 }),
+  );
 
-    return new Response("nothing changed", { status: 400 });
-  }) as unknown as typeof fetch;
-
-  propose(button, said, () => null, send, makeLink);
-  await click();
-  expect(calls).toBe(0);
-
-  propose(button, said, () => "t", send, makeLink);
-  await click();
+  await Promise.all([submit(), submit()]);
+  expect(sent).toHaveLength(1);
   expect(said.textContent).toBe("nothing changed");
   expect(links).toEqual([]);
+
+  await submit();
+  expect(sent).toHaveLength(2);
 });
