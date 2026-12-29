@@ -10,13 +10,16 @@ import { setStyles } from "./writing.ts";
 export type Values = Record<string, number>;
 export type Drag = { target: Target; values: Values };
 
+// A drag and the preview that shows it in the page.
+type Held = Drag & { preview: number };
+
 // Set from the press until the page shows the written values, so the canvas
-// draws the dragged ones for the whole of that time.
-const [drag, setDrag] = createSignal<Drag>();
+// draws the dragged ones for the whole of that time. A new drag can start
+// before that, and takes the place of the one that is landing.
+const [drag, setDrag] = createSignal<Held>();
 export { drag };
 
 let from: Values | undefined;
-let preview = 0;
 
 export const isDragging = () => from !== undefined;
 
@@ -36,11 +39,10 @@ async function findSnaps({ target, values }: Drag) {
 }
 
 export function startDrag(start: Drag): boolean {
-  if (drag()) return false;
+  if (isDragging()) return false;
 
   from = start.values;
-  preview = newPreview();
-  setDrag(start);
+  setDrag({ ...start, preview: newPreview() });
   void findSnaps(start);
 
   return true;
@@ -52,7 +54,7 @@ const changed = (values: Values, since: Values) =>
 const inPixels = (values: [string, number][]) =>
   Object.fromEntries(values.map(([property, value]) => [property, `${value}px`]));
 
-const previewOf = ({ target, values }: Drag): Preview => ({
+const previewOf = ({ preview, target, values }: Held): Preview => ({
   id: preview,
   target,
   styles: inPixels(Object.entries(values)),
@@ -74,10 +76,10 @@ export function letGo() {
   setDrag(undefined);
 }
 
-async function finish(now: Drag, before: string[], result?: Result) {
-  await endPreview(previewOf(now), before, result);
+async function finish(landing: Held, before: string[], result?: Result) {
+  await endPreview(previewOf(landing), before, result);
   await readSpacing();
-  setDrag(undefined);
+  if (drag() === landing) setDrag(undefined);
 }
 
 export async function drop() {
@@ -95,8 +97,10 @@ export async function drop() {
 
 export async function cancelDrag() {
   const now = drag();
-  if (!now || !isDragging()) return;
+  if (!now || !from) return;
 
+  const back = { ...now, values: from };
   from = undefined;
-  await finish(now, locations());
+  setDrag(back);
+  await finish(back, locations());
 }

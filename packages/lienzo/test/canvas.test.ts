@@ -203,19 +203,26 @@ async function centreOf(locator: ReturnType<Page["locator"]>) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
-  const at = await centreOf(locator);
-  await page.mouse.move(at.x, at.y);
-  await page.keyboard.down("Control");
-  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
-  await page.keyboard.up("Control");
-}
-
 const scaleOf = () =>
   page
     .locator("iframe")
     .first()
     .evaluate((node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth);
+
+// A wheel over a frame zooms by message, so the zoom ends after the last turn.
+async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
+  const wanted = Math.min(4, (await scaleOf()) * Math.exp((120 * turns) / 200));
+  const at = await centreOf(locator);
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
+  await page.keyboard.up("Control");
+
+  for (const deadline = Date.now() + 5000; Date.now() < deadline; await Bun.sleep(20)) {
+    if (Math.abs((await scaleOf()) - wanted) < 0.001) return;
+  }
+  throw new Error(`the canvas never zoomed to ${wanted}, it is at ${await scaleOf()}`);
+}
 
 // Drags a handle down by pixels of the page, and keeps the button held.
 async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
