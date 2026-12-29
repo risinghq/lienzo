@@ -1,6 +1,7 @@
 import X from "lucide-solid/icons/x";
 import { createEffect, on, onCleanup, type JSX } from "solid-js";
 import { BRIDGE } from "../../../src/protocol.ts";
+import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
 import { documents, removeFrames, type Frame } from "../state/frames.ts";
 import { forget } from "../state/hearing.ts";
@@ -116,7 +117,7 @@ export function FrameView(props: { frame: Frame }) {
             stopWatching = tier.watch(element);
           }}
           title={`${props.frame.path} ${props.frame.width}`}
-          src={source === "live" ? props.frame.path : undefined}
+          src={source === "live" ? pageAt(props.frame.path) : undefined}
           srcdoc={source === "snapshot" ? blankPage() : undefined}
           onLoad={onFrameLoad}
           class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_var(--color-line),0_12px_40px_-12px_rgb(0_0_0/0.18)]"

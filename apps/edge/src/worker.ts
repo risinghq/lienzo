@@ -50,6 +50,9 @@ export type Env = AccountEnv & {
 const HASH = /^[0-9a-f]{64}$/;
 const COMMIT = /^(?:[0-9a-f]{40}|working)$/;
 
+// The pages and files of apps/site. Every other path is the API's.
+const SITE_PATH = /^\/(?:(?:canvas|agents|start)?$|(?:assets|playground)\/)/;
+
 function authorized(request: Request, token: string): boolean {
   const given = request.headers.get("authorization") ?? "";
   const wanted = `Bearer ${token}`;
@@ -124,9 +127,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   if (session) return serveSession(request, env, session);
 
   const { pathname } = new URL(request.url);
-  if (request.method === "GET" && (pathname === "/" || pathname.startsWith("/assets/"))) {
-    return env.SITE.fetch(request);
-  }
+  if (request.method === "GET" && SITE_PATH.test(pathname)) return env.SITE.fetch(request);
 
   const [, kind, id, other] = pathname.split("/");
 

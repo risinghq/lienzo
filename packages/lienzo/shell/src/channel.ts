@@ -2,7 +2,6 @@ import {
   AGENT_EDITED,
   AGENTS_LISTENING,
   AGENTS_WORKING,
-  API,
   FILES_CHANGED,
   type AgentEdit,
   type AgentWork,
@@ -11,6 +10,7 @@ import {
   type Result,
   type SelectionData,
 } from "../../src/protocol.ts";
+import { events as serverEvents, request } from "./server.ts";
 import { setListening, setWorking, showEdit } from "./state/agents.ts";
 import { filesChanged } from "./state/following.ts";
 import { frames } from "./state/frames.ts";
@@ -60,7 +60,7 @@ export function listen() {
 }
 
 function connect() {
-  const events = new EventSource(`${API}events`);
+  const events = serverEvents();
 
   events.addEventListener(FILES_CHANGED, () => void filesChanged());
 
@@ -87,6 +87,6 @@ function connect() {
     const { id, name, about = "" } = JSON.parse(event.data) as Question;
     const result = await ANSWERS[name](about);
 
-    await fetch(`${API}answer`, { method: "POST", body: JSON.stringify({ id, result }) });
+    await request("answer", { method: "POST", body: JSON.stringify({ id, result }) });
   };
 }

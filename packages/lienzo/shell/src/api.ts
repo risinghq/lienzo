@@ -1,11 +1,5 @@
-import {
-  API,
-  type FoundPlace,
-  type NotePage,
-  type ProjectInfo,
-  type Result,
-  type SeenPlace,
-} from "../../src/protocol.ts";
+import type { FoundPlace, NotePage, ProjectInfo, Result, SeenPlace } from "../../src/protocol.ts";
+import { request } from "./server.ts";
 
 type Params = Record<string, string>;
 type Waiting = { name: string; params: Params; answered: PromiseWithResolvers<Result> };
@@ -15,7 +9,7 @@ let waiting: Waiting[] = [];
 // lienzo answers in JSON. The edge in front of a shared canvas refuses in
 // text, such as a viewer's command, and that text is the reason.
 async function send<T>(route: string, body: BodyInit): Promise<T | (Result & { ok: false })> {
-  const reply = await fetch(API + route, { method: "POST", body });
+  const reply = await request(route, { method: "POST", body });
   if (reply.headers.get("content-type")?.startsWith("application/json")) {
     return (await reply.json()) as T;
   }
@@ -35,7 +29,7 @@ export const uploadFile = (file: File) =>
 // Says that a person is writing a note on a page, so that lienzo can have the
 // page ready for the agent. The note does without it.
 export function expect(page: NotePage) {
-  void fetch(`${API}expect`, { method: "POST", body: JSON.stringify(page) }).catch(() => {});
+  void request("expect", { method: "POST", body: JSON.stringify(page) }).catch(() => {});
 }
 
 export function run(name: string, params: Params): Promise<Result> {
@@ -85,7 +79,7 @@ export function redo() {
 }
 
 export async function project(): Promise<ProjectInfo> {
-  const reply = await fetch(`${API}project`);
+  const reply = await request("project");
 
   return (await reply.json()) as ProjectInfo;
 }

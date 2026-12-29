@@ -22,6 +22,7 @@
   --ink-pressed: oklch(14% 0.01 70);
   --rule: oklch(25% 0.015 70 / 22%);
   --linen: #e5e1d8;
+  --canvas: #eeede9;
   --ochre: #e9ae33;
   --agent: oklch(36% 0.075 172);
   --on-agent: oklch(97% 0.012 172);

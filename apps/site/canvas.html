@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- include head.html -->
+    <link rel="stylesheet" href="/src/pages/canvas.css" />
+    <title>The canvas: lienzo</title>
+    <meta
+      name="description"
+      content="Sizes, colours, words and order, changed on the page and written in your source. Try each one on a live canvas."
+    />
+    <meta name="theme-color" content="#fcfbf8" />
+    <script type="module" src="/src/pages/canvas.ts"></script>
+  </head>
+  <body>
+    <!-- include header.html -->
+
+    <main class="lesson">
+      <header class="page lesson-head">
+        <h1>It writes what you would have written.</h1>
+        <p>Pick an edit. lienzo makes it on this shop and shows the lines it wrote.</p>
+      </header>
+
+      <div class="lesson-stage">
+        <div data-playground="lines" data-title="lienzo, open on a print shop"></div>
+      </div>
+
+      <div class="lesson-edits">
+        <section class="edit" data-edit="size">
+          <h2>Pick a size</h2>
+          <p>
+            lienzo finds the name your theme has for it, puts that in place of the old one, and
+            leaves every other byte alone.
+          </p>
+          <div class="choices">
+            <button type="button" value="36px">36 px</button>
+            <button type="button" value="60px">60 px</button>
+            <button type="button" value="72px">72 px</button>
+          </div>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <section class="edit" data-edit="colour">
+          <h2>Change a colour once</h2>
+          <p>A token is one line of your stylesheet. Every page that reads it follows.</p>
+          <div class="choices">
+            <button type="button" value="#e3ac3f" style="--swatch: #e3ac3f">Ochre</button>
+            <button type="button" value="#a9c4a0" style="--swatch: #a9c4a0">Sage</button>
+            <button type="button" value="#f4b8a4" style="--swatch: #f4b8a4">Rose</button>
+          </div>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <section class="edit" data-edit="words">
+          <h2>Type over the words</h2>
+          <form class="words">
+            <label for="headline">The headline</label>
+            <div>
+              <input
+                id="headline"
+                name="headline"
+                value="Edo, printed by hand"
+                autocomplete="off"
+              />
+              <button type="submit">Write it</button>
+            </div>
+          </form>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <section class="edit" data-edit="order">
+          <h2>Move it, and its lines move</h2>
+          <p>The paragraph goes past the buttons in the file, not only on the screen.</p>
+          <div class="choices">
+            <button type="button" value="after">Below the buttons</button>
+            <button type="button" value="before">Back above</button>
+          </div>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <section class="edit" data-edit="wide">
+          <h2>Resize the wide screens only</h2>
+          <p>An edit in a wide frame holds from that width up. The phone keeps its own size.</p>
+          <div class="choices">
+            <button type="button" value="60px">60 px</button>
+            <button type="button" value="128px">128 px</button>
+          </div>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <section class="edit" data-edit="refusal">
+          <h2>What it cannot write, it refuses</h2>
+          <p>A print card needs a print, and only your code can give it one.</p>
+          <div class="choices">
+            <button type="button" value="PrintCard">Add a print card</button>
+          </div>
+          <div class="diff" data-wrote aria-live="polite"></div>
+        </section>
+
+        <p class="lesson-next"><a class="button" href="/start">Open it on your project</a></p>
+      </div>
+    </main>
+
+    <!-- include footer.html -->
+  </body>
+</html>

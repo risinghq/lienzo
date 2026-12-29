@@ -1,8 +1,9 @@
 import { createEffect, For, Show } from "solid-js";
-import { API, waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
+import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import { urlOf } from "../server.ts";
 import { doingOn, listening } from "../state/agents.ts";
 import {
   flipChanges,
@@ -49,7 +50,7 @@ function placeOf({ at, lost }: NoteElement, { place }: NoteData): string {
 const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
 
 function Picture(props: { name: string; file: string }) {
-  const url = () => `${API}picture/${props.file}`;
+  const url = () => urlOf(`picture/${props.file}`);
 
   return (
     <figure>

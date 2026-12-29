@@ -513,6 +513,7 @@ src/
                 and the preload for the process that serves the pages
     next/       the hook, config and loader that add lienzo to Next
 shell/src/
+  server.ts     where the middleware is: the one file that knows its address
   api.ts        calls to the middleware
   state/        signals: project, frames, stories, selection, layers, view, edits
   canvas/       the surface, a frame, the overlay boxes
@@ -555,7 +556,7 @@ A layer imports only the layers below it.
 | Containers | `side/`, `notice/`                                                                                 | Which panel shows, and the toast.               |
 | Parts      | `parts/`                                                                                           | Look and input behavior. No project knowledge.  |
 | State      | `state/`                                                                                           | One module per fact, below.                     |
-| Wire       | `api.ts`, `channel.ts`                                                                             | Calls to the middleware and to the page bridge. |
+| Wire       | `server.ts`, `api.ts`, `channel.ts`                                                                | Calls to the middleware and to the page bridge. |
 
 A component reads signals from `state/` and never from another component.
 
@@ -596,16 +597,44 @@ State modules and what each owns:
 
 ## The site
 
-`apps/site` is the landing page: one `index.html`, and `src/` with one
-stylesheet for each section. Its choices are radio buttons that CSS reads, and
-its one script copies a command. It has its own tokens and shares nothing with
-the shell but the fonts and the mark, which `apps/edge` serves to both from
-`public/assets/`.
+`apps/site` is four static pages, each with one job:
 
-Every picture on it is the canvas itself, drawn by
-[site-pictures.ts](../scripts/site-pictures.ts) from edits it makes to a copy of
-the demo. [Development](development.md#draw-the-sites-pictures) says when to run
-it.
+| Page          | Shows                                                   |
+| ------------- | ------------------------------------------------------- |
+| `index.html`  | What lienzo is, with a canvas to change.                |
+| `canvas.html` | What an edit writes, one control for each kind of edit. |
+| `agents.html` | An agent's run on a note, and versions of a page.       |
+| `start.html`  | The commands that open lienzo on a project.             |
+
+`src/shared/` holds the parts every page has, which Vite puts in place of an
+`include` comment. `src/` holds a stylesheet for each part and `src/pages/` the
+stylesheet and script of each page. The site has its own tokens. It shares the
+fonts and the mark with the shell, and `apps/edge` serves both from
+`public/assets/`. The edge names the site's paths in
+[worker.ts](../../../apps/edge/src/worker.ts), so a new page is added there too.
+
+### The playground
+
+The canvases on the site are lienzo itself, running in the visitor's browser
+with no server. `apps/site/playground` builds the shell, the commands and the
+demo's sources into an iframe:
+
+- The shell reaches its server only through [server.ts](../shell/src/server.ts).
+  The playground's build puts `playground/server/server.ts` in its place, which
+  runs the same commands on files it holds in memory.
+- `playground/vite.ts` lists the other modules a browser cannot run, such as git
+  and `node:fs`, and what stands in for each.
+- A frame loads `playground/page.html`, which compiles the project's sources as
+  they are now and draws the page. An edit draws it again.
+- `playground/scenes.ts` names what a canvas opens with. An element of the site
+  with `data-playground="<scene>"` gets that canvas shortly before it is
+  scrolled to. A screen under 900 px wide gets the scene's pages without the
+  canvas around them.
+- `playground/api.ts` is what the site may ask of a canvas: run a command, read
+  the changed lines, put the project back.
+
+The playground has no repository and no agent. A commit says so, and the run on
+the agents page is a recorded one played back.
 
 ## Rules the code keeps
 

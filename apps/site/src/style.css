@@ -1,11 +1,8 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./parts.css";
-@import "./sections/hero.css";
-@import "./sections/line.css";
-@import "./sections/versions.css";
-@import "./sections/notes.css";
-@import "./sections/tokens.css";
-@import "./sections/edits.css";
-@import "./sections/ways.css";
-@import "./sections/closing.css";
+@import "./header.css";
+@import "./footer.css";
+@import "./playground.css";
+@import "./choices.css";
+@import "./diff.css";

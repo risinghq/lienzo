@@ -1,0 +1,137 @@
+.lesson-head {
+  display: grid;
+  gap: 20px;
+  padding-block: 32px 40px;
+}
+
+.lesson-head h1 {
+  max-width: 11em;
+  font-size: clamp(40px, 5.6vw, 92px);
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.lesson-head p {
+  max-width: 27em;
+}
+
+/* It stays in sight while the edits go past. */
+.lesson-stage {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 44svh;
+}
+
+.lesson-stage [data-playground] {
+  height: 100%;
+}
+
+.lesson-edits {
+  padding-inline: var(--edge);
+}
+
+.edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-block: 56px;
+  scroll-margin-top: 44svh;
+}
+
+.edit + .edit {
+  border-top: 1px solid var(--rule);
+}
+
+.edit h2 {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.edit .choices,
+.edit .words {
+  margin-top: 6px;
+}
+
+.edit .diff:empty {
+  display: none;
+}
+
+.words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.words div {
+  display: flex;
+  gap: 8px;
+}
+
+.words input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0 14px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.words button {
+  border: 0;
+  border-radius: var(--radius);
+  padding: 0 16px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.words button:hover {
+  background: var(--ink-lifted);
+}
+
+.lesson-next {
+  padding-block: 24px 72px;
+}
+
+@media (min-width: 960px) {
+  .lesson {
+    display: grid;
+    grid-template-columns: minmax(340px, 30%) minmax(0, 1fr);
+    column-gap: 40px;
+  }
+
+  .lesson-head {
+    grid-column: 1 / -1;
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 48px;
+  }
+
+  .lesson-stage {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    height: 100svh;
+    padding-block: 16px;
+  }
+
+  .lesson-stage [data-playground] {
+    border-radius: 14px 0 0 14px;
+  }
+
+  .lesson-edits {
+    grid-column: 1;
+    grid-row: 2;
+    padding-right: 0;
+  }
+
+  .edit {
+    scroll-margin-top: 0;
+  }
+}

@@ -39,7 +39,7 @@ export function Studio() {
           </ul>
         </section>
 
-        <section className="flex flex-col gap-6 self-start bg-ink p-7 text-paper">
+        <section id="week" className="flex flex-col gap-6 self-start bg-ink p-7 text-paper">
           <h2>Printed this week</h2>
           <p className="font-display text-7xl leading-none">{total}</p>
           <div className="flex h-48 items-end gap-3">

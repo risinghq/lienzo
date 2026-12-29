@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- include head.html -->
+    <link rel="stylesheet" href="/src/pages/agents.css" />
+    <title>Agents: lienzo</title>
+    <meta
+      name="description"
+      content="Pin a note to an element and your coding agent starts on it. Watch it work on the page, answer it, and choose between its versions."
+    />
+    <meta name="theme-color" content="#0a4a3a" />
+    <script type="module" src="/src/pages/agents.ts"></script>
+  </head>
+  <body>
+    <div class="run">
+      <!-- include header.html -->
+
+      <section class="page run-words" aria-labelledby="run-title">
+        <h1 id="run-title">
+          <span class="sentence">Pin a note.</span>
+          <span class="sentence">Your agent starts on it.</span>
+        </h1>
+        <div>
+          <blockquote>Show how many were printed each day, above the bars.</blockquote>
+          <div class="run-play">
+            <button class="button" type="button" data-play disabled>Play the run</button>
+            <p data-doing aria-live="polite">A recorded run: no model answers here.</p>
+          </div>
+        </div>
+      </section>
+
+      <div
+        class="run-canvas"
+        data-playground="notes"
+        data-title="A studio's page with two notes"
+      ></div>
+
+      <dl class="page run-facts">
+        <div>
+          <dt>It opens the right file</dt>
+          <dd>The note carries the element's file and line, its styles and a picture of it.</dd>
+        </div>
+        <div>
+          <dt>It asks when it has to</dt>
+          <dd>Its question comes back on the note, and you answer it there.</dd>
+        </div>
+        <div>
+          <dt>You can take it back</dt>
+          <dd>All it changed for a note undoes as one step.</dd>
+        </div>
+      </dl>
+    </div>
+
+    <main>
+      <section class="choose" aria-labelledby="choose-title">
+        <div class="page choose-head">
+          <h2 id="choose-title">Ask for versions. Each one is code.</h2>
+          <p>
+            Your agent writes them side by side in the file you have. Keep one, and the others leave
+            the source.
+          </p>
+        </div>
+        <div class="strip" tabindex="0" role="group" aria-label="Four versions of a page">
+          <div data-playground="versions" data-title="Four versions of a page, side by side"></div>
+        </div>
+      </section>
+
+      <section class="page tools" aria-labelledby="tools-title">
+        <div>
+          <h2 id="tools-title">Every edit is a command too.</h2>
+          <p>
+            An agent makes the same edits you do, from its terminal or over MCP. It gets the same
+            answer: what changed, or why not.
+          </p>
+          <button class="command" type="button">
+            <code>bunx @risinghq/lienzo dev --agent claude</code
+            ><span aria-live="polite">Copy</span>
+          </button>
+        </div>
+        <pre
+          class="terminal"
+        ><code><b>lienzo style.set --at src/pages/Home.tsx:15:13 --property font-size --value 60px</b>
+{ "ok": true, "changed": ["src/pages/Home.tsx"] }
+
+<b>lienzo token.set --name --color-blossom --value "#e3ac3f"</b>
+{ "ok": true, "changed": ["src/style.css"] }</code></pre>
+      </section>
+    </main>
+
+    <!-- include footer.html -->
+  </body>
+</html>

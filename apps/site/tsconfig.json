@@ -1,0 +1,8 @@
+{
+  "extends": "../../packages/lienzo/tsconfig.json",
+  "compilerOptions": {
+    "jsxImportSource": "solid-js",
+    "types": ["bun", "vite/client"]
+  },
+  "include": ["playground", "src", "vite.config.ts"]
+}

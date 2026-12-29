@@ -1,0 +1,36 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0 16px;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  background: var(--linen);
+}
+
+.choices button:active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.choices [style]::before {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch);
+  content: "";
+}

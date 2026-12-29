@@ -1,0 +1,23 @@
+/* The ground is the canvas's own, so a canvas that loads changes nothing
+   around it. */
+[data-playground] {
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+[data-playground] iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Side by side the pages keep a size that can be read, so a phone scrolls
+   along them. */
+.strip {
+  overflow-x: auto;
+}
+
+.strip [data-playground] {
+  min-width: 1040px;
+}

@@ -28,18 +28,15 @@ The root runs oxlint and oxfmt over the whole repository: `bun run lint`,
 
 Rebuild the shell after a change under `shell/`.
 
-## Draw the site's pictures
+## Work on the site
 
-Run this after a change to how the canvas looks, and commit what it writes to
-`apps/site/src/pictures/`:
+Run `bun run dev` in `apps/site`. Its canvases are built from the shell and the
+commands in this repository, so a change to either shows there with no build.
 
-```sh
-bun run build
-bun scripts/site-pictures.ts
-```
-
-It takes half a minute. Name `edit`, `tokens`, `versions` or `notes` to draw
-only those. It fails when an edit no longer writes the class the site shows.
+A server module that imports a new Node or native package can break them. Run
+`bun run build` in `apps/site`, then `bun run preview`, and press the controls
+of `/canvas`. [The playground](architecture.md#the-playground) says how it runs
+with no server.
 
 ## Add a command
 
