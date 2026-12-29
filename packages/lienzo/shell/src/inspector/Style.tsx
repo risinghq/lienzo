@@ -4,12 +4,11 @@ import Radius from "lucide-solid/icons/square-round-corner";
 import { Show, type JSX } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { Letter } from "../parts/Glyphs.tsx";
+import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
-import type { Target } from "../state/selection.ts";
 import { narrowReach, sharedRule } from "../state/writing.ts";
-import { classesIn } from "./Classes.tsx";
 import { holdsBoxes, Layout } from "./Layout.tsx";
-import { lookOf } from "./look.ts";
+import { createLook } from "./look.ts";
 import { Reach } from "./Reach.tsx";
 import { scales, type Scale } from "./scales.ts";
 import { Space } from "./Space.tsx";
@@ -30,13 +29,13 @@ function Writes(props: { selector: string; file: string }) {
 
 // The look of an element. Its values show when the source has a place to write
 // them, the steps when it states Tailwind classes, and either can be missing.
-export function Style(props: { target: Target; classes: string | null; isWritable: boolean }) {
-  const look = lookOf(() => props.target);
+export function Style(props: { isWritable: boolean }) {
+  const look = createLook();
 
-  const hasSteps = () => props.classes !== null && info()?.tailwind === true;
+  const hasSteps = () => info()?.tailwind === true && sharedClasses() !== null;
   const steps = (scale: Scale) => (
     <Show when={hasSteps()}>
-      <Steps at={props.target.at} scale={scale} classes={classesIn(props.classes ?? "")} />
+      <Steps scale={scale} />
     </Show>
   );
   const group = (label: string, values: () => JSX.Element, scale?: Scale) => (

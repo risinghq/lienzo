@@ -4,19 +4,21 @@ import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
+import { Problem } from "../parts/Problem.tsx";
 import { answered, apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
+import { listed, type Listed } from "../state/listed.ts";
 import { storyAt } from "../state/stories.ts";
 import { setWantedValue, shownValue } from "../state/wanted.ts";
 
 // `began` is how many edits were answered when they were read.
-type Args = { began: number; list: ArgData[] };
+type Args = Listed<ArgData> & { began: number };
 
 async function readArgs(story: StoryData): Promise<Args> {
   const began = answered();
-  const result = await run("args.get", { file: story.file, export: story.export });
+  const args = run("args.get", { file: story.file, export: story.export });
 
-  return { began, list: result.ok ? (result.data as ArgData[]) : [] };
+  return { began, ...(await listed<ArgData>(args)) };
 }
 
 function Arg(props: { story: StoryData; arg: ArgData; began: number }) {
@@ -46,19 +48,26 @@ function Arg(props: { story: StoryData; arg: ArgData; began: number }) {
 }
 
 function Story(props: { story: StoryData }) {
-  const [args] = createResource(
+  const [args, { refetch }] = createResource(
     () => [props.story, revision()] as const,
     ([story]) => readArgs(story),
   );
-  const list = () => args.latest?.list ?? [];
+  const list = () => args.latest?.items ?? [];
 
   return (
     <Field label={`${props.story.title} / ${props.story.name}`}>
       <Show
         when={list().length > 0}
         fallback={
-          <Show when={!args.loading}>
-            <p class="text-muted">This story declares no literal args.</p>
+          <Show
+            when={args.latest?.problem}
+            fallback={
+              <Show when={!args.loading}>
+                <p class="text-muted">This story declares no literal args.</p>
+              </Show>
+            }
+          >
+            {(why) => <Problem what="The args" why={why()} retry={() => void refetch()} />}
           </Show>
         }
       >

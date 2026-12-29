@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
+import { sharedClasses } from "../state/classes.ts";
 import { ruleKey } from "../state/matched.ts";
 import type { Detail } from "../state/read.ts";
 import { selection, type Target } from "../state/selection.ts";
@@ -26,16 +27,12 @@ export function Details(props: { target: Target; detail: Detail }) {
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>
 
-      <Style
-        target={props.target}
-        classes={data().classes}
-        isWritable={props.detail.style !== undefined}
-      />
+      <Style isWritable={props.detail.style !== undefined} />
 
       <Show
-        when={data().classes !== null}
+        when={sharedClasses()}
         fallback={
-          <Show when={rules().length === 0}>
+          <Show when={data().classes === null && rules().length === 0}>
             <Hint class="border-b border-line text-small">
               Code computes this element's classes, so there is no single text to change. Ask an
               agent for the change with this location.
@@ -43,7 +40,7 @@ export function Details(props: { target: Target; detail: Detail }) {
           </Show>
         }
       >
-        <Classes at={props.target.at} list={data().classes ?? ""} />
+        {(shared) => <Classes shared={shared()} />}
       </Show>
 
       <For each={shown().map(ruleKey)}>

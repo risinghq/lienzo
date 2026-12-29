@@ -1271,6 +1271,72 @@ test("a style reaches a class and a stylesheet rule together, or neither", async
   await reload();
 }, 30_000);
 
+test("a field completes an amount, steps it, refuses nonsense, and removes it when emptied", async () => {
+  const before = await source();
+  const withMargin = (name: string) => before.replace(`"text-brand"`, `"text-brand ${name}"`);
+  const field = inspector().locator("input[name=style-margin-top]");
+
+  await phone().locator("#brand").click();
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await field.fill("20");
+  await field.press("Enter");
+  await sourceBecomes(withMargin("mt-5"));
+
+  await field.focus();
+  await field.press("Shift+ArrowUp");
+  await field.press("ArrowDown");
+  await field.press("ArrowDown");
+  await framesShow("#brand", "marginTop", "28px");
+  expect(await source()).toBe(withMargin("mt-5"));
+  await field.press("Enter");
+  await sourceBecomes(withMargin("mt-7"));
+
+  await field.fill("wide");
+  await field.press("Enter");
+  expect(await field.evaluate((node: HTMLInputElement) => node.validationMessage)).toContain(
+    "wide",
+  );
+  await field.press("Escape");
+  await framesShow("#brand", "marginTop", "28px");
+  expect(await source()).toBe(withMargin("mt-7"));
+
+  await field.fill("");
+  await field.press("Enter");
+  await sourceBecomes(before);
+
+  await reload();
+}, 30_000);
+
+test("a class is added to and removed from every selected element, one undo step each", async () => {
+  const before = await source();
+  const withClass = before
+    .replace("md:p-3", "md:p-3 italic")
+    .replace(`"text-brand"`, `"text-brand italic"`);
+
+  await phone().locator("#brand").click();
+  await phone()
+    .locator("#save")
+    .click({ modifiers: ["Shift"] });
+  await alsoSelected().waitFor();
+
+  await inspector().locator("input[name=class]").fill("italic");
+  await inspector().locator("input[name=class]").press("Enter");
+  await sourceBecomes(withClass);
+
+  // Only what both have is listed.
+  await inspector().getByRole("button", { name: "Remove italic" }).waitFor();
+  expect(await inspector().getByRole("button", { name: "Remove text-brand" }).count()).toBe(0);
+
+  await inspector().getByRole("button", { name: "Remove italic" }).click();
+  await sourceBecomes(before);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(withClass);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+
+  await reload();
+}, 30_000);
+
 test("Shift-click removes a selected element, and Delete takes all of them", async () => {
   const before = await source();
   const shift = { modifiers: ["Shift" as const] };

@@ -159,6 +159,20 @@ test("adds a property the rule lacks as its last declaration", () => {
   }
 });
 
+test("an empty value removes the declaration, and no other byte", () => {
+  const cases: [string, Parameters<typeof set>, string, string][] = [
+    ["the first", [".card", "padding", ""], "\n  padding: 4px;", ""],
+    ["the last", [".card", "color", "  "], "\n  color: #0f172a;", ""],
+    ["the only one", [".tight", "margin", ""], "{ margin: 0 }", "{ }"],
+    ["one the rule lacks", [".card", "gap", ""], "", ""],
+  ];
+
+  for (const [name, args, before, after] of cases) {
+    const code = sheet.replace(before, after);
+    expect({ name, patch: set(...args) }).toEqual({ name, patch: { ok: true, code } });
+  }
+});
+
 test("refuses an edit it cannot place in one declaration", () => {
   const cases: [string, Parameters<typeof set>, string][] = [
     ["no rule", [".none", "color", "red"], "card.module.css has no rule .none"],
@@ -168,7 +182,6 @@ test("refuses an edit it cannot place in one declaration", () => {
       [".once", "margin", "0"],
       ".once of card.module.css declares margin 2 times",
     ],
-    ["an empty value", [".card", "color", "  "], `"  " cannot be a value of color`],
     ["a semicolon", [".card", "color", "red; top: 0"], `"red; top: 0" cannot be a value of color`],
     ["an open brace", [".card", "color", "red {"], `"red {" cannot be a value of color`],
     ["a close brace", [".card", "color", "red }"], `"red }" cannot be a value of color`],

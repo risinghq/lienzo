@@ -2,7 +2,7 @@ import type { Breakpoint, Result } from "../../../src/protocol.ts";
 import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
 import { setNotice, type Edit } from "./notice.ts";
-import { endPreview, newPreview, show } from "./preview.ts";
+import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
 import { chosenReach, locations, selected, selection, setChosenReach } from "./selection.ts";
 
@@ -54,6 +54,17 @@ export function narrowReach(): string | undefined {
   if (!reached) return undefined;
 
   return `From ${reached.width} px${reached.name && ` (${reached.name})`}`;
+}
+
+// The Tailwind variants that hold where the style fields write, narrowest
+// first. They write under the last one.
+export function reachedVariants(): string[] {
+  const known = detail();
+  const reached = reachesEverywhere(known) ? undefined : breakpointOf(known);
+  const breakpoints = known?.style?.breakpoints ?? [];
+  const held = breakpoints.filter(({ width }) => reached !== undefined && width <= reached.width);
+
+  return ["", ...held.map(({ name }) => name ?? "")];
 }
 
 // The rule the style fields write, which can style other elements too.
@@ -120,20 +131,43 @@ export async function setStyles(styles: Record<string, string>): Promise<Result 
   return applyTogether(together(edits));
 }
 
-// The page shows the value at once: on a shared canvas the edit takes a second
-// or more to come back.
-export async function setStyle(property: string, value: string) {
+// A value the page shows while it is chosen, and the source takes once kept.
+export function tryStyle(property: string) {
   const target = selected();
-  if (!target || !writable()) return;
+  if (!target || !writable()) return undefined;
 
-  const preview = { id: newPreview(), target, styles: { [property]: value } };
   const before = locations();
-  show(preview, before);
+  const id = newPreview();
+  const showing = (value: string) => ({ id, target, styles: { [property]: value } });
+  let shown: Preview | undefined;
 
-  let result: Result | undefined;
-  try {
-    result = await setStyles(preview.styles);
-  } finally {
-    await endPreview(preview, before, result);
-  }
+  const trial = {
+    show(value: string) {
+      shown = showing(value);
+      show(shown, before);
+    },
+
+    // The page keeps showing it until the edit is there: on a shared canvas
+    // that takes a second or more.
+    async keep(value: string): Promise<Result | undefined> {
+      trial.show(value);
+
+      let result: Result | undefined;
+      try {
+        result = await setStyles({ [property]: value });
+      } finally {
+        await endPreview(showing(value), before, result);
+      }
+
+      return result;
+    },
+
+    drop() {
+      if (shown) void endPreview(shown, before, undefined);
+    },
+  };
+
+  return trial;
 }
+
+export const setStyle = async (property: string, value: string) => tryStyle(property)?.keep(value);

@@ -14,8 +14,8 @@ Open the canvas address. Without `--port`, Vite picks the port.
 ## Frames
 
 A frame is one page of the project at one width. The canvas starts with `/` at
-390 and 1280 px. To add one, type a path in the top bar, pick a width and press
-"Add frame". The × above a frame removes it. The browser remembers the frames.
+390 and 1280 px. To add one, press + in the bottom bar, type a path and pick a
+screen. The × above a frame removes it. The browser remembers the frames.
 
 A page scrolls inside its frame. To change the size of a frame, type over the
 width or the height above it, or drag its right edge, its bottom edge or the
@@ -48,7 +48,7 @@ The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
 
-In a project whose dev server runs Storybook, the top bar also has a "Story"
+In a project whose dev server runs Storybook, "Add frame" also has a "Story"
 list of its stories. Picking one fills the path with the story's own page, which
 draws it alone through the project's `.storybook/preview`. The default frames on
 `/` show Storybook's manager, which lienzo does not stamp.
@@ -89,7 +89,7 @@ A click or a pointer on a card whose link covers it with a `::before` or
 `::after` means the element drawn under that link. The link itself is picked on
 its own words.
 
-The percentage in the top bar fits every frame in the window.
+The percentage in the bottom bar fits every frame in the window.
 
 Around the selected element the canvas shades its margin in orange and its
 padding in green, from the values the browser computes. In a flex or grid
@@ -131,20 +131,22 @@ the lines go from each edge to the other's same edge.
 
 Shift-click selects several elements of one frame, in the page or in the layers.
 In another frame it starts a new selection. The handles and the inspector show
-the element added last. A style edit reaches every selected element, each where
-its own style lives: its class at the frame's breakpoint, or its rule. The whole
-edit is one undo step. If one of the elements has no style lienzo can write,
-none of them changes. A drag shows on all of them and does not snap. Moving, by
-the label or with Alt ↑ and Alt ↓, takes one selected element.
+the element added last. A field whose value differs between them shows "Mixed",
+and the chips are the classes they all have. A style or class edit reaches every
+selected element, each where its own style lives: its class at the frame's
+breakpoint, or its rule. The whole edit is one undo step. If one of the elements
+has no style lienzo can write, none of them changes. A drag shows on all of them
+and does not snap. Moving, by the label or with Alt ↑ and Alt ↓, takes one
+selected element.
 
 ## Inspector
 
 The panel on the right shows the selected element as the source states it: its
 tag, its `file:line:column`, its text and its classes.
 
-- A scale row sets one class of that scale, or removes it when it is already
-  set. The scales are Tailwind's, and show only in a project that declares
-  `tailwindcss`.
+- A scale row sets one class of that scale at the frame's breakpoint, or removes
+  it when it is already set. The scales are Tailwind's, and show only in a
+  project that declares `tailwindcss`.
 - A chip is one class. Its × removes it.
 - The field under the chips adds any class, for example `md:p-8`.
 - The text box replaces the element's text when you leave it. An element that
@@ -231,11 +233,17 @@ the style section offers "From 1280 px (xl)", the default, and "All screens".
 The first writes `xl:pt-5`, so narrower frames keep their style. The second
 writes `pt-5`. See [`style.set`](commands.md#style).
 
+↑ and ↓ step an amount, ten times as far with Shift and a tenth as far with Alt,
+and so does a drag on the icon before it. The page shows each step, and leaving
+the field writes the last one. Escape brings the old value back. Enter on a
+value the property does not take says so and writes nothing.
+
 A field that holds one amount takes a sum: `120*2`, `16px + 4` or `(8 + 4) * 2`.
-A number without a unit takes the unit the field showed. What CSS could read as
-a value, such as `16/9` or `4px -2px`, is written as you type it, and so is a
-sum of different units. The rows of a rule, the tokens and a story's numbers
-take sums too.
+A number without a unit takes the unit the field showed, unless the property
+takes a plain number, as `line-height` does. What CSS could read as a value,
+such as `16/9` or `4px -2px`, is written as you type it, and so is a sum of
+different units. The rows of a rule, the tokens and a story's numbers take sums
+too.
 
 When an edit writes a rule, and that rule is repeated under an `@media` or
 `@supports` that holds in the selected frame, the row offers "Only with" and

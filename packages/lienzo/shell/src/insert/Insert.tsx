@@ -8,8 +8,10 @@ import { carryFrom } from "../canvas/carrying.ts";
 import { iconOf } from "../layers/kinds.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { revision } from "../state/edits.ts";
+import { listed } from "../state/listed.ts";
 import { moving, putBy, type Item } from "../state/moving.ts";
 import { setNotice } from "../state/notice.ts";
 import { selected } from "../state/selection.ts";
@@ -26,11 +28,7 @@ const ELEMENTS: Item[] = [
   { tag: "hr" },
 ];
 
-async function listed(): Promise<InsertableData[]> {
-  const result = await read("component.list", {});
-
-  return result.ok ? (result.data as InsertableData[]) : [];
-}
+const readComponents = () => listed<InsertableData>(read("component.list", {}));
 
 type New = { item: Item } | { wish: true };
 
@@ -88,12 +86,12 @@ function Row(props: { cargo: New; note?: string; missing?: string[] }) {
 
 export function Insert() {
   const [search, setSearch] = createSignal("");
-  const [components] = createResource(revision, listed);
+  const [components, { refetch }] = createResource(revision, readComponents);
 
   const matches = (text: string) => text.toLowerCase().includes(search().trim().toLowerCase());
   const elements = () => ELEMENTS.filter(({ tag, text }) => matches(`${tag} ${text ?? ""}`));
   const found = () =>
-    (components.latest ?? []).filter(({ name, file }) => matches(`${name} ${file}`));
+    (components.latest?.items ?? []).filter(({ name, file }) => matches(`${name} ${file}`));
 
   return (
     <div data-insert>
@@ -114,6 +112,9 @@ export function Insert() {
       <Field label="Something new">
         <Row cargo={{ wish: true }} note="Say what goes there" />
       </Field>
+      <Show when={components.latest?.problem}>
+        {(why) => <Problem what="The components" why={why()} retry={() => void refetch()} />}
+      </Show>
       <Show when={found().length > 0}>
         <Field label="Components">
           <For each={found()}>

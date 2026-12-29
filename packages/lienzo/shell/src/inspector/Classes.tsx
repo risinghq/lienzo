@@ -2,12 +2,11 @@ import X from "lucide-solid/icons/x";
 import { For } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { apply } from "../state/edits.ts";
+import { addClass, removeClass } from "../state/classes.ts";
 import { info } from "../state/project.ts";
+import { selection } from "../state/selection.ts";
 
 type Edit = (name: string) => void;
-
-export const classesIn = (list: string) => list.split(/\s+/).filter(Boolean);
 
 function Chips(props: { classes: string[]; remove: Edit }) {
   return (
@@ -60,14 +59,15 @@ function AddClass(props: { set: Edit; example: string }) {
   );
 }
 
-export function Classes(props: { at: string; list: string }) {
-  const set: Edit = (name) => void apply("class.set", { at: props.at, class: name });
-  const remove: Edit = (name) => void apply("class.remove", { at: props.at, class: name });
-
+// The classes the selected elements have in common, which change in all of them.
+export function Classes(props: { shared: string[] }) {
   return (
-    <Field label="Classes">
-      <Chips classes={classesIn(props.list)} remove={remove} />
-      <AddClass set={set} example={info()?.tailwind ? "md:p-8" : "card"} />
+    <Field label={selection().length > 1 ? "Classes they share" : "Classes"}>
+      <Chips classes={props.shared} remove={(name) => void removeClass(name)} />
+      <AddClass
+        set={(name) => void addClass(name)}
+        example={info()?.tailwind ? "md:p-8" : "card"}
+      />
     </Field>
   );
 }

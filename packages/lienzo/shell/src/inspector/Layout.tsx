@@ -14,6 +14,7 @@ import JustifyStartV from "lucide-solid/icons/align-vertical-justify-start";
 import BetweenV from "lucide-solid/icons/align-vertical-space-between";
 import ArrowDown from "lucide-solid/icons/arrow-down";
 import ArrowRight from "lucide-solid/icons/arrow-right";
+import Gap from "lucide-solid/icons/between-horizontal-start";
 import StretchH from "lucide-solid/icons/stretch-horizontal";
 import StretchV from "lucide-solid/icons/stretch-vertical";
 import { For, Show, type JSX } from "solid-js";
@@ -99,6 +100,11 @@ export function Layout(props: { look: Look }) {
           class="select h-7 min-w-0 flex-1 py-0"
           onChange={(event) => set("display")(event.currentTarget.value)}
         >
+          <Show when={props.look.isMixed("display")}>
+            <option value="" disabled selected>
+              Mixed
+            </option>
+          </Show>
           <For each={displays()}>
             {(display) => (
               <option value={display} selected={display === props.look("display")}>
@@ -138,7 +144,7 @@ export function Layout(props: { look: Look }) {
           />
         </Row>
         <Row label="Gap">
-          <Value of="gap" look={props.look} />
+          <Value of="gap" look={props.look} sign={<Gap size={13} />} />
         </Row>
       </Show>
     </>
