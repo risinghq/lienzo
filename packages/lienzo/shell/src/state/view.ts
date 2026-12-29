@@ -72,8 +72,7 @@ function openRoom(): Area {
 }
 
 // Below `least`, what does not fit runs off the right and the bottom.
-function fitArea({ left, top, width, height }: Area, least: number) {
-  const room = openRoom();
+function fitArea({ left, top, width, height }: Area, least: number, room = openRoom()) {
   const across = (room.width - MARGIN) / width;
   const down = (room.height - MARGIN) / height;
   const zoom = Math.max(least, Math.min(1, across, down));
@@ -94,7 +93,7 @@ export function fit() {
   fitArea({ left: 0, top: 0, width, height }, LEAST_ZOOM);
 }
 
-export function fitFrames(ids: string[], least: number) {
+export function fitFrames(ids: string[], least: number, room?: Area) {
   const { surface, layer } = stage;
   if (!surface || !layer) return;
 
@@ -108,5 +107,5 @@ export function fitFrames(ids: string[], least: number) {
   const right = Math.max(...drawn.map((frame) => frame.offsetLeft + frame.offsetWidth));
   const bottom = Math.max(...drawn.map((frame) => frame.offsetTop + frame.offsetHeight));
 
-  fitArea({ left, top, width: right - left, height: bottom - top }, least);
+  fitArea({ left, top, width: right - left, height: bottom - top }, least, room);
 }

@@ -1,11 +1,12 @@
 import X from "lucide-solid/icons/x";
 import { For, Show } from "solid-js";
-import { API, calledOf, isFile } from "../../../src/protocol.ts";
+import { calledOf, isFile } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
+import { urlOf as serverUrlOf } from "../server.ts";
 import type { Draft } from "./draft.ts";
 
 const urlOf = (name: string) =>
-  `${API}${isFile(name) ? "file" : "picture"}/${encodeURIComponent(name)}`;
+  serverUrlOf(`${isFile(name) ? "file" : "picture"}/${encodeURIComponent(name)}`);
 
 const THUMBNAIL = "block size-12 rounded-md border border-line object-cover";
 const CHIP =

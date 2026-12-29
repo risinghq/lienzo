@@ -493,7 +493,10 @@ function notify() {
   });
 }
 
+// A page that carries its own overrides, as the site's playground does, marks them.
 function loadOverrides() {
+  if (document.querySelector("[data-lienzo-overrides]")) return;
+
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = OVERRIDES;
