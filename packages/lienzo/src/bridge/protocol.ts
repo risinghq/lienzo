@@ -155,6 +155,11 @@ export type Methods = {
   preview: { params: { id: number; at: string[]; styles: Record<string, string> }; result: null };
   // Ends it at once, or, landing, when the page shows the value by itself.
   endPreview: { params: { id: number; ref: Ref; landing: boolean }; result: null };
+  // Opens the node's own text to be typed over, as a double click does.
+  write: { params: { ref: Ref }; result: null };
+  // Answers `writing`: the source took the text, or the page says the old one
+  // again.
+  endWriting: { params: { id: number; keep: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
   animations: { params: Record<string, never>; result: AnimationInfo[] };
   scrub: { params: { index: number; time: number }; result: null };
@@ -173,6 +178,10 @@ export type Events = {
   hover: Ref | null;
   // `add` when Shift was held.
   select: { ref: Ref | null; add: boolean };
+  // A text of the node is open to be typed over. `wrote` ends it, with the new
+  // text or with none when it stays as it was.
+  writing: { id: number; ref: Ref; text: string };
+  wrote: { id: number; text: string | null };
   step: Step;
   boxes: Boxes;
   key: Key;

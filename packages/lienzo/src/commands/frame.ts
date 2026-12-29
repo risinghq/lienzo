@@ -55,6 +55,13 @@ export const frameAdd: Command = {
       ...(params.height && { height: Number(params.height) }),
     } as NewFrame;
 
+    // Refused before the replay, which takes seconds. In a transaction, an
+    // earlier call may have changed the settings this would read.
+    if (!project.staged) {
+      const wanted = withFrame(await settingsText(await settingsFile(project.root)), frame);
+      if (!wanted.ok) return wanted;
+    }
+
     // A flow that cannot be replayed to the same pixels twice is not saved.
     // The replay needs the page served, so a project with no dev server is
     // saved on trust and `lienzo snap` is the check.

@@ -1,5 +1,6 @@
 import { layersOf, pathTo, type Layer } from "./layers.ts";
 import { selected, setSelected } from "./selection.ts";
+import { writeSelected } from "./typing.ts";
 
 // The selected layer and the ones above it, the outermost first.
 function line(): Layer[] {
@@ -14,7 +15,12 @@ function choose(layer: Layer | undefined) {
 
 export const toParent = () => choose(line().at(-2));
 
-export const toChild = () => choose(line().at(-1)?.children[0]);
+// What an element holds is its first child, or its text.
+export function enter() {
+  const child = line().at(-1)?.children[0];
+  if (child) choose(child);
+  else writeSelected();
+}
 
 // Past the last sibling comes the first.
 export function toSibling(step: 1 | -1) {

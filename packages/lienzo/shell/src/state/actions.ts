@@ -2,7 +2,7 @@ import { createMemo } from "solid-js";
 import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
-import { toChild, toParent, toSibling } from "./family.ts";
+import { enter, toParent, toSibling } from "./family.ts";
 import { setIsSearchingLayers } from "./layers.ts";
 import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
@@ -68,11 +68,11 @@ export const ACTIONS = {
     run: toParent,
   },
   child: {
-    label: "Select the first child",
+    label: "Select the first child, or write the text",
     group: "Selection",
     keys: ["Enter"],
     can: () => selected() !== undefined,
-    run: toChild,
+    run: enter,
   },
   next: {
     label: "Select the next sibling",

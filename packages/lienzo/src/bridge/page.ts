@@ -14,6 +14,7 @@ import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts"
 import { nextFrame, setStill, wireStill } from "./still.ts";
 import { themeIn } from "./theme.ts";
 import { variationsIn } from "./variations.ts";
+import { writingIn } from "./writing.ts";
 import {
   CHANNEL,
   isCall,
@@ -245,6 +246,10 @@ function hide({ at, hidden }: Methods["hide"]["params"]): null {
 const recording = record((step) => tell("step", step));
 const setTheme = themeIn();
 const variations = variationsIn(refOf, (held) => tell("variations", held));
+const writing = writingIn({
+  began: (id, text, parent) => tell("writing", { id, ref: refOf(parent)!, text }),
+  ended: (id, text) => tell("wrote", { id, text }),
+});
 
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
   record: ({ on }) => {
@@ -329,6 +334,17 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return null;
   },
+  write: ({ ref }) => {
+    const node = nodeOf(ref);
+    if (node && !recording.on) writing.startIn(node);
+
+    return null;
+  },
+  endWriting: ({ id, keep }) => {
+    writing.settle(id, keep);
+
+    return null;
+  },
   pseudo: ({ ref, states }) => {
     force(ref && (nodeOf(ref) ?? null), states);
 
@@ -405,8 +421,20 @@ function panWithMiddle() {
 // is the page at work and not the person at the canvas.
 function swallow(event: Event) {
   if (!event.isTrusted || (recording.on && !isMiddle(event))) return;
-  event.preventDefault();
   event.stopPropagation();
+  // The browser places the caret, and selects words.
+  if (writing.holds(event) && !isMiddle(event)) return;
+
+  event.preventDefault();
+  if (event.type === "pointerdown") writing.end();
+}
+
+function writeAt(event: MouseEvent) {
+  if (!event.isTrusted || recording.on || writing.holds(event)) return;
+
+  const point = { x: event.clientX, y: event.clientY };
+  const node = elementAt(point);
+  if (node) writing.startAt(node, point);
 }
 
 // The keys the canvas acts on for as long as they are down.
@@ -421,6 +449,7 @@ let taken: string[] = [];
 // recording, the keys are a visitor's.
 function key(event: KeyboardEvent) {
   if (!event.isTrusted || recording.on) return;
+  if (writing.on) return writing.key(event);
 
   const { key, code, shiftKey, ctrlKey, metaKey, altKey } = event;
   const pressed = { key, code, shiftKey, ctrlKey, metaKey, altKey };
@@ -443,6 +472,10 @@ function wire() {
   // The versions are set before the browser paints, so no frame flashes the
   // original.
   const watch = new MutationObserver(() => {
+    writing.check();
+    // While a text is typed, its node is empty. Ending it is a change too.
+    if (writing.on) return;
+
     drawn.clear();
     variations.refresh();
     notify();
@@ -466,13 +499,17 @@ function wire() {
     "click",
     (event) => {
       if (!event.isTrusted || recording.on) return;
-      swallow(event);
+      event.preventDefault();
+      event.stopPropagation();
+      if (writing.holds(event)) return;
+
       const ref = refAt({ x: event.clientX, y: event.clientY });
       tell("select", { ref, add: event.shiftKey });
     },
     true,
   );
   for (const type of SWALLOWED) document.addEventListener(type, swallow, true);
+  document.addEventListener("dblclick", writeAt, true);
 
   document.addEventListener("keydown", key, true);
   document.addEventListener("keyup", key, true);

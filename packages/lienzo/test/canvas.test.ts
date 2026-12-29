@@ -102,12 +102,7 @@ async function sourceBecomes(expected: string, read = source) {
   });
 }
 
-// A frame hears no hot update until its page has run, so a file saved before
-// that would never show.
-async function reload() {
-  await page.reload();
-  await phone().locator("#save").waitFor();
-}
+const reload = () => canvas.reload();
 
 test("the selection stays on its element when another editor changes the file", async () => {
   const before = await source();
@@ -1687,6 +1682,51 @@ test("an absolutely positioned element is moved by its label, on both axes at on
     await sourceBecomes(right.replace("right-10", "right-20"));
     await undo.click();
     await sourceBecomes(right);
+  } finally {
+    await save(path.join(root, "src/App.tsx"), original);
+  }
+  await reload();
+}, 30_000);
+
+test("a double click types over a text in the page, and writes it where the source states it", async () => {
+  const original = await source();
+  const plain = `      <p id="plain">No classes yet</p>\n`;
+  const start = original
+    .replace("export function", `const items = [{ name: "One" }];\n\nexport function`)
+    .replace(plain, `${plain}      <b>{items[0].name}</b>\n`);
+  const undo = page.getByRole("button", { name: "Undo" });
+  const field = phone().locator("lienzo-text");
+
+  try {
+    await save(path.join(root, "src/App.tsx"), start);
+    await phone().locator("b", { hasText: "One" }).waitFor();
+
+    // The letters are shortcuts of the canvas, and the space presses a button.
+    await phone().locator("#save").dblclick();
+    await page.keyboard.type("Add all");
+    await page.keyboard.press("Enter");
+    await sourceBecomes(start.replace("Saved {count}", "Add all {count}"));
+    await phone().getByText("Add all 0").waitFor();
+    await undo.click();
+    await sourceBecomes(start);
+    await phone().getByText("Saved 0").waitFor();
+
+    await phone().locator("b").dblclick();
+    await page.keyboard.type("First");
+    await phone().locator("#brand").click();
+    await sourceBecomes(start.replace(`"One"`, `"First"`));
+    await undo.click();
+    await sourceBecomes(start);
+    await phone().locator("b", { hasText: "One" }).waitFor();
+
+    await phone().locator("#plain").click();
+    await page.keyboard.press("Enter");
+    await field.waitFor();
+    await page.keyboard.type("Dropped");
+    await page.keyboard.press("Escape");
+    await phone().getByText("No classes yet", { exact: true }).waitFor();
+    expect(await field.count()).toBe(0);
+    expect(await source()).toBe(start);
   } finally {
     await save(path.join(root, "src/App.tsx"), original);
   }

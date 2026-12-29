@@ -58,6 +58,7 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Input                         | Does                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------- |
 | Click in a frame              | Selects the element. The page hears only the clicks its scripts make.      |
+| Double click a text           | Opens it to be [typed over](#text-in-the-page).                            |
 | Wheel in a frame              | Scrolls the page.                                                          |
 | Wheel on the background       | Pans the canvas.                                                           |
 | Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
@@ -65,7 +66,8 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Drag with the middle button   | Pans from anywhere, over a frame too.                                      |
 | Space and drag                | Pans, over a frame too.                                                    |
 | A                             | Starts drawing an area to leave a [note](#notes) on. Escape stops it.      |
-| Enter, Shift Enter            | Selects the first child, or the parent.                                    |
+| Enter                         | Selects the first child. With none, opens the element's text.              |
+| Shift Enter                   | Selects the parent.                                                        |
 | Tab, Shift Tab                | Selects the next sibling, or the previous one.                             |
 | Escape                        | Clears the selection.                                                      |
 | Ctrl K                        | Opens the list of commands, to find one by its words.                      |
@@ -126,6 +128,18 @@ Hold Alt and point at another element of the same frame to see how far it is
 from the selected one, in the page's pixels. Red lines show the space between
 two elements that are apart. When one lies inside the other, or they overlap,
 the lines go from each edge to the other's same edge.
+
+### Text in the page
+
+Double click a text to type over it where it stands, in its own font and width.
+Enter, or a click anywhere else, writes it. Escape brings the old words back,
+and so does leaving it empty. In an element with several texts, the one under
+the pointer opens.
+
+The words go where the source states them: in the element, in the strings of an
+expression, or in the data or prop they come from, as in the
+[inspector](#inspector). When several places hold the same words, or none does,
+the canvas says so and the page keeps its text.
 
 ### Several elements
 
@@ -376,7 +390,8 @@ elements share the stamp. Typing is one `fill` with the field's final value.
 Hovering is not recorded, and a `<select>` is not supported.
 
 The save runs [`frame.add`](commands.md#flows), which plays the flow twice and
-refuses one that fails to find a target or draws differently each time. The tab
+refuses one that fails to find a target or draws differently each time. It can
+take some seconds, and the button says so. When the flow is refused, the tab
 shows the reason, and the list stays for you to fix.
 
 ## Changes

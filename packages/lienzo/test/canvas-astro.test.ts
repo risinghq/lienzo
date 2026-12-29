@@ -29,7 +29,7 @@ test("a style field opens an @media block in the plain rule it names, and undo t
 
   const before = `${await Bun.file(file).text()}\n.card:hover {\n  opacity: 0.9;\n}\n\nsection {\n  margin: 0;\n}\n`;
   await save(file, before);
-  await page.reload();
+  await canvas.reload();
 
   await wide.click({ position: { x: 2, y: 2 } });
   await inspector.locator("[data-writes]", { hasText: /^\.card$/ }).waitFor();

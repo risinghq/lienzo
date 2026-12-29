@@ -38,6 +38,10 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
   await page.getByLabel("Frame name").fill("twice");
   await page.getByRole("button", { name: "Save as frame" }).click();
 
+  // A browser starts to play the steps, which a busy machine takes long over.
+  const playing = page.getByRole("button", { name: "Playing the steps twice…" });
+  await playing.waitFor();
+  await playing.waitFor({ state: "detached", timeout: 60_000 });
   expect(await stepsBecome(0)).toEqual([]);
 
   const { frames } = await loadConfig(canvas.root);
