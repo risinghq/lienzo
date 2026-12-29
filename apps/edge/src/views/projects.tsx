@@ -123,25 +123,32 @@ export const showRepositories = (
           ) : null}
           {repos.length === 0 ? (
             <div class={rows.sheet}>
-              <p class={rows.empty}>The Lienzo App cannot read any of your repositories yet.</p>
+              <div class={rows.empty}>
+                <p>The Lienzo App cannot read any of your repositories yet.</p>
+                <a class={primary} href={INSTALL_URL}>
+                  Give it a repository
+                </a>
+              </div>
             </div>
           ) : (
-            <FilteredSheet of="repository">
-              <form method="post" action="/app/new">
-                <ul class={rows.list}>
-                  {repos.map((repo) => (
-                    <RepoRow repo={repo} isAdded={added.has(repo.name)} />
-                  ))}
-                </ul>
-              </form>
-            </FilteredSheet>
+            <>
+              <FilteredSheet of="repository">
+                <form method="post" action="/app/new">
+                  <ul class={rows.list}>
+                    {repos.map((repo) => (
+                      <RepoRow repo={repo} isAdded={added.has(repo.name)} />
+                    ))}
+                  </ul>
+                </form>
+              </FilteredSheet>
+              <p class={foot}>
+                Missing a repository?{" "}
+                <a class={link} href={INSTALL_URL}>
+                  Choose which repositories the App can read
+                </a>
+              </p>
+            </>
           )}
-          <p class={foot}>
-            {repos.length === 0 ? "" : "Missing a repository? "}
-            <a class={link} href={INSTALL_URL}>
-              Choose which repositories the App can read
-            </a>
-          </p>
         </>
       ),
     },

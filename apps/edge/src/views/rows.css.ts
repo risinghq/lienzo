@@ -150,7 +150,14 @@ export const field = css`
 
 export const empty = css`
   color: ${color.inkMuted};
+  display: grid;
+  gap: 16px;
+  justify-items: center;
   margin: 0;
   padding: 32px 16px;
   text-align: center;
+
+  & p {
+    margin: 0;
+  }
 `;
