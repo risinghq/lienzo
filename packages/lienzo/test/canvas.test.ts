@@ -229,11 +229,19 @@ async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
 }
 
 // Drags a handle down by pixels of the page, and keeps the button held.
+// Presses a handle and returns where. The handles follow a zoom a frame late,
+// and a hover waits until the handle is still.
+async function hold(handle: ReturnType<Page["locator"]>) {
+  await handle.hover();
+  const at = await centreOf(handle);
+  await page.mouse.down();
+
+  return at;
+}
+
 async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
   const scale = await scaleOf();
-  await handle.hover();
-  const from = await centreOf(handle);
-  await page.mouse.down();
+  const from = await hold(handle);
   await page.mouse.move(from.x, from.y + pixels * scale, { steps: 5 });
 }
 
@@ -1348,33 +1356,12 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   const near = full - 2;
   const natural = await save.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
   const scale = await scaleOf();
-  const from = await centreOf(handle);
-  const to = from.x + (near - natural) * scale;
   const guides = page.locator("[data-guide]");
 
-  await handle.hover();
-  await page.mouse.down();
+  const from = await hold(handle);
+  const to = from.x + (near - natural) * scale;
   await page.keyboard.down("Control");
   await page.mouse.move(to, from.y, { steps: 5 });
-  await Bun.sleep(500);
-  console.log(
-    "PROBE",
-    JSON.stringify({
-      natural,
-      full,
-      scale,
-      now: await scaleOf(),
-      from,
-      to,
-      got: await save.evaluate((node) => getComputedStyle(node).width),
-      handle: await handle.boundingBox(),
-      over: await page.evaluate(
-        ({ x, y }) => document.elementsFromPoint(x, y).map((one) => one.outerHTML.slice(0, 120)),
-        from,
-      ),
-      selection: await page.locator("[data-selection]").allInnerTexts(),
-    }),
-  );
   await framesShow("#save", "width", `${near}px`);
   expect(await guides.count()).toBe(0);
 
@@ -1408,9 +1395,7 @@ test("an absolutely positioned element is moved by its label, on both axes at on
   const grip = page.locator("[data-handle=position]");
   const dragBy = async (x: number, y: number) => {
     const scale = await scaleOf();
-    await grip.hover();
-    const from = await centreOf(grip);
-    await page.mouse.down();
+    const from = await hold(grip);
     await page.keyboard.down("Control");
     await page.mouse.move(from.x + x * scale, from.y + y * scale, { steps: 5 });
     await page.keyboard.up("Control");
