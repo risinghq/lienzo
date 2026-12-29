@@ -7,7 +7,7 @@ import { Dynamic } from "solid-js/web";
 import { ask } from "../state/bridge.ts";
 import { isHidden, remember } from "../state/hidden.ts";
 import { setNotice } from "../state/notice.ts";
-import { hovered, isSame, select, selection, setHovered } from "../state/selection.ts";
+import { hovered, isSame, selection, setHovered } from "../state/selection.ts";
 import { dragOver, dropOn, endDrag, leaveRow, placeOver, startDrag, type Place } from "./drag.ts";
 import { iconOf } from "./kinds.ts";
 import type { RowData } from "./rows.ts";
@@ -23,9 +23,14 @@ const MARKS: Record<Place, string> = {
 
 type RowProps = {
   row: RowData;
+  id: string;
   // Its place in the whole list, from 0.
   index: number;
   isOpen: boolean;
+  isActive: boolean;
+  isSearching: boolean;
+  onKeyDown(event: KeyboardEvent): void;
+  onSelect(add: boolean): void;
   onToggle(): void;
 };
 
@@ -49,15 +54,22 @@ export function Row(props: RowProps) {
 
   return (
     <div
+      id={props.id}
       role="treeitem"
       aria-level={depth + 1}
+      aria-posinset={props.row.position}
+      aria-setsize={props.row.siblings}
+      aria-label={[component, tag, text].filter(Boolean).join(" ")}
       aria-selected={isSelected()}
       aria-expanded={isParent ? props.isOpen : undefined}
+      tabIndex={-1}
       title={target.at}
       class="group/row absolute inset-x-1 flex cursor-default items-center gap-1.5 rounded-md pr-1 text-small whitespace-nowrap select-none"
       classList={{
         "bg-accent/15": isSelected(),
         "bg-raised": !isSelected() && isSame(hovered(), target),
+        "group-focus-visible/tree:outline-2 group-focus-visible/tree:-outline-offset-2 group-focus-visible/tree:outline-accent":
+          props.isActive,
       }}
       style={{
         top: `${props.index * ROW_HEIGHT}px`,
@@ -74,15 +86,18 @@ export function Row(props: RowProps) {
       onDragLeave={() => leaveRow(key)}
       onDrop={(event) => dropOn(props.row, event)}
       onDragEnd={endDrag}
-      onClick={(event) => select(target, event.shiftKey)}
+      onKeyDown={props.onKeyDown}
+      onClick={(event) => props.onSelect(event.shiftKey)}
       onMouseEnter={() => setHovered(target)}
       onMouseLeave={() => setHovered(undefined)}
     >
       <button
         type="button"
+        tabIndex={-1}
         class="-mr-1 grid h-full w-4 shrink-0 place-items-center text-muted hover:text-ink"
         classList={{ invisible: !isParent }}
         aria-label={props.isOpen ? "Collapse" : "Expand"}
+        aria-disabled={props.isSearching || undefined}
         onClick={(event) => {
           event.stopPropagation();
           props.onToggle();
@@ -95,12 +110,13 @@ export function Row(props: RowProps) {
         component={component ? ComponentIcon : iconOf(tag)}
         size={13}
         stroke-width={1.75}
-        class={`shrink-0 ${component || isSelected() ? "text-accent-ink" : "text-muted"}`}
+        aria-hidden="true"
+        class={`shrink-0 ${props.row.matches && (component || isSelected()) ? "text-accent-ink" : "text-muted"}`}
       />
 
       <span
         class="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden"
-        classList={{ "opacity-50": isOff() }}
+        classList={{ "opacity-50": isOff(), "text-muted": !props.row.matches }}
       >
         <Show when={component}>
           <span class="shrink-0 font-medium">{component}</span>
@@ -108,12 +124,18 @@ export function Row(props: RowProps) {
         <span class="shrink-0" classList={{ "text-muted": component !== undefined }}>
           {tag}
         </span>
-        <span class="truncate text-muted">{text}</span>
+        <span
+          class="truncate"
+          classList={{ "text-muted": !props.isSearching || !props.row.matches }}
+        >
+          {text}
+        </span>
       </span>
 
       <Show when={target.at !== ""}>
         <button
           type="button"
+          tabIndex={-1}
           class="grid h-full w-5 shrink-0 place-items-center text-muted hover:text-ink"
           classList={{
             "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100": !isOff(),

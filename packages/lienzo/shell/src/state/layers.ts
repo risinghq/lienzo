@@ -7,6 +7,8 @@ import { perFrame } from "./told.ts";
 
 export type Layer = { target: Target; tag: string; text: string; children: Layer[] };
 
+export const [isSearchingLayers, setIsSearchingLayers] = createSignal(false);
+
 const [changes, setChanges] = createSignal(0, { equals: false });
 export const pageChanges = changes;
 

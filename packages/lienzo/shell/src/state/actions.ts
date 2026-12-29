@@ -3,6 +3,7 @@ import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
 import { toChild, toParent, toSibling } from "./family.ts";
+import { setIsSearchingLayers } from "./layers.ts";
 import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
 import { setIsFinding } from "./palette.ts";
@@ -173,6 +174,15 @@ export const ACTIONS = {
   },
 
   layers: opens("layers", "Open Layers"),
+  searchLayers: {
+    label: "Search Layers",
+    group: "Panels",
+    keys: ["Ctrl+F"],
+    run() {
+      opens("layers", "Open Layers").run();
+      setIsSearchingLayers(true);
+    },
+  },
   insert: opens("insert", "Open Insert"),
   tokens: opens("tokens", "Open Tokens"),
   notes: opens("notes", "Open Notes"),
