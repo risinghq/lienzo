@@ -523,9 +523,9 @@ shell/src/
   flow/         the panel that records a flow and saves it as a frame
   notes/        the panel for the notes left for an agent
   changes/      the panel for the changes to commit
-  side/         the tabs that hold the panels above
+  side/         the card whose tabs hold the panels above
   notice/       the status toast and the hand-off to an agent
-  toolbar/      the top bar
+  tools/        the tools under the canvas: add a frame, undo, zoom, keys
   parts/        Button, TextField, Hint, Field, ValueRow and LiteralRow
 fixture/
   react/        a React app on Vite's server, which the tests edit
@@ -548,14 +548,14 @@ the attribute name. The shell imports only `protocol.ts` from `src`.
 
 A layer imports only the layers below it.
 
-| Layer      | Folders                                                                                              | Owns                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Entry      | `App.tsx`, `main.tsx`                                                                                | The page layout. No state, no logic.            |
-| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `notes/`, `changes/`, `toolbar/`, `canvas/` | One view each. They draw and call commands.     |
-| Containers | `side/`, `notice/`                                                                                   | Which panel shows, and the toast.               |
-| Parts      | `parts/`                                                                                             | Look and input behavior. No project knowledge.  |
-| State      | `state/`                                                                                             | One module per fact, below.                     |
-| Wire       | `api.ts`, `channel.ts`                                                                               | Calls to the middleware and to the page bridge. |
+| Layer      | Folders                                                                                            | Owns                                            |
+| ---------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Entry      | `App.tsx`, `main.tsx`                                                                              | The page layout. No state, no logic.            |
+| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `notes/`, `changes/`, `tools/`, `canvas/` | One view each. They draw and call commands.     |
+| Containers | `side/`, `notice/`                                                                                 | Which panel shows, and the toast.               |
+| Parts      | `parts/`                                                                                           | Look and input behavior. No project knowledge.  |
+| State      | `state/`                                                                                           | One module per fact, below.                     |
+| Wire       | `api.ts`, `channel.ts`                                                                             | Calls to the middleware and to the page bridge. |
 
 A component reads signals from `state/` and never from another component.
 

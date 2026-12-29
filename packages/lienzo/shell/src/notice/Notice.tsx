@@ -12,7 +12,7 @@ export function Notice() {
       {(shown) => (
         <div
           role="status"
-          class="fixed bottom-4 left-1/2 z-30 max-w-xl -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2.5 text-panel shadow-lg"
+          class="fixed bottom-16 left-1/2 z-30 w-max max-w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2.5 text-panel shadow-lg"
         >
           {shown().text}
           <Show when={shown().undoable}>

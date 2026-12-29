@@ -25,7 +25,8 @@ import {
 } from "./spacing.ts";
 
 const HIT = 10;
-const BAR = 4;
+const BAR = 3;
+const SIZE_BAR = 5;
 const SLACK = 3;
 const REACH = 5;
 
@@ -152,6 +153,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
         const property = propertyOf(spot);
         const handle = () => props.handles.find((one) => propertyOf(one) === property);
         const vertical = isVertical(spot.side);
+        const thickness = kind === "size" ? SIZE_BAR : BAR;
         const held = () => drag()?.values[property] !== undefined;
 
         return (
@@ -159,7 +161,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
             {(handle) => (
               <div
                 ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
-                class="pointer-events-auto absolute flex touch-none items-center justify-center"
+                class="group pointer-events-auto absolute flex touch-none items-center justify-center"
                 classList={{ "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical }}
                 data-handle={property}
                 title={`Drag to set ${property}. ${FREELY}`}
@@ -173,18 +175,20 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 onPointerDown={(event) => pressHandle(event, handle())}
               >
                 <div
-                  class="rounded-full border"
+                  class="rounded-full"
                   classList={{
-                    "border-white": kind !== "size",
-                    "border-accent": kind === "size",
+                    "border border-accent": kind === "size",
+                    // A space of nothing has no band, so its bar would lie on
+                    // the text. It shows once the pointer is on it.
+                    "opacity-0 group-hover:opacity-100": kind !== "size" && handle().value === 0,
                     "bg-orange-500": kind === "margin",
                     "bg-green-600": kind === "padding",
                     "bg-fuchsia-600": kind === "gap",
                     "bg-white": kind === "size",
                   }}
                   style={{
-                    width: vertical ? "100%" : `${BAR}px`,
-                    height: vertical ? `${BAR}px` : "100%",
+                    width: vertical ? "100%" : `${thickness}px`,
+                    height: vertical ? `${thickness}px` : "100%",
                   }}
                 />
                 <Show when={held()}>

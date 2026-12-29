@@ -55,7 +55,7 @@ export function Canvas() {
   return (
     <div
       ref={surface}
-      class="linen relative min-w-0 flex-1 overflow-hidden"
+      class="fixed inset-0 overflow-hidden bg-ground"
       classList={{ "cursor-grab": holding() }}
       data-surface
       onPointerDown={press}

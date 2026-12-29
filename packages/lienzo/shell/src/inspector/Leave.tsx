@@ -2,7 +2,6 @@ import { createSignal, For, Show } from "solid-js";
 import { AddFile, DraftAttached } from "../notes/Attached.tsx";
 import { createDraft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
-import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { addNote, begin, noted } from "../state/notes.ts";
 
@@ -52,34 +51,32 @@ export function Leave() {
   );
 
   return (
-    <Field label="Note for an agent">
-      <form {...draft.form}>
-        <TextField
-          name="note"
-          aria-label="Note for an agent"
-          placeholder="What should change here?"
-          title="Enter leaves the note. Paste or drop an image or a file to add it."
-          value={draft.text()}
-          onInput={(event) => draft.setText(event.currentTarget.value)}
-        />
-        <DraftAttached draft={draft} />
-        <Show when={!draft.isEmpty()}>
-          <Show when={isOne()}>
-            <Versions
-              value={versions()}
-              none="Change it in place"
-              counts={[1, 2, 3]}
-              set={setVersions}
-            />
-          </Show>
-          <div class="mt-2 flex gap-2">
-            <Button main type="submit" disabled={draft.text().trim() === ""}>
-              Leave note
-            </Button>
-            <AddFile draft={draft} />
-          </div>
+    <form class="border-b border-line p-3" {...draft.form}>
+      <TextField
+        name="note"
+        aria-label="Note for an agent"
+        placeholder="Ask an agent to change this"
+        title="Enter leaves the note. Paste or drop an image or a file to add it."
+        value={draft.text()}
+        onInput={(event) => draft.setText(event.currentTarget.value)}
+      />
+      <DraftAttached draft={draft} />
+      <Show when={!draft.isEmpty()}>
+        <Show when={isOne()}>
+          <Versions
+            value={versions()}
+            none="Change it in place"
+            counts={[1, 2, 3]}
+            set={setVersions}
+          />
         </Show>
-      </form>
-    </Field>
+        <div class="mt-2 flex gap-2">
+          <Button main type="submit" disabled={draft.text().trim() === ""}>
+            Leave note
+          </Button>
+          <AddFile draft={draft} />
+        </div>
+      </Show>
+    </form>
   );
 }

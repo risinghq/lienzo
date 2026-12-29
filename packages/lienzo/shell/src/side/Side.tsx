@@ -2,6 +2,7 @@ import BookOpen from "lucide-solid/icons/book-open";
 import GitCompare from "lucide-solid/icons/git-compare";
 import LayersIcon from "lucide-solid/icons/layers";
 import MessageSquare from "lucide-solid/icons/message-square";
+import PanelLeft from "lucide-solid/icons/panel-left";
 import Route from "lucide-solid/icons/route";
 import SquarePlus from "lucide-solid/icons/square-plus";
 import SwatchBook from "lucide-solid/icons/swatch-book";
@@ -13,8 +14,12 @@ import { Insert } from "../insert/Insert.tsx";
 import { Layers } from "../layers/Layers.tsx";
 import { Notes } from "../notes/Notes.tsx";
 import type { Icon } from "../parts/Icon.ts";
+import { IconButton } from "../parts/IconButton.tsx";
+import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
-import { panel, setPanel, type PanelId } from "../state/panel.ts";
+import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel.ts";
+import { info } from "../state/project.ts";
+import { inSession } from "../state/source.ts";
 import { stories } from "../state/stories.ts";
 import { Stories } from "../stories/Stories.tsx";
 import { Tokens } from "../tokens/Tokens.tsx";
@@ -37,16 +42,16 @@ function Tab(props: { id: PanelId }) {
     <button
       type="button"
       role="tab"
-      aria-selected={panel() === props.id}
+      aria-selected={isOpen() && panel() === props.id}
       aria-label={waiting() > 0 ? `${part().label}, ${waiting()} open` : part().label}
       title={part().label}
-      class="relative grid size-8 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink aria-selected:bg-raised aria-selected:text-accent-ink"
+      class="relative grid h-7 max-w-9 flex-1 place-items-center rounded-md text-muted hover:text-ink aria-selected:bg-raised aria-selected:text-ink"
       onClick={() => setPanel(props.id)}
     >
-      <Dynamic component={part().icon} size={17} stroke-width={1.75} />
+      <Dynamic component={part().icon} size={15} stroke-width={1.75} />
 
       <Show when={waiting() > 0}>
-        <span class="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-agent px-1 text-tag leading-none font-medium text-on-accent">
+        <span class="absolute -top-1 right-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-agent px-1 text-[10px] leading-none font-medium text-on-accent">
           {waiting()}
         </span>
       </Show>
@@ -58,23 +63,37 @@ export function Side() {
   const tabs = () =>
     (Object.keys(PANELS) as PanelId[]).filter((id) => id !== "stories" || stories().length > 0);
 
+  // A line of a diff needs more room than a name in a tree.
   return (
-    <aside class="z-20 flex shrink-0 border-r border-line bg-panel">
-      <div
-        role="tablist"
-        aria-orientation="vertical"
-        class="flex w-11 flex-col items-center gap-1 border-r border-line py-2"
-      >
+    <aside
+      aria-label="Project"
+      class="card fixed top-3 left-3 z-20 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col has-[[data-change]]:w-[26rem]"
+      classList={{ "bottom-3": isOpen(), "max-md:top-15": inSession }}
+    >
+      <div class="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3">
+        <img src={mark} alt="lienzo" class="size-4" />
+        <span class="min-w-0 flex-1 truncate font-medium">{info()?.name}</span>
+        <IconButton
+          icon={PanelLeft}
+          label={isOpen() ? "Hide the panel" : "Show the panel"}
+          aria-expanded={isOpen()}
+          onClick={() => setIsOpen((open) => !open)}
+        />
+      </div>
+
+      <div role="tablist" aria-label="Panels" class="flex shrink-0 justify-between px-2 pb-2">
         <For each={tabs()}>{(id) => <Tab id={id} />}</For>
       </div>
 
-      <div class="flex w-64 min-w-0 flex-col">
-        <h1 class="flex h-10 shrink-0 items-center px-3 font-semibold">{PANELS[panel()].label}</h1>
+      <Show when={isOpen()}>
+        <h1 class="shrink-0 border-t border-line px-3 pt-2.5 pb-1.5 font-medium">
+          {PANELS[panel()].label}
+        </h1>
 
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="min-h-0 flex-1 overflow-y-auto pb-2">
           <Dynamic component={PANELS[panel()].view} />
         </div>
-      </div>
+      </Show>
     </aside>
   );
 }

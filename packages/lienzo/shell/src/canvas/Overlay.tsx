@@ -371,9 +371,9 @@ export function Overlay() {
                 <div
                   class="absolute flex items-center justify-center overflow-hidden font-mono text-tag text-black"
                   classList={{
-                    "bg-orange-400/40": band.kind === "margin",
-                    "bg-green-400/40": band.kind === "padding",
-                    "bg-fuchsia-400/40": band.kind === "gap",
+                    "bg-orange-400/25": band.kind === "margin",
+                    "bg-green-400/25": band.kind === "padding",
+                    "bg-fuchsia-400/25": band.kind === "gap",
                   }}
                   data-band={propertyOf(band)}
                   style={{

@@ -2,15 +2,15 @@
 @import "@fontsource-variable/geist/wght.css";
 @import "@fontsource-variable/geist-mono/wght.css";
 
-/* The shell follows the system's scheme. Linen for the ground, since a lienzo
-   is a painter's canvas, and one blue for what is selected. */
+/* The shell follows the system's scheme. The ground is a plain grey, so that
+   the pages are the only colour in view, and one blue says what is selected. */
 @theme {
-  --color-ground: light-dark(oklch(92.5% 0.011 85), oklch(17% 0.006 70));
-  --color-panel: light-dark(oklch(99.2% 0.003 85), oklch(22% 0.006 70));
-  --color-raised: light-dark(oklch(95.8% 0.006 85), oklch(27.5% 0.007 70));
-  --color-line: light-dark(oklch(25% 0.015 70 / 12%), oklch(96% 0.01 85 / 11%));
-  --color-ink: light-dark(oklch(24% 0.012 70), oklch(94% 0.006 85));
-  --color-muted: light-dark(oklch(49% 0.014 70), oklch(71% 0.012 80));
+  --color-ground: light-dark(oklch(94.5% 0.004 85), oklch(22.5% 0.003 70));
+  --color-panel: light-dark(oklch(100% 0 0), oklch(27.5% 0.003 70));
+  --color-raised: light-dark(oklch(96.3% 0.003 85), oklch(33.5% 0.003 70));
+  --color-line: light-dark(oklch(25% 0.005 70 / 10%), oklch(96% 0.005 85 / 10%));
+  --color-ink: light-dark(oklch(22% 0.005 70), oklch(94% 0.003 85));
+  --color-muted: light-dark(oklch(50% 0.006 70), oklch(74% 0.005 80));
 
   /* `accent` lies over pages of any colour, so it is one value in both
      schemes. `accent-ink` is the same blue as text on a panel. */
@@ -39,6 +39,11 @@ body,
 
 html {
   color-scheme: light dark;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+* {
+  scrollbar-width: thin;
 }
 
 body {
@@ -71,14 +76,24 @@ body {
     background-position: right 7px center;
   }
 
-  /* The ground of the canvas: fine threads that cross. It stays still while the
-     frames move, so a pan repaints nothing. */
-  .linen {
-    --thread: light-dark(oklch(35% 0.03 70 / 3.5%), oklch(95% 0.02 85 / 2.5%));
+  /* What floats over the canvas. */
+  .card {
+    @apply rounded-xl bg-panel;
 
-    background-image:
-      repeating-linear-gradient(var(--thread) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 3px);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 1px 2px rgb(0 0 0 / 6%),
+      0 8px 24px -6px rgb(0 0 0 / 14%);
+  }
+
+  .popover {
+    @apply fixed m-0 rounded-xl border border-line bg-panel text-ink shadow-xl;
+  }
+
+  /* Above the tools at the bottom of the window. */
+  .tool-popover {
+    inset: auto auto 60px 50%;
+    translate: -50%;
   }
 
   .swatch {

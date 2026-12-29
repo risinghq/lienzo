@@ -2,16 +2,23 @@ import { ROLE } from "../../../src/protocol.ts";
 
 export type Source = "live" | "snapshot";
 
-async function sourceOfFrames(): Promise<Source> {
+// `session` says that a cloud session serves the canvas.
+type Role = { role: string; session?: boolean };
+
+async function readRole(): Promise<Role | undefined> {
   try {
     const response = await fetch(ROLE);
-    if (!response.ok) return "live";
-    const { role } = (await response.json()) as { role: string };
 
-    return role === "viewer" ? "snapshot" : "live";
+    return response.ok ? ((await response.json()) as Role) : undefined;
   } catch {
-    return "live";
+    return undefined;
   }
 }
 
-export const source: Source = await sourceOfFrames();
+const held = await readRole();
+
+export const source: Source = held?.role === "viewer" ? "snapshot" : "live";
+
+// The owner sees a session inside its page, which draws Share and Propose over
+// the top right corner. Someone with a link opens the canvas alone.
+export const inSession = held?.session === true && window.parent !== window;
