@@ -55,31 +55,35 @@ const padding = () =>
     .locator("#save")
     .evaluate((node) => getComputedStyle(node).paddingTop);
 
+type Shown =
+  | "color"
+  | "height"
+  | "left"
+  | "marginTop"
+  | "paddingTop"
+  | "right"
+  | "rowGap"
+  | "top"
+  | "width";
+
 // Waits for a computed value in the first frames, one value per frame. A frame
 // that reloads lacks the element for a moment.
-const framesShow = (
-  selector: string,
-  property:
-    | "color"
-    | "height"
-    | "left"
-    | "marginTop"
-    | "paddingTop"
-    | "right"
-    | "rowGap"
-    | "top"
-    | "width",
-  ...values: string[]
-) =>
-  page.waitForFunction(
-    ({ selector, property, values }) =>
-      values.every((value, at) => {
-        const frame = document.querySelectorAll("iframe")[at];
-        const node = frame?.contentDocument?.querySelector(selector);
-        return !!node && getComputedStyle(node)[property] === value;
-      }),
-    { selector, property, values },
-  );
+async function framesShow(selector: string, property: Shown, ...values: string[]) {
+  const shown = () =>
+    page.evaluate(
+      ({ selector, property, count }) =>
+        [...document.querySelectorAll("iframe")].slice(0, count).map((frame) => {
+          const node = frame.contentDocument?.querySelector(selector);
+          return node ? getComputedStyle(node)[property] : null;
+        }),
+      { selector, property, count: values.length },
+    );
+
+  for (const deadline = Date.now() + 20_000; Date.now() < deadline; await Bun.sleep(20)) {
+    if (Bun.deepEquals(await shown(), values)) return;
+  }
+  expect(await shown()).toEqual(values);
+}
 
 // Waits for an edit to reach the source. When it does not, the failure shows
 // the canvas's notice beside the source, which tells a refused edit from one
@@ -1352,6 +1356,25 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   await page.mouse.down();
   await page.keyboard.down("Control");
   await page.mouse.move(to, from.y, { steps: 5 });
+  await Bun.sleep(500);
+  console.log(
+    "PROBE",
+    JSON.stringify({
+      natural,
+      full,
+      scale,
+      now: await scaleOf(),
+      from,
+      to,
+      got: await save.evaluate((node) => getComputedStyle(node).width),
+      handle: await handle.boundingBox(),
+      over: await page.evaluate(
+        ({ x, y }) => document.elementsFromPoint(x, y).map((one) => one.outerHTML.slice(0, 120)),
+        from,
+      ),
+      selection: await page.locator("[data-selection]").allInnerTexts(),
+    }),
+  );
   await framesShow("#save", "width", `${near}px`);
   expect(await guides.count()).toBe(0);
 
