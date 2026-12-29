@@ -99,7 +99,6 @@ function layers(): PageLayer[] {
 
 const HIDDEN_TAGS = new Set(["script", "style", "link", "meta", "noscript", "template"]);
 const MAX_DOM_LAYERS = 3000;
-const MAX_LAYER_TEXT = 48;
 
 // What tells a node from its siblings: its own words, not those of the nodes
 // in it, or the name it gives itself.
@@ -111,7 +110,7 @@ function wordsOf(node: Element): string {
   const name = node.getAttribute("alt") ?? node.getAttribute("aria-label") ?? "";
   const words = (own.trim() || name).replace(/\s+/g, " ").trim();
 
-  return words.slice(0, MAX_LAYER_TEXT);
+  return words;
 }
 
 function layerOf(node: Element, ref: Ref): PageLayer {

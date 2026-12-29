@@ -312,12 +312,23 @@ source line is known for it.
   row moves, however many are selected.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
+- Tab enters or leaves the tree. Up and Down select the previous or next visible
+  row, and Home and End select the first or last. Right opens a row or enters
+  its first child. Left closes a row or selects its parent. Shift with Up or
+  Down adds rows to the selection. Enter selects the first child as it does on
+  the canvas, and the other canvas shortcuts still work.
 - The eye at the end of a row hides every node of that element in the frame. The
   source and the layout stay, and nothing reaches Changes. The frame keeps the
   element hidden while the canvas is open, across a reload of the page. A page
   with no stamped element has no eye.
 
 The tree follows the page as it reloads.
+
+Ctrl F opens Layers and focuses its search. Search finds elements by tag, text,
+component name or file, without regard to case. Matching rows appear with their
+ancestors dimmed and open, and the field shows how many match. Enter selects the
+first match. Down moves into the tree. Escape clears the search; another Escape
+leaves the field. Clearing the search restores the branches you had closed.
 
 ## Tokens
 

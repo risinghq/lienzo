@@ -17,6 +17,10 @@ const OF_CONTROLS = ["Enter", " ", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "
 // Whoever walks the panels with the keyboard keeps the keys that press a
 // control and leave it. A control that was clicked does not take them.
 function isOfControl(event: KeyboardEvent): boolean {
+  if ((event.target as Element | null)?.matches('[role="tree"], [role="treeitem"]')) {
+    return event.key === "Tab";
+  }
+
   const isPlain = !event.ctrlKey && !event.metaKey && !event.altKey;
   const isFocused = (event.target as Element | null)?.matches(":focus-visible:not(body)") ?? false;
 

@@ -9,6 +9,10 @@ export type RowData = {
   tag: string;
   text: string;
   depth: number;
+  parent: string | undefined;
+  position: number;
+  siblings: number;
+  matches: boolean;
   // The component whose file the element starts, when no row above names it.
   component: string | undefined;
   isParent: boolean;
@@ -30,6 +34,10 @@ const isAlike = (one: RowData, other: RowData) =>
   one.tag === other.tag &&
   one.text === other.text &&
   one.depth === other.depth &&
+  one.parent === other.parent &&
+  one.position === other.position &&
+  one.siblings === other.siblings &&
+  one.matches === other.matches &&
   one.component === other.component &&
   one.isParent === other.isParent;
 
@@ -40,11 +48,14 @@ export function rowsOf(
   layers: Layer[],
   isOpen: (key: string) => boolean,
   before: RowData[],
+  search: string,
 ): RowData[] {
+  const query = search.trim().toLowerCase();
   const known = new Map(before.map((row) => [row.key, row]));
   const rows: RowData[] = [];
 
-  function add({ target, tag, text, children }: Layer, depth: number, above: string[]) {
+  function add(layer: Layer, depth: number, above: string[], parent?: string): RowData | undefined {
+    const { target, tag, text, children } = layer;
     const file = fileOf(target.at);
     const isNew = file !== "" && !above.includes(file);
     const row: RowData = {
@@ -53,19 +64,47 @@ export function rowsOf(
       tag,
       text,
       depth,
+      parent,
+      position: 0,
+      siblings: 0,
+      matches: [tag, text, componentOf(file), file].some((value) =>
+        value.toLowerCase().includes(query),
+      ),
       component: isNew ? componentOf(file) : undefined,
       isParent: children.length > 0,
     };
 
-    const same = known.get(row.key);
-    rows.push(same && isAlike(same, row) ? same : row);
+    const start = rows.length;
+    rows.push(row);
 
-    if (!isOpen(row.key)) return;
-    const files = isNew ? [...above, file] : above;
-    for (const child of children) add(child, depth + 1, files);
+    if (query || isOpen(row.key)) {
+      const files = isNew ? [...above, file] : above;
+      const kept = addSiblings(children, depth + 1, files, row.key);
+      if (query) row.isParent = kept > 0;
+    }
+
+    if (!row.matches && rows.length === start + 1) {
+      rows.pop();
+      return;
+    }
+
+    return row;
   }
 
-  for (const layer of layers) add(layer, 0, []);
+  function addSiblings(layers: Layer[], depth: number, above: string[], parent?: string) {
+    const siblings = layers.flatMap((layer) => add(layer, depth, above, parent) ?? []);
+    siblings.forEach((row, index) => {
+      row.position = index + 1;
+      row.siblings = siblings.length;
+    });
 
-  return rows;
+    return siblings.length;
+  }
+
+  addSiblings(layers, 0, []);
+
+  return rows.map((row) => {
+    const same = known.get(row.key);
+    return same && isAlike(same, row) ? same : row;
+  });
 }

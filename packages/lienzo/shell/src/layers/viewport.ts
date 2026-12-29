@@ -36,6 +36,7 @@ export function createViewport(rowHeight: number) {
       const end = start + rowHeight - scroller.clientHeight;
       if (scroller.scrollTop > start) scroller.scrollTop = start;
       else if (scroller.scrollTop < end) scroller.scrollTop = end;
+      setTop(scroller.scrollTop);
     },
   };
 }
