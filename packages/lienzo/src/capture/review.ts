@@ -2,7 +2,8 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { checkOf, compare, type Check, type Comparison } from "./compare.ts";
 import { mask } from "./diff.ts";
-import { diskStore, FOLDER, type Manifest, type Store } from "./manifest.ts";
+import { stateFolder } from "../project/state.ts";
+import { diskStore, type Manifest, type Store } from "./manifest.ts";
 import { commitOf, mergeBase } from "./refs.ts";
 
 export type Reviewed =
@@ -54,7 +55,7 @@ async function render(
 export async function review(
   root: string,
   base: string,
-  store: Store = diskStore(root),
+  store: Store = diskStore(stateFolder(root)),
 ): Promise<Reviewed> {
   const head = await commitOf(root);
   const baseCommit = await mergeBase(root, base);
@@ -70,7 +71,7 @@ export async function review(
   const comparison = compare(baseManifest, headManifest);
   if ("refused" in comparison) return { ok: false, reason: comparison.refused };
 
-  const page = path.join(root, FOLDER, "review", "index.html");
+  const page = path.join(stateFolder(root), "review", "index.html");
   await mkdir(path.dirname(page), { recursive: true });
   await Bun.write(page, await render(store, baseManifest, headManifest, comparison));
 

@@ -1,5 +1,5 @@
-import { loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
 import { dev, type Running } from "../serve/dev.ts";
 import { forward, type Forwarded } from "./forward.ts";
 import { installOf } from "./install.ts";

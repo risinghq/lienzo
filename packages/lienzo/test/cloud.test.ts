@@ -104,12 +104,12 @@ const files: Record<string, string> = {
   "web/app/page.tsx": "",
   "web/app/about/page.tsx": "",
 };
-const checkout = (root: string, config?: string): Checkout => ({
+const checkout = (root: string, settings?: Checkout["settings"]): Checkout => ({
   repo: "acme/site",
   root,
   paths: Object.keys(files),
   read: async (file) => files[file],
-  config,
+  settings,
 });
 
 test("link offers the folder the person stands in, else the first one with a stack, and registers it", async () => {
@@ -134,14 +134,17 @@ test("link offers the folder the person stands in, else the first one with a sta
   expect(sent.config.output).toBe("out");
 });
 
-test("link sends no config when the folder commits a lienzo.json, and refuses one lienzo rejects", async () => {
+test("link sends the settings kept on this machine, none that the folder commits, and refuses what lienzo rejects", async () => {
   const { calls, handler } = fake([]);
   const credentials = { edge: "https://edge.test", token: "lz_t", login: "ana" };
-  const here = checkout("web", '{"frames":[{"id":"a","path":"/"}]}');
+  const linked = async (settings: Checkout["settings"]) => {
+    const here = checkout("web", settings);
+    await link(credentials, here, await choose(here), handler);
 
-  await link(credentials, here, await choose(here), handler);
-  expect(JSON.parse(calls[0]!.body).config).toBeUndefined();
+    return JSON.parse(calls.at(-1)!.body).config;
+  };
 
-  const broken = checkout("web", '{"frames":"no"}');
-  await expect(link(credentials, broken, await choose(broken), handler)).rejects.toThrow();
+  expect(await linked({ text: '{"dev":"start"}', committed: true })).toBeUndefined();
+  expect((await linked({ text: '{"dev":"start"}', committed: false })).dev).toBe("start");
+  await expect(linked({ text: '{"frames":"no"}', committed: true })).rejects.toThrow();
 });

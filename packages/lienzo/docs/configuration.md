@@ -1,7 +1,7 @@
 # Configuration
 
-A project configures lienzo with an optional `lienzo.json` at its root, the
-folder `--root` names:
+lienzo opens a project as it is. A project that needs something other than the
+defaults has settings, a JSON object:
 
 ```json
 {
@@ -17,9 +17,23 @@ folder `--root` names:
 }
 ```
 
-A project without the file gets the defaults. lienzo refuses a file that is not
-JSON, a field it does not know, or a value of the wrong shape, and names the
-field:
+## Where the settings are
+
+lienzo keeps them outside the repository, in `lienzo.json` in the project's
+state folder, `~/.local/state/lienzo/<folder name>-<hash>`. Nothing of lienzo's
+enters the project. `lienzo settings` prints the file's path and what it holds.
+
+To share settings with everyone who opens the repository, commit a `lienzo.json`
+at the project's root, the folder `--root` names. That file is then the
+settings, and lienzo writes its changes there.
+
+A [hosted](cloud.md) project's settings are on its page. A session writes a
+change back to the project.
+
+## Fields
+
+lienzo refuses a file that is not JSON, a field it does not know, or a value of
+the wrong shape, and names the field:
 
 ```
 lienzo.json: Unrecognized key: "devv"
@@ -61,4 +75,5 @@ Each `env` entry holds a `description` of the value and, optionally, a `docs`
 URL that says where to get it. The values stay out of the file. Locally they
 come from the shell or the framework's own `.env`.
 
-[config.ts](../src/project/config.ts) reads the file.
+[config.ts](../src/project/config.ts) holds the fields, and
+[settings.ts](../src/project/settings.ts) decides which file they are in.

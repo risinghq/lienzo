@@ -48,16 +48,16 @@ bun src/cli.ts snap --root DIR
 ```
 
 ```text
-1 frames  DIR/.lienzo/captures/<commit>.json
+1 frames  ~/.local/state/lienzo/site-0c1d2e3f4a5b/captures/<commit>.json
 ```
 
 Builds the project as `build` does, serves its `output`, and draws each of its
 `frames` twice in Chrome. The clock, random numbers, animation, fonts and the
 network are fixed. If a frame's two PNGs differ, the command exits 1 and names
-the frame. Otherwise it writes the PNGs by hash to `.lienzo/blobs/` and a
-manifest of frame to PNG hash and source files to `.lienzo/captures/`. The
-manifest is named for `HEAD`, or `working` when tracked files have changes. Add
-`.lienzo/` to the project's `.gitignore`.
+the frame. Otherwise it writes the PNGs by hash to `blobs/` and a manifest of
+frame to PNG hash and source files to `captures/`, in the project's
+[state folder](configuration.md#where-the-settings-are). The manifest is named
+for `HEAD`, or `working` when tracked files have changes.
 
 ## Review
 
@@ -71,12 +71,21 @@ bun src/cli.ts review --root DIR [--base REF]
 ```
 
 Compares the capture of `HEAD` with the capture of its merge-base with `--base`
-(`origin/HEAD` by default), and writes `.lienzo/review/index.html`: each changed
-frame before and after, with a mask of the pixels that differ. Run `snap` at
-both commits first. The command exits 1 when either capture is missing, or when
-the two were drawn by different Chrome versions, since their PNGs are not
-comparable. Changed frames do not fail the command. A frame whose size changed
-has no mask.
+(`origin/HEAD` by default), and writes `review/index.html` in the project's
+state folder: each changed frame before and after, with a mask of the pixels
+that differ. Run `snap` at both commits first. The command exits 1 when either
+capture is missing, or when the two were drawn by different Chrome versions,
+since their PNGs are not comparable. Changed frames do not fail the command. A
+frame whose size changed has no mask.
+
+## Settings
+
+```sh
+bun src/cli.ts settings --root DIR
+```
+
+Prints the path of the file the project's [settings](configuration.md) are in,
+and what it holds.
 
 ## Locations
 
@@ -405,24 +414,28 @@ Pass `file` when more than one stylesheet declares the token.
 
 ## Flows
 
-`frame.add` writes a frame to `lienzo.json`, creating the file when the project
-has none. The canvas's "Flow" tab calls it with the steps it recorded.
+`frame.add` writes a frame to the project's
+[settings](configuration.md#where-the-settings-are). The canvas's "Flow" tab
+calls it with the steps it recorded. `frame.remove --id ID` takes a frame away.
 
-| Parameter | Required | Meaning                                                        |
-| --------- | -------- | -------------------------------------------------------------- |
-| `id`      | yes      | The frame's name. A name `lienzo.json` already has is refused. |
-| `path`    | yes      | The page path, starting with `/`.                              |
-| `steps`   | yes      | The [steps](configuration.md) as a JSON array in a string.     |
-| `width`   | no       | In px, 1280 by default.                                        |
-| `height`  | no       | In px, 800 by default.                                         |
+| Parameter | Required | Meaning                                                      |
+| --------- | -------- | ------------------------------------------------------------ |
+| `id`      | yes      | The frame's name. A name the project already has is refused. |
+| `path`    | yes      | The page path, starting with `/`.                            |
+| `steps`   | yes      | The [steps](configuration.md) as a JSON array in a string.   |
+| `width`   | no       | In px, 1280 by default.                                      |
+| `height`  | no       | In px, 800 by default.                                       |
 
-A file that lists no frames gets the default `home` frame written out first.
+Settings that list no frames get the default `home` frame written out first.
 When the canvas's dev server serves the page and `steps` is not empty, the
 command plays the frame twice in fresh pages. It saves the frame only when every
 step finds its target and both runs draw the same PNG. A refusal names the step
 and its stamp, as in
-`step 2 of frame "cart": src/Cart.tsx:12:5 matches 0 elements`. The edit is
-undoable.
+`step 2 of frame "cart": src/Cart.tsx:12:5 matches 0 elements`.
+
+Both commands are undoable edits when the repository commits a `lienzo.json`.
+Outside the repository they are not part of its undo history, and a transaction
+refuses them.
 
 ## Notes
 

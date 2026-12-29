@@ -9,8 +9,8 @@ export type Checkout = {
   root: string;
   paths: string[];
   read: Read;
-  // The text of the project's lienzo.json, when the folder has one.
-  config: string | undefined;
+  // The settings of the project in the folder, when it has any.
+  settings: { text: string; committed: boolean } | undefined;
 };
 
 export type Choice = { root: string; detected: Detected | undefined };
@@ -37,8 +37,17 @@ export function describe(repo: string, choice: Choice): string {
   return `${where}: ${detected.stack}${detected.manager ? ` with ${detected.manager}` : ""}, build "${detected.config.build}" to ${detected.config.output}, frames ${frames}`;
 }
 
-// POST /projects. A lienzo.json the folder already holds is the project's
-// config as it stands; otherwise the detected one is sent.
+// What the service is told of the project: nothing when its repository holds the
+// settings, since a session reads them there, else the settings on this
+// machine, else what was detected.
+function configOf({ settings, root }: Checkout, choice: Choice): Detected["config"] | undefined {
+  if (!settings || root !== choice.root) return choice.detected?.config;
+  const config = parseConfig(settings.text);
+
+  return settings.committed ? undefined : config;
+}
+
+// POST /projects.
 export async function link(
   credentials: Credentials,
   checkout: Checkout,
@@ -46,8 +55,7 @@ export async function link(
   fetcher: typeof fetch,
 ): Promise<string> {
   if (!checkout.repo) throw new Error("the `origin` remote is not a GitHub repository");
-  const config = checkout.config === undefined ? choice.detected?.config : undefined;
-  if (checkout.config !== undefined) parseConfig(checkout.config);
+  const config = configOf(checkout, choice);
 
   const response = await fetcher(`${credentials.edge}/projects`, {
     method: "POST",

@@ -1,6 +1,7 @@
 import path from "node:path";
-import { loadConfig } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
+import { stateFolder } from "../project/state.ts";
 import { build } from "../serve/build.ts";
 import { capture, launch, rendererOf, type Frame, type Shot } from "./capture.ts";
 import { commitOf } from "./refs.ts";
@@ -14,7 +15,7 @@ export type Snapped = { ok: true; manifest: Manifest } | { ok: false; reason: st
 // comparison against it noise, so the run fails and names it.
 export async function snap(
   project: Project,
-  store: Store = diskStore(project.root),
+  store: Store = diskStore(stateFolder(project.root)),
 ): Promise<Snapped> {
   const { output, frames } = await loadConfig(project.root);
 

@@ -27,18 +27,18 @@ lienzo needs [Bun](https://bun.sh). A Next project also needs Node, because Next
 runs under it. To work on lienzo itself, see [Development](docs/development.md).
 
 `dev` starts your project's own dev server and prints two addresses: the site
-and the canvas. It does not change your Vite config. It serves the script named
-`dev`, or the one [lienzo.json](docs/configuration.md) names. When the project's
-`dev` script is Vite's own command, such as `vite` or `vite dev`, or there is no
-`dev` script, lienzo starts Vite from the project's config, without the script's
-flags. A Nuxt project whose script is `nuxt dev`, or that has no script, gets
-the project's own Nuxt CLI, also without the script's flags. A Next project
-whose script is `next dev`, or that has no script, gets the project's own Next
-under Node, with the script's flags, so Turbopack and `--webpack` both work. A
-Next script that runs more than one command, such as a migration before
-`next dev`, runs whole. Any other `dev` script renders the pages itself, and
-lienzo runs it with Bun. An Astro project's `astro dev` is such a script, and
-Astro's server gets lienzo through it.
+and the canvas. Your repository needs no package, file or config for it. It
+serves the script named `dev`, or the one the [settings](docs/configuration.md)
+name. When the project's `dev` script is Vite's own command, such as `vite` or
+`vite dev`, or there is no `dev` script, lienzo starts Vite from the project's
+config, without the script's flags. A Nuxt project whose script is `nuxt dev`,
+or that has no script, gets the project's own Nuxt CLI, also without the
+script's flags. A Next project whose script is `next dev`, or that has no
+script, gets the project's own Next under Node, with the script's flags, so
+Turbopack and `--webpack` both work. A Next script that runs more than one
+command, such as a migration before `next dev`, runs whole. Any other `dev`
+script renders the pages itself, and lienzo runs it with Bun. An Astro project's
+`astro dev` is such a script, and Astro's server gets lienzo through it.
 
 ## Edit from a terminal
 

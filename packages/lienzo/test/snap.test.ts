@@ -4,6 +4,7 @@ import path from "node:path";
 import { manifestPath } from "../src/capture/manifest.ts";
 import { snap } from "../src/capture/snap.ts";
 import { loadProject } from "../src/project/project.ts";
+import { stateFolder } from "../src/project/state.ts";
 import { repo } from "./canvas.ts";
 
 const copies: string[] = [];
@@ -44,7 +45,8 @@ test("a page whose clock and random numbers are fixed captures the same twice, a
   if (!snapped.ok) return;
   expect(Object.keys(snapped.manifest.frames)).toEqual(["home@600x400"]);
   expect(snapped.manifest.frames["home@600x400"]!.png).toMatch(/^[0-9a-f]{64}$/);
-  expect(await Bun.file(manifestPath(root, snapped.manifest.commit)).exists()).toBe(true);
+  const kept = manifestPath(stateFolder(root), snapped.manifest.commit);
+  expect(await Bun.file(kept).exists()).toBe(true);
 }, 90_000);
 
 test("a page that differs between two loads fails the run and names the frame", async () => {

@@ -17,6 +17,8 @@ import { review } from "./capture/review.ts";
 import { snap } from "./capture/snap.ts";
 import { commands } from "./commands/registry.ts";
 import { loadProject } from "./project/project.ts";
+import { settingsFile, settingsText } from "./project/settings.ts";
+import { stateFolder } from "./project/state.ts";
 import { sandbox } from "./sandbox/sandbox.ts";
 import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
@@ -47,6 +49,7 @@ function usage(): string {
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
     "  review  Compares this commit's capture with its merge-base's and writes a page of the differences.",
     "      --base  ref to compare against, origin/HEAD by default",
+    "  settings  Prints the file this project's settings are in, and what it holds.",
     "  job  Clones a repository at a commit, applies steps, installs and snaps into the store under --root.",
     "      --repo  repository to clone",
     "      --sha  commit to capture",
@@ -57,7 +60,7 @@ function usage(): string {
     "      [--work]  folder to clone in",
     "  sandbox  Installs the project, starts its dev server, and opens it on every interface.",
     "      --port  port to open",
-    "  session  Serves the control of a hosted authoring session: POST /start clones, installs and opens the dev server on 8080; GET /changed lists the edited files.",
+    "  session  Serves the control of a hosted authoring session: POST /start clones, installs and opens the dev server on 8080; GET /changed lists the edited files, GET /settings the project's settings.",
     "      [--port]  control port, 8081 by default",
     "      [--work]  folder to clone in",
     "  login  Signs in with GitHub and keeps a token for lienzo.rising.sh.",
@@ -328,7 +331,7 @@ async function main(): Promise<number> {
       return 1;
     }
 
-    const file = manifestPath(project.root, snapped.manifest.commit);
+    const file = manifestPath(stateFolder(project.root), snapped.manifest.commit);
     console.log(`${Object.keys(snapped.manifest.frames).length} frames  ${file}`);
     return 0;
   }
@@ -341,6 +344,12 @@ async function main(): Promise<number> {
     }
 
     console.log(`${reviewed.check.title}\n${reviewed.check.summary}`);
+    return 0;
+  }
+
+  if (name === "settings") {
+    const settings = await settingsFile(project.root);
+    console.log(`${settings.file}\n${(await settingsText(settings)).trim()}`);
     return 0;
   }
 

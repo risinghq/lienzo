@@ -1,7 +1,8 @@
 import http from "node:http";
 import path from "node:path";
-import { CONFIG, loadConfig } from "../project/config.ts";
+import { CONFIG } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
 import { CANVAS, CLOSE, OWN_VITE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";

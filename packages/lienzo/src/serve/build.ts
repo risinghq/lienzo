@@ -1,6 +1,7 @@
 import path from "node:path";
-import { CONFIG, loadConfig } from "../project/config.ts";
+import { CONFIG } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
+import { loadConfig } from "../project/settings.ts";
 import { BUILD, OWN_VITE, PROJECT } from "./env.ts";
 
 const PRELOAD = path.join(import.meta.dir, "preload.ts");

@@ -5,14 +5,15 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { checkOf, compare } from "../src/capture/compare.ts";
 import {
+  diskStore,
   hashOf,
-  putBlob,
-  writeManifest,
+  manifestPath,
   type Manifest,
   type Store,
 } from "../src/capture/manifest.ts";
 import { git } from "../src/capture/refs.ts";
 import { review } from "../src/capture/review.ts";
+import { stateFolder } from "../src/project/state.ts";
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -91,10 +92,11 @@ test("review compares a branch with its merge-base and writes a page with a mask
   );
   const headCommit = await git(root, "rev-parse", "HEAD");
 
-  const before = await putBlob(root, png(4, 4, 10));
-  const after = await putBlob(root, png(4, 4, 200));
-  await writeManifest(root, manifest(baseCommit, { "home@4x4": before }));
-  await writeManifest(root, manifest(headCommit, { "home@4x4": after }));
+  const store = diskStore(stateFolder(root));
+  const before = await store.putBlob(png(4, 4, 10));
+  const after = await store.putBlob(png(4, 4, 200));
+  await store.putManifest(manifest(baseCommit, { "home@4x4": before }));
+  await store.putManifest(manifest(headCommit, { "home@4x4": after }));
 
   const reviewed = await review(root, "main");
 
@@ -137,7 +139,7 @@ test("review without a capture at the merge-base says which commit to snap", asy
     "head",
   );
   const head = await git(root, "rev-parse", "HEAD");
-  await writeManifest(root, manifest(head, {}));
+  await diskStore(stateFolder(root)).putManifest(manifest(head, {}));
 
   const reviewed = await review(root, "main");
 
@@ -182,7 +184,5 @@ test("review reads captures from the store it is given, not the project's folder
   expect(reviewed.ok).toBe(true);
   if (!reviewed.ok) return;
   expect(reviewed.comparison.changed).toEqual(["home@4x4"]);
-  expect(await Bun.file(path.join(root, ".lienzo", "captures", `${head}.json`)).exists()).toBe(
-    false,
-  );
+  expect(await Bun.file(manifestPath(stateFolder(root), head)).exists()).toBe(false);
 });
