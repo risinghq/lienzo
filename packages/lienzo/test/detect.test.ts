@@ -59,6 +59,37 @@ test("detect reads the stack, manager, commands and pages of the project in a fo
       },
     },
     {
+      name: "an Astro app that serves only slashed addresses gets slashed frames",
+      files: {
+        "package.json": manifest(["astro"]),
+        "astro.config.mjs": `export default defineConfig({ trailingSlash: "always" });`,
+        "src/pages/index.astro": "",
+        "src/pages/docs/start.md": "",
+      },
+      root: "",
+      expected: {
+        stack: "astro",
+        manager: undefined,
+        output: "dist",
+        frames: ["home:/", "docs-start:/docs/start/"],
+      },
+    },
+    {
+      name: "an Astro app whose slash setting is commented out keeps plain frames",
+      files: {
+        "package.json": manifest(["astro"]),
+        "astro.config.mjs": `export default defineConfig({\n  // trailingSlash: "always",\n});`,
+        "src/pages/about.astro": "",
+      },
+      root: "",
+      expected: {
+        stack: "astro",
+        manager: undefined,
+        output: "dist",
+        frames: ["about:/about"],
+      },
+    },
+    {
       name: "a Nuxt app builds with generate when it has the script",
       files: { "package.json": manifest(["nuxt"], { generate: "nuxt generate" }), "app.vue": "" },
       root: "",

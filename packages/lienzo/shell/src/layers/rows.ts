@@ -17,12 +17,12 @@ export type RowData = {
 const fileOf = (at: string) => (at === "" ? "" : parseLocation(at).file);
 
 // What people call the component a file holds: `Card` for `src/Card.tsx`, and
-// the folder's name for an `index`.
+// the folder's name for an `index`, unless it is the router's own `pages`.
 function componentOf(file: string): string {
   const [name = "", folder = ""] = file.split("/").toReversed();
   const stem = name.replace(/\.\w+$/, "");
 
-  return stem === "index" && folder ? folder : stem;
+  return stem === "index" && folder && folder !== "pages" ? folder : stem;
 }
 
 const isAlike = (one: RowData, other: RowData) =>
