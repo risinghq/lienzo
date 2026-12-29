@@ -390,7 +390,8 @@ elements share the stamp. Typing is one `fill` with the field's final value.
 Hovering is not recorded, and a `<select>` is not supported.
 
 The save runs [`frame.add`](commands.md#flows), which plays the flow twice and
-refuses one that fails to find a target or draws differently each time. The tab
+refuses one that fails to find a target or draws differently each time. It can
+take some seconds, and the button says so. When the flow is refused, the tab
 shows the reason, and the list stays for you to fix.
 
 ## Changes

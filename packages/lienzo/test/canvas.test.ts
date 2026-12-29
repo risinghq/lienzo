@@ -102,12 +102,7 @@ async function sourceBecomes(expected: string, read = source) {
   });
 }
 
-// A frame hears no hot update until its page has run, so a file saved before
-// that would never show.
-async function reload() {
-  await page.reload();
-  await phone().locator("#save").waitFor();
-}
+const reload = () => canvas.reload();
 
 test("the selection stays on its element when another editor changes the file", async () => {
   const before = await source();

@@ -42,8 +42,9 @@ export function Flow() {
   async function save(event: SubmitEvent) {
     event.preventDefault();
     const target = frame();
-    if (!target) return;
+    if (!target || saving()) return;
 
+    setProblem(undefined);
     setSaving(true);
     const result = await apply("frame.add", {
       id: name().trim(),
@@ -51,8 +52,7 @@ export function Flow() {
       steps: JSON.stringify(steps),
       width: String(target.width),
       height: String(target.height),
-    });
-    setSaving(false);
+    }).finally(() => setSaving(false));
 
     if (result.ok) {
       setName("");
@@ -130,9 +130,10 @@ export function Flow() {
             main
             type="submit"
             class="mt-2"
-            disabled={saving() || recording() !== undefined || name().trim() === ""}
+            aria-busy={saving()}
+            disabled={recording() !== undefined || name().trim() === ""}
           >
-            Save as frame
+            {saving() ? "Playing the steps twice…" : "Save as frame"}
           </Button>
           <Show when={problem()}>{(reason) => <p class="mt-2 text-removed">{reason()}</p>}</Show>
         </form>

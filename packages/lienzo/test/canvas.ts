@@ -10,8 +10,32 @@ export const repo = path.resolve(import.meta.dir, "..");
 export type Canvas = {
   root: string;
   page: Page;
+  reload(): Promise<void>;
   close(): Promise<void>;
 };
+
+// A frame's elements show before its bridge listens, under Next as soon as the
+// server streams the HTML, and a click that lands first selects nothing. The
+// bridge appends the overrides stylesheet once it has wired its events.
+async function framesListen(page: Page) {
+  await page.waitForFunction((overrides) => {
+    const frames = [...document.querySelectorAll("iframe")];
+    return (
+      frames.length > 0 &&
+      frames.every((frame) => frame.contentDocument?.querySelector(`link[href="${overrides}"]`))
+    );
+  }, OVERRIDES);
+}
+
+// Vite sends an update only to the pages connected by then, so one that loads
+// during a write keeps the old source.
+async function framesHearVite(page: Page) {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("iframe")].every(
+      (frame) => frame.contentDocument?.documentElement.dataset.hot === "",
+    ),
+  );
+}
 
 // Writes a file as an editor would. The watcher of Vite drops a change that
 // lands within 50 ms of the one before, and lienzo covers only its own writes.
@@ -77,28 +101,18 @@ export async function openCanvas(
     // processes it spawned, the browser among them, and every later test in
     // the file fails on a closed page; a wait that fails first names its step.
     page.setDefaultTimeout(20_000);
-    // A frame's elements show before its bridge listens, under Next as soon as
-    // the server streams the HTML, and a click that lands first selects nothing.
-    // The bridge appends the overrides stylesheet once it has wired its events.
-    await page.waitForFunction((overrides) => {
-      const frames = [...document.querySelectorAll("iframe")];
-      return (
-        frames.length > 0 &&
-        frames.every((frame) => frame.contentDocument?.querySelector(`link[href="${overrides}"]`))
-      );
-    }, OVERRIDES);
+    const ready = async () => {
+      await framesListen(page);
+      if (fixture !== "next") await framesHearVite(page);
+    };
+    await ready();
 
-    // Vite sends an update only to the pages connected by then, so one that
-    // loads during a write keeps the old source.
-    if (fixture !== "next") {
-      await page.waitForFunction(() =>
-        [...document.querySelectorAll("iframe")].every(
-          (frame) => frame.contentDocument?.documentElement.dataset.hot === "",
-        ),
-      );
-    }
+    const reload = async () => {
+      await page.reload();
+      await ready();
+    };
 
-    return { root, page, close };
+    return { root, page, reload, close };
   } catch (error) {
     await close();
     throw error;
