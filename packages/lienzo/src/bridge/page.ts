@@ -2,6 +2,7 @@ import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
 import { coveredBy, holderOf } from "./area.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { gapsOf } from "./gaps.ts";
+import { elementAt } from "./hit.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
 import { matchedBy } from "./matched.ts";
@@ -81,6 +82,12 @@ function refOf(node: Element): Ref | null {
 
   const index = domNodes().indexOf(node);
   return index < 0 ? null : { at: UNSTAMPED, index };
+}
+
+function refAt(point: { x: number; y: number }): Ref | null {
+  const node = elementAt(point);
+
+  return node && refOf(node);
 }
 
 // A page the source stamps shows its stamped nodes. A page with none shows
@@ -247,11 +254,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   },
   count: ({ at }) => nodesOf(at).length,
   layers: () => layers(),
-  nodeAt: ({ x, y }) => {
-    const node = document.elementFromPoint(x, y);
-
-    return node && refOf(node);
-  },
+  nodeAt: (point) => refAt(point),
   holder: (drawn) => {
     const node = holderOf(drawn);
     const ref = node && refOf(node);
@@ -444,7 +447,7 @@ function wire() {
   });
 
   document.addEventListener("mousemove", (event) =>
-    tell("hover", event.target instanceof Element ? refOf(event.target) : null),
+    tell("hover", refAt({ x: event.clientX, y: event.clientY })),
   );
   document.addEventListener("mouseleave", () => tell("hover", null));
 
@@ -453,7 +456,7 @@ function wire() {
     (event) => {
       if (!event.isTrusted || recording.on) return;
       swallow(event);
-      const ref = event.target instanceof Element ? refOf(event.target) : null;
+      const ref = refAt({ x: event.clientX, y: event.clientY });
       tell("select", { ref, add: event.shiftKey });
     },
     true,

@@ -1,4 +1,5 @@
 import { ATTRIBUTE, type PlacesData } from "../protocol.ts";
+import { elementAt } from "./hit.ts";
 import type { Landing, Rect } from "./protocol.ts";
 import { EDGES, isOutOfFlow, type Direction, type Span } from "./span.ts";
 
@@ -90,7 +91,7 @@ export function landingAt(point: Point): Landing | null {
   const placesIn = (node: Element | null) =>
     [...(node?.children ?? [])].filter((child) => isPlace(child) && isShown(child));
 
-  const under = document.elementFromPoint(point.x, point.y);
+  const under = elementAt(point);
   if (at !== undefined && under?.closest(`[${ATTRIBUTE}="${CSS.escape(at)}"]`)) return null;
 
   for (let over = under; over; over = over.parentElement) {
