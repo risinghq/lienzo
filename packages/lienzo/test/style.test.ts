@@ -96,6 +96,22 @@ test("a replaced design answers the edit in flight, and a broken one rejects it"
   await expect(broken.canonical("[padding:16px]")).rejects.toThrow();
 }, 30_000);
 
+test("an edit right after a token changed is named by the new theme", async () => {
+  const before = await file("Page.tsx");
+  const set = async (property: string, value: string) => {
+    const result = await run(project, "style.set", { at: main, property, value });
+    return result.ok && result.data;
+  };
+  await run(project, "token.set", { name: "--color-brand", value: "#123456" });
+
+  expect(await set("margin-top", "4px")).toEqual({ class: "mt-1" });
+  expect(await set("color", "#0f172a")).toEqual({ class: "text-[#0f172a]" });
+  expect(await set("color", "#123456")).toEqual({ class: "text-brand" });
+
+  await run(project, "token.set", { name: "--color-brand", value: "#0f172a" });
+  await Bun.write(path.join(root, "src/Page.tsx"), before);
+}, 30_000);
+
 test("a theme variable becomes its utility, and either replaces the other", async () => {
   const before = await file("Page.tsx");
   const set = async (property: string, value: string) => {

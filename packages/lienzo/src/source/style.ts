@@ -35,6 +35,25 @@ function resolved(design: DesignSystem, value: string): string {
   });
 }
 
+// A class's CSS and each theme value it uses, through other theme values too.
+function cssOf(design: DesignSystem, name: string): string {
+  const parts = new Set([design.candidatesToCss([name])[0] ?? ""]);
+
+  for (const part of parts) {
+    for (const [variable] of part.matchAll(/--[\w-]+/g)) {
+      const value = design.resolveThemeValue(variable);
+      if (value !== undefined) parts.add(`${variable}: ${value}`);
+    }
+  }
+
+  return [...parts].join("\n");
+}
+
+// Whether a class means the same in two designs, such as before and after an
+// edit of the theme.
+export const isSameIn = (one: DesignSystem, other: DesignSystem, name: string) =>
+  cssOf(one, name) === cssOf(other, name);
+
 // Inside a rule of the utility's own: `@property`, which registers Tailwind's
 // variables, `@media`, as `container` sets its `max-width` per breakpoint, or
 // another element's, as `placeholder-white` sets the colour of `::placeholder`.

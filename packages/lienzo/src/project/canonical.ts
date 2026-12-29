@@ -4,6 +4,9 @@ export type Stylesheet = { source: string; base: string };
 export type Asked = { id: number; candidate: string };
 export type Answered = { id: number; canonical: string };
 
+// The worker's first message, once it has its index.
+export type Indexed = { indexed: true };
+
 export type Canonicalizer = {
   // Starts indexing, so the first `canonical` finds it done.
   warm: () => void;
@@ -19,7 +22,7 @@ type Waiting = { resolve: (canonical: string) => void; reject: (reason: Error) =
 
 // Tailwind indexes every utility on its first canonicalization, which holds a
 // thread for seconds. A worker does it, so the dev server keeps answering.
-export function canonicalizer(stylesheet: Stylesheet): Canonicalizer {
+export function canonicalizer(stylesheet: Stylesheet, onIndexed = () => {}): Canonicalizer {
   const waiting = new Map<number, Waiting>();
   let worker: Worker | undefined;
   let asked = 0;
@@ -30,9 +33,11 @@ export function canonicalizer(stylesheet: Stylesheet): Canonicalizer {
 
     const next = new Worker(new URL("./canonical.worker.ts", import.meta.url));
     next.unref();
-    next.on("message", ({ id, canonical }: Answered) => {
-      waiting.get(id)?.resolve(canonical);
-      waiting.delete(id);
+    next.on("message", (message: Answered | Indexed) => {
+      if ("indexed" in message) return onIndexed();
+
+      waiting.get(message.id)?.resolve(message.canonical);
+      waiting.delete(message.id);
       settle();
     });
     next.on("error", (error: Error) => {
