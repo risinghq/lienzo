@@ -1,9 +1,11 @@
 import { createMemo } from "solid-js";
 import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
+import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
 import { enter, toParent, toSibling } from "./family.ts";
 import { setIsSearchingLayers } from "./layers.ts";
+import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
 import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
 import { setIsFinding } from "./palette.ts";
@@ -98,6 +100,36 @@ export const ACTIONS = {
 
   undo: { label: "Undo", group: "Edit", keys: ["Ctrl+Z"], run: stepBack },
   redo: { label: "Redo", group: "Edit", keys: ["Ctrl+Shift+Z", "Ctrl+Y"], run: stepForward },
+  copy: { label: "Copy", group: "Edit", keys: ["Ctrl+C"], can: hasElement, run: copySelected },
+  cut: { label: "Cut", group: "Edit", keys: ["Ctrl+X"], can: hasElement, run: cutSelected },
+  paste: {
+    label: "Paste after the selection",
+    group: "Edit",
+    keys: ["Ctrl+V"],
+    can: hasCopy,
+    run: () => paste("after"),
+  },
+  pasteInside: {
+    label: "Paste inside the selection",
+    group: "Edit",
+    keys: ["Ctrl+Shift+V"],
+    can: hasCopy,
+    run: () => paste("inside"),
+  },
+  copyStyle: {
+    label: "Copy the style",
+    group: "Edit",
+    keys: ["Ctrl+Alt+C"],
+    can: hasElement,
+    run: copyStyle,
+  },
+  pasteStyle: {
+    label: "Paste the style",
+    group: "Edit",
+    keys: ["Ctrl+Alt+V"],
+    can: () => hasStyle() && hasElement(),
+    run: pasteStyle,
+  },
   duplicate: {
     label: "Duplicate",
     group: "Edit",
@@ -110,7 +142,7 @@ export const ACTIONS = {
     group: "Edit",
     keys: ["Delete", "Backspace"],
     can: hasElement,
-    run: removeSelected,
+    run: () => removeSelected(),
   },
   earlier: {
     label: "Move before the previous sibling",

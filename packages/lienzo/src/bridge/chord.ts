@@ -4,12 +4,18 @@ type Pressed = Omit<Key, "type">;
 
 const DIGIT = /^(?:Digit|Numpad)(\d)$/;
 
+const LETTER = /^Key([A-Z])$/;
+
 // A digit is read from its place on the keyboard: with Shift, its key is a sign
-// that differs from layout to layout.
-function nameOf({ key, code }: Pressed): string {
+// that differs from layout to layout. So is a letter that Alt turns into
+// another character, as ⌥C is `ç` on a Mac.
+function nameOf({ key, code, altKey }: Pressed): string {
   const digit = DIGIT.exec(code)?.[1];
   if (digit !== undefined) return digit;
   if (key === " ") return "Space";
+
+  const letter = altKey && !/^[a-z]$/i.test(key) ? LETTER.exec(code)?.[1] : undefined;
+  if (letter !== undefined) return letter;
 
   return key.length === 1 ? key.toUpperCase() : key;
 }

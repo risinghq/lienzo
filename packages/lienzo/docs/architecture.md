@@ -352,6 +352,12 @@ The page stamps no node with the location of a component's tag, so the bridge
 finds what the tag drew by the mark React keeps in its fibers. That is how the
 new component is selected.
 
+Copied code can use names its new file does not have.
+[scope.ts](../src/source/scope.ts) finds the names the code reads and what each
+one means in the file it came from. [imports.ts](../src/commands/imports.ts)
+writes the imports the new file lacks, and [paste.ts](../src/source/paste.ts)
+sets the code at its new place.
+
 A `.vue` or `.svelte` file is one component, and its scripts are read as one
 module ([single.ts](../src/source/single.ts)). The mark on a Vue tag is a
 `ref_key`, a prop Vue keeps on the component and never writes to the page. Vue

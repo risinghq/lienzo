@@ -4,6 +4,7 @@ import type { Attribute, Element, Span } from "../language.ts";
 import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import type { Region } from "../region.ts";
+import { boundUnder, givenBy } from "../scope.ts";
 
 // A string the source states outright: "a b", {"a b"} or {`a b`}.
 function literal(value: Node): string | undefined {
@@ -127,6 +128,7 @@ function element(
     container,
     region,
     reads: () => namesIn([node]),
+    binds: () => boundUnder(node),
     // React and Solid both read a lowercase tag as a DOM element.
     host: tag.type === "JSXIdentifier" && /^[a-z]/.test(name),
     attributes: parts.flatMap((part) => attribute(part) ?? []),
@@ -153,15 +155,20 @@ export function elementsOf(source: string, root: Node): Element[] {
   let lists = 0;
 
   // `holder` is the code between the markup above and this node: an expression
-  // among the children, an attribute, or a statement of the file.
-  function visit(node: Node, region?: Region, holder?: Node) {
+  // among the children, an attribute, or a statement of the file. `given` is
+  // what the functions and blocks of that code bind.
+  function visit(node: Node, region?: Region, holder?: Node, given: string[] = []) {
     let inside = region;
 
     const key = LISTS[node.type];
     if (key) {
       // Markup that is no child of other markup is a value in code.
       if (!containers.has(node)) {
-        inside = { within: region, names: () => namesIn(holder ? [holder] : [], isMarkup) };
+        inside = {
+          within: region,
+          names: () => namesIn(holder ? [holder] : [], isMarkup),
+          binds: () => new Set(given),
+        };
       }
       const list = lists++;
       for (const child of node[key] as Node[]) containers.set(child, list);
@@ -172,12 +179,15 @@ export function elementsOf(source: string, root: Node): Element[] {
       if (read) found.push(read);
     }
 
+    const own = givenBy(node);
+    const known = key ? [] : own.length > 0 ? [...given, ...own] : given;
+
     for (const value of Object.values(node)) {
       for (const child of Array.isArray(value) ? value : [value]) {
         if (!isNode(child)) continue;
         const holds =
           containers.has(child) || child.type === "JSXAttribute" || node.type === "Program";
-        visit(child, inside, holds ? child : holder);
+        visit(child, inside, holds ? child : holder, known);
       }
     }
   }

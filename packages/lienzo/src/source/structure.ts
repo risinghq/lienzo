@@ -37,7 +37,7 @@ export function childAt(
 }
 
 // The tags that hold the page itself.
-const FRAME = new Set(["html", "head", "body"]);
+export const FRAME = new Set(["html", "head", "body"]);
 
 // Why an element cannot gain or lose a neighbour, if it cannot.
 export function fixedIn(element: Element): Refusal | undefined {
@@ -49,7 +49,7 @@ export function fixedIn(element: Element): Refusal | undefined {
   if (element.container === undefined) {
     return refuse(`${tag} is a value in code, not one of a list of children`);
   }
-  if (element.chained) {
+  if (element.chain) {
     return refuse(`${tag} is part of a v-if chain, whose order the template fixes`);
   }
 
@@ -259,7 +259,7 @@ function spaceOf(source: string, element: Element): { start: number; end: number
   return { start: element.start, end: element.end, gap: "" };
 }
 
-function indentOf(source: string, offset: number): string {
+export function indentOf(source: string, offset: number): string {
   const start = source.lastIndexOf("\n", offset - 1) + 1;
 
   return /^[ \t]*/.exec(source.slice(start, offset))![0];
@@ -271,7 +271,7 @@ export type Slot = { ok: true; at: number; before: string; after: string; indent
 
 // On lines of its own when the target has them, or else on the target's line,
 // parted from it as the target is from its neighbour.
-function slotBeside(source: string, target: Element, side: "before" | "after"): Slot {
+export function slotBeside(source: string, target: Element, side: "before" | "after"): Slot {
   const indent = linesOf(source, target)?.indent;
   const gap = indent === undefined ? spaceOf(source, target).gap : `\n${indent}`;
 

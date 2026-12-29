@@ -14,7 +14,7 @@ import {
 } from "../pieces.ts";
 import type { Region } from "../region.ts";
 import type { Single } from "../single.ts";
-import { vueSignature } from "./signature.ts";
+import { vueGives, vueSignature } from "./signature.ts";
 
 // The node and tag types the template AST numbers, from @vue/compiler-core:
 // ELEMENT=1, TEXT=2, INTERPOLATION=5, ATTRIBUTE=6, DIRECTIVE=7; ElementTypes.ELEMENT=0.
@@ -165,10 +165,35 @@ const namesOf = (props: Prop[]) =>
     ...(prop.arg && !prop.arg.isStatic ? namesInText(prop.arg.content) : []),
   ]);
 
+// The variable a component's tag reads: `<my-card>` and `<MyCard>` name
+// `MyCard`, and `<Menu.Item>` names `Menu`.
+function componentOf(tag: string): string {
+  const [name] = tag.split(".") as [string];
+
+  return name.replace(/(?:^|-)([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+const isComponent = (node: TemplateNode) =>
+  node.type === KIND.ELEMENT && node.tagType !== KIND.PLAIN;
+
+// What `v-for="(item, index) in items"` and `v-slot="{ item }"` bind.
+const boundIn = (props: Prop[]) =>
+  props.flatMap(({ name, exp }) => {
+    if (name === "slot") return namesInText(exp?.content ?? "");
+
+    return name === "for" ? namesInText(exp?.content.split(/\s(?:in|of)\s/)[0] ?? "") : [];
+  });
+
+const bindsOf = (node: TemplateNode): string[] => [
+  ...boundIn(directives(node)),
+  ...(node.children ?? []).flatMap(bindsOf),
+];
+
 function readsOf(node: TemplateNode): string[] {
   const content = typeof node.content === "object" ? node.content.content : "";
 
   return [
+    ...(isComponent(node) ? [componentOf(node.tag!)] : []),
     ...(node.type === KIND.INTERPOLATION ? namesInText(content) : []),
     ...namesOf(directives(node)),
     ...(node.children ?? []).flatMap(readsOf),
@@ -215,6 +240,7 @@ function element(source: string, node: TemplateNode, place: Place): Element {
 
   const parts = props.map((prop) => attribute(source, prop));
   const attributes = parts.flatMap((part) => (part === "spread" || !part ? [] : [part]));
+  const link = directives(node).find((prop) => CHAIN.has(prop.name));
 
   const children = node.children ?? [];
   const closing = closingStart(source, node, name);
@@ -232,7 +258,8 @@ function element(source: string, node: TemplateNode, place: Place): Element {
     end: node.loc.end.offset,
     ...place,
     reads: () => new Set(readsOf(node)),
-    chained: props.some((prop) => prop.type === KIND.DIRECTIVE && CHAIN.has(prop.name)),
+    binds: () => new Set(bindsOf(node)),
+    chain: link && (link.name === "if" ? "first" : "next"),
     // tagType ELEMENT is a tag the browser draws. Components, `<slot>`,
     // `<template>`, `<component>` and the built-ins are the other tag types.
     host: node.tagType === KIND.PLAIN,
@@ -264,7 +291,13 @@ function walk(
 
     const held = [...holding, ...(chain.length > 0 ? tests : [])];
     const inside =
-      held.length > 0 ? { within: region, names: () => new Set(namesOf(held)) } : region;
+      held.length > 0
+        ? {
+            within: region,
+            names: () => new Set(namesOf(held)),
+            binds: () => new Set(boundIn(holding)),
+          }
+        : region;
     visit(node, { container, region, inside });
     walk(node.children ?? [], next(), inside, next, visit);
   }
@@ -333,7 +366,13 @@ function showsText({ tag, props = [], children = [] }: TemplateNode): boolean {
 
 export function single(file: string, source: string): Single {
   const { template, script, scriptSetup } = sfc(file, source);
-  const found: Single = { scripts: [], signature: vueSignature, text: false, tags: [] };
+  const found: Single = {
+    scripts: [],
+    signature: vueSignature,
+    gives: vueGives,
+    text: false,
+    tags: [],
+  };
 
   for (const block of [script, scriptSetup]) {
     if (!block) continue;

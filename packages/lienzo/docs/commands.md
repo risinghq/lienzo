@@ -104,6 +104,8 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `element.wrap`      | `at`, `tag`                            | Wraps the element in a new tag.                              |
 | `element.insert`    | `at`, `tag`, `place`, `from?`, `text?` | Adds an element or a component before, after or inside it.   |
 | `element.openings`  | `file`                                 | Lists where `element.insert` can put a new element.          |
+| `element.code`      | `at`, `with?`                          | Reads the code of an element, or of several of one file.     |
+| `element.paste`     | `at`, `code`, `place`, `from?`         | Puts code before, after or inside the element.               |
 | `element.remove`    | `at`                                   | Removes the element.                                         |
 | `class.set`         | `at`, `class`                          | Adds a class, replacing the classes it overrides.            |
 | `class.remove`      | `at`, `class`                          | Removes a class.                                             |
@@ -236,10 +238,10 @@ array of locations and returns `moved`, with where each one is after the calls:
 would change, with the SHA-256 of its text before and after.
 
 `class.set` asks Tailwind which classes conflict. `p-8` replaces `p-2` and
-`px-4`, and keeps `md:p-3`. In a project that does not declare `tailwindcss`, in
-its `package.json` or one above it, `class.set` adds the class at the end and
-replaces nothing. When `class.remove` takes the last class, it removes the
-attribute too.
+`px-4`, and keeps `md:p-3`. The names of the project's own theme count too. In a
+project that does not declare `tailwindcss`, in its `package.json` or one above
+it, `class.set` adds the class at the end and replaces nothing. When
+`class.remove` takes the last class, it removes the attribute too.
 
 A class edit reports the `rung` it ran on:
 
@@ -289,8 +291,8 @@ of siblings. `element.openings` lists the elements of a file that take a new one
 `beside` them and `inside` them.
 
 With `from`, `element.insert` places the component `tag` of that file. A JSX
-file takes the components JSX files export. A `.vue` or `.svelte` file takes
-other files of its kind, each named after its file:
+file takes the components JSX files export. A `.vue`, `.svelte` or `.astro` file
+takes other files of its kind, each named after its file:
 
 ```sh
 bun src/cli.ts element.insert --root DIR --at src/Page.tsx:12:7 --place after --tag Button --from src/ui/button.tsx
@@ -317,10 +319,25 @@ goes by that name, with no import. lienzo reads the names from the
 `components.d.ts` they write. A `.svelte` file takes the import in its instance
 script, never in `<script module>`, and gets one when it has none.
 
-The five return the element to select next as `data.at`: the copy's location,
-the moved element's new location, the wrapper's or the new element's location,
-or `null` after a removal. Their undo and redo return it too: undo gives the
-location the edit started from.
+`element.code` returns the `code` of an element at no indent, and `from`, its
+file. `with` is a JSON array with the locations of more elements of the same
+file. `element.paste` puts such code `before` or `after` the element at `at`, or
+`inside` it, at the indent of its new place:
+
+```sh
+bun src/cli.ts element.paste --root DIR --at src/Page.tsx:12:7 --place after --code '<Badge tone="new" />' --from src/Card.tsx
+```
+
+`from` tells what the names in the code mean. A name `from` imports is imported
+in the new file, with a relative path rewritten for it. A name `from` declares
+and exports is imported from there. A name that both places have, such as the
+`item` of a loop, takes the meaning it has where it lands. Any other name is
+refused.
+
+Each edit that adds, moves or removes an element returns the element to select
+next as `data.at`: the location of the copy, the wrapper, the moved or the new
+element, or `null` after a removal. Its undo and redo return it too: undo gives
+the location the edit started from.
 
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }
@@ -883,7 +900,11 @@ A command refuses instead of guessing. The reasons:
 | The component draws the file it would go in, itself or through others, so it would draw itself without end.                              | `element.insert`                                                                        |
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                          |
 | `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                        |
-| `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`                                                                        |
+| `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`, `element.paste`                                                       |
+| `with` names an element of another file.                                                                                                 | `element.code`                                                                          |
+| `code` is not one or more whole elements, or starts with a `v-else` whose `v-if` is not in it.                                           | `element.paste`                                                                         |
+| The code uses a name that `from` sets and does not export, or that means something else in the file of `at`.                             | `element.paste`                                                                         |
+| `from` is a file of another framework than the file of `at`.                                                                             | `element.paste`                                                                         |
 | The class is not exactly `{name.member}` or `{name["member"]}`.                                                                          | `rule.get`, `rule.set`                                                                  |
 | `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                                                      | `rule.get`, `rule.set`                                                                  |
 | `name` is not the default import of a relative `.module.css` path.                                                                       | `rule.get`, `rule.set`                                                                  |

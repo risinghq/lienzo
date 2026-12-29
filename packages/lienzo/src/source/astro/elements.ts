@@ -1,8 +1,11 @@
 import { parse as parseAstro } from "@astrojs/compiler-rs";
-import { defaultImportsOf, type Node } from "../estree.ts";
+import type { Signature } from "../component.ts";
+import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import { elementsOf } from "../jsx/elements.ts";
 import type { Attribute, Element } from "../language.ts";
+import { nameOf, unwrapped } from "../literal.ts";
 import { stringsIn, type Named } from "../pieces.ts";
+import type { Single } from "../single.ts";
 
 // Lowercase tags Astro consumes rather than draws. An attribute on a
 // `<script>` also turns off Astro's processing of it.
@@ -56,6 +59,45 @@ export function elements(file: string, source: string): Element[] {
 
 export function strings(file: string, source: string): Named[] {
   return stringsIn(parse(file, source));
+}
+
+// The props of a component: the type it names `Props`, and the pattern that
+// takes them from `Astro.props`.
+function astroSignature(program: Node): Signature {
+  const statements = (program.body as Node[]).map((one) =>
+    isNode(one.declaration) ? one.declaration : one,
+  );
+  const type = statements.find((one) => nameOf(one.id) === "Props");
+  const taken = statements
+    .flatMap((one) => (one.declarations ?? []) as Node[])
+    .find(({ init }) => {
+      const member = isNode(init) ? memberOf(unwrapped(init)) : undefined;
+      return member?.object === "Astro" && member.property === "props";
+    });
+
+  return { type, pattern: taken?.id as Node | undefined };
+}
+
+const FENCE = "---";
+
+// The component a file is. Its script is the frontmatter, whose own parser
+// takes the `return` that no module has at its top level.
+export function single(file: string, source: string): Single {
+  const root = parse(file, source);
+  const { program, end } = root.frontmatter as Node & { program: Node };
+  const drawn = elementsOf(source, root);
+  const slot = drawn.find(
+    ({ name, attributes }) => name === "slot" && !attributes.some((one) => one.name === "name"),
+  );
+  const start = source.indexOf(FENCE) + FENCE.length;
+
+  return {
+    scripts: end > 0 ? [{ start, end: end - FENCE.length, registers: true }] : [],
+    program,
+    signature: astroSignature,
+    text: slot !== undefined,
+    tags: drawn.flatMap(({ name }) => (/^[A-Z]/.test(name) ? [name] : [])),
+  };
 }
 
 // The default imports of the frontmatter, which the template sees.

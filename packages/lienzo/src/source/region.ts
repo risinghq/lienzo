@@ -7,9 +7,12 @@ export type Region = {
   // The names in the code that holds the region: what a loop or a callback
   // binds, and what a condition tests.
   names(): Set<string>;
+
+  // The names that code gives the elements of the region.
+  binds(): Set<string>;
 };
 
-function chainOf(region: Region | undefined): Region[] {
+export function chainOf(region: Region | undefined): Region[] {
   const chain: Region[] = [];
   for (let each = region; each; each = each.within) chain.push(each);
 

@@ -1909,6 +1909,79 @@ test("a duplicated element is selected, and undo after removing it selects it ag
   expect(await source()).toBe(before);
 }, 30_000);
 
+test("a copied element is pasted after another or inside it, and a cut one moves", async () => {
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  const before = await source();
+  const plain = /<p id="plain">.*<\/p>/.exec(before)![0];
+  const brand = /<p id="brand"[^]*?<\/p>/.exec(before)![0];
+  const undo = page.getByRole("button", { name: "Undo" });
+
+  // The paste is asked for before the copy was read.
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await sourceBecomes(before.replace(plain, `${plain}\n      ${plain}`));
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await page.keyboard.press("Control+z");
+  await sourceBecomes(before);
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+
+  await page.keyboard.press("Shift+Enter");
+  await inspector().getByText("<main>").waitFor();
+  await page.keyboard.press("Control+Shift+v");
+  await sourceBecomes(before.replace("\n    </main>", `\n      ${plain}\n    </main>`));
+  await undo.click();
+  await sourceBecomes(before);
+  await phone().locator("#plain").nth(1).waitFor({ state: "detached" });
+
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await page.keyboard.press("Control+x");
+  await sourceBecomes(before.replace(`      ${plain}\n`, ""));
+  await phone().locator("#plain").waitFor({ state: "detached" });
+  await phone().locator("#brand").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await page.keyboard.press("Control+v");
+  await sourceBecomes(
+    before.replace(`      ${plain}\n`, "").replace(brand, `${brand}\n      ${plain}`),
+  );
+  await undo.click();
+  await undo.click();
+  await sourceBecomes(before);
+  await reload();
+}, 30_000);
+
+test("a copied style reaches a class list and a stylesheet rule as one undo step", async () => {
+  const before = await source();
+  const sheet = () => Bun.file(path.join(root, "src/card.module.css")).text();
+  const sheetBefore = await sheet();
+
+  await phone().locator("#save").click();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
+  await page.keyboard.press("Control+Alt+c");
+  await page.getByText("Style copied").waitFor();
+
+  await phone().locator("#plain").click();
+  await phone()
+    .locator("#module")
+    .click({ modifiers: ["Shift"] });
+  await alsoSelected().waitFor();
+  await page.keyboard.press("Control+Alt+v");
+  await sourceBecomes(
+    before.replace(
+      `<p id="plain">`,
+      `<p className="rounded bg-slate-900 p-2 text-white md:p-3" id="plain">`,
+    ),
+  );
+  await framesShow("#module", "paddingTop", "8px");
+  await framesShow("#module", "color", "rgb(255, 255, 255)");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await sourceBecomes(sheetBefore, sheet);
+  await reload();
+}, 30_000);
+
 test("Alt+↓ moves an element past its next sibling, and Move up moves it back", async () => {
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();
@@ -2294,6 +2367,8 @@ test("images and files chosen or pasted go with a note, and show in its thread",
 
 test("a note half written stays while an agent moves its element", async () => {
   const before = await source();
+  await page.keyboard.press("Escape");
+  await inspector().waitFor({ state: "detached" });
   await phone().locator("#save").click();
   await inspector().getByText("src/App.tsx:11:7").waitFor();
   const field = inspector().getByRole("textbox", { name: "Note for an agent" });

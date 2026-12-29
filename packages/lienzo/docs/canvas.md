@@ -77,6 +77,9 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
 | Shift and click               | Adds the element to the selection, or takes it out.                        |
 | Ctrl D                        | Duplicates the selected elements and selects the copies.                   |
+| Ctrl C, Ctrl X                | Copies the selected elements, or cuts them.                                |
+| Ctrl V, Ctrl Shift V          | Pastes after the selected element, or inside it.                           |
+| Ctrl Alt C, Ctrl Alt V        | Copies the [style](#copy-and-paste) of the element, or pastes it.          |
 | Delete, Backspace             | Removes the selected elements.                                             |
 | Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
 | Hold Alt and point            | Measures from the selected element to the one under the pointer.           |
@@ -153,6 +156,22 @@ has no style lienzo can write, none of them changes. A drag shows on all of them
 and does not snap. Moving, by the label or with Alt ↑ and Alt ↓, takes one
 selected element.
 
+### Copy and paste
+
+Ctrl C copies the code of the selected elements, which can come from any frame
+and file. Ctrl V puts it after the selected element, and Ctrl Shift V puts it
+inside, as its last children. The file gets the imports the code needs. Code
+that uses a value the new place does not have is refused, and the canvas names
+the value. The elements of one copy come from one file, and go into files of the
+same framework. The code goes to the system's clipboard too, for an editor.
+
+Ctrl Alt C copies how an element looks: its colours, type, padding, borders and
+layout. Its size, its margin and its position stay behind. Ctrl Alt V gives that
+look to every selected element, as one undo step. Between two elements with
+Tailwind classes, the classes go over with their variants. An element styled by
+a stylesheet rule gets the values that hold on every screen, written in its
+rule.
+
 ## Inspector
 
 The panel on the right shows the selected element as the source states it: its
@@ -185,9 +204,10 @@ and the label names the file it is written in. A click puts it after the
 selected element. A component gets its import and a value for each prop it
 requires, and is selected, so its props are edited next. One that needs data
 only code can give, such as `book`, is listed but cannot be placed. Components
-go into files of their own framework, in React, Solid, Vue and Svelte; the basic
-elements go into any file lienzo edits. In Solid, and in a file Next draws on
-the server, the new component is selected but has no outline on the page.
+go into files of their own framework, in React, Solid, Vue, Svelte and Astro;
+the basic elements go into any file lienzo edits. In Solid, and in a file Next
+draws on the server, the new component is selected but has no outline on the
+page.
 
 In React, Preact and Next, "Props of" shows the component that drew the element:
 a list for a prop with fixed values, such as a variant, a checkbox for true or

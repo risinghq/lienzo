@@ -2,6 +2,7 @@ import { parseSync } from "oxc-parser";
 import { isNode, walk, type Node } from "./estree.ts";
 import { languageOf } from "./language.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
+import { declaredBy } from "./scope.ts";
 import { onlyScripts, type Single } from "./single.ts";
 
 // What a component's source says of the props a person can set: those that
@@ -39,6 +40,7 @@ export function readModule(file: string, source: string): Pick<Module, "program"
   const found = languageOf(file);
   const single = found.ok ? found.language.single?.(file, source) : undefined;
   if (!single) return { program: parseModule(file, source) };
+  if (single.program) return { program: single.program, single };
 
   const lang = single.scripts.find((script) => script.lang)?.lang ?? "js";
 
@@ -50,7 +52,7 @@ const declarationOf = (statement: Node) =>
   isNode(statement.declaration) ? statement.declaration : statement;
 const isNamed = (node: Node, name: string) => isNode(node.id) && node.id.name === name;
 
-function declared(module: Module, name: string): Node | undefined {
+export function declared(module: Module, name: string): Node | undefined {
   for (const statement of listOf(module.program.body)) {
     const declaration = declarationOf(statement);
     if (isNamed(declaration, name)) return declaration;
@@ -98,6 +100,23 @@ export async function exported(module: Module, name: string, hops = 0): Promise<
     const next = await module.open(from);
     const found = next && (await exported(next, name, hops + 1));
     if (found) return found;
+  }
+
+  return undefined;
+}
+
+// The name a module exports its own declaration under, if it exports it.
+export function exportOf(module: Module, name: string): string | undefined {
+  for (const statement of listOf(module.program.body)) {
+    const { type, declaration } = statement;
+    if (type === "ExportDefaultDeclaration" && isNode(declaration)) {
+      if ((nameOf(declaration) ?? nameOf(declaration.id)) === name) return "default";
+    }
+    if (type !== "ExportNamedDeclaration" || isNode(statement.source)) continue;
+    if (declaredBy(statement).includes(name)) return name;
+
+    const specifier = listOf(statement.specifiers).find((one) => nameOf(one.local) === name);
+    if (specifier) return nameOf(specifier.exported);
   }
 
   return undefined;

@@ -1,6 +1,9 @@
+import { designOf } from "../project/design.ts";
 import type { Project } from "../project/project.ts";
+import { parseLocation } from "../source/location.ts";
 import { patchClasses } from "../source/patch.ts";
 import { refuse } from "../source/refusal.ts";
+import { replacedBy } from "../source/style.ts";
 import { withClass, withoutClass, withPlainClass } from "../source/tailwind.ts";
 import { AT, need, type Command } from "./command.ts";
 import { edit } from "./file.ts";
@@ -21,8 +24,13 @@ export const classSet: Command = {
     const added = need(params, "class");
     const at = need(params, "at");
     const add = project.tailwind ? withClass : withPlainClass;
+    const design = project.tailwind
+      ? await designOf(project, parseLocation(at).file).catch(() => undefined)
+      : undefined;
 
-    const edited = await editClasses(project, at, (list) => add(list, added));
+    const edited = await editClasses(project, at, (list) =>
+      add(list, added, design && replacedBy(design.system, list, added)),
+    );
     if (edited.ok || !(await classIsComputed(project, at))) return edited;
 
     const overridden = await overrideClass(project, at, added);

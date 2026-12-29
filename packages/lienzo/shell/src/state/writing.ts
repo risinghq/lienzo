@@ -103,20 +103,20 @@ function together(edits: Edit[]): Edit[] {
   const once = [...new Map(edits.map((edit) => [JSON.stringify(edit), edit])).values()];
 
   return [
-    ...once.filter(({ name }) => name === "style.set"),
-    ...once.filter(({ name }) => name !== "style.set"),
+    ...once.filter(({ name }) => name !== "rule.set"),
+    ...once.filter(({ name }) => name === "rule.set"),
   ];
 }
 
-// By property. However many elements and properties there are, one undo takes
-// them all back.
-export async function setStyles(styles: Record<string, string>): Promise<Result | undefined> {
+// Writes the edits that `editsOf` gives for each selected element. However many
+// there are, one undo takes them all back.
+export async function writeSelection(
+  editsOf: (known: Detail | undefined) => (Edit | undefined)[],
+): Promise<Result | undefined> {
   const targets = locations().flatMap((at) => selection().find((one) => one.at === at) ?? []);
   const several = targets.length > 1;
   const known = several ? await Promise.all(targets.map(detailOf)) : [detail()];
-  const edits = known.flatMap((one) =>
-    Object.entries(styles).map(([property, value]) => styleEdit(one, property, value)),
-  );
+  const edits = known.flatMap(editsOf);
 
   if (!edits.every(isEdit)) {
     if (several) {
@@ -124,12 +124,19 @@ export async function setStyles(styles: Record<string, string>): Promise<Result 
     }
     return undefined;
   }
+  if (edits.length === 0) return undefined;
 
   const [only, ...more] = edits;
   if (only && more.length === 0) return apply(only.name, only.params);
 
   return applyTogether(together(edits));
 }
+
+// By property.
+export const setStyles = (styles: Record<string, string>) =>
+  writeSelection((known) =>
+    Object.entries(styles).map(([property, value]) => styleEdit(known, property, value)),
+  );
 
 // A value the page shows while it is chosen, and the source takes once kept.
 export function tryStyle(property: string) {

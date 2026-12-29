@@ -443,10 +443,10 @@ const HELD = [" ", "Alt"];
 // The chords the canvas acts on now.
 let taken: string[] = [];
 
-// A key in a framed page belongs to the canvas, so the canvas hears it. On the
-// ones it acts on, neither the page nor the browser does anything: space
-// scrolls, ctrl+d bookmarks, and ctrl+k opens the search of many a page. While
-// recording, the keys are a visitor's.
+// A key in a framed page belongs to the canvas, so the canvas hears it and the
+// page does not: ctrl+k opens the search of many a page. On the ones the canvas
+// acts on, the browser does nothing either: space scrolls and ctrl+d bookmarks.
+// While recording, the keys are a visitor's.
 function key(event: KeyboardEvent) {
   if (!event.isTrusted || recording.on) return;
   if (writing.on) return writing.key(event);
@@ -455,9 +455,8 @@ function key(event: KeyboardEvent) {
   const pressed = { key, code, shiftKey, ctrlKey, metaKey, altKey };
   tell("key", { type: event.type as "keydown" | "keyup", ...pressed });
 
-  if (!HELD.includes(key) && !taken.includes(chordOf(pressed))) return;
-  event.preventDefault();
   event.stopPropagation();
+  if (HELD.includes(key) || taken.includes(chordOf(pressed))) event.preventDefault();
 }
 
 // A page that loses the focus never hears a held key come up.

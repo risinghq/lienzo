@@ -1,19 +1,27 @@
 import { isNode, type Node } from "../estree.ts";
 import { nameOf } from "../literal.ts";
 
-// An import to add: `exported` is the name the module exports it under, or
-// "default", and `name` the one the file calls it.
-export type Import = { from: string; exported: string; name: string };
+// An import to add: `exported` is the name the module exports it under,
+// "default", or "*" for all of them, and `name` the one the file calls it.
+export type Import = { from: string; exported: string; name: string; type?: boolean };
 
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isNode) : []);
 
 const isImport = (statement: Node) => statement.type === "ImportDeclaration";
 
-function written({ from, exported, name }: Import, quote: string, end: string): string {
-  const named = exported === name ? name : `${exported} as ${name}`;
-  const clause = exported === "default" ? name : `{ ${named} }`;
+const namedOf = ({ exported, name }: Import) =>
+  exported === name ? name : `${exported} as ${name}`;
 
-  return `import ${clause} from ${quote}${from}${quote}${end}`;
+function clauseOf(wanted: Import): string {
+  if (wanted.exported === "default") return wanted.name;
+
+  return wanted.exported === "*" ? namedOf(wanted) : `{ ${namedOf(wanted)} }`;
+}
+
+function written(wanted: Import, quote: string, end: string): string {
+  const keyword = wanted.type ? "import type" : "import";
+
+  return `${keyword} ${clauseOf(wanted)} from ${quote}${wanted.from}${quote}${end}`;
 }
 
 function writtenLike(statement: string, wanted: Import): string {
@@ -56,14 +64,12 @@ export function importEdit(
   );
   const imports = statements.filter(isImport);
 
-  if (wanted.exported !== "default") {
-    const { exported, name, from } = wanted;
-    const beside = imports.flatMap((statement) => lastNameFrom(statement, from) ?? [])[0];
-    const named = exported === name ? name : `${exported} as ${name}`;
+  if (!wanted.type && wanted.exported !== "default" && wanted.exported !== "*") {
+    const beside = imports.flatMap((statement) => lastNameFrom(statement, wanted.from) ?? [])[0];
     if (beside) {
       const line = source.slice(source.lastIndexOf("\n", beside.start) + 1, beside.start);
       const gap = /^[ \t]+$/.test(line) ? `\n${line}` : " ";
-      return { at: beside.end, text: `,${gap}${named}` };
+      return { at: beside.end, text: `,${gap}${namedOf(wanted)}` };
     }
   }
 
@@ -86,20 +92,28 @@ export function importEdit(
   return directive ? { at: directive.end, text: `\n\n${line}` } : { at: 0, text: `${line}\n\n` };
 }
 
-// Every name the file imports or uses the module for, with where it is from.
-export function importedNames(program: Node) {
+function exportedBy(specifier: Node, name: string): string {
+  if (specifier.type === "ImportDefaultSpecifier") return "default";
+  if (specifier.type === "ImportNamespaceSpecifier") return "*";
+
+  return nameOf(specifier.imported) ?? name;
+}
+
+// Every name the file imports, types and whole modules included.
+export function importsIn(program: Node): Import[] {
   return listOf(program.body)
-    .filter((statement) => isImport(statement) && statement.importKind !== "type")
+    .filter(isImport)
     .flatMap((statement) =>
       listOf(statement.specifiers).flatMap((specifier) => {
         const name = nameOf(specifier.local);
         const from = (statement.source as Node).value as string;
-        if (!name || specifier.importKind === "type") return [];
-        if (specifier.type === "ImportDefaultSpecifier")
-          return [{ from, exported: "default", name }];
-        if (specifier.type !== "ImportSpecifier") return [];
+        const type = statement.importKind === "type" || specifier.importKind === "type";
 
-        return [{ from, exported: nameOf(specifier.imported) ?? name, name }];
+        return name ? [{ from, exported: exportedBy(specifier, name), name, type }] : [];
       }),
     );
 }
+
+// The values the file imports by a name of their own.
+export const importedNames = (program: Node) =>
+  importsIn(program).filter(({ exported, type }) => !type && exported !== "*");

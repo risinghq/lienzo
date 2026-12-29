@@ -27,8 +27,12 @@ function isOfControl(event: KeyboardEvent): boolean {
   return isPlain && isFocused && OF_CONTROLS.includes(event.key);
 }
 
+// Words selected in a panel are what the browser copies.
+const copiesWords = (event: KeyboardEvent) =>
+  ["Ctrl+C", "Ctrl+X"].includes(chordOf(event)) && Boolean(getSelection()?.toString());
+
 export function onWindowKeyDown(event: KeyboardEvent) {
-  if (!isTyping(event) && !isOfControl(event)) onKeyDown(event);
+  if (!isTyping(event) && !isOfControl(event) && !copiesWords(event)) onKeyDown(event);
 }
 
 export function onWindowKeyUp(event: KeyboardEvent) {

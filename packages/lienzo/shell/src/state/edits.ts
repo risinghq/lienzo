@@ -66,8 +66,8 @@ export function duplicateSelected() {
   );
 }
 
-export async function removeSelected() {
-  const [only, ...others] = locations();
+export async function removeSelected(places = locations()) {
+  const [only, ...others] = places;
   if (only === undefined) return;
   if (others.length === 0) {
     await apply("element.remove", { at: only });

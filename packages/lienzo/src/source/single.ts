@@ -12,6 +12,13 @@ export type Single = {
   // Its props, from the program of its scripts.
   signature(program: Node): Signature;
 
+  // The names the template reads that no statement of the scripts declares, as
+  // Vue's are of the props.
+  gives?(program: Node): string[];
+
+  // The program of its scripts, where the language's own parser reads them.
+  program?: Node;
+
   // Whether the component shows what its tag holds.
   text: boolean;
 
