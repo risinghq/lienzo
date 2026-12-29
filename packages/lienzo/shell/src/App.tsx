@@ -3,6 +3,8 @@ import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
 import { Side } from "./side/Side.tsx";
+import { isBare } from "./state/panel.ts";
+import { Palette } from "./tools/Palette.tsx";
 import { Tools } from "./tools/Tools.tsx";
 
 // The canvas fills the window, and the panels float over it.
@@ -12,10 +14,14 @@ export function App() {
       <Canvas />
       <Overlay />
 
-      <Side />
-      <Inspector />
-      <Tools />
+      {/* Put away and not taken out, so what is typed in a panel stays. */}
+      <div class={isBare() ? "hidden" : "contents"}>
+        <Side />
+        <Inspector />
+        <Tools />
+      </div>
       <Notice />
+      <Palette />
     </>
   );
 }

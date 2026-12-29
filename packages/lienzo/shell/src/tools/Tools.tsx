@@ -1,9 +1,12 @@
 import Redo from "lucide-solid/icons/redo-2";
+import Search from "lucide-solid/icons/search";
 import SquareDashed from "lucide-solid/icons/square-dashed-mouse-pointer";
 import Undo from "lucide-solid/icons/undo-2";
 import { IconButton } from "../parts/IconButton.tsx";
+import { keysOf } from "../state/actions.ts";
 import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
 import { stepBack, stepForward } from "../state/edits.ts";
+import { setIsFinding } from "../state/palette.ts";
 import { fit, onCanvasWheel, view } from "../state/view.ts";
 import { AddFrame } from "./AddFrame.tsx";
 import { Keys } from "./Keys.tsx";
@@ -38,19 +41,25 @@ export function Tools() {
 
       <Divider />
 
-      <IconButton icon={Undo} label="Undo" keys="Ctrl Z" onClick={stepBack} />
-      <IconButton icon={Redo} label="Redo" keys="Ctrl Shift Z" onClick={stepForward} />
+      <IconButton icon={Undo} label="Undo" keys={keysOf("undo")} onClick={stepBack} />
+      <IconButton icon={Redo} label="Redo" keys={keysOf("redo")} onClick={stepForward} />
 
       <Divider />
 
       <button
         type="button"
         class="h-7 w-12 rounded-md text-small text-muted tabular-nums hover:bg-raised hover:text-ink"
-        title="Fit to window"
+        title={`Fit to window (${keysOf("fit")})`}
         onClick={fit}
       >
         {Math.round(view().zoom * 100)}%
       </button>
+      <IconButton
+        icon={Search}
+        label="Find a command"
+        keys={keysOf("find")}
+        onClick={() => setIsFinding(true)}
+      />
       <Keys />
     </div>
   );

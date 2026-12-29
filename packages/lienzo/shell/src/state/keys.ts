@@ -1,40 +1,38 @@
 import { createSignal } from "solid-js";
-import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
-import { cancelDrag, isDragging } from "./drag.ts";
-import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
-import { cancelMoving, moving } from "./moving.ts";
-import { setNotice } from "./notice.ts";
-import { recording } from "./recorder.ts";
-import { selected, selection, setSelected } from "./selection.ts";
+import { chordOf } from "../../../src/bridge/chord.ts";
+import type { Key } from "../../../src/bridge/protocol.ts";
+import { actionFor } from "./actions.ts";
 
 export const [holding, setHolding] = createSignal(false);
 export const [measuring, setMeasuring] = createSignal(false);
 
-type Shortcut = Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey"> & {
-  preventDefault?: () => void;
-};
+type Pressed = Omit<Key, "type"> & { preventDefault?: () => void };
 
 function isTyping(event: KeyboardEvent): boolean {
   return Boolean((event.target as Element | null)?.closest("input, textarea, select"));
 }
 
+const OF_CONTROLS = ["Enter", " ", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+
+// Whoever walks the panels with the keyboard keeps the keys that press a
+// control and leave it. A control that was clicked does not take them.
+function isOfControl(event: KeyboardEvent): boolean {
+  const isPlain = !event.ctrlKey && !event.metaKey && !event.altKey;
+  const isFocused = (event.target as Element | null)?.matches(":focus-visible:not(body)") ?? false;
+
+  return isPlain && isFocused && OF_CONTROLS.includes(event.key);
+}
+
 export function onWindowKeyDown(event: KeyboardEvent) {
-  if (!isTyping(event)) onKeyDown(event);
+  if (!isTyping(event) && !isOfControl(event)) onKeyDown(event);
 }
 
 export function onWindowKeyUp(event: KeyboardEvent) {
   onKeyUp(event);
 }
 
-export function onKeyDown(event: Shortcut) {
+export function onKeyDown(event: Pressed) {
   const stop = () => event.preventDefault?.();
-
-  if (event.key === "Escape") {
-    if (isDrawing()) stopDrawing();
-    else if (moving()) cancelMoving();
-    else if (isDragging()) void cancelDrag();
-    else setSelected(undefined);
-  }
 
   if (event.key === " ") {
     stop();
@@ -47,42 +45,14 @@ export function onKeyDown(event: Shortcut) {
     setMeasuring(true);
   }
 
-  const command = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
+  const action = actionFor(chordOf(event));
+  if (!action) return;
 
-  if (command && key === "z") {
-    stop();
-    void (event.shiftKey ? stepForward() : stepBack());
-  }
-
-  // In a page that records, the key is a visitor's.
-  if (key === "a" && !command && !event.altKey && recording() === undefined) {
-    stop();
-    setIsDrawing(true);
-  }
-
-  const target = selected();
-  if (!target || target.at === "") return;
-
-  if (event.key === "Delete" || event.key === "Backspace") {
-    stop();
-    void removeSelected();
-  }
-
-  if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-    stop();
-    const place = event.key === "ArrowUp" ? "earlier" : "later";
-    if (selection().length > 1) setNotice("Select one element to move it.");
-    else void apply("element.move", { at: target.at, place });
-  }
-
-  if (command && key === "d") {
-    stop();
-    void duplicateSelected();
-  }
+  stop();
+  void action.run();
 }
 
-export function onKeyUp(event: Pick<KeyboardEvent, "key">) {
+export function onKeyUp(event: Pick<Key, "key">) {
   if (event.key === " ") setHolding(false);
   if (event.key === "Alt") setMeasuring(false);
 }

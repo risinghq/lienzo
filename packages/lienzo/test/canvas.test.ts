@@ -1613,6 +1613,36 @@ test("an element is dragged into another parent, by its label and in Layers", as
   await reload();
 }, 30_000);
 
+test("the keys walk the tree from inside a page, which does not hear them", async () => {
+  const heard = await phone()
+    .locator("body")
+    .evaluateHandle(() => {
+      const keys: string[] = [];
+      document.addEventListener("keydown", ({ key }) => keys.push(key));
+      return keys;
+    });
+
+  await phone().locator("#plain").click();
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await page.keyboard.press("Tab");
+  await inspector().getByText("src/App.tsx:19:7").waitFor();
+  await page.keyboard.press("Shift+Tab");
+  await inspector().getByText("src/App.tsx:18:7").waitFor();
+  await page.keyboard.press("Shift+Enter");
+  await inspector().getByText("<main>").waitFor();
+  await page.keyboard.press("Enter");
+  await inspector().getByText("<main>").waitFor({ state: "detached" });
+  expect(await heard.jsonValue()).toEqual([]);
+
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("100%");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "100%" }).waitFor();
+  await page.getByTitle("Fit to window").click();
+
+  await page.keyboard.press("Escape");
+}, 30_000);
+
 test("a duplicated element is selected, and undo after removing it selects it again", async () => {
   await phone().locator("#plain").click();
   await inspector().getByText("src/App.tsx:18:7").waitFor();

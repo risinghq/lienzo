@@ -1,5 +1,6 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
 import { coveredBy, holderOf } from "./area.ts";
+import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
@@ -283,6 +284,11 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     return node ? componentsOf(node) : [];
   },
   track,
+  keys: ({ chords }) => {
+    taken = chords;
+
+    return null;
+  },
   hide,
   theme: ({ theme }) => {
     setTheme(theme);
@@ -407,22 +413,28 @@ function swallow(event: Event) {
 // The keys the canvas acts on for as long as they are down.
 const HELD = [" ", "Alt"];
 
-// A key in a framed page belongs to the canvas, so the canvas hears it and the
-// page does not act on the keys the canvas uses: space scrolls, ctrl+d
-// bookmarks, alt opens the browser's menu.
-function key(event: KeyboardEvent) {
-  const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
-  tell("key", { type: event.type as "keydown" | "keyup", key, shiftKey, ctrlKey, metaKey, altKey });
+// The chords the canvas acts on now.
+let taken: string[] = [];
 
-  const command = ctrlKey || metaKey;
-  const lower = key.toLowerCase();
-  const held = HELD.includes(key);
-  if (held || (command && (lower === "z" || lower === "d"))) event.preventDefault();
+// A key in a framed page belongs to the canvas, so the canvas hears it. On the
+// ones it acts on, neither the page nor the browser does anything: space
+// scrolls, ctrl+d bookmarks, and ctrl+k opens the search of many a page. While
+// recording, the keys are a visitor's.
+function key(event: KeyboardEvent) {
+  if (!event.isTrusted || recording.on) return;
+
+  const { key, code, shiftKey, ctrlKey, metaKey, altKey } = event;
+  const pressed = { key, code, shiftKey, ctrlKey, metaKey, altKey };
+  tell("key", { type: event.type as "keydown" | "keyup", ...pressed });
+
+  if (!HELD.includes(key) && !taken.includes(chordOf(pressed))) return;
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 // A page that loses the focus never hears a held key come up.
 function releaseKeys() {
-  const none = { shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
+  const none = { code: "", shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
   for (const key of HELD) tell("key", { type: "keyup", key, ...none });
 }
 
@@ -463,8 +475,8 @@ function wire() {
   );
   for (const type of SWALLOWED) document.addEventListener(type, swallow, true);
 
-  document.addEventListener("keydown", key);
-  document.addEventListener("keyup", key);
+  document.addEventListener("keydown", key, true);
+  document.addEventListener("keyup", key, true);
   addEventListener("blur", releaseKeys);
 
   panWithMiddle();

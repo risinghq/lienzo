@@ -1,5 +1,6 @@
 import { createEffect, createRoot } from "solid-js";
 import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge/protocol.ts";
+import { chords } from "./actions.ts";
 import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
 import { setBoxes } from "./boxes.ts";
 import { documents, frames } from "./frames.ts";
@@ -48,6 +49,7 @@ function heard(frame: string, notice: Notice) {
   if (event === "ready") {
     askAgain(frame);
     track(frame, true);
+    tell(frame, "keys", { chords: chords() });
     for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
     if (isStill()) tell(frame, "still", { on: true });
     if (recording() === frame) void ask(frame, "record", { on: true });
@@ -116,6 +118,10 @@ export function connect() {
     createEffect(() => {
       const frame = layerFrame();
       if (frame) void refreshLayers(frame);
+    });
+
+    createEffect(() => {
+      for (const frame of documents.keys()) tell(frame, "keys", { chords: chords() });
     });
   });
 }
