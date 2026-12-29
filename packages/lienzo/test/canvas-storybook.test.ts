@@ -16,12 +16,12 @@ test("a story picked in the toolbar frames alone and takes an edit", async () =>
   const { page, root } = canvas;
   const inspector = page.locator("[data-inspector]");
 
-  const picker = page.getByLabel("Story");
-  await picker.selectOption({ label: "Button / Wide" });
+  await page.getByRole("button", { name: "Add frame" }).click();
+  await page.getByLabel("Story").selectOption({ label: "Button / Wide" });
   expect(await page.getByLabel("Page path").inputValue()).toBe(
     "/iframe.html?id=button--wide&viewMode=story",
   );
-  await page.getByRole("button", { name: "Add frame" }).click();
+  await page.getByRole("button", { name: "Phone 390" }).click();
 
   const frame = page.frameLocator('iframe[src^="/iframe.html"]');
   await frame.getByText("Guardar todo").click();
@@ -40,8 +40,9 @@ test("a story picked in the toolbar frames alone and takes an edit", async () =>
 test("the Stories tab sets a story's arg in its stories file", async () => {
   const { page, root } = canvas;
 
-  await page.getByLabel("Story").selectOption({ label: "Button / Primary" });
   await page.getByRole("button", { name: "Add frame" }).click();
+  await page.getByLabel("Story").selectOption({ label: "Button / Primary" });
+  await page.getByRole("button", { name: "Phone 390" }).click();
 
   await page.getByRole("tab", { name: "Stories" }).click();
   const story = page.locator("[data-stories] section", { hasText: "Button / Primary" });

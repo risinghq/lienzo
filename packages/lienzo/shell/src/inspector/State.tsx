@@ -64,7 +64,7 @@ function Animations(props: { frame: string }) {
   return (
     <Show when={(list.latest ?? []).length > 0}>
       <div class="mt-3 flex items-center justify-between">
-        <span class="text-muted">{list.latest?.length} animations</span>
+        <span class="text-muted">Animations: {list.latest?.length}</span>
         <Button onClick={() => void toggle()}>{paused() ? "Resume" : "Pause"}</Button>
       </div>
 

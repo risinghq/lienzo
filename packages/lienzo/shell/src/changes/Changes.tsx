@@ -5,6 +5,7 @@ import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { apply, revision } from "../state/edits.ts";
+import { inSession } from "../state/source.ts";
 
 async function read(): Promise<ChangeData[]> {
   const result = await run("change.list", {});
@@ -35,13 +36,10 @@ function File(props: { change: ChangeData }) {
       <Show when={props.change.foreign}>
         {(why) => <p class="mt-1 px-3 text-removed">{why()}</p>}
       </Show>
-      <pre class="mt-1.5 overflow-x-auto font-mono text-small">
-        {/* As wide as the longest line, so a line's tone reaches its end. */}
-        <div class="w-max min-w-full">
-          <For each={bodyOf(props.change.diff)}>
-            {(line) => <div class={`px-3 ${tone(line)}`}>{line || " "}</div>}
-          </For>
-        </div>
+      <pre class="mt-1.5 font-mono text-small wrap-break-word whitespace-pre-wrap">
+        <For each={bodyOf(props.change.diff)}>
+          {(line) => <div class={`px-3 ${tone(line)}`}>{line || " "}</div>}
+        </For>
       </pre>
     </section>
   );
@@ -104,23 +102,33 @@ export function Changes() {
         when={list().length > 0}
         fallback={<Hint>lienzo and its agents changed nothing since the last commit.</Hint>}
       >
-        <form class="border-b border-line px-3 pb-3" onSubmit={(event) => void commit(event)}>
-          <TextField
-            name="message"
-            aria-label="Commit message"
-            placeholder="Commit message"
-            value={message()}
-            onInput={(event) => setMessage(event.currentTarget.value)}
-          />
-          <div class="mt-2 flex gap-2">
-            <Button main type="submit" disabled={blocked()}>
-              Create commit
-            </Button>
-            <Button disabled={blocked()} onClick={() => void propose()}>
-              Propose changes
-            </Button>
-          </div>
-        </form>
+        {/* The host of a session proposes them, under the person's account. */}
+        <Show
+          when={!inSession}
+          fallback={
+            <p class="border-b border-line px-3 pb-3 text-muted">
+              Propose, at the top right, opens a pull request with these.
+            </p>
+          }
+        >
+          <form class="border-b border-line px-3 pb-3" onSubmit={(event) => void commit(event)}>
+            <TextField
+              name="message"
+              aria-label="Commit message"
+              placeholder="Commit message"
+              value={message()}
+              onInput={(event) => setMessage(event.currentTarget.value)}
+            />
+            <div class="mt-2 flex gap-2">
+              <Button main type="submit" disabled={blocked()}>
+                Create commit
+              </Button>
+              <Button disabled={blocked()} onClick={() => void propose()}>
+                Propose changes
+              </Button>
+            </div>
+          </form>
+        </Show>
 
         <For each={list()}>{(change) => <File change={change} />}</For>
       </Show>

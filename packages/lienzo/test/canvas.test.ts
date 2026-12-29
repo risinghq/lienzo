@@ -55,31 +55,35 @@ const padding = () =>
     .locator("#save")
     .evaluate((node) => getComputedStyle(node).paddingTop);
 
+type Shown =
+  | "color"
+  | "height"
+  | "left"
+  | "marginTop"
+  | "paddingTop"
+  | "right"
+  | "rowGap"
+  | "top"
+  | "width";
+
 // Waits for a computed value in the first frames, one value per frame. A frame
 // that reloads lacks the element for a moment.
-const framesShow = (
-  selector: string,
-  property:
-    | "color"
-    | "height"
-    | "left"
-    | "marginTop"
-    | "paddingTop"
-    | "right"
-    | "rowGap"
-    | "top"
-    | "width",
-  ...values: string[]
-) =>
-  page.waitForFunction(
-    ({ selector, property, values }) =>
-      values.every((value, at) => {
-        const frame = document.querySelectorAll("iframe")[at];
-        const node = frame?.contentDocument?.querySelector(selector);
-        return !!node && getComputedStyle(node)[property] === value;
-      }),
-    { selector, property, values },
-  );
+async function framesShow(selector: string, property: Shown, ...values: string[]) {
+  const shown = () =>
+    page.evaluate(
+      ({ selector, property, count }) =>
+        [...document.querySelectorAll("iframe")].slice(0, count).map((frame) => {
+          const node = frame.contentDocument?.querySelector(selector);
+          return node ? getComputedStyle(node)[property] : null;
+        }),
+      { selector, property, count: values.length },
+    );
+
+  for (const deadline = Date.now() + 20_000; Date.now() < deadline; await Bun.sleep(20)) {
+    if (Bun.deepEquals(await shown(), values)) return;
+  }
+  expect(await shown()).toEqual(values);
+}
 
 // Waits for an edit to reach the source. When it does not, the failure shows
 // the canvas's notice beside the source, which tells a refused edit from one
@@ -203,26 +207,41 @@ async function centreOf(locator: ReturnType<Page["locator"]>) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
-  const at = await centreOf(locator);
-  await page.mouse.move(at.x, at.y);
-  await page.keyboard.down("Control");
-  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
-  await page.keyboard.up("Control");
-}
-
 const scaleOf = () =>
   page
     .locator("iframe")
     .first()
     .evaluate((node) => node.getBoundingClientRect().width / (node as HTMLElement).offsetWidth);
 
+// A wheel over a frame zooms by message, so the zoom ends after the last turn.
+async function zoomInOn(locator: ReturnType<Page["locator"]>, turns: number) {
+  const wanted = Math.min(4, (await scaleOf()) * Math.exp((120 * turns) / 200));
+  const at = await centreOf(locator);
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let left = turns; left > 0; left--) await page.mouse.wheel(0, -120 * Math.min(left, 1));
+  await page.keyboard.up("Control");
+
+  for (const deadline = Date.now() + 5000; Date.now() < deadline; await Bun.sleep(20)) {
+    if (Math.abs((await scaleOf()) - wanted) < 0.001) return;
+  }
+  throw new Error(`the canvas never zoomed to ${wanted}, it is at ${await scaleOf()}`);
+}
+
 // Drags a handle down by pixels of the page, and keeps the button held.
+// Presses a handle and returns where. The handles follow a zoom a frame late,
+// and a hover waits until the handle is still.
+async function hold(handle: ReturnType<Page["locator"]>) {
+  await handle.hover();
+  const at = await centreOf(handle);
+  await page.mouse.down();
+
+  return at;
+}
+
 async function dragDown(handle: ReturnType<Page["locator"]>, pixels: number) {
   const scale = await scaleOf();
-  await handle.hover();
-  const from = await centreOf(handle);
-  await page.mouse.down();
+  const from = await hold(handle);
   await page.mouse.move(from.x, from.y + pixels * scale, { steps: 5 });
 }
 
@@ -1337,12 +1356,10 @@ test("a drag snaps to an alignment and shows its line, and Ctrl drags freely", a
   const near = full - 2;
   const natural = await save.evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
   const scale = await scaleOf();
-  const from = await centreOf(handle);
-  const to = from.x + (near - natural) * scale;
   const guides = page.locator("[data-guide]");
 
-  await handle.hover();
-  await page.mouse.down();
+  const from = await hold(handle);
+  const to = from.x + (near - natural) * scale;
   await page.keyboard.down("Control");
   await page.mouse.move(to, from.y, { steps: 5 });
   await framesShow("#save", "width", `${near}px`);
@@ -1378,9 +1395,7 @@ test("an absolutely positioned element is moved by its label, on both axes at on
   const grip = page.locator("[data-handle=position]");
   const dragBy = async (x: number, y: number) => {
     const scale = await scaleOf();
-    await grip.hover();
-    const from = await centreOf(grip);
-    await page.mouse.down();
+    const from = await hold(grip);
     await page.keyboard.down("Control");
     await page.mouse.move(from.x + x * scale, from.y + y * scale, { steps: 5 });
     await page.keyboard.up("Control");

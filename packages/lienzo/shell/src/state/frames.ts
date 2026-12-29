@@ -39,11 +39,14 @@ function persist() {
   localStorage.setItem(KEY, JSON.stringify(frames));
 }
 
-export function addFrame(path: string, width: number) {
+export function addFrame(path: string, width: number): string {
+  const id = crypto.randomUUID();
   const height = width < 600 ? 844 : 800;
 
-  setFrames(frames.length, { id: crypto.randomUUID(), path, width, height });
+  setFrames(frames.length, { id, path, width, height });
   persist();
+
+  return id;
 }
 
 export const openedFrom = (origin: string) => frames.filter(({ of }) => of === origin);

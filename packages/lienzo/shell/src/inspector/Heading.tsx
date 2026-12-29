@@ -23,7 +23,7 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
     void apply("element.move", { at: props.target.at, place });
 
   return (
-    <section class="border-b border-line py-2 pr-2 pl-3">
+    <section class="pt-2 pr-2 pl-3">
       <div class="flex h-7 items-center gap-1.5">
         <Dynamic
           component={iconOf(props.tag ?? "")}

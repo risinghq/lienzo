@@ -119,7 +119,7 @@ export function FrameView(props: { frame: Frame }) {
           src={source === "live" ? props.frame.path : undefined}
           srcdoc={source === "snapshot" ? blankPage() : undefined}
           onLoad={onFrameLoad}
-          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_var(--color-line),0_2px_4px_rgb(60_45_25/0.06),0_24px_60px_-12px_rgb(60_45_25/0.22)]"
+          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_var(--color-line),0_12px_40px_-12px_rgb(0_0_0/0.18)]"
           style={{
             width: `${props.frame.width}px`,
             height: `${props.frame.height}px`,

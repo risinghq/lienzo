@@ -1,7 +1,8 @@
-import { For, Match, Show, Switch } from "solid-js";
+import { Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { detail, isLost } from "../state/read.ts";
 import { area, gap, isGone, selected, type Target } from "../state/selection.ts";
+import { inSession } from "../state/source.ts";
 import { AreaNote } from "./AreaNote.tsx";
 import { Details } from "./Details.tsx";
 import { Heading } from "./Heading.tsx";
@@ -26,50 +27,37 @@ function Selected(props: { target: Target }) {
   );
 }
 
-const GESTURES = [
-  ["Select one more", "Shift click"],
-  ["Measure distances", "Hold Alt"],
-  ["Move the canvas", "Space drag"],
-  ["Ask for a change in an area", "A"],
-  ["Undo", "Ctrl Z"],
-];
+const Gone = () => (
+  <Hint>The selected element is no longer in its file. Select another one to edit it.</Hint>
+);
 
-function Nothing() {
-  return (
-    <>
-      <Hint>
-        {isGone()
-          ? "The selected element is no longer in its file. Select another one to edit it."
-          : "Select an element in a frame to edit it."}
-      </Hint>
-
-      <dl class="border-t border-line px-3 py-3 text-small">
-        <For each={GESTURES}>
-          {([does, keys]) => (
-            <div class="flex justify-between gap-3 py-1">
-              <dt class="text-muted">{does}</dt>
-              <dd>{keys}</dd>
-            </div>
-          )}
-        </For>
-      </dl>
-    </>
-  );
-}
-
+// What the selection is and what can change in it. Nothing selected, no card.
 export function Inspector() {
   return (
-    <aside class="z-20 w-72 shrink-0 overflow-y-auto border-l border-line bg-panel" data-inspector>
-      <Show when={selected()} fallback={<Nothing />}>
-        {(target) => (
-          <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
-            <Switch fallback={<Selected target={target()} />}>
-              <Match when={gap()}>{(gap) => <Wish gap={gap()} />}</Match>
-              <Match when={area()?.isAsked && area()}>{(area) => <AreaNote area={area()} />}</Match>
-            </Switch>
-          </Show>
-        )}
-      </Show>
-    </aside>
+    <Show when={selected() || isGone()}>
+      <aside
+        aria-label="Selection"
+        class="card fixed right-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] overflow-x-hidden overflow-y-auto"
+        classList={{
+          "top-3 max-h-[calc(100%-1.5rem)]": !inSession,
+          // Below the controls the host of a session draws in that corner.
+          "top-15 max-h-[calc(100%-4.5rem)]": inSession,
+        }}
+        data-inspector
+      >
+        <Show when={selected()} fallback={<Gone />}>
+          {(target) => (
+            <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
+              <Switch fallback={<Selected target={target()} />}>
+                <Match when={gap()}>{(gap) => <Wish gap={gap()} />}</Match>
+                <Match when={area()?.isAsked && area()}>
+                  {(area) => <AreaNote area={area()} />}
+                </Match>
+              </Switch>
+            </Show>
+          )}
+        </Show>
+      </aside>
+    </Show>
   );
 }

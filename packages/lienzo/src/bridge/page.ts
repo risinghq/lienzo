@@ -500,10 +500,18 @@ function loadOverrides() {
   document.head.append(link);
 }
 
+// A scrollbar takes width from the page, and a frame is as wide as it says.
+function hideScrollbars() {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("html { scrollbar-width: none }");
+  document.adoptedStyleSheets.push(sheet);
+}
+
 if (parent !== window) {
   wireStill();
   wire();
   loadOverrides();
+  hideScrollbars();
   tell("ready", null);
   variations.refresh();
   notify();

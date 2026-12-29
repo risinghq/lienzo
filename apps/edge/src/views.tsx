@@ -3,8 +3,6 @@ import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
 import type { Config } from "@risinghq/lienzo/config";
 import { SESSION_MAX_HOURS, type Open } from "./hours.ts";
-import { propose } from "./propose.ts";
-import { shareMenu } from "./share-menu.ts";
 import { color, FONT_FACE, MARK } from "./tokens.ts";
 
 export const INSTALL_URL = "https://github.com/apps/lienzo-rising/installations/new";
@@ -34,20 +32,6 @@ const brand = css`
   letter-spacing: -0.02em;
   margin-bottom: 2rem;
   text-decoration: none;
-`;
-
-const frame = css`
-  background: ${color.canvas};
-  color: ${color.ink};
-  color-scheme: light dark;
-  display: flex;
-  flex-direction: column;
-  font:
-    15px/1.5 Geist,
-    system-ui,
-    sans-serif;
-  height: 100vh;
-  margin: 0;
 `;
 
 const heading = css`
@@ -120,13 +104,6 @@ const row = css`
   gap: 0.6rem;
 `;
 
-const bar = css`
-  align-items: center;
-  display: flex;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-`;
-
 const quiet = css`
   background: ${color.surface};
   border: 1px solid ${color.lineStrong};
@@ -137,66 +114,14 @@ const quiet = css`
   padding: 0.4rem 0.9rem;
 `;
 
-const menu = css`
-  background: ${color.surface};
-  border: 1px solid ${color.lineStrong};
-  border-radius: 8px;
-  color: ${color.ink};
-  inset: 3.5rem 1rem auto auto;
-  margin: 0;
-  max-width: calc(100vw - 2rem);
-  padding: 0.5rem;
-  width: 19rem;
-`;
-
-const choice = css`
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  color: ${color.inkStrong};
-  cursor: pointer;
-  display: block;
-  font: inherit;
-  padding: 0.5rem 0.6rem;
-  text-align: start;
-  width: 100%;
-
-  &:hover {
-    background: ${color.line};
-  }
-`;
-
-const ends = css`
-  border-top: 1px solid ${color.line};
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
-`;
-
-const report = css`
-  color: ${color.inkMuted};
-  margin: 0;
-  padding: 0 0.6rem;
-
-  &:not(:empty) {
-    padding-block: 0.5rem;
-  }
-`;
-
-const pushed = css`
-  margin-inline-start: auto;
-`;
-
-const embed = css`
-  border: 0;
-  flex: 1;
-`;
-
 const Mark: FC<{ size: number }> = ({ size }) => (
   <img src={MARK} alt="" width={size} height={size} />
 );
 
-// The canvas of a session names lienzo itself, so its page does not.
-const Layout: FC<{ session: boolean; children?: Child }> = ({ session, children }) => (
+export const Document: FC<{ body: ReturnType<typeof css>; children?: Child }> = ({
+  body,
+  children,
+}) => (
   <html lang="en">
     <head>
       <meta charset="utf-8" />
@@ -206,20 +131,24 @@ const Layout: FC<{ session: boolean; children?: Child }> = ({ session, children 
       <style dangerouslySetInnerHTML={{ __html: FONT_FACE }} />
       <Style />
     </head>
-    <body class={session ? frame : page}>
-      {session ? null : (
-        <a class={brand} href="/app" target="_top">
-          <Mark size={20} />
-          lienzo
-        </a>
-      )}
-      {children}
-    </body>
+    <body class={body}>{children}</body>
   </html>
 );
 
-export const render = async (view: Child, status = 200, session = false) => {
-  const tree = await (<Layout session={session}>{view}</Layout>).toString();
+export const render = (view: Child, status = 200) =>
+  respond(
+    <Document body={page}>
+      <a class={brand} href="/app" target="_top">
+        <Mark size={20} />
+        lienzo
+      </a>
+      {view}
+    </Document>,
+    status,
+  );
+
+export const respond = async (page: { toString(): string | Promise<string> }, status = 200) => {
+  const tree = await page.toString();
   const document = await resolveCallback(tree, HtmlEscapedCallbackPhase.Stringify, false, {});
 
   return new Response(`<!doctype html>${document}`, {
@@ -361,53 +290,5 @@ export const ProjectView: FC<{ id: string; repo: string; root: string; config: C
       <summary class={muted}>Config</summary>
       <pre class={code}>{JSON.stringify(config, null, 2)}</pre>
     </details>
-  </>
-);
-
-const PROPOSE = `(${propose})(document.getElementById("propose"), document.getElementById("said"), prompt, fetch, () => document.createElement("a"))`;
-
-const SHARE = `(${shareMenu})(document.getElementById("share"), document.getElementById("shared"), fetch, (text) => navigator.clipboard.writeText(text), prompt, confirm, () => location.reload())`;
-
-export const SessionShell: FC<{ id: string; login: string; base: string; frame: string }> = ({
-  id,
-  login,
-  base,
-  frame,
-}) => (
-  <>
-    <header class={bar}>
-      <span>@{login}</span>
-      <button class={action} id="propose" data-id={id} data-base={base}>
-        Propose changes
-      </button>
-      <span class={muted} id="said" role="status">
-        Unproposed changes are lost when the session stops.
-      </span>
-      <div class={pushed}>
-        <button class={quiet} popovertarget="share">
-          Share
-        </button>
-      </div>
-    </header>
-    <div class={menu} id="share" popover="auto" data-id={id} aria-label="Share" role="group">
-      <button class={choice} data-role="viewer">
-        Copy view link
-      </button>
-      <button class={choice} data-role="editor">
-        Copy edit link
-      </button>
-      <button class={choice} data-role="agent">
-        Copy command for Claude Code
-      </button>
-      <p class={report} id="shared" role="status" />
-      <div class={ends}>
-        <button class={choice} data-revoke="">
-          Revoke all links
-        </button>
-      </div>
-    </div>
-    <iframe class={embed} src={frame} />
-    <script dangerouslySetInnerHTML={{ __html: PROPOSE }} />
-    <script dangerouslySetInnerHTML={{ __html: SHARE }} />
   </>
 );

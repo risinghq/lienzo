@@ -1,38 +1,21 @@
 import Blend from "lucide-solid/icons/blend";
 import Fill from "lucide-solid/icons/paint-bucket";
 import Radius from "lucide-solid/icons/square-round-corner";
-import { For, Show, type JSX } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { Field } from "../parts/Field.tsx";
-import { Letter, SpaceGlyph, type SideName } from "../parts/Glyphs.tsx";
+import { Letter } from "../parts/Glyphs.tsx";
 import { info } from "../state/project.ts";
 import type { Target } from "../state/selection.ts";
 import { narrowReach } from "../state/writing.ts";
 import { classesIn } from "./Classes.tsx";
 import { holdsBoxes, Layout } from "./Layout.tsx";
-import { lookOf, type Look } from "./look.ts";
+import { lookOf } from "./look.ts";
 import { Reach } from "./Reach.tsx";
 import { scales, type Scale } from "./scales.ts";
+import { Space } from "./Space.tsx";
 import { Steps } from "./Steps.tsx";
 import { Typography } from "./Typography.tsx";
 import { Value } from "./Value.tsx";
-
-const SIDES: SideName[] = ["top", "bottom", "left", "right"];
-
-function Space(props: { of: "padding" | "margin"; look: Look }) {
-  return (
-    <div class="grid grid-cols-2 gap-1.5">
-      <For each={SIDES}>
-        {(side) => (
-          <Value
-            of={`${props.of}-${side}` as const}
-            look={props.look}
-            sign={<SpaceGlyph side={side} outside={props.of === "margin"} />}
-          />
-        )}
-      </For>
-    </div>
-  );
-}
 
 // The look of an element. Its values show when the source has a place to write
 // them, the steps when it states Tailwind classes, and either can be missing.
@@ -79,15 +62,12 @@ export function Style(props: { target: Target; classes: string | null; isWritabl
       ))}
 
       {group(
-        "Padding",
+        "Space",
         () => (
-          <Space of="padding" look={look} />
+          <Space look={look} />
         ),
         scales.padding,
       )}
-      {group("Margin", () => (
-        <Space of="margin" look={look} />
-      ))}
       {group(
         "Text",
         () => (

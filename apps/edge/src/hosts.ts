@@ -189,7 +189,9 @@ export async function serveSession(
     // mcp` sends its commands as an agent's.
     if (held) headers.delete(ACTOR);
 
-    if (url.pathname === ROLE) return Response.json({ role: held ?? "editor" });
+    if (url.pathname === ROLE) {
+      return Response.json({ role: held ?? "editor", session: session.kind === "session" });
+    }
 
     if (url.pathname === AGENT_PATH) {
       if (held) return refuse(403, "only the owner mints an agent token");
