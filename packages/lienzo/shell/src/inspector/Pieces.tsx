@@ -3,16 +3,9 @@ import type { TextPiece, TextPlace } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { TextArea } from "../parts/TextField.tsx";
 import { apply } from "../state/edits.ts";
-import { pieces } from "../state/texts.ts";
+import { expected, pieces } from "../state/texts.ts";
 
 const nameOf = ({ at, path }: TextPlace) => [path.join(" › "), at].filter(Boolean).join(", ");
-
-// The only place, or the only likely one. With none or several the user picks.
-function expected(places: TextPlace[]): TextPlace | undefined {
-  const candidates = places.length > 1 ? places.filter(({ likely }) => likely) : places;
-
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
 
 function Piece(props: { at: string; piece: TextPiece }) {
   // A pick holds for the element it was made on: another one may show the same

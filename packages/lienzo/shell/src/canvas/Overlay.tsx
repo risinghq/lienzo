@@ -12,6 +12,7 @@ import { notesOn } from "../state/notes.ts";
 import { recording } from "../state/recorder.ts";
 import { area, hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
+import { isWriting } from "../state/typing.ts";
 import { writable } from "../state/writing.ts";
 import { AgentBox } from "./AgentBox.tsx";
 import { distancesBetween, type Distances } from "./distances.ts";
@@ -277,15 +278,16 @@ export function Overlay() {
 
   let root!: HTMLDivElement;
   let handle = requestAnimationFrame(function measure() {
-    setHoverBox(boxOf(hovered(), "hover"));
+    setHoverBox(isWriting() ? undefined : boxOf(hovered(), "hover"));
     setSelectBox(boxOf(selected(), "selected"));
     setOthers(otherBoxes());
     const distances = measurement();
     setMeasured(distances);
     const areaNow = areaBox();
     setAreaShown(areaNow);
-    // The bands and their numbers would lie under the distances or the area.
-    setBands(distances || areaNow ? undefined : bandsOf(selected()));
+    // The bands and their numbers would lie under the distances or the area, and
+    // over the words being typed.
+    setBands(distances || areaNow || isWriting() ? undefined : bandsOf(selected()));
     setAgents(agentsShown());
     setPins(pinsShown());
 
@@ -307,7 +309,7 @@ export function Overlay() {
     const target = selected();
     if (!target || target.at === "" || selection().length > 1) return false;
 
-    return !holding() && recording() !== target.frame;
+    return !holding() && !isWriting() && recording() !== target.frame;
   };
 
   const grip = () => {
