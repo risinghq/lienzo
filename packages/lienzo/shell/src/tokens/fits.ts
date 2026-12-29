@@ -18,6 +18,10 @@ const MEANT: Record<string, RegExp> = {
   font: /^font-/,
   container: SIZE,
   breakpoint: NEVER,
+  shadow: /^box-shadow$/,
+  inset: NEVER,
+  drop: NEVER,
+  aspect: /^aspect-ratio$/,
   blur: NEVER,
   perspective: /^perspective$/,
 };

@@ -59,12 +59,14 @@ export function tryValues<T>(
 }
 
 // Whether the page itself already looks as the preview does. Nothing paints
-// between the writes.
+// between the writes. A variable is compared by what it draws: its own text can
+// be written in another way.
 function landed(node: Element, { style, styles }: Shown): boolean {
   const properties = Object.keys(styles);
+  const drawn = properties.filter((property) => !property.startsWith("--"));
   const look = () => {
     const computed = getComputedStyle(node);
-    return properties.map((property) => computed.getPropertyValue(property)).join();
+    return drawn.map((property) => computed.getPropertyValue(property)).join();
   };
 
   const previewed = look();

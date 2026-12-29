@@ -5,6 +5,7 @@ import { classesOf } from "./tailwind.ts";
 import { parseCss } from "./css.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import { REM } from "./rem.ts";
+import { shadowColorOf, shadowOf } from "./shadow.ts";
 
 // Tailwind as one stylesheet configures it: theme, utilities and variants.
 export type DesignSystem = Awaited<ReturnType<typeof __unstable__loadDesignSystem>>;
@@ -79,34 +80,62 @@ export function utilitiesOf(design: DesignSystem, list: string): string[] {
     .map(({ name }) => name);
 }
 
-// Each property a class list sets, with the class and its variant, in the
-// list's order. The utility is read without its variants, so a declaration
-// holds wherever the variant does. Tailwind's internal `--tw-*` variables and
-// what a utility sets only on some screens are left out.
-export function declarationsOf(design: DesignSystem, list: string): StyleDeclaration[] {
-  const found: StyleDeclaration[] = [];
+type ClassRule = { name: string; variant: string; rule: Rule };
+
+// The rules of a class list, in its order. A utility is read without its
+// variants, so what it states holds wherever the variant does.
+function rulesOf(design: DesignSystem, list: string): ClassRule[] {
+  const found: ClassRule[] = [];
 
   for (const name of classesOf(list)) {
     const parts = split(design, name);
     const css = parts && design.candidatesToCss([parts.utility])[0];
     if (!parts || !css) continue;
 
-    const { variant } = parts;
-
-    parseCss(name, css).walkDecls((declaration) => {
-      if (declaration.prop.startsWith("--tw-") || !isOwnRule(declaration.parent)) return;
-
-      found.push({
-        property: declaration.prop,
-        value: resolved(design, declaration.value),
-        variant,
-        class: name,
-      });
+    parseCss(name, css).walkRules((rule) => {
+      if (isOwnRule(rule)) found.push({ name, variant: parts.variant, rule });
     });
   }
 
   return found;
 }
+
+// Each property a class list sets, with the class and its variant, in the
+// list's order. Tailwind's internal `--tw-*` variables and what a utility sets
+// only on some screens are left out. A `box-shadow` is the shadow alone,
+// without the rings Tailwind draws with it.
+export function declarationsOf(design: DesignSystem, list: string): StyleDeclaration[] {
+  const rules = rulesOf(design, list);
+  const shadowColor = (variant: string) =>
+    rules
+      .filter((one) => one.variant === variant)
+      .flatMap(({ rule }) => shadowColorOf(rule) ?? [])
+      .at(-1);
+
+  const found: StyleDeclaration[] = [];
+
+  for (const { name, variant, rule } of rules) {
+    rule.each((node) => {
+      if (node.type !== "decl" || node.prop.startsWith("--tw-")) return;
+
+      const value = node.value.includes("var(--tw-shadow)")
+        ? shadowOf(rule, shadowColor(variant) ?? shadowColor(""))
+        : node.value;
+      if (value === undefined) return;
+
+      found.push({ property: node.prop, value: resolved(design, value), variant, class: name });
+    });
+  }
+
+  return found;
+}
+
+// The classes that colour the shadow of another under a variant. A shadow
+// written with its own colours leaves them nothing to say.
+export const shadowColorsIn = (design: DesignSystem, list: string, variant: string) =>
+  rulesOf(design, list)
+    .filter((one) => one.variant === variant && shadowColorOf(one.rule) !== undefined)
+    .map(({ name }) => name);
 
 // Tailwind reads `_` in an arbitrary value as a space, and `\_` as `_`.
 function arbitrary(value: string): string {
@@ -139,10 +168,73 @@ export async function classFor(
 
   // The theme alone names a token, so one does not wait for Tailwind's index.
   const size = name === "font-size" ? textSize(design, value) : undefined;
-  const themed = utilityOf(design, name, size ?? value.trim());
+  const themed = utilityOf(design, name, size ?? value.trim()) ?? shadowToken(design, name, value);
   if (themed) return { ok: true, name: under(themed) };
 
-  return { ok: true, name: await canonicalOf(written) };
+  const composed = COMPOSED[name]?.(arbitrary(value));
+  if (composed) return { ok: true, name: await canonicalOf(under(composed)) };
+
+  const canonical = await canonicalOf(written);
+  if (name === "font-family" && canonical.includes("[")) {
+    return { ok: true, name: under(familyUtility(value)) };
+  }
+
+  const root = SIZED[name];
+  if (canonical !== written || !root) return { ok: true, name: canonical };
+
+  return { ok: true, name: under(sizeUtility(design, root, value)) };
+}
+
+// Utilities that state more than one property, so Tailwind does not name them
+// for the property alone. As `[border-width:1px]`, it would leave the `border-2`
+// it is meant to replace.
+const COMPOSED: Record<string, (value: string) => string> = {
+  "border-width": (value) => `border-[length:${value}]`,
+  "border-top-width": (value) => `border-t-[length:${value}]`,
+  "border-right-width": (value) => `border-r-[length:${value}]`,
+  "border-bottom-width": (value) => `border-b-[length:${value}]`,
+  "border-left-width": (value) => `border-l-[length:${value}]`,
+  "box-shadow": (value) =>
+    value === "none" ? "shadow-none" : `shadow-[${value.replaceAll(",_", ",")}]`,
+};
+
+// With its label, which Tailwind's short form leaves out: without it, a project
+// that merges its classes takes the family for a weight and drops `font-bold`.
+function familyUtility(value: string): string {
+  const variable = /^var\((--[\w-]+)\)$/.exec(value.trim())?.[1];
+
+  return variable
+    ? `font-(family-name:${variable})`
+    : `font-[family-name:${arbitrary(value).replaceAll(",_", ",")}]`;
+}
+
+// A shadow's token only sets a `--tw-*` part of `box-shadow`, so its utility
+// does not state it.
+function shadowToken(design: DesignSystem, property: string, value: string): string | undefined {
+  const token = property === "box-shadow" && /^var\(--(shadow-[\w-]+)\)$/.exec(value.trim())?.[1];
+
+  return token && design.candidatesToCss([token])[0] ? token : undefined;
+}
+
+const SIZED: Record<string, string> = {
+  width: "w",
+  height: "h",
+  "min-width": "min-w",
+  "max-width": "max-w",
+  "min-height": "min-h",
+  "max-height": "max-h",
+};
+
+// Tailwind names no utility for a length that two of them give: `320px` is
+// `w-80` and `w-xs`. The step of the spacing scale is the one people write.
+function sizeUtility(design: DesignSystem, root: string, value: string): string {
+  const unit = pixels(design.resolveThemeValue("--spacing") ?? "");
+  const wanted = pixels(value);
+  const step = unit && wanted !== undefined ? wanted / unit : undefined;
+
+  return step !== undefined && Number.isInteger(step)
+    ? `${root}-${step}`
+    : `${root}-[${arbitrary(value)}]`;
 }
 
 // The theme's text size of a length, as its variable: `60px` is

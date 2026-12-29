@@ -2016,6 +2016,7 @@ test("a copied element is pasted after another or inside it, and a cut one moves
   await inspector().getByText("<main>").waitFor();
   await page.keyboard.press("Control+Shift+v");
   await sourceBecomes(before.replace("\n    </main>", `\n      ${plain}\n    </main>`));
+  await phone().locator("#plain").nth(1).waitFor();
   await undo.click();
   await sourceBecomes(before);
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });

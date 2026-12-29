@@ -19,6 +19,13 @@ function withUnits(value: string, unit: string): string {
     .join(" ");
 }
 
+const TRACKS = /^grid-template-(columns|rows)$/;
+const EQUAL = /^repeat\((\d+), *(.+)\)$/;
+
+// `3` columns, as three that share the width and shrink under what they hold.
+const tracks = (property: string, value: string) =>
+  TRACKS.test(property) && /^[1-9]\d*$/.test(value) ? `repeat(${value}, minmax(0, 1fr))` : value;
+
 const takes = (property: string, value: string) =>
   CSS.supports(property, value.replace(/\s*!important$/, ""));
 
@@ -30,7 +37,7 @@ export function typed(property: string, draft: string, current: string): Typed {
   if (!isKnown || OF_BUILD.test(value)) return { value };
 
   const unit = unitOf(current) || "px";
-  const candidates = [value, withUnits(value, unit), worked(value, "0px")];
+  const candidates = [tracks(property, value), value, withUnits(value, unit), worked(value, "0px")];
   const taken = candidates.find((candidate) => takes(property, candidate));
 
   return taken === undefined
@@ -64,6 +71,9 @@ export function stepped(
   steps: number,
   { shiftKey, altKey }: Pace,
 ): string | undefined {
+  const equal = TRACKS.test(property) && EQUAL.exec(value.trim());
+  if (equal) return `repeat(${Math.max(1, Number(equal[1]) + steps)}, ${equal[2]})`;
+
   const amount = AMOUNT.exec(value.trim());
   if (!amount) return undefined;
 

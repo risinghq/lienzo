@@ -10,6 +10,7 @@ import {
   classFor,
   declarationsOf,
   replacedBy,
+  shadowColorsIn,
   utilitiesOf,
   withoutProperty,
 } from "../source/style.ts";
@@ -147,9 +148,13 @@ export const styleSet: Command = {
     const added = await classFor(system, canonical, property, value, variant);
     if (!added.ok) return added;
 
-    const result = await editClasses(project, at, (list) =>
-      withClass(list, added.name, replacedBy(system, list, added.name)),
-    );
+    const hasOwnColors = property === "box-shadow" && added.name.includes("shadow-[");
+    const result = await editClasses(project, at, (list) => {
+      const replaced = replacedBy(system, list, added.name);
+      const colors = hasOwnColors ? shadowColorsIn(system, list, variant) : [];
+
+      return withClass(list, added.name, new Set([...replaced, ...colors]));
+    });
 
     return result.ok ? { ...result, data: { class: added.name } } : result;
   },

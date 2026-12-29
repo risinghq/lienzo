@@ -17,9 +17,13 @@ import ArrowRight from "lucide-solid/icons/arrow-right";
 import Gap from "lucide-solid/icons/between-horizontal-start";
 import StretchH from "lucide-solid/icons/stretch-horizontal";
 import StretchV from "lucide-solid/icons/stretch-vertical";
-import { For, Show, type JSX } from "solid-js";
+import Wrap from "lucide-solid/icons/text-wrap";
+import { Show } from "solid-js";
 import { Choices, type Choice } from "../parts/Choices.tsx";
+import { Pick } from "../parts/Pick.tsx";
+import { Row } from "../parts/Row.tsx";
 import { setStyle } from "../state/writing.ts";
+import { setOrClear } from "./clear.ts";
 import type { Look } from "./look.ts";
 import type { Edited } from "./properties.ts";
 import { Value } from "./Value.tsx";
@@ -30,6 +34,8 @@ const DIRECTIONS: Choice[] = [
   { value: "row", label: "In a row", icon: ArrowRight },
   { value: "column", label: "In a column", icon: ArrowDown },
 ];
+
+const WRAPS: Choice[] = [{ value: "wrap", label: "Wrap onto more lines", icon: Wrap }];
 
 // Pictures of a row, then the same turned for a column.
 const ALIGNS: [Choice[], Choice[]] = [
@@ -68,21 +74,12 @@ const MEANS: Record<string, string> = {
   end: "flex-end",
 };
 
-function Row(props: { label: string; children: JSX.Element }) {
-  return (
-    <div class="mt-1.5 flex items-center gap-2">
-      <span class="w-16 shrink-0 text-small text-muted">{props.label}</span>
-      <div class="min-w-0 flex-1">{props.children}</div>
-    </div>
-  );
-}
-
 export const holdsBoxes = (look: Look) => /flex|grid/.test(look("display"));
 
 export function Layout(props: { look: Look }) {
   const isFlex = () => props.look("display").includes("flex");
   const turned = () => (props.look("flex-direction").startsWith("column") && isFlex() ? 1 : 0);
-  const displays = () => [...new Set([...DISPLAYS, props.look("display")])].filter(Boolean);
+  const isGrid = () => props.look("display").includes("grid");
 
   const chosen = (property: Edited, normal: string) => {
     const value = props.look(property);
@@ -91,29 +88,25 @@ export function Layout(props: { look: Look }) {
   const set = (property: Edited) => (value: string) => void setStyle(property, value);
 
   return (
-    <>
-      <div class="flex items-center gap-2">
-        <span class="w-16 shrink-0 text-small text-muted">Display</span>
-        <select
+    <div class="grid gap-1.5">
+      <Row label="Display">
+        <Pick
           name="style-display"
-          aria-label="Value of style-display"
-          class="select h-7 min-w-0 flex-1 py-0"
-          onChange={(event) => set("display")(event.currentTarget.value)}
-        >
-          <Show when={props.look.isMixed("display")}>
-            <option value="" disabled selected>
-              Mixed
-            </option>
-          </Show>
-          <For each={displays()}>
-            {(display) => (
-              <option value={display} selected={display === props.look("display")}>
-                {display}
-              </option>
-            )}
-          </For>
-        </select>
-      </div>
+          choices={DISPLAYS}
+          value={props.look("display")}
+          isMixed={props.look.isMixed("display")}
+          set={set("display")}
+        />
+      </Row>
+
+      <Show when={isGrid()}>
+        <Row label="Columns">
+          <Value of="grid-template-columns" look={props.look} />
+        </Row>
+        <Row label="Rows">
+          <Value of="grid-template-rows" look={props.look} />
+        </Row>
+      </Show>
 
       <Show when={isFlex()}>
         <Row label="Direction">
@@ -123,6 +116,15 @@ export function Layout(props: { look: Look }) {
             value={props.look("flex-direction")}
             set={set("flex-direction")}
           />
+          <div class="ml-1.5 flex w-9">
+            <Choices
+              label="flex-wrap"
+              choices={WRAPS}
+              value={props.look("flex-wrap")}
+              rest="nowrap"
+              set={(value) => void setOrClear("flex-wrap", value, "nowrap")}
+            />
+          </div>
         </Row>
       </Show>
 
@@ -147,6 +149,6 @@ export function Layout(props: { look: Look }) {
           <Value of="gap" look={props.look} sign={<Gap size={13} />} />
         </Row>
       </Show>
-    </>
+    </div>
   );
 }

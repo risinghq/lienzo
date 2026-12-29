@@ -9,10 +9,15 @@ export function Choices(props: {
   label: string;
   choices: Choice[];
   value: string;
+  // What pressing the chosen one again goes back to. Without it one is always
+  // chosen.
+  rest?: string;
   set: (value: string) => void;
 }) {
+  const next = (value: string) => (value === props.value ? (props.rest ?? value) : value);
+
   return (
-    <div role="group" aria-label={props.label} class="flex rounded-md bg-raised p-0.5">
+    <div role="group" aria-label={props.label} class="flex flex-1 rounded-md bg-raised p-0.5">
       <For each={props.choices}>
         {(choice) => (
           <button
@@ -21,7 +26,7 @@ export function Choices(props: {
             aria-label={choice.label}
             aria-pressed={props.value === choice.value}
             title={choice.label}
-            onClick={() => props.set(choice.value)}
+            onClick={() => props.set(next(choice.value))}
           >
             <Dynamic component={choice.icon} size={14} stroke-width={1.75} />
           </button>

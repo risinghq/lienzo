@@ -7,8 +7,15 @@ export function classesOf(list: string): string[] {
 // Tailwind decides which utilities override each other: `p-2` and `p-8`, but
 // not `p-2` and `md:p-8`.
 function overrides(added: string, existing: string): boolean {
-  return twMerge(`${existing} ${added}`) === added;
+  const last = labelled(added);
+
+  return twMerge(`${labelled(existing)} ${last}`) === last;
 }
+
+// The merger takes `font-[Georgia,serif]` for a weight, and drops `font-bold`
+// for it. The label is Tailwind's own way to say it is a family.
+const labelled = (name: string) =>
+  name.replace(/(^|:)font-\[(?!\d|var\(|calc\(|[\w-]+:)/, "$1font-[family-name:");
 
 // The class takes the place of the first one it overrides, so the list keeps
 // its order. With none to override it goes last. `replacedToo` names classes it
