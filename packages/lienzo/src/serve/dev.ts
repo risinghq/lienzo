@@ -29,6 +29,10 @@ const SHELL = /[;&|<>()`$]/;
 const NEXT_DEV = /(?:^|\s)next\s+dev(?:\s|$)/;
 const ONLY_NEXT_DEV = /^next\s+dev(?:\s+-[^;&|<>()`$]*)?$/;
 
+// `astro dev` as the last command of a script, whatever env or command stands
+// before it.
+const LAST_ASTRO_DEV = /(?:^|[\s;&|])astro\s+dev(?:\s+[^;&|<>()`$]*)?$/;
+
 // How `dev` serves a project, by its `dev` script and its dependencies. With
 // no script, a Nuxt or Next project gets its framework's CLI and any other
 // project gets a Vite server from its config. Vite's own CLI creates its
@@ -153,7 +157,8 @@ async function commandOf(
       const command = ["bun", "--bun", "run", "--no-orphans", script.name];
       // Astro detaches its dev server and exits when it detects an AI agent in
       // the environment; `--ignore-lock` keeps it in the foreground lienzo owns.
-      if (/^astro\s+dev\b/.test((script.text ?? "").trim())) command.push("--ignore-lock");
+      // `bun run` adds the option at the script's end, so to its last command.
+      if (LAST_ASTRO_DEV.test((script.text ?? "").trim())) command.push("--ignore-lock");
 
       return { command, cwd: root };
     }

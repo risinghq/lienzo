@@ -15,12 +15,18 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
   let root = "";
   let server: ViteDevServer | undefined;
 
-  // Solid has no component left in the page to carry a mark.
+  // Solid has no component left in the page to carry a mark. Only React and Vue
+  // components keep one, and in an Astro file a mark on `<script>` would turn
+  // off Astro's processing of it.
   const usagesIn = (file: string) => {
     if (!server) return undefined;
-    if (familyOf(file) === "vue") return "vue";
-    return project?.classAttribute === "className" ? "react" : undefined;
+
+    const family = familyOf(file);
+    if (family === "vue") return "vue";
+
+    return family === "jsx" && project?.classAttribute === "className" ? "react" : undefined;
   };
+
   return {
     name: "lienzo",
     apply: (_, env) => build || env.command === "serve",
