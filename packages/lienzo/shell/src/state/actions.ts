@@ -11,7 +11,7 @@ import { setNotice } from "./notice.ts";
 import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
-import { selected, selection, setSelected } from "./selection.ts";
+import { isGone, selected, selection, setSelected } from "./selection.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
 
 export type Group = "Selection" | "Edit" | "View" | "Panels";
@@ -94,7 +94,8 @@ export const ACTIONS = {
     label: "Clear the selection",
     group: "Selection",
     keys: ["Escape"],
-    can: () => isDrawing() || moving() !== undefined || isDragging() || selected() !== undefined,
+    can: () =>
+      isDrawing() || moving() !== undefined || isDragging() || selected() !== undefined || isGone(),
     run: leave,
   },
 

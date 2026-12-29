@@ -6,6 +6,7 @@ import { isPreviewing } from "../state/preview.ts";
 import { statedStyle } from "../state/writing.ts";
 import { selection, type Target } from "../state/selection.ts";
 import { edited, shownValue, type Edited } from "./properties.ts";
+import { partsOf } from "./shadows.ts";
 
 // A property of the selection as the browser computes it, or nothing while the
 // selected elements do not agree on it. It is always the page's own: a preview
@@ -15,6 +16,24 @@ export type Look = {
   isMixed(property: Edited): boolean;
   background(): string | undefined;
 };
+
+// Tailwind puts four parts before the shadow, as its rings, and keeps the
+// shadow by itself in a variable.
+const SHADOW_PART = "--tw-shadow";
+const hasRings = (shadow: string) => partsOf(shadow, /,/).length > 4;
+
+// The browser's own words for these lose what the source means: a colour's
+// notation, or `repeat(3, 1fr)` as three widths in px.
+const AS_STATED = new Set<Edited>([
+  "color",
+  "background-color",
+  "border-color",
+  "box-shadow",
+  "font-family",
+  "grid-template-columns",
+  "grid-template-rows",
+  "aspect-ratio",
+]);
 
 export function createLook(): Look {
   type Asked = { targets: Target[]; page: number; revision: number };
@@ -32,6 +51,7 @@ export function createLook(): Look {
           ref: target,
           properties: [
             ...edited,
+            SHADOW_PART,
             "background-image",
             "mix-blend-mode",
             "filter",
@@ -42,16 +62,17 @@ export function createLook(): Look {
     ),
   );
 
+  const valueOf = (one: Record<string, string> | null, property: Edited) => {
+    const isWithRings = property === "box-shadow" && hasRings(one?.[property] ?? "");
+
+    return shownValue(one?.[isWithRings ? SHADOW_PART : property] ?? "");
+  };
   const values = (property: Edited) => [
-    ...new Set((computed.latest ?? []).map((one) => shownValue(one?.[property] ?? ""))),
+    ...new Set((computed.latest ?? []).map((one) => valueOf(one, property))),
   ];
   const isMixed = (property: Edited) => values(property).length > 1;
-  function declared(property: Edited): string | undefined {
-    if (property !== "color" && property !== "background-color") return undefined;
-    if (selection().length !== 1) return undefined;
-
-    return statedStyle(property);
-  }
+  const declared = (property: Edited) =>
+    AS_STATED.has(property) && selection().length === 1 ? statedStyle(property) : undefined;
 
   const look = (property: Edited) =>
     isMixed(property) ? "" : (declared(property) ?? values(property)[0] ?? "");

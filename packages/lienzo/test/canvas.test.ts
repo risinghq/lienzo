@@ -35,7 +35,21 @@ afterAll(() => canvas?.close());
 
 // Each test undoes its own edits, so any one runs alone or in any order.
 let start: string;
-afterEach(() => {
+
+// A click on an element that is selected already changes nothing a test can wait
+// for. The page tells the canvas of it a moment later, and that takes the focus
+// out of the field the test is typing in by then.
+async function clearSelection() {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await until(async () => {
+    await page.keyboard.press("Escape");
+    return (await inspector().count()) === 0;
+  });
+}
+
+afterEach(async () => {
+  await clearSelection();
+
   expect({
     head: git("rev-parse", "HEAD").trim(),
     status: git("status", "--porcelain"),
@@ -2016,6 +2030,7 @@ test("a copied element is pasted after another or inside it, and a cut one moves
   await inspector().getByText("<main>").waitFor();
   await page.keyboard.press("Control+Shift+v");
   await sourceBecomes(before.replace("\n    </main>", `\n      ${plain}\n    </main>`));
+  await phone().locator("#plain").nth(1).waitFor();
   await undo.click();
   await sourceBecomes(before);
   await phone().locator("#plain").nth(1).waitFor({ state: "detached" });

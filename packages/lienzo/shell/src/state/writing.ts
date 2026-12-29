@@ -96,6 +96,17 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
     : { name: "rule.set", params: rule };
 }
 
+// Whether the source states it exactly where the style fields write, so that
+// taking it away does something.
+export function isStatedHere(property: string): boolean {
+  const style = detail()?.style;
+  if (style?.source !== "tailwind") return statedStyle(property) !== undefined;
+
+  const variant = reachedVariants().at(-1);
+
+  return style.declarations.some((one) => one.property === property && one.variant === variant);
+}
+
 export function statedStyle(property: string): string | undefined {
   const known = detail();
   const style = known?.style;
@@ -167,13 +178,17 @@ export const setStyles = (styles: Record<string, string>) =>
   );
 
 // A value the page shows while it is chosen, and the source takes once kept.
-function tryDeclaration(property: string, write: (value: string) => Promise<Result | undefined>) {
+function tryDeclaration(
+  property: string,
+  write: (value: string) => Promise<Result | undefined>,
+  stylesOf = (value: string): Record<string, string> => ({ [property]: value }),
+) {
   const target = selected();
   if (!target) return undefined;
 
   const before = locations();
   const id = newPreview();
-  const showing = (value: string) => ({ id, target, styles: { [property]: value } });
+  const showing = (value: string) => ({ id, target, styles: stylesOf(value) });
   let shown: Preview | undefined;
 
   const trial = {
@@ -205,10 +220,28 @@ function tryDeclaration(property: string, write: (value: string) => Promise<Resu
   return trial;
 }
 
+const RINGS = ["inset-shadow", "inset-ring-shadow", "ring-offset-shadow", "ring-shadow"];
+const WITH_RINGS = [
+  ...RINGS.map((part) => `var(--tw-${part}, 0 0 #0000)`),
+  "var(--tw-shadow)",
+].join(", ");
+
+// As Tailwind draws it: its rings are `box-shadow` too, and stay while a shadow
+// is tried.
+const besideRings = (value: string) => ({
+  "--tw-shadow": value === "none" ? "0 0 #0000" : value,
+  "box-shadow": WITH_RINGS,
+});
+
 export function tryStyle(property: string) {
-  return writable()
-    ? tryDeclaration(property, (value) => setStyles({ [property]: value }))
-    : undefined;
+  if (!writable()) return undefined;
+  const isComposed = property === "box-shadow" && detail()?.style?.source === "tailwind";
+
+  return tryDeclaration(
+    property,
+    (value) => setStyles({ [property]: value }),
+    isComposed ? besideRings : undefined,
+  );
 }
 
 export function tryRule(rule: RuleData, property: string) {

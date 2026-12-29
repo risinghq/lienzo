@@ -15,4 +15,9 @@ export const scales = {
     prefix: "rounded",
     steps: ["none", "sm", "md", "lg", "xl", "full"],
   },
+  shadow: {
+    label: "Shadow",
+    prefix: "shadow",
+    steps: ["none", "sm", "md", "lg", "xl", "2xl"],
+  },
 } satisfies Record<string, Scale>;

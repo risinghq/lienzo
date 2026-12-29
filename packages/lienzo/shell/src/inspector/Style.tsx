@@ -3,14 +3,19 @@ import Fill from "lucide-solid/icons/paint-bucket";
 import Radius from "lucide-solid/icons/square-round-corner";
 import { Show, type JSX } from "solid-js";
 import { Field } from "../parts/Field.tsx";
-import { Letter } from "../parts/Glyphs.tsx";
 import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
 import { narrowReach, sharedRule } from "../state/writing.ts";
+import { AddProperty } from "./AddProperty.tsx";
+import { Border } from "./Border.tsx";
 import { holdsBoxes, Layout } from "./Layout.tsx";
 import type { Look } from "./look.ts";
+import { createOptional } from "./optional.ts";
+import { Position } from "./Position.tsx";
 import { Reach } from "./Reach.tsx";
 import { scales, type Scale } from "./scales.ts";
+import { Shadows } from "./Shadows.tsx";
+import { Size, sizeOptions } from "./Size.tsx";
 import { Space } from "./Space.tsx";
 import { Steps } from "./Steps.tsx";
 import { Typography } from "./Typography.tsx";
@@ -38,9 +43,16 @@ export function Style(props: { isWritable: boolean; look: Look }) {
       <Steps scale={scale} />
     </Show>
   );
-  const group = (label: string, values: () => JSX.Element, scale?: Scale) => (
+  const optional = createOptional(look);
+
+  const group = (
+    label: string,
+    values: () => JSX.Element,
+    scale?: Scale,
+    aside?: () => JSX.Element,
+  ) => (
     <Show when={props.isWritable || (scale && hasSteps())}>
-      <Field label={label}>
+      <Field label={label} aside={props.isWritable && aside?.()}>
         <Show when={props.isWritable}>{values()}</Show>
         {scale && steps(scale)}
       </Field>
@@ -63,12 +75,20 @@ export function Style(props: { isWritable: boolean; look: Look }) {
         </>
       ))}
 
-      {group("Size", () => (
-        <div class="grid grid-cols-2 gap-1.5">
-          <Value of="width" look={look} sign={<Letter>W</Letter>} />
-          <Value of="height" look={look} sign={<Letter>H</Letter>} />
-        </div>
+      {group("Position", () => (
+        <Position look={look} />
       ))}
+
+      {group(
+        "Size",
+        () => (
+          <Size look={look} optional={optional} />
+        ),
+        undefined,
+        () => (
+          <AddProperty group="Size" all={sizeOptions} optional={optional} />
+        ),
+      )}
 
       {group(
         "Space",
@@ -98,6 +118,11 @@ export function Style(props: { isWritable: boolean; look: Look }) {
         ),
         scales.radius,
       )}
+
+      <Show when={props.isWritable}>
+        <Border look={look} />
+        <Shadows look={look} hasSteps={hasSteps()} />
+      </Show>
     </div>
   );
 }

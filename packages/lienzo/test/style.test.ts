@@ -176,6 +176,50 @@ test("a length the theme names as a text size becomes that size's utility", asyn
   expect(await file("Page.tsx")).toBe(before);
 });
 
+test("a border width, a shadow, a family or a size replaces its own utility and no other", async () => {
+  const before = await file("Page.tsx");
+  const after = async (list: string, property: string, value: string) => {
+    await Bun.write(path.join(root, "src/Page.tsx"), before.replace("flex p-4", list));
+    await run(project, "style.set", { at: main, property, value });
+    const [, written] = /className="(.*?) text-white/.exec(await file("Page.tsx"))!;
+
+    return written;
+  };
+
+  expect(await after("border-2 border-brand", "border-width", "1px")).toBe("border border-brand");
+  expect(await after("shadow-md ring-2", "box-shadow", "0 1px 2px #0003")).toBe(
+    "shadow-[0_1px_2px_#0003] ring-2",
+  );
+  expect(await after("shadow-md ring-2", "box-shadow", "var(--shadow-lg)")).toBe(
+    "shadow-lg ring-2",
+  );
+  expect(await after("shadow-md ring-2", "box-shadow", "")).toBe("ring-2");
+  expect(await after("shadow-md shadow-black/5", "box-shadow", "0 1px 2px #0003")).toBe(
+    "shadow-[0_1px_2px_#0003]",
+  );
+  expect(await after("font-sans font-bold", "font-family", "Georgia, serif")).toBe(
+    "font-[family-name:Georgia,serif] font-bold",
+  );
+  expect(await after("w-4", "width", "320px")).toBe("w-80");
+
+  await Bun.write(path.join(root, "src/Page.tsx"), before);
+});
+
+test("a shadow is stated with its own colour, and a ring is not one", async () => {
+  const { system } = (await designOf(project, "src/Page.tsx"))!;
+  const shadows = (list: string) =>
+    declarationsOf(system, list)
+      .filter(({ property }) => property === "box-shadow")
+      .map(({ value }) => value);
+
+  expect(shadows("shadow-sm ring-2")).toEqual([
+    "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+  ]);
+  expect(shadows("shadow-[0_1px_2px_#000] shadow-brand")).toEqual(["0 1px 2px #0f172a"]);
+  expect(shadows("shadow-none")).toEqual(["none"]);
+  expect(shadows("ring-2")).toEqual([]);
+});
+
 test("a text size leaves the leading that rules its line height", async () => {
   const { system } = (await designOf(project, "src/Page.tsx"))!;
 

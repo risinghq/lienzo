@@ -244,16 +244,20 @@ map, as in Next.
 When the code computes the class in any other way, the inspector says so and
 offers no field.
 
-The style section edits CSS properties by group: layout, size, padding, margin,
-text, and fill and corners. A field shows the value the browser computes for the
-element in the selected frame, so it shows the breakpoint that frame reaches.
-Colour fields keep the declaration where the edit writes, when one is known. A
-new value is written when you leave the field, and an empty one removes the
-property. With Tailwind, the edit writes the class the project's theme names for
-the value. With a CSS module class, it writes the rule. Without either, it
-writes the most specific rule the inspector shows, and the last of those as
-specific. It passes over a rule under a condition and one for a state, such as
-`.cta:hover`.
+The style section edits CSS properties by group: layout, position, size, space,
+text, fill and corners, border, and shadow. The "+" beside Size adds a minimum,
+a maximum, a ratio or an overflow. A border or a shadow is added and removed in
+its heading, and each layer of a shadow has its own offset, blur, spread and
+colour. Typing `3` in Columns or Rows makes three equal tracks. Pressing a
+chosen italic, underline, case or wrap again removes it. A field shows the value
+the browser computes for the element in the selected frame, so it shows the
+breakpoint that frame reaches. Colour fields keep the declaration where the edit
+writes, when one is known. A new value is written when you leave the field, and
+an empty one removes the property. With Tailwind, the edit writes the class the
+project's theme names for the value. With a CSS module class, it writes the
+rule. Without either, it writes the most specific rule the inspector shows, and
+the last of those as specific. It passes over a rule under a condition and one
+for a state, such as `.cta:hover`.
 
 A rule can style other elements too. The row over the style section names the
 one an edit writes, as "Changes every `main > .cta`".
