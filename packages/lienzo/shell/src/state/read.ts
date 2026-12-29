@@ -8,6 +8,7 @@ import { pageChanges } from "./layers.ts";
 import { rulesOf, sameRule } from "./matched.ts";
 import { setNotice } from "./notice.ts";
 import { selected, type Target } from "./selection.ts";
+import { writtenRule } from "./written.ts";
 
 type Read = { at: string; data: ElementData; module: RuleData[]; style?: StyleData };
 
@@ -47,19 +48,15 @@ async function sourceOf(at: string, matters = () => true): Promise<Read | undefi
   return { at, data: result.data as ElementData, module, style };
 }
 
-function lastPlainRule(rules: RuleData[]): StyleData | undefined {
-  const last = rules.filter((rule) => rule.condition === "").at(-1);
+// The style of an element no Tailwind class or CSS module sets.
+function plainStyle(rules: RuleData[]): StyleData | undefined {
+  const rule = writtenRule(rules);
+  if (!rule) return undefined;
 
-  return (
-    last && {
-      source: "rule",
-      file: last.file,
-      line: last.line,
-      selector: last.selector,
-      declarations: [],
-      breakpoints: [],
-    }
-  );
+  const { file, line, selector, breakpoints } = rule;
+  const declarations = rule.declarations.map((declaration) => ({ ...declaration, variant: "" }));
+
+  return { source: "rule", file, line, selector, declarations, breakpoints };
 }
 
 function current<T extends { at: string }>(answer: { latest: T | undefined }): T | undefined {
@@ -78,7 +75,7 @@ function detailFrom({ at, data, module, style }: Read, page: Applied<RuleData>):
   const unseen = module.filter((rule) => !page.own.some((one) => sameRule(one, rule)));
   const rules = [...page.own, ...unseen];
 
-  return { at, data, rules, generated: page.generated, style: style ?? lastPlainRule(rules) };
+  return { at, data, rules, generated: page.generated, style: style ?? plainStyle(rules) };
 }
 
 // What the source says of an element now, selected or not.

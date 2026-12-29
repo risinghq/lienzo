@@ -200,8 +200,12 @@ element in the selected frame, so it shows the breakpoint that frame reaches. A
 new value is written when you leave the field, and an empty one removes the
 property. With Tailwind, the edit writes the class the project's theme names for
 the value. With a CSS module class, it writes the rule. Without either, it
-writes the last rule the inspector shows, which wins when the selectors are as
-specific.
+writes the most specific rule the inspector shows, and the last of those as
+specific. It passes over a rule under a condition and one for a state, such as
+`.cta:hover`.
+
+A rule can style other elements too. The row over the style section names the
+one an edit writes, as "Changes every `main > .cta`".
 
 The diamond at the end of a field, shown while you point at it, lists the
 [tokens](#tokens) the property can take, with the one in use marked. Spacing
@@ -221,10 +225,10 @@ a value, such as `16/9` or `4px -2px`, is written as you type it, and so is a
 sum of different units. The rows of a rule, the tokens and a story's numbers
 take sums too.
 
-With a CSS module class whose rule is repeated under an `@media` or `@supports`
-that holds in the selected frame, the row offers "Only with" and that condition,
-the default, and "All screens". The first writes the rule under the condition,
-and the second the rule outside any at-rule.
+When an edit writes a rule, and that rule is repeated under an `@media` or
+`@supports` that holds in the selected frame, the row offers "Only with" and
+that condition, the default, and "All screens". The first writes the rule under
+the condition, and the second the rule outside any at-rule.
 
 When no such rule holds, the row offers "All screens", the default, and "From
 1280 px", the widest breakpoint the frame reaches. The second adds an `@media`

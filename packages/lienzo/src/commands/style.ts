@@ -1,12 +1,10 @@
 import { designOf, type Design } from "../project/design.ts";
-import { sourceFiles } from "../project/files.ts";
 import type { Project } from "../project/project.ts";
-import type { Breakpoint, Result, StyleData } from "../protocol.ts";
-import { COMMON_WIDTHS, minWidths, type MinWidth } from "../source/breakpoints.ts";
+import type { Result, StyleData } from "../protocol.ts";
 import { tagAt } from "../source/language.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
-import { patchRule, patchRuleFrom, ruleOf } from "../source/rules.ts";
+import { ruleOf } from "../source/rules.ts";
 import {
   breakpointsOf,
   classFor,
@@ -17,7 +15,9 @@ import {
 import { withClass } from "../source/tailwind.ts";
 import { editClasses } from "./class.ts";
 import { AT, need, type Command } from "./command.ts";
-import { editFile, open, read } from "./file.ts";
+import { open, read } from "./file.ts";
+import { setRule } from "./rule.ts";
+import { BREAKPOINT, ruleBreakpoints, widthIn } from "./widths.ts";
 
 // What sets an element's style: the Tailwind utilities of a class list the
 // source states, or the CSS module rule its class attribute names.
@@ -49,21 +49,6 @@ async function styledBy(project: Project, at: string): Promise<Styled> {
   return refuse(`${why}, and ${rule.reason}`);
 }
 
-// The min-width queries the project's stylesheets state, those of `first`
-// before the rest.
-async function statedWidths(project: Project, first: string): Promise<MinWidth[]> {
-  const files = new Set([first, ...(await sourceFiles(project.root, ".css"))]);
-  const sheets = await Promise.all([...files].map((file) => read(project, file)));
-
-  return sheets.flatMap(({ source }, at) => minWidths([...files][at]!, source));
-}
-
-function unnamedBreakpoints(stated: MinWidth[]): Breakpoint[] {
-  const widths = stated.length > 0 ? stated.map(({ width }) => width) : COMMON_WIDTHS;
-
-  return [...new Set(widths)].sort((a, b) => a - b).map((width) => ({ name: "", width }));
-}
-
 // The Tailwind variant that holds from the width up: the theme's name for it,
 // or the width itself.
 function variantFrom({ system }: Design, width: number): string {
@@ -72,24 +57,7 @@ function variantFrom({ system }: Design, width: number): string {
   return named?.name ?? `min-[${width}px]`;
 }
 
-async function setRuleFrom(
-  project: Project,
-  { file, selector }: { file: string; selector: string },
-  property: string,
-  value: string,
-  width: number,
-): Promise<Result> {
-  const known = (await statedWidths(project, file)).find((stated) => stated.width === width);
-  const from = known ?? { width, query: `(min-width: ${width}px)` };
-
-  return editFile(project, file, (source) =>
-    patchRuleFrom(file, source, selector, property, value, from),
-  );
-}
-
 const VARIANT = "a Tailwind variant such as md or md:hover; the style then holds only under it";
-const BREAKPOINT =
-  "a width in px, such as 768; the style then holds from that width up, in a new @media block when the CSS module rule has none";
 
 export const styleGet: Command = {
   name: "style.get",
@@ -125,7 +93,7 @@ export const styleGet: Command = {
       line: rule.line,
       selector: styled.selector,
       declarations: rule.declarations.map((declaration) => ({ ...declaration, variant: "" })),
-      breakpoints: unnamedBreakpoints(await statedWidths(project, styled.file)),
+      breakpoints: await ruleBreakpoints(project, styled.file),
     };
 
     return { ok: true, changed: [], data };
@@ -143,21 +111,27 @@ export const styleSet: Command = {
     const property = need(params, "property").trim();
     const value = need(params, "value");
     const under = params.variant?.trim() ?? "";
-    const width = params.breakpoint === undefined ? undefined : Number(params.breakpoint);
-    if (width !== undefined && !(width > 0 && Number.isFinite(width))) {
-      return refuse(`"${params.breakpoint}" is not a width in px`);
-    }
 
     const styled = await styledBy(project, at);
     if (!styled.ok) return styled;
 
     if (styled.source === "rule") {
       if (under) return refuse(`a variant needs Tailwind: ${styled.selector} is a CSS module rule`);
-      if (width !== undefined) return setRuleFrom(project, styled, property, value, width);
 
-      return editFile(project, styled.file, (source) =>
-        patchRule(styled.file, source, styled.selector, property, value),
+      const { file, selector } = styled;
+
+      return setRule(
+        project,
+        { file, selector, condition: "" },
+        property,
+        value,
+        params.breakpoint,
       );
+    }
+
+    const width = params.breakpoint === undefined ? undefined : widthIn(params.breakpoint);
+    if (params.breakpoint !== undefined && width === undefined) {
+      return refuse(`"${params.breakpoint}" is not a width in px`);
     }
 
     const { system, canonical } = styled.design;

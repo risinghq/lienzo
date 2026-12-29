@@ -1,14 +1,16 @@
 import path from "node:path";
 import type { Project } from "../project/project.ts";
-import type { Result, RuleData } from "../protocol.ts";
+import type { Breakpoint, Result, RuleData } from "../protocol.ts";
 import { holdsCss } from "../source/blocks.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
-import { originOf, patchRule, ruleOf, selectorAt } from "../source/rules.ts";
+import { originOf, patchRule, patchRuleFrom, ruleOf, selectorAt } from "../source/rules.ts";
 import { AT, need, type Command, type Params } from "./command.ts";
 import { editFile, open, read } from "./file.ts";
+import { BREAKPOINT, queryFrom, ruleBreakpoints, widthIn } from "./widths.ts";
 
-type Addressed = { ok: true; file: string; selector: string; condition: string } | Refusal;
+type RuleName = { file: string; selector: string; condition: string };
+type Addressed = ({ ok: true } & RuleName) | Refusal;
 
 // The rule a command names: by an element whose class is one CSS module class,
 // or by its stylesheet and selector.
@@ -30,15 +32,49 @@ async function addressed(project: Project, params: Params): Promise<Addressed> {
   return { ok: true, file: params.file, selector: params.selector, condition };
 }
 
-async function dataOf(project: Project, file: string, selector: string, condition: string) {
+type BreakpointsOf = (file: string) => Promise<Breakpoint[]>;
+
+async function dataOf(
+  project: Project,
+  { file, selector, condition }: RuleName,
+  breakpointsOf: BreakpointsOf = (sheet) => ruleBreakpoints(project, sheet),
+) {
   const { source } = await read(project, file);
   const rule = ruleOf(file, source, selector, condition);
   if (!rule.ok) return rule;
 
   const { line, declarations } = rule;
-  const data: RuleData = { file, line, selector, condition, declarations };
+  const breakpoints = await breakpointsOf(file);
+  const data: RuleData = { file, line, selector, condition, declarations, breakpoints };
 
   return { ok: true as const, changed: [], data };
+}
+
+// Sets a property of a rule: where it stands, or from a width up.
+export async function setRule(
+  project: Project,
+  { file, selector, condition }: RuleName,
+  property: string,
+  value: string,
+  breakpoint?: string,
+): Promise<Result> {
+  if (breakpoint === undefined) {
+    return editFile(project, file, (source) =>
+      patchRule(file, source, selector, property, value, condition),
+    );
+  }
+
+  const width = widthIn(breakpoint);
+  if (width === undefined) return refuse(`"${breakpoint}" is not a width in px`);
+  if (condition) {
+    return refuse(`a breakpoint is for a rule outside any at-rule, not one in ${condition}`);
+  }
+
+  const from = await queryFrom(project, file, width);
+
+  return editFile(project, file, (source) =>
+    patchRuleFrom(file, source, selector, property, value, from),
+  );
 }
 
 const ADDRESS = {
@@ -60,7 +96,7 @@ export const ruleGet: Command = {
     const found = await addressed(project, params);
     if (!found.ok) return found;
 
-    return dataOf(project, found.file, found.selector, found.condition);
+    return dataOf(project, found);
   },
 };
 
@@ -68,7 +104,7 @@ export const ruleSet: Command = {
   name: "rule.set",
   does: "Sets a property in a CSS rule, named by an element's CSS module class or by stylesheet and selector, adding it when the rule lacks it.",
   params: { property: "the property, for example padding", value: "the new value" },
-  optional: ADDRESS,
+  optional: { ...ADDRESS, breakpoint: BREAKPOINT },
 
   async run(project, params) {
     const property = need(params, "property");
@@ -77,9 +113,7 @@ export const ruleSet: Command = {
     const found = await addressed(project, params);
     if (!found.ok) return found;
 
-    return editFile(project, found.file, (source) =>
-      patchRule(found.file, source, found.selector, property, value, found.condition),
-    );
+    return setRule(project, found, property, value, params.breakpoint);
   },
 };
 
@@ -109,7 +143,8 @@ async function sourceOf(
   project: Project,
   css: string,
   offset: number,
-  from?: string,
+  from: string | undefined,
+  breakpointsOf: BreakpointsOf,
 ): Promise<Result> {
   const origin = originOf(css, offset, from);
   if (!origin.ok) return origin;
@@ -121,7 +156,20 @@ async function sourceOf(
   const found = selectorAt(sheet.file, source, origin.line, origin.column);
   if (!found.ok) return found;
 
-  return dataOf(project, sheet.file, found.selector, found.condition);
+  return dataOf(project, { ...found, file: sheet.file }, breakpointsOf);
+}
+
+// The rules of one stylesheet name few files, so each file's widths are read
+// once for all of them.
+function readOnce(project: Project): BreakpointsOf {
+  const known = new Map<string, Promise<Breakpoint[]>>();
+
+  return (file) => {
+    const found = known.get(file) ?? ruleBreakpoints(project, file);
+    known.set(file, found);
+
+    return found;
+  };
 }
 
 export const ruleFind: Command = {
@@ -140,10 +188,13 @@ export const ruleFind: Command = {
   async run(project, params) {
     const css = need(params, "css");
     const offsets = offsetsOf(need(params, "offsets"));
+    const breakpointsOf = readOnce(project);
 
     const data = await Promise.all(
       offsets.map((offset) =>
-        sourceOf(project, css, offset, params.from).catch((error: Error) => refuse(error.message)),
+        sourceOf(project, css, offset, params.from, breakpointsOf).catch((error: Error) =>
+          refuse(error.message),
+        ),
       ),
     );
 

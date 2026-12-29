@@ -128,13 +128,15 @@ export type TokenData = { name: string; value: string; file: string; theme?: str
 // What `rule.get` returns: the rule a CSS module class names. `file` is the
 // stylesheet and `line` where the rule starts in it; `condition` is the at-rules
 // around the rule, outermost first, as `@media (width < 40rem)`, or "" for none;
-// the declarations keep their source order.
+// the declarations keep their source order. `breakpoints` are the widths
+// `rule.set` can write the rule from, narrowest first.
 export type RuleData = {
   file: string;
   line: number;
   selector: string;
   condition: string;
   declarations: { property: string; value: string }[];
+  breakpoints: Breakpoint[];
 };
 
 // One property an element's style sets. `variant` is the Tailwind variant it
