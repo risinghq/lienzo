@@ -1,10 +1,17 @@
 import { createResource } from "solid-js";
-import type { TextData, TextPiece } from "../../../src/protocol.ts";
+import type { TextData, TextPiece, TextPlace } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { revision } from "./edits.ts";
 import { pageChanges } from "./layers.ts";
 import { isSame, selected, type Target } from "./selection.ts";
+
+// The only place, or the only likely one. With none or several the user picks.
+export function expected(places: TextPlace[]): TextPlace | undefined {
+  const candidates = places.length > 1 ? places.filter(({ likely }) => likely) : places;
+
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
 
 async function piecesOf(target: Target): Promise<TextPiece[]> {
   const shown = await ask(target.frame, "texts", { ref: target }).catch(() => []);

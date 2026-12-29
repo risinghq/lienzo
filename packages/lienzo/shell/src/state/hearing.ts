@@ -12,12 +12,14 @@ import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
 import { themeOf } from "./tokens.ts";
+import { began, ended, forgetWriting } from "./typing.ts";
 import { setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
 export function forget(frame: string) {
   abandon(frame);
   untrackFrame(frame);
+  forgetWriting(frame);
   setDrawn(frame, undefined);
   forgetLayers(frame);
 }
@@ -47,6 +49,7 @@ function heard(frame: string, notice: Notice) {
   const data = notice.data as Events[typeof event];
 
   if (event === "ready") {
+    forgetWriting(frame);
     askAgain(frame);
     track(frame, true);
     tell(frame, "keys", { chords: chords() });
@@ -62,6 +65,10 @@ function heard(frame: string, notice: Notice) {
   if (event === "variations") setDrawn(frame, data as Events["variations"]);
 
   if (event === "step") addStep(data as Events["step"]);
+
+  if (event === "writing") began(frame, data as Events["writing"]);
+
+  if (event === "wrote") void ended(frame, data as Events["wrote"]);
 
   if (event === "ready" || event === "changed") {
     pageChanged();
