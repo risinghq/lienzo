@@ -90,6 +90,7 @@ export type PageVariation = {
 export type Key = {
   type: "keydown" | "keyup";
   key: string;
+  code: string;
   shiftKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
@@ -122,6 +123,9 @@ export type Methods = {
     params: { hover: Ref | null; selected: Ref | null; others: Ref[]; marks: Ref[] };
     result: null;
   };
+  // The chords the canvas acts on now, as `chordOf` writes them. The page does
+  // nothing of its own on them.
+  keys: { params: { chords: string[] }; result: null };
   // While on, the page acts on clicks and keys as it does for a visitor, and
   // tells each one as a `step` instead of selecting what was clicked.
   record: { params: { on: boolean }; result: null };

@@ -6,6 +6,7 @@ import { createResource, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { iconOf } from "../layers/kinds.ts";
 import { IconButton } from "../parts/IconButton.tsx";
+import { keysOf } from "../state/actions.ts";
 import { ask } from "../state/bridge.ts";
 import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
@@ -40,26 +41,26 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
             <IconButton
               icon={ArrowUp}
               label="Move up"
-              keys="Alt ↑"
+              keys={keysOf("earlier")}
               onClick={() => move("earlier")}
             />
             <IconButton
               icon={ArrowDown}
               label="Move down"
-              keys="Alt ↓"
+              keys={keysOf("later")}
               onClick={() => move("later")}
             />
           </Show>
           <IconButton
             icon={Copy}
             label="Duplicate"
-            keys="Ctrl D"
+            keys={keysOf("duplicate")}
             onClick={() => void duplicateSelected()}
           />
           <IconButton
             icon={Trash}
             label="Delete"
-            keys="Del"
+            keys={keysOf("remove")}
             onClick={() => void removeSelected()}
           />
         </div>

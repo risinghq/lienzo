@@ -583,9 +583,12 @@ State modules and what each owns:
 | `queue.ts`      | Running work one after another, in the order it was given. |
 | `wanted.ts`     | The value last set in a control, until a read holds it.    |
 | `notes.ts`      | The notes, and the one the panel shows.                    |
-| `panel.ts`      | Which tab of the side panel is open.                       |
+| `panel.ts`      | Which tab of the side panel is open, and if panels show.   |
 | `notice.ts`     | The status line.                                           |
-| `keys.ts`       | The keyboard shortcuts.                                    |
+| `actions.ts`    | What the canvas does when asked, with its name and keys.   |
+| `keys.ts`       | Running the action of a key, and the keys held down.       |
+| `palette.ts`    | Whether the list of commands is open.                      |
+| `family.ts`     | Selecting the parent, a child or a sibling.                |
 | `frames.ts`     | The frames on the canvas.                                  |
 | `variations.ts` | The versions each page holds, and comparing them.          |
 | `view.ts`       | Pan and zoom.                                              |
@@ -671,9 +674,10 @@ the agents page is a recorded one played back.
 - A frame's height is fixed, so a page with viewport-unit heights does not grow
   without end.
 - A pointer on the canvas: the middle button pans from anywhere, and the primary
-  button pans only from the background. Keys from a page arrive without
-  `preventDefault`. Ctrl+D is intercepted, because the browser would bookmark
-  the page.
+  button pans only from the background.
+- A key is named by its chord, as `Ctrl+Shift+Z`
+  ([chord.ts](../src/bridge/chord.ts)). The canvas tells each page the chords it
+  acts on now, and the page keeps those from its own scripts and the browser.
 - The clipboard needs a secure page. On an http address other than localhost,
   "Copy for an agent" shows the text to select by hand.
 - A page on another origin carries its own bridge.

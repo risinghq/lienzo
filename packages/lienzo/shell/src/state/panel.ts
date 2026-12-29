@@ -10,6 +10,9 @@ const [isOpen, setIsOpen] = createSignal(window.innerWidth >= NARROW);
 
 export { isOpen, panel, setIsOpen };
 
+// Whether only the pages show, with every card over the canvas put away.
+export const [isBare, setIsBare] = createSignal(false);
+
 // Asking for a panel shows it, also when the side card is folded.
 export function setPanel(id: PanelId) {
   showPanel(id);

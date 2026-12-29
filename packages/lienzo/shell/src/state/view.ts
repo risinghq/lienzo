@@ -1,5 +1,8 @@
 import { createSignal } from "solid-js";
-import { isOpen, NARROW } from "./panel.ts";
+import { boxesOf } from "./boxes.ts";
+import { documents } from "./frames.ts";
+import { isBare, isOpen, NARROW } from "./panel.ts";
+import { selected } from "./selection.ts";
 
 export type View = { x: number; y: number; zoom: number };
 
@@ -14,6 +17,9 @@ const TOOLS = 48;
 
 // A smaller page cannot be read. What does not fit is a pan away.
 const LEAST_ZOOM = 0.45;
+
+// How far a small element is brought closer.
+const CLOSEST = 2;
 
 export const [view, setView] = createSignal<View>({ x: 40, y: 40, zoom: 0.5 });
 
@@ -65,17 +71,27 @@ type Area = { left: number; top: number; width: number; height: number };
 function openRoom(): Area {
   const { left, top, width, height } = stage.surface!.getBoundingClientRect();
   const isNarrow = width < NARROW;
+  if (isBare()) return { left, top, width, height };
+
   const side = isOpen() && !isNarrow ? SIDE : 0;
   const inspector = isNarrow ? 0 : INSPECTOR;
 
   return { left: left + side, top, width: width - side - inspector, height: height - TOOLS };
 }
 
+// Zooms at the middle of what can be seen.
+export function zoomBy(factor: number) {
+  const { left, top, width, height } = openRoom();
+  zoomAt(left + width / 2, top + height / 2, factor);
+}
+
+export const zoomTo = (zoom: number) => zoomBy(zoom / view().zoom);
+
 // Below `least`, what does not fit runs off the right and the bottom.
-function fitArea({ left, top, width, height }: Area, least: number, room = openRoom()) {
+function fitArea({ left, top, width, height }: Area, least: number, room = openRoom(), most = 1) {
   const across = (room.width - MARGIN) / width;
   const down = (room.height - MARGIN) / height;
-  const zoom = Math.max(least, Math.min(1, across, down));
+  const zoom = Math.max(least, Math.min(most, across, down));
   const before = (space: number, size: number) => Math.max(MARGIN / 2, (space - size * zoom) / 2);
 
   setView({
@@ -91,6 +107,30 @@ export function fit() {
 
   const { offsetWidth: width, offsetHeight: height } = layer;
   fitArea({ left: 0, top: 0, width, height }, LEAST_ZOOM);
+}
+
+// The part of the selected element that its frame shows, or else the frame.
+export function fitSelection() {
+  const frame = selected()?.frame;
+  const iframe = frame === undefined ? undefined : documents.get(frame);
+  const box = frame === undefined ? undefined : boxesOf(frame)?.selected;
+  if (!iframe || !box) return;
+
+  const outer = iframe.getBoundingClientRect();
+  const { x, y, zoom } = view();
+  const left = Math.max(0, box.x);
+  const top = Math.max(0, box.y);
+  const width = Math.min(iframe.offsetWidth, box.x + box.width) - left;
+  const height = Math.min(iframe.offsetHeight, box.y + box.height) - top;
+  if (width <= 0 || height <= 0) return fitFrames([frame!], 0);
+
+  const onCanvas = {
+    left: (outer.x - x) / zoom + left,
+    top: (outer.y - y) / zoom + top,
+    width,
+    height,
+  };
+  fitArea(onCanvas, 0, openRoom(), CLOSEST);
 }
 
 export function fitFrames(ids: string[], least: number, room?: Area) {

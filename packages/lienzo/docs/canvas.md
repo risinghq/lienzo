@@ -65,13 +65,25 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Drag with the middle button   | Pans from anywhere, over a frame too.                                      |
 | Space and drag                | Pans, over a frame too.                                                    |
 | A                             | Starts drawing an area to leave a [note](#notes) on. Escape stops it.      |
+| Enter, Shift Enter            | Selects the first child, or the parent.                                    |
+| Tab, Shift Tab                | Selects the next sibling, or the previous one.                             |
 | Escape                        | Clears the selection.                                                      |
+| Ctrl K                        | Opens the list of commands, to find one by its words.                      |
+| Shift 1, Shift 2, Shift 0     | Zooms to every frame, to the selected element, to 100%.                    |
+| Ctrl +, Ctrl -                | Zooms in, out.                                                             |
+| Ctrl \                        | Hides the panels, or brings them back.                                     |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
 | Shift and click               | Adds the element to the selection, or takes it out.                        |
 | Ctrl D                        | Duplicates the selected elements and selects the copies.                   |
 | Delete, Backspace             | Removes the selected elements.                                             |
 | Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
 | Hold Alt and point            | Measures from the selected element to the one under the pointer.           |
+
+The keys work with the focus in a page too, and the page does not hear them. In
+a panel, Tab, Enter, Space and the arrows belong to the control that has the
+focus. While a flow records, the keys pressed in its page are a visitor's.
+
+The Keys button of the bottom bar lists them all.
 
 A click or a pointer on a card whose link covers it with a `::before` or
 `::after` means the element drawn under that link. The link itself is picked on
