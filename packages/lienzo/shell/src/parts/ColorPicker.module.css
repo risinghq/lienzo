@@ -1,0 +1,13 @@
+@reference "../style.css";
+
+.button {
+  @apply grid size-6 shrink-0 place-items-center rounded;
+}
+
+.popover {
+  @apply fixed m-0 overflow-hidden overscroll-contain rounded-xl border border-line bg-panel text-ink shadow-xl;
+
+  inset: auto;
+  width: min(20rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+}

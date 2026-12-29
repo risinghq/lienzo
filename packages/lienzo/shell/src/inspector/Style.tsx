@@ -8,7 +8,7 @@ import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
 import { narrowReach, sharedRule } from "../state/writing.ts";
 import { holdsBoxes, Layout } from "./Layout.tsx";
-import { createLook } from "./look.ts";
+import type { Look } from "./look.ts";
 import { Reach } from "./Reach.tsx";
 import { scales, type Scale } from "./scales.ts";
 import { Space } from "./Space.tsx";
@@ -29,8 +29,8 @@ function Writes(props: { selector: string; file: string }) {
 
 // The look of an element. Its values show when the source has a place to write
 // them, the steps when it states Tailwind classes, and either can be missing.
-export function Style(props: { isWritable: boolean }) {
-  const look = createLook();
+export function Style(props: { isWritable: boolean; look: Look }) {
+  const look = props.look;
 
   const hasSteps = () => info()?.tailwind === true && sharedClasses() !== null;
   const steps = (scale: Scale) => (

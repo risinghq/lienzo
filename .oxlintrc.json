@@ -1,6 +1,15 @@
 {
   "overrides": [
     {
+      "files": ["packages/lienzo/shell/src/parts/Color*.tsx"],
+      "plugins": ["unicorn", "typescript", "oxc", "jsx-a11y"]
+    },
+    {
+      "files": ["packages/lienzo/shell/src/parts/ColorSurface.tsx"],
+      "plugins": ["unicorn", "typescript", "oxc", "jsx-a11y"],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
+    },
+    {
       "files": ["packages/lienzo/shell/**"],
       "rules": { "no-unassigned-vars": "off" }
     }

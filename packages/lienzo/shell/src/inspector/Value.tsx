@@ -1,6 +1,8 @@
 import type { JSX } from "solid-js";
 import { ValueField } from "../parts/ValueField.tsx";
 import { setStyle, tryStyle } from "../state/writing.ts";
+import { tokens } from "../state/tokens.ts";
+import { fitting } from "../tokens/fits.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";
 import type { Look } from "./look.ts";
 import type { Edited } from "./properties.ts";
@@ -15,11 +17,17 @@ export function Value(props: { of: Edited; look: Look; sign?: JSX.Element; bare?
       property={props.of}
       value={props.look(props.of)}
       placeholder={props.look.isMixed(props.of) ? "Mixed" : undefined}
-      title={`${props.of}, as the browser computes it in this frame`}
+      title={
+        props.of === "color" || props.of === "background-color"
+          ? props.of
+          : `${props.of}, as the browser computes it in this frame`
+      }
       sign={props.sign}
       bare={props.bare}
       set={set}
       attempt={() => tryStyle(props.of)}
+      colorTokens={fitting(tokens(), "color")}
+      background={props.of === "color" ? props.look.background() : undefined}
     >
       <TokenPicker
         property={props.of}

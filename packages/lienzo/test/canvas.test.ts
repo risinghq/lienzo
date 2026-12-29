@@ -578,46 +578,53 @@ test("searching and walking Layers selects the same elements on the canvas", asy
 test("a page of thousands of elements mounts the rows in view, and shows the selected one", async () => {
   await page.getByRole("tab", { name: "Layers" }).click();
   const rows = page.locator("[data-layers] [role=treeitem]");
+  const selectedText = "Last cloned element";
   await phone()
     .locator("#plain")
-    .evaluate((plain) => {
+    .evaluate((plain, selectedText) => {
       const list = document.createElement("div");
       list.id = "many";
       for (let count = 0; count < 2000; count++) list.append(plain.cloneNode(true));
+      list.lastElementChild!.textContent = selectedText;
       document.body.append(list);
+    }, selectedText);
+
+  try {
+    await phone().locator("#many > :last-child").click();
+    const chosen = page
+      .locator("[data-layers] [aria-selected=true]")
+      .filter({ hasText: selectedText });
+    await chosen.waitFor();
+    const [row, tree] = [
+      await chosen.boundingBox(),
+      await page.locator("[data-layers]").boundingBox(),
+    ];
+    expect(row!.y).toBeGreaterThanOrEqual(tree!.y);
+    expect(row!.y + row!.height).toBeLessThanOrEqual(tree!.y + tree!.height);
+    expect(await rows.count()).toBeLessThan(200);
+
+    await page.getByRole("tree", { name: "Layers" }).focus();
+    await chosen.evaluate((row) => {
+      row.parentElement!.parentElement!.scrollTop = 0;
     });
-
-  await phone().locator("#many > :last-child").click();
-  const chosen = page.locator("[data-layers] [aria-selected=true]");
-  await chosen.waitFor();
-  const [row, tree] = [
-    await chosen.boundingBox(),
-    await page.locator("[data-layers]").boundingBox(),
-  ];
-  expect(row!.y).toBeGreaterThanOrEqual(tree!.y);
-  expect(row!.y + row!.height).toBeLessThanOrEqual(tree!.y + tree!.height);
-  expect(await rows.count()).toBeLessThan(200);
-
-  await page.getByRole("tree", { name: "Layers" }).focus();
-  await chosen.evaluate((row) => {
-    row.parentElement!.parentElement!.scrollTop = 0;
-  });
-  await layerAt(10).waitFor();
-  await page.waitForFunction(() => {
-    const focused = document.activeElement;
-    return (
-      focused?.getAttribute("role") === "tree" &&
-      document
-        .getElementById(focused.getAttribute("aria-activedescendant")!)
-        ?.getAttribute("aria-selected") === "true" &&
-      focused.parentElement!.scrollTop === 0
-    );
-  });
-  expect(await rows.count()).toBeLessThan(200);
-
-  await phone()
-    .locator("#many")
-    .evaluate((list) => list.remove());
+    await layerAt(10).waitFor();
+    await page.waitForFunction(() => {
+      const focused = document.activeElement;
+      return (
+        focused?.getAttribute("role") === "tree" &&
+        document
+          .getElementById(focused.getAttribute("aria-activedescendant")!)
+          ?.getAttribute("aria-selected") === "true" &&
+        focused.parentElement!.scrollTop === 0
+      );
+    });
+    expect(await rows.count()).toBeLessThan(200);
+  } finally {
+    await phone()
+      .locator("#many")
+      .evaluate((list) => list.remove());
+    await until(async () => (await layerAt(18).count()) === 1);
+  }
 }, 30_000);
 
 test("the eye of a layer hides its element in the frame and leaves the source alone", async () => {
@@ -825,14 +832,93 @@ test("a token picked for a property is written by name, in a class and in a rule
 
   await phone().locator("#module").click();
   await inspector().locator("input[name=color]").waitFor();
-  await open("color");
-  await menu("color").first().getByRole("menuitemradio", { name: "brand" }).click();
+  await inspector().getByRole("button", { name: "Colour of color", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Colour of color", exact: true })
+    .getByRole("button", { name: "--color-brand", exact: true })
+    .click();
   await colorShows("var(--color-brand)");
+  await page.keyboard.press("Escape");
   expect(await stylesheet()).toBe(original.replace("#0f172a", "var(--color-brand)"));
   await framesShow("#module", "color", "rgb(15, 23, 42)");
   await undo.click();
   await colorShows("#0f172a");
   expect(await stylesheet()).toBe(original);
+}, 30_000);
+
+test("a hue key in the colour picker writes OKLCH with the old lightness", async () => {
+  const file = path.join(root, "src/card.module.css");
+  const stylesheet = () => Bun.file(file).text();
+  const original = await stylesheet();
+  const stated = original.replace("#0f172a", "oklch(62% 0.12 230 / 0.5)");
+
+  try {
+    await save(file, stated);
+    await phone().locator("#module").click();
+    const field = inspector().locator("input[name=style-color]");
+    await until(async () => (await field.inputValue()) === "oklch(62% 0.12 230 / 0.5)");
+    const button = inspector().getByRole("button", { name: "Colour of style-color", exact: true });
+    await button.click();
+    const picker = page.getByRole("dialog", { name: "Colour of style-color", exact: true });
+    await picker.getByRole("slider", { name: "Hue", exact: true }).press("ArrowRight");
+    await sourceBecomes(
+      stated.replace("oklch(62% 0.12 230 / 0.5)", "oklch(0.62 0.12 231 / 0.5)"),
+      stylesheet,
+    );
+    await page.keyboard.press("Escape");
+    await until(async () => await button.evaluate((node) => node === document.activeElement));
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await sourceBecomes(stated, stylesheet);
+  } finally {
+    await save(file, original);
+  }
+}, 30_000);
+
+test("arrow keys in the colour picker lead out of black, a step too small for hex at a time", async () => {
+  const file = path.join(root, "src/card.module.css");
+  const stylesheet = () => Bun.file(file).text();
+  const original = await stylesheet();
+
+  try {
+    await save(file, original.replace("#0f172a", "#000000"));
+    await phone().locator("#module").click();
+    const field = inspector().locator("input[name=style-color]");
+    await until(async () => (await field.inputValue()) === "#000000");
+    await inspector().getByRole("button", { name: "Colour of style-color", exact: true }).click();
+
+    const surface = page.getByRole("slider", { name: "Lightness and chroma", exact: true });
+    for (let step = 0; step < 10; step++) await surface.press("ArrowUp");
+    await sourceBecomes(original.replace("#0f172a", "#030303"), stylesheet);
+    await page.keyboard.press("Escape");
+  } finally {
+    await save(file, original);
+  }
+}, 30_000);
+
+test("the colour picker shows the colour of a token that names another", async () => {
+  const file = path.join(root, "src/style.css");
+  const original = await Bun.file(file).text();
+  const alias = "  --color-note: var(--color-brand);\n";
+
+  try {
+    await save(
+      file,
+      original.replace(/^ {2}--color-brand.*\n/m, (brand) => brand + alias),
+    );
+    await phone().locator("#module").click();
+    await inspector().getByRole("button", { name: "Colour of color", exact: true }).click();
+    const note = page
+      .getByRole("dialog", { name: "Colour of color", exact: true })
+      .getByRole("button", { name: "--color-note", exact: true });
+    await note.waitFor();
+    const shown = await note
+      .locator("[aria-hidden] > *")
+      .evaluate((swatch) => getComputedStyle(swatch).backgroundColor);
+    expect(shown).toBe("rgb(15, 23, 42)");
+    await page.keyboard.press("Escape");
+  } finally {
+    await save(file, original);
+  }
 }, 30_000);
 
 test("a CSS module rule edited in the inspector lands in the stylesheet and in the frame", async () => {

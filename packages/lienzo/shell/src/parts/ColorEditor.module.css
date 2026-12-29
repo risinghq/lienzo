@@ -1,0 +1,75 @@
+@reference "../style.css";
+
+.editor {
+  @apply flex flex-col gap-3 overflow-y-auto p-3 font-sans text-small text-ink;
+
+  max-height: inherit;
+}
+
+.heading {
+  @apply flex items-center justify-between font-medium;
+}
+
+.current {
+  @apply flex items-center gap-2;
+}
+
+.close {
+  @apply h-6 rounded px-2 text-muted hover:bg-raised hover:text-ink;
+}
+
+.schemes {
+  @apply flex gap-1 rounded-md bg-raised p-1;
+}
+
+.scheme {
+  @apply h-7 flex-1 rounded-sm aria-pressed:bg-panel aria-pressed:text-accent-ink;
+}
+
+.valueRow {
+  @apply grid gap-2;
+}
+
+.format {
+  @apply flex items-center justify-between gap-2;
+}
+
+.notation {
+  @apply w-24 max-sm:text-base;
+}
+
+.input {
+  @apply max-sm:text-base;
+}
+
+.value {
+  @apply grid min-w-0 flex-1 gap-1;
+}
+
+.note {
+  @apply text-muted;
+}
+
+.problem {
+  @apply text-removed;
+}
+
+.tokens {
+  @apply flex shrink-0 flex-col gap-2 border-t border-line pt-3;
+}
+
+.search {
+  @apply grid gap-1;
+}
+
+.list {
+  @apply max-h-40 overflow-y-auto overscroll-contain;
+}
+
+.token {
+  @apply flex min-h-8 w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-raised aria-pressed:text-accent-ink;
+}
+
+.tokenName {
+  @apply min-w-0 flex-1 truncate font-mono;
+}

@@ -1,0 +1,15 @@
+.controls {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+}
+
+.label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.plane {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}

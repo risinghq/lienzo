@@ -6,6 +6,7 @@ import type { Detail } from "../state/read.ts";
 import { selection, type Target } from "../state/selection.ts";
 import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";
+import { createLook } from "./look.ts";
 import { Pieces } from "./Pieces.tsx";
 import { Rule } from "./Rule.tsx";
 import { State } from "./State.tsx";
@@ -14,6 +15,7 @@ import { Style } from "./Style.tsx";
 import { Text } from "./Text.tsx";
 
 export function Details(props: { target: Target; detail: Detail }) {
+  const look = createLook();
   const data = () => props.detail.data;
   const rules = () => props.detail.rules;
   const shown = () => [...rules(), ...props.detail.generated];
@@ -27,7 +29,7 @@ export function Details(props: { target: Target; detail: Detail }) {
         <Text at={props.target.at} text={data().text ?? ""} />
       </Show>
 
-      <Style isWritable={props.detail.style !== undefined} />
+      <Style isWritable={props.detail.style !== undefined} look={look} />
 
       <Show
         when={sharedClasses()}
@@ -44,7 +46,14 @@ export function Details(props: { target: Target; detail: Detail }) {
       </Show>
 
       <For each={shown().map(ruleKey)}>
-        {(key) => <Rule rule={shown().find((rule) => ruleKey(rule) === key)!} />}
+        {(key) => (
+          <Rule
+            rule={shown().find((rule) => ruleKey(rule) === key)!}
+            background={
+              rules().some((rule) => ruleKey(rule) === key) ? look.background() : undefined
+            }
+          />
+        )}
       </For>
 
       <State target={props.target} />

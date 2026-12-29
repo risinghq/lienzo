@@ -1,4 +1,5 @@
 import type { TokenData } from "../../../src/protocol.ts";
+import { resolveColor } from "../parts/colorValue.ts";
 
 export type Fitting = { name: string; value: string };
 
@@ -26,18 +27,6 @@ const PAIRED = /^--.+--/;
 
 const aliasOf = (value: string) => ALIAS.exec(value.trim())?.[1];
 
-function resolved(tokens: TokenData[], value: string): string {
-  const seen = new Set<string>();
-  let current = value;
-
-  for (let name = aliasOf(current); name && !seen.has(name); name = aliasOf(current)) {
-    seen.add(name);
-    current = tokens.find((token) => token.name === name)?.value ?? current;
-  }
-
-  return current;
-}
-
 function isMeant(name: string, property: string): boolean {
   const namespace = /^--([a-z]+)/.exec(name)?.[1] ?? "";
 
@@ -52,7 +41,7 @@ export function fitting(tokens: TokenData[], property: string): Fitting[] {
   for (const { name, value: stated } of tokens) {
     if (found.has(name) || PAIRED.test(name) || !isMeant(name, property)) continue;
 
-    const value = resolved(tokens, stated);
+    const value = resolveColor(stated, tokens);
     if (!aliasOf(value) && CSS.supports(property, value)) found.set(name, { name, value });
   }
 

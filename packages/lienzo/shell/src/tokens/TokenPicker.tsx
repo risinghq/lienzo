@@ -1,4 +1,5 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { isPicked } from "../parts/colorPreview.ts";
 import { tokens } from "../state/tokens.ts";
 import { fitting, standingFor, type Fitting } from "./fits.ts";
 import { labelOf } from "./names.ts";
@@ -26,12 +27,6 @@ function Item(props: { token: Fitting; current: boolean; pick: () => void }) {
       class="flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-raised focus:bg-raised focus:outline-none aria-checked:text-accent-ink"
       onClick={() => props.pick()}
     >
-      <Show when={CSS.supports("color", props.token.value)}>
-        <span
-          class="h-3 w-3 shrink-0 rounded-sm border border-line"
-          style={{ "background-color": props.token.value }}
-        />
-      </Show>
       <span class="min-w-0 flex-1 truncate">{labelOf(props.token.name)}</span>
       <span class="max-w-24 truncate text-muted">{props.token.value}</span>
     </button>
@@ -105,7 +100,7 @@ export function TokenPicker(props: {
   }
 
   return (
-    <Show when={fits().length > 0}>
+    <Show when={fits().length > 0 && !isPicked(props.property, props.value, tokens())}>
       <button
         ref={button}
         type="button"
