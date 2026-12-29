@@ -84,7 +84,7 @@ test("a Svelte component's scoped rule is found in the page and written in its s
   );
 }, 30_000);
 
-// With no class to write, a style field writes the element's last rule.
+// With no class to write, a style field writes a rule of the element.
 test("a style field writes the element's rule, not the later one of its ::after", async () => {
   const { page, root } = canvas;
   const app = path.join(root, "src/App.svelte");

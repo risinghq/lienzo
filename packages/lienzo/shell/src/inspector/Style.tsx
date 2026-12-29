@@ -6,7 +6,7 @@ import { Field } from "../parts/Field.tsx";
 import { Letter } from "../parts/Glyphs.tsx";
 import { info } from "../state/project.ts";
 import type { Target } from "../state/selection.ts";
-import { narrowReach } from "../state/writing.ts";
+import { narrowReach, sharedRule } from "../state/writing.ts";
 import { classesIn } from "./Classes.tsx";
 import { holdsBoxes, Layout } from "./Layout.tsx";
 import { lookOf } from "./look.ts";
@@ -16,6 +16,17 @@ import { Space } from "./Space.tsx";
 import { Steps } from "./Steps.tsx";
 import { Typography } from "./Typography.tsx";
 import { Value } from "./Value.tsx";
+
+function Writes(props: { selector: string; file: string }) {
+  return (
+    <p class="text-small text-muted" title={props.file}>
+      Changes every{" "}
+      <span class="font-mono break-words text-ink" data-writes>
+        {props.selector}
+      </span>
+    </p>
+  );
+}
 
 // The look of an element. Its values show when the source has a place to write
 // them, the steps when it states Tailwind classes, and either can be missing.
@@ -39,12 +50,11 @@ export function Style(props: { target: Target; classes: string | null; isWritabl
 
   return (
     <div data-style>
-      <Show when={props.isWritable && narrowReach()}>
-        {(label) => (
-          <div class="border-b border-line p-3">
-            <Reach narrow={label()} />
-          </div>
-        )}
+      <Show when={props.isWritable && (sharedRule() ?? narrowReach())}>
+        <div class="grid gap-2 border-b border-line p-3">
+          <Show when={sharedRule()}>{(rule) => <Writes {...rule()} />}</Show>
+          <Show when={narrowReach()}>{(label) => <Reach narrow={label()} />}</Show>
+        </div>
       </Show>
 
       {group("Layout", () => (

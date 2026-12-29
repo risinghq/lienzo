@@ -702,7 +702,7 @@ A rule is named in one of two ways:
 | Command     | Parameters                                  | Does                                                                    |
 | ----------- | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `rule.get`  | `at`, or `file`, `selector` and `condition` | Reads the stylesheet, the selector, the condition and each declaration. |
-| `rule.set`  | the same, `property`, `value`               | Replaces the property's value, or adds the property last.               |
+| `rule.set`  | the same, `property`, `value`, `breakpoint` | Replaces the property's value, or adds the property last.               |
 | `rule.find` | `css`, `offsets`, `from`                    | Names the source of rules the browser holds from one stylesheet.        |
 
 `rule.find` takes a stylesheet as the dev server serves it, and `offsets`, a
@@ -736,15 +736,43 @@ bun src/cli.ts rule.get --root fixture/react --at src/App.tsx:22:7
     "declarations": [
       { "property": "padding", "value": "4px" },
       { "property": "color", "value": "#0f172a" }
+    ],
+    "breakpoints": [
+      { "name": "", "width": 640 },
+      { "name": "", "width": 768 },
+      { "name": "", "width": 1024 },
+      { "name": "", "width": 1280 }
     ]
   }
 }
 ```
 
 `file` is relative to the project root, `line` is where the rule starts in it,
-and the declarations keep their source order. `rule.set` adds a property the
-rule does not declare after the rule's last declaration, in that declaration's
-indentation.
+and the declarations keep their source order. `breakpoints` are the widths of
+the `min-width` queries in the project's stylesheets, or 640, 768, 1024 and 1280
+when they have none.
+
+`rule.set` adds a property the rule does not declare after the rule's last
+declaration, in that declaration's indentation. `breakpoint` is a width in px,
+such as `768`, for a rule outside any at-rule: the property then holds from that
+width up, under an `@media` query. When the stylesheet has no such rule,
+`rule.set` adds a block after the rule and after its blocks from smaller widths,
+so the larger width wins:
+
+```css
+.card {
+  padding: 4px;
+}
+
+@media (min-width: 768px) {
+  .card {
+    padding: 8px;
+  }
+}
+```
+
+The new block repeats the query of another stylesheet in the project that holds
+from the same width, such as `screen and (min-width: 48em)`.
 
 ## Style
 
@@ -783,24 +811,7 @@ property under that variant, and leaves the others.
 that width up. With Tailwind it is the variant the theme names for the width, or
 `min-[900px]` when it names none. A `variant` goes after it, as in `md:hover`.
 
-For a CSS module rule, `breakpoint` writes the rule under an `@media` query of
-that width. When the stylesheet has no such rule, `style.set` adds a block after
-the rule and after its blocks from smaller widths, so the larger width wins:
-
-```css
-.card {
-  padding: 4px;
-}
-
-@media (min-width: 768px) {
-  .card {
-    padding: 8px;
-  }
-}
-```
-
-The new block repeats the query of another stylesheet in the project that holds
-from the same width, such as `screen and (min-width: 48em)`.
+For a CSS module rule, it is the `breakpoint` of [`rule.set`](#rules).
 
 For Tailwind, `style.get` answers with each declaration, the class that sets it
 and its variant, and the theme's breakpoints with their width in px, narrowest
@@ -827,9 +838,7 @@ breakpoint. A theme value is resolved, so `p-8` reads as `calc(0.25rem * 8)`.
 ```
 
 For a CSS module rule, `data` is the rule's `file`, `line`, `selector` and
-`declarations`, each with `variant: ""`. Its `breakpoints` have `name: ""`. They
-are the widths of the `min-width` queries in the project's stylesheets, or 640,
-768, 1024 and 1280 when they have none.
+`declarations`, each with `variant: ""`, and the `breakpoints` of `rule.get`.
 
 The first edit after the server starts, or after the stylesheet that imports
 Tailwind or one it imports changes, takes about three seconds while Tailwind
@@ -899,7 +908,8 @@ A command refuses instead of guessing. The reasons:
 | No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                                                                |
 | Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                                                             |
 | A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
-| `breakpoint` is not a width in px.                                                                                                       | `style.set`                                                                             |
+| `breakpoint` is not a width in px.                                                                                                       | `rule.set`, `style.set`                                                                 |
+| `breakpoint` and `condition` are both given.                                                                                             | `rule.set`                                                                              |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
 | The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
 | No `lienzo dev` serves the root.                                                                                                         | the canvas commands, the change commands, `story.list`                                  |

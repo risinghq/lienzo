@@ -711,7 +711,9 @@ test("a CSS module rule edited in the inspector lands in the stylesheet and in t
 
   await phone().locator("#module").click();
   await inspector().getByText("src/card.module.css").waitFor();
-  expect(await inspector().getByText(".card", { exact: true }).count()).toBe(1);
+  const named = inspector().getByText(".card", { exact: true });
+  expect(await named.and(page.locator("[data-writes]")).count()).toBe(1);
+  expect(await named.and(page.locator(":not([data-writes])")).count()).toBe(1);
 
   const original = await stylesheet();
   const field = inspector().locator("input[name=color]");

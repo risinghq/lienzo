@@ -56,6 +56,13 @@ export function narrowReach(): string | undefined {
   return `From ${reached.width} px${reached.name && ` (${reached.name})`}`;
 }
 
+// The rule the style fields write, which can style other elements too.
+export function sharedRule(): { selector: string; file: string } | undefined {
+  const style = detail()?.style;
+
+  return style?.source === "rule" ? style : undefined;
+}
+
 export const writable = () => detail()?.style !== undefined;
 
 function styleEdit(known: Detail | undefined, property: string, value: string): Edit | undefined {
@@ -68,13 +75,13 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
     return { name: "style.set", params: { at, property, value, variant: reached?.name ?? "" } };
   }
 
-  const condition = narrow ? (heldCondition(known) ?? "") : "";
-  if (reached && !condition) {
-    return { name: "style.set", params: { at, property, value, breakpoint: `${reached.width}` } };
-  }
-
   const { file, selector } = style;
-  return { name: "rule.set", params: { file, selector, condition, property, value } };
+  const condition = narrow ? (heldCondition(known) ?? "") : "";
+  const rule = { file, selector, condition, property, value };
+
+  return reached && !condition
+    ? { name: "rule.set", params: { ...rule, breakpoint: `${reached.width}` } }
+    : { name: "rule.set", params: rule };
 }
 
 const isEdit = (edit: Edit | undefined): edit is Edit => edit !== undefined;

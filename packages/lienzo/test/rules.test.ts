@@ -332,6 +332,9 @@ beforeAll(async () => {
 
 afterAll(() => rm(root, { recursive: true, force: true }));
 
+// No stylesheet here states a min-width of its own.
+const breakpoints = [640, 768, 1024, 1280].map((width) => ({ name: "", width }));
+
 test("rule.get reads the rule an element's class names", async () => {
   expect(await run(project, "rule.get", { at: "src/Card.tsx:7:3" })).toEqual({
     ok: true,
@@ -342,6 +345,7 @@ test("rule.get reads the rule an element's class names", async () => {
       selector: ".card",
       condition: "",
       declarations: [{ property: "padding", value: "4px" }],
+      breakpoints,
     },
   });
 });
@@ -400,6 +404,7 @@ test("a rule the browser holds is found through its source map and written by se
       selector: ".card",
       condition: "",
       declarations: [{ property: "padding", value: "8px" }],
+      breakpoints,
     },
   });
 
@@ -435,11 +440,19 @@ test("a rule in a group is found by where it starts, and written by its conditio
         selector: ".nav",
         condition,
         declarations: [{ property: "gap", value: "2px" }],
+        breakpoints,
       },
     },
   ]);
 
   const address = { file: "src/nav.module.css", selector: ".nav", condition };
+  expect(
+    await run(project, "rule.set", { ...address, property: "gap", value: "0", breakpoint: "768" }),
+  ).toEqual({
+    ok: false,
+    reason: `a breakpoint is for a rule outside any at-rule, not one in ${condition}`,
+  });
+
   await run(project, "rule.set", { ...address, property: "gap", value: "0" });
   expect(await Bun.file(path.join(root, "src/nav.module.css")).text()).toBe(
     nav.replace("gap: 2px", "gap: 0"),
@@ -478,6 +491,7 @@ test("a component's rule is found through a map that names it relative to the st
       selector: "h1",
       condition: "",
       declarations: [{ property: "font-size", value: "24px" }],
+      breakpoints,
     },
   });
   expect(await find("AAOE")).toEqual({
