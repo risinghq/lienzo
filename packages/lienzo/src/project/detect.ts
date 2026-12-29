@@ -152,6 +152,20 @@ function routesOf(stack: Stack, root: string, paths: string[]): string[] {
 
 const idOf = (route: string) => (route === "/" ? "home" : route.slice(1).replaceAll("/", "-"));
 
+const ASTRO_CONFIG = /^astro\.config\.[cm]?[jt]s$/;
+const ALWAYS_SLASHED = /(?<!\/\/\s*)\btrailingSlash\s*:\s*["'`]always["'`]/;
+
+// Whether the dev server answers `/docs/` and gives a 404 for `/docs`. Next
+// redirects instead, so only Astro's setting matters.
+async function needsSlash(root: string, paths: string[], read: Read): Promise<boolean> {
+  const prefix = root === "" ? "" : `${root}/`;
+  const file = paths.find(
+    (path) => path.startsWith(prefix) && ASTRO_CONFIG.test(path.slice(prefix.length)),
+  );
+
+  return file !== undefined && ALWAYS_SLASHED.test((await read(file)) ?? "");
+}
+
 // The stack, package manager, commands, output folder and first frames of the
 // project in `root` ("" for the repository's top), or undefined when no stack
 // lienzo knows lives there. `paths` is every file of the repository.
@@ -176,9 +190,10 @@ export async function detect(
   const scripts = manifest.scripts ?? {};
   const build = stack === "nuxt" && "generate" in scripts ? "generate" : "build";
   const routes = routesOf(stack, root, paths);
+  const slash = stack === "astro" && (await needsSlash(root, paths, read)) ? "/" : "";
   const frames = (routes.length > 0 ? routes : ["/"]).slice(0, FIRST_FRAMES).map((route) => ({
     id: idOf(route),
-    path: route,
+    path: route === "/" ? route : `${route}${slash}`,
     steps: [],
     width: 1280,
     height: 800,
