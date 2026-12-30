@@ -139,6 +139,15 @@ export type RuleLines = { first: number; last: number; condition: string; classe
 
 const CLASS_NAME = /\.(-?[A-Za-z_\u0080-\uffff][\w\u0080-\uffff-]*)/g;
 
+// The selectors of the rules that hold on every screen, in source order. Empty
+// for a file whose CSS lienzo does not read.
+export function plainSelectors(file: string, source: string): string[] {
+  const all = editableRules(file, source);
+  if (!all.ok) return [];
+
+  return all.rules.filter(({ condition }) => condition === "").map(({ rule }) => rule.selector);
+}
+
 // The lines of every rule lienzo edits, in source order. Empty for a file whose
 // CSS lienzo does not read.
 export function ruleLines(file: string, source: string): RuleLines[] {

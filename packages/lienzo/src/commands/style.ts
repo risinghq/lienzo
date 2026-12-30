@@ -18,14 +18,16 @@ import { withClass } from "../source/tailwind.ts";
 import { editClasses } from "./class.ts";
 import { AT, need, setTitle, type Command } from "./command.ts";
 import { open, read } from "./file.ts";
+import { plainRule } from "./plain.ts";
 import { setRule } from "./rule.ts";
 import { BREAKPOINT, ruleBreakpoints, widthIn } from "./widths.ts";
 
 // What sets an element's style: the Tailwind utilities of a class list the
-// source states, or the CSS module rule its class attribute names.
+// source states, the CSS module rule its class attribute names, or the rule
+// whose selector it meets.
 type Styled =
   | { ok: true; source: "tailwind"; design: Design; list: string }
-  | { ok: true; source: "rule"; file: string; selector: string }
+  | { ok: true; source: "rule"; by: "module" | "selector"; file: string; selector: string }
   | Refusal;
 
 async function styledBy(project: Project, at: string): Promise<Styled> {
@@ -40,7 +42,11 @@ async function styledBy(project: Project, at: string): Promise<Styled> {
   if (design && classes.ok) return { ok: true, source: "tailwind", design, list: classes.value };
 
   const rule = moduleClass(source, location, project.classAttribute);
-  if (rule.ok) return { ...rule, source: "rule" };
+  if (rule.ok) return { ...rule, source: "rule", by: "module" };
+
+  const plain = classes.ok ? await plainRule(project, location, source) : undefined;
+  if (plain?.ok) return { ...plain, source: "rule", by: "selector" };
+  if (plain) return plain;
 
   const why = !classes.ok
     ? classes.reason
@@ -48,7 +54,9 @@ async function styledBy(project: Project, at: string): Promise<Styled> {
       ? "no stylesheet of the project imports tailwindcss"
       : "the project does not declare tailwindcss";
 
-  return refuse(`${why}, and ${rule.reason}`);
+  const met = classes.ok ? ", and no rule of the project's stylesheets selects it" : "";
+
+  return refuse(`${why}, and ${rule.reason}${met}`);
 }
 
 // The Tailwind variant that holds from the width up: the theme's name for it,
@@ -63,7 +71,7 @@ const VARIANT = "a Tailwind variant such as md or md:hover; the style then holds
 
 export const styleGet: Command = {
   name: "style.get",
-  does: "Reads the CSS properties an element's Tailwind classes or CSS module rule set, with the variant each holds under.",
+  does: "Reads the CSS properties an element's Tailwind classes or CSS rule set, with the variant each holds under. The rule is the one its CSS module class names, or the most specific one of the project's stylesheets that the source shows it meets.",
   params: { at: AT },
   reads: true,
 
@@ -92,6 +100,7 @@ export const styleGet: Command = {
 
     const data: StyleData = {
       source: "rule",
+      by: styled.by,
       file: styled.file,
       line: rule.line,
       selector: styled.selector,
@@ -106,7 +115,7 @@ export const styleGet: Command = {
 export const styleSet: Command = {
   name: "style.set",
   title: ({ property, value }) => setTitle(property, value),
-  does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS module rule. An empty value removes the Tailwind classes that set the property, or its declaration in the rule.",
+  does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS rule, which other elements can share, and answers with its file and selector. An empty value removes the Tailwind classes that set the property, or its declaration in the rule.",
   params: { at: AT, property: "the property, for example padding-top", value: "the new value" },
   optional: { variant: VARIANT, breakpoint: BREAKPOINT },
 
@@ -120,17 +129,15 @@ export const styleSet: Command = {
     if (!styled.ok) return styled;
 
     if (styled.source === "rule") {
-      if (under) return refuse(`a variant needs Tailwind: ${styled.selector} is a CSS module rule`);
+      if (under) return refuse(`a variant needs Tailwind: ${styled.selector} is a CSS rule`);
 
       const { file, selector } = styled;
 
-      return setRule(
-        project,
-        { file, selector, condition: "" },
-        property,
-        value,
-        params.breakpoint,
-      );
+      const rule = { file, selector, condition: "" };
+      const result = await setRule(project, rule, property, value, params.breakpoint);
+
+      // Other elements can share the rule, so the caller hears which it was.
+      return result.ok ? { ...result, data: { file, selector } } : result;
     }
 
     const width = params.breakpoint === undefined ? undefined : widthIn(params.breakpoint);

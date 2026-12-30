@@ -349,8 +349,9 @@ own parsers. The rules of all blocks count together, and an offset in a block
 plus the block's start is an offset in the file.
 
 A style edit names a property, not a class
-([style.ts](../src/commands/style.ts)). On a CSS module class it patches the
-rule as above, or adds an `@media` block for a breakpoint that
+([style.ts](../src/commands/style.ts)). On a CSS module class, or a rule whose
+selector [plain.ts](../src/commands/plain.ts) finds the source to meet, it
+patches the rule as above, or adds an `@media` block for a breakpoint that
 [breakpoints.ts](../src/source/breakpoints.ts) reads from the project's
 stylesheets. With Tailwind, [design.ts](../src/project/design.ts) loads the
 project's Tailwind from the stylesheet that imports `tailwindcss`, through
