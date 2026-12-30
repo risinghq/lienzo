@@ -1,5 +1,6 @@
 import MagicString from "magic-string";
 import { parseModule } from "./component.ts";
+import { held } from "./held.ts";
 import { languageOf, type Element } from "./language.ts";
 import type { Patch } from "./patch.ts";
 import { shifted, stringsIn, type Named, type Piece } from "./pieces.ts";
@@ -67,7 +68,7 @@ export const STATING = [".tsx", ".jsx", ".svelte", ".vue", ".astro", ".json", ..
 
 // Every string of a file that an element can show by name. Throws on a syntax
 // error.
-export function statedIn(file: string, source: string): Named[] {
+export const statedIn = held((file, source): Named[] => {
   if (file.endsWith(".json")) {
     return shifted(stringsIn(parseModule(`${file}.js`, `(${source})`)), -1);
   }
@@ -80,4 +81,4 @@ export function statedIn(file: string, source: string): Named[] {
   const { language } = found;
 
   return [...language.strings(file, source), ...language.elements(file, source).flatMap(given)];
-}
+});

@@ -4,6 +4,7 @@ import type { AtRule, Container, Declaration, Document, Rule } from "postcss";
 import { blocksOf } from "./blocks.ts";
 import { minWidthOf, type MinWidth } from "./breakpoints.ts";
 import { cleanValue, parseCss, valueOf } from "./css.ts";
+import { held } from "./held.ts";
 import type { StyleBlock } from "./language.ts";
 import { offsetOf, positionOf, positionsIn } from "./location.ts";
 import type { Patch } from "./patch.ts";
@@ -62,7 +63,7 @@ type Placed = { rule: Rule; block: StyleBlock; condition: string };
 const startOf = ({ rule, block }: Placed) => block.start + rule.source!.start!.offset;
 
 // The rules of the file that lienzo edits, across its blocks.
-function editableRules(file: string, source: string): { ok: true; rules: Placed[] } | Refusal {
+const editableRules = held((file, source): { ok: true; rules: Placed[] } | Refusal => {
   const css = blocksOf(file, source);
   if (!css.ok) return css;
 
@@ -75,7 +76,7 @@ function editableRules(file: string, source: string): { ok: true; rules: Placed[
   }
 
   return { ok: true, rules };
-}
+});
 
 // The one rule whose whole selector list is `selector` under exactly the
 // at-rules `condition` names; "" names a rule outside any. A component's
@@ -162,38 +163,14 @@ export type Origin = { file: string; line: number; column: number };
 const relative = (source: string) => !path.isAbsolute(source) && !/^[a-z][\w+.-]*:/i.test(source);
 
 // The rules of a stylesheet, by the offset each starts at.
-function rulesByStart(file: string, css: string): Map<number, Rule> {
+const rulesByStart = held((file, css): Map<number, Rule> => {
   const rules = new Map<number, Rule>();
   parseCss(file, css).walkRules((rule) => {
     rules.set(rule.source!.start!.offset, rule);
   });
 
   return rules;
-}
-
-const PARSED_SHEETS = 8;
-const parsedSheets = new Map<string, Map<number, Rule> | null>();
-
-// An inspector read asks for each matched rule, and most of them name the same
-// stylesheet text. Parsing it and decoding its source map is the cost, so a
-// parse is kept for the next ask. originOf only reads the rules.
-function parsedSheet(file: string, css: string): Map<number, Rule> | null {
-  const key = `${file}\0${css}`;
-  const kept = parsedSheets.get(key);
-  if (kept !== undefined) return kept;
-
-  let rules: Map<number, Rule> | null;
-  try {
-    rules = rulesByStart(file, css);
-  } catch {
-    rules = null;
-  }
-
-  parsedSheets.set(key, rules);
-  if (parsedSheets.size > PARSED_SHEETS) parsedSheets.delete(parsedSheets.keys().next().value!);
-
-  return rules;
-}
+});
 
 // The source of the rule that starts at an offset of a stylesheet, as the dev
 // server serves it with its source map in the text. `from` is the absolute path
@@ -207,10 +184,12 @@ export function originOf(
   if (from !== undefined && !path.isAbsolute(from))
     return refuse(`${from} is not an absolute path`);
 
-  const rules = parsedSheet(from ?? "stylesheet", css);
-  if (!rules) return refuse("the stylesheet does not parse");
-
-  const rule = rules.get(offset);
+  let rule: Rule | undefined;
+  try {
+    rule = rulesByStart(from ?? "stylesheet", css).get(offset);
+  } catch {
+    return refuse("the stylesheet does not parse");
+  }
   if (!rule) return refuse(`no rule of the stylesheet starts at ${offset}`);
 
   const { selector } = rule;

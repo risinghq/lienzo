@@ -1,0 +1,23 @@
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-panel);
+  color: var(--color-muted);
+  pointer-events: none;
+
+  /* A page that answers at once shows no flash of it. */
+  animation: appear 0.15s 0.3s both;
+}
+
+.text {
+  white-space: nowrap;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,8 +1,9 @@
 import { createEffect, createMemo, createSignal, on, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { frames } from "../state/frames.ts";
-import { keyOf, layerFrame, layersOf, pathTo } from "../state/layers.ts";
+import { keyOf, knowsLayers, layerFrame, layersOf, pathTo } from "../state/layers.ts";
 import { selected } from "../state/selection.ts";
+import { source } from "../state/source.ts";
 import { rowsOf, type RowData } from "./rows.ts";
 import { Search } from "./Search.tsx";
 import { Tree } from "./Tree.tsx";
@@ -15,6 +16,12 @@ export function Layers() {
 
     return id ? layersOf(id) : [];
   });
+
+  const isLoading = () => {
+    const id = layerFrame();
+
+    return source === "live" && id !== undefined && !knowsLayers(id);
+  };
 
   const [search, setSearch] = createSignal("");
   const isSearching = () => search().trim() !== "";
@@ -72,7 +79,9 @@ export function Layers() {
         when={rows().length > 0}
         fallback={
           <Show when={!isSearching()}>
-            <Hint class="py-2">This page has no marked elements.</Hint>
+            <Hint class="py-2">
+              {isLoading() ? "Loading the page…" : "This page has no marked elements."}
+            </Hint>
           </Show>
         }
       >

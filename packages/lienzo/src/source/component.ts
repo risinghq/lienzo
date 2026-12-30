@@ -1,5 +1,6 @@
 import { parseSync } from "oxc-parser";
 import { isNode, walk, type Node } from "./estree.ts";
+import { held } from "./held.ts";
 import { languageOf } from "./language.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
 import { declaredBy } from "./scope.ts";
@@ -36,7 +37,11 @@ export function parseModule(file: string, source: string): Node {
   return program as unknown as Node;
 }
 
-export function readModule(file: string, source: string): Pick<Module, "program" | "single"> {
+type Read = Pick<Module, "program" | "single">;
+
+// The program of a file, and what it says of itself as one component. Throws on
+// a syntax error.
+export const readModule = held((file, source): Read => {
   const found = languageOf(file);
   const single = found.ok ? found.language.single?.(file, source) : undefined;
   if (!single) return { program: parseModule(file, source) };
@@ -45,7 +50,7 @@ export function readModule(file: string, source: string): Pick<Module, "program"
   const lang = single.scripts.find((script) => script.lang)?.lang ?? "js";
 
   return { program: parseModule(`${file}.${lang}`, onlyScripts(source, single.scripts)), single };
-}
+});
 
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter(isNode) : []);
 const declarationOf = (statement: Node) =>

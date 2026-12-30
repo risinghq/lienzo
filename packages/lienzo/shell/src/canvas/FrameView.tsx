@@ -1,5 +1,5 @@
 import X from "lucide-solid/icons/x";
-import { createEffect, on, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, Show, type JSX } from "solid-js";
 import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
@@ -9,10 +9,12 @@ import { dragFrame, isFrameDragging } from "../state/frame-drag.ts";
 import { selectedFrames, selectFrame } from "../state/selection.ts";
 import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
+import { isReady } from "../state/ready.ts";
 import { source } from "../state/source.ts";
 import { isLayer, isStill, tierOf } from "../state/tier.ts";
 import { themeOf } from "../state/tokens.ts";
 import { view } from "../state/view.ts";
+import { Loading } from "./Loading.tsx";
 import { blankPage, mirrored } from "./mirrored.ts";
 import { Edges, Size } from "./Size.tsx";
 import { Theme } from "./Theme.tsx";
@@ -63,8 +65,10 @@ export function FrameView(props: { frame: Frame }) {
   let stopMirror: (() => void) | undefined;
   let stopWatching: (() => void) | undefined;
   const tier = tierOf();
+  const [isLoaded, setIsLoaded] = createSignal(false);
 
   function onFrameLoad() {
+    setIsLoaded(true);
     if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
     else void loaded.then(({ client }) => equip(iframe, client));
   }
@@ -179,6 +183,9 @@ export function FrameView(props: { frame: Frame }) {
             "will-change": isLayer() ? "transform" : "auto",
           }}
         />
+        <Show when={!isLoaded() && !isReady(props.frame.id)}>
+          <Loading path={props.frame.path} />
+        </Show>
         <Edges frame={props.frame} />
       </div>
     </div>
