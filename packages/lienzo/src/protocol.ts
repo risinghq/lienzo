@@ -21,9 +21,14 @@ export const PROPS_USAGE = "lienzo.usage.props";
 // The prop that carries the same for a Vue component's tag.
 export const VUE_USAGE = "ref_key";
 
-// The symbol of the page-wide record of the component tags of Svelte files: for
-// each file, the address of each tag by its `line:column` in the stamped code.
-export const SVELTE_TAGS = "lienzo.svelte.tags";
+// The symbol of the page-wide record of the component tags of Svelte and Solid
+// files: for each file, the address of each tag by its `line:column` in the
+// stamped code.
+export const TAGS = "lienzo.tags";
+
+// The symbol of the page-wide record of what each component tag of a Solid
+// project returned.
+export const SOLID_DRAWN = "lienzo.solid.drawn";
 
 // What the source writes on an element and on each version of it an agent
 // offers: the name they share, and the version's own.

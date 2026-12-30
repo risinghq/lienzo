@@ -8,6 +8,7 @@ import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
 import { linkedStyles } from "./linked-styles.ts";
 import lienzo from "./plugin.ts";
 import { react18 } from "./react18.ts";
+import { solid } from "./solid.ts";
 
 // Loaded with `bun --preload` into the process that serves a project's pages:
 // the project's own dev script, or lienzo's `vite.ts`. Every Vite server it
@@ -81,7 +82,13 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
 
   const server = await vite.createServer({
     ...config,
-    plugins: [...(config.plugins ?? []), lienzo(project, { agents }), linkedStyles(), react18()],
+    plugins: [
+      ...(config.plugins ?? []),
+      lienzo(project, { agents }),
+      linkedStyles(),
+      react18(),
+      solid(),
+    ],
     server:
       port === undefined
         ? config.server
