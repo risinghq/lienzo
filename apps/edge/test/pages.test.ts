@@ -10,6 +10,9 @@ const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist:
 afterAll(() => platform.dispose());
 beforeAll(() => migrate(platform.env.DB));
 
+// What GitHub answers to someone with no login who asks for the App.
+let appStatus = 200;
+
 // What the session containers were told to start, which were ended, and how the
 // next one answers its start.
 const started: Record<string, unknown>[] = [];
@@ -89,6 +92,7 @@ async function github(url: string, init?: RequestInit): Promise<Response> {
   }
   const about = answerAbout(url, init);
   if (about) return about;
+  if (url.endsWith("/apps/lienzo-rising")) return new Response("{}", { status: appStatus });
   if (url.includes("/user/installations/7/repositories")) {
     const repositories = Object.keys(TREES).map(listed);
 
@@ -249,6 +253,22 @@ test("adding a project offers the repositories of one account, and a way to inst
   // GitHub returns from an installation with its id.
   const back = await (await browse("/app/new?installation_id=7", "dora")).text();
   expect(back).toContain(`name="repo" value="acme/site"`);
+});
+
+test("while the App is private, no page links to an installation GitHub would refuse", async () => {
+  await signIn("dora");
+  appStatus = 404;
+
+  const own = await (await browse("/app/new?account=dora", "dora")).text();
+  expect(own).toContain("cannot be installed on dora yet");
+  expect(own).not.toContain("installations/new");
+
+  // What is installed already still opens.
+  const acme = await (await browse("/app/new?account=acme", "dora")).text();
+  expect(acme).toContain(`name="repo" value="acme/site"`);
+  expect(acme).not.toContain("installations/new");
+
+  appStatus = 200;
 });
 
 test("a person outside the team signs in on the command line and opens no hosted session", async () => {

@@ -40,7 +40,8 @@ test("a new element takes its style as Tailwind classes in a project that has th
   expect(await text("Page.svelte")).toBe(
     `<main>\n  <div class="flex gap-2">\n    <p>A</p>\n    <p>B</p>\n  </div>\n</main>\n`,
   );
-});
+  // The first one loads Tailwind, which takes seconds on a busy machine.
+}, 20_000);
 
 test("a new element takes its style from a new rule of the CSS module, as one step", async () => {
   const page = `import styles from "./page.module.css";\n\nexport const Page = () => (\n  <main>\n    <p>A</p>\n  </main>\n);\n`;
