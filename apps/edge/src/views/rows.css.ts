@@ -36,6 +36,7 @@ export const row = css`
   gap: 12px;
   min-height: 60px;
   padding: 10px 16px;
+  position: relative;
   text-align: start;
   text-decoration: none;
   width: 100%;
@@ -45,8 +46,16 @@ export const row = css`
     outline-offset: -2px;
   }
 
+  /* The spinner takes the place of what ends the row. */
+  &[aria-busy="true"] > :last-child:not(:first-child) {
+    visibility: hidden;
+  }
+
   &[aria-busy="true"]::after {
     ${spinner}
+    inset: 0 16px 0 auto;
+    margin: auto;
+    position: absolute;
   }
 
   @media (hover: hover) and (pointer: fine) {

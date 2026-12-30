@@ -41,12 +41,19 @@ async function install(root: string, configured?: string): Promise<void> {
 // repository: it installs the project, starts `dev`, and opens the dev server
 // on the port. It refuses before it installs anything when an env name the
 // project's config lists is not set.
-export async function sandbox(project: Project, port: number): Promise<Sandboxed> {
+export async function sandbox(
+  project: Project,
+  port: number,
+  report: (step: "install" | "serve") => void = () => {},
+): Promise<Sandboxed> {
   const config = await loadConfig(project.root);
   const missing = missingEnv(Object.keys(config.env));
   if (missing.length > 0) throw new Error(`the sandbox lacks env ${missing.join(", ")}`);
 
+  report("install");
   await install(project.root, config.install);
+
+  report("serve");
   const running = await dev(project);
   try {
     return { running, forwarded: await forward(port, new URL(running.site)) };

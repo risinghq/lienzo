@@ -16,10 +16,13 @@ const started: Record<string, unknown>[] = [];
 const ended: string[] = [];
 const opens = { ok: true, canvas: "/__lienzo/" };
 let answer: unknown = opens;
+let step: unknown = null;
 const sessions = {
   idFromName: (name: string) => name,
   get: (id: string) => ({
     async fetch(request: Request) {
+      if (request.method === "GET") return Response.json({ step });
+
       started.push((await request.json()) as Record<string, unknown>);
 
       return Response.json(answer);
@@ -389,6 +392,19 @@ test("a session that cannot start says why on its page and leaves its owner's pl
   expect(ended).toContain(idOf(page));
 
   expect((await open(project, "main", ivy)).status).toBe(303);
+});
+
+test("a starting session tells its owner the step it is on, and nothing its container made up", async () => {
+  const lea = await signIn("lea");
+  const page = pathOf(await open(await addSite(lea), "main", lea));
+  const asked = async () => (await call(`${page}/step`, lea)).json();
+
+  step = "install";
+  expect(await asked()).toEqual({ step: "install" });
+  expect((await call(`${page}/step`, await signIn("max"))).status).toBe(404);
+
+  step = "<script>";
+  expect(await asked()).toEqual({ step: null });
 });
 
 test("a session cancelled while it starts has ended, and did not fail", async () => {

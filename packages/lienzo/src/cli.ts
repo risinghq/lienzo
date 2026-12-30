@@ -166,8 +166,8 @@ async function main(): Promise<number> {
   if (name === "session") {
     let close = async () => {};
     const server = sessionServer(
-      async (dir) => {
-        const { running } = await sandbox(await loadProject(dir, attribute), 8080);
+      async (dir, report) => {
+        const { running } = await sandbox(await loadProject(dir, attribute), 8080, report);
         close = running.close;
 
         return {

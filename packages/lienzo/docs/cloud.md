@@ -85,8 +85,10 @@ with its open pull request. GitHub answers up to 100 at a time, so in a larger
 repository the search field asks GitHub for the rest.
 
 Opening a branch starts a session at its latest commit and sends you to
-`/session/<id>`. The page says what it waits for, shows the canvas once it runs,
-and gives the reason when the project does not start.
+`/session/<id>`. The page marks the step the container is on: get a machine,
+clone, install, start the dev server. It asks `GET /session/<id>/step` for it,
+which the container's own server answers. The page shows the canvas once it
+runs, and gives the reason when the project does not start.
 
 The canvas runs in its own container at `<repo name>-<4 characters>.rising.sh`,
 such as `site-k3m9.rising.sh`. The session belongs to the login that opened it,

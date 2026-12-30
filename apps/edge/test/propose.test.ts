@@ -24,7 +24,10 @@ function page(answer: () => Response | Promise<Response>) {
 
   propose(form, said, send, () => ({ href: "", textContent: null }));
   const submit = () =>
-    (form.onsubmit as (event: object) => Promise<void>)({ preventDefault: () => {} });
+    (form.onsubmit as (event: object) => Promise<void>)({
+      submitter: null,
+      preventDefault: () => {},
+    });
 
   return { sent, links, said, submit };
 }

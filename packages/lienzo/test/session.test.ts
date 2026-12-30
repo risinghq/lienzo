@@ -30,8 +30,9 @@ async function committed(
 function serve(name: string) {
   const opened: string[] = [];
   const server = sessionServer(
-    async (dir) => {
+    async (dir, report) => {
       opened.push(dir);
+      report("serve");
       return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
     },
     path.join(scratch, name),
@@ -49,6 +50,7 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
 
   try {
     expect((await call("/changed")).status).toBe(409);
+    expect(await (await call("/step")).json()).toEqual({ step: null });
     expect(await (await call("/start", { repo: "/nowhere", sha })).json()).toMatchObject({
       ok: false,
     });
@@ -62,6 +64,7 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
       expect(await started.json()).toEqual({ ok: true, canvas: "/__lienzo/" });
     }
     expect(opened).toHaveLength(1);
+    expect(await (await call("/step")).json()).toEqual({ step: "serve" });
     expect((await call("/start", { repo: origin, sha: "b".repeat(40) })).status).toBe(409);
 
     // An edit to a tracked file and a new file both reach the proposal.

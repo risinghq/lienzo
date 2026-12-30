@@ -19,10 +19,6 @@ export const actions = css`
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
     width: 100%;
-
-    & > form {
-      display: grid;
-    }
   }
 `;
 
@@ -93,35 +89,4 @@ export const save = css`
   gap: 12px;
   justify-content: flex-end;
   padding: 12px 20px;
-`;
-
-export const confirm = css`
-  background: ${color.surface};
-  border: 0;
-  border-radius: 12px;
-  box-shadow: ${color.float};
-  box-sizing: border-box;
-  color: ${color.ink};
-  margin: auto;
-  max-width: calc(100vw - 32px);
-  padding: 20px;
-  width: 400px;
-
-  &::backdrop {
-    background: rgb(0 0 0 / 30%);
-  }
-`;
-
-export const question = css`
-  color: ${color.inkStrong};
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 8px;
-`;
-
-export const answers = css`
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 20px;
 `;

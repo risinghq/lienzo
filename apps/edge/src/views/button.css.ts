@@ -7,7 +7,7 @@ const turn = keyframes`
   }
 `;
 
-// Turns while the form it is in is on its way.
+// Turns while something is on its way.
 export const spinner = css`
   animation: ${turn} 0.8s linear infinite;
   border: 1.5px solid currentColor;
@@ -34,16 +34,31 @@ const button = css`
   height: 32px;
   justify-content: center;
   padding: 0 12px;
+  position: relative;
   text-decoration: none;
+  transition: scale var(--motion-feedback);
   white-space: nowrap;
+
+  &:active {
+    scale: 0.98;
+  }
 
   &:focus-visible {
     outline: 2px solid ${color.accent};
     outline-offset: 2px;
   }
 
+  /* The spinner takes the place of the label, so the button keeps its width. */
+  &[aria-busy="true"] {
+    color: transparent;
+  }
+
   &[aria-busy="true"]::after {
     ${spinner}
+    color: var(--label);
+    inset: 0;
+    margin: auto;
+    position: absolute;
   }
 
   @media (pointer: coarse) {
@@ -54,8 +69,9 @@ const button = css`
 
 export const primary = css`
   ${button}
+  --label: ${color.accentInk};
   background: ${color.accent};
-  color: ${color.accentInk};
+  color: var(--label);
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
@@ -66,11 +82,12 @@ export const primary = css`
 
 export const quiet = css`
   ${button}
+  --label: ${color.inkStrong};
   background: ${color.surface};
   box-shadow:
     0 0 0 1px ${color.lineStrong},
     ${color.lift};
-  color: ${color.inkStrong};
+  color: var(--label);
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
@@ -81,6 +98,13 @@ export const quiet = css`
 
 export const danger = css`
   ${button}
+  --label: ${color.accentInk};
   background: ${color.danger};
-  color: ${color.accentInk};
+  color: var(--label);
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      opacity: 0.9;
+    }
+  }
 `;

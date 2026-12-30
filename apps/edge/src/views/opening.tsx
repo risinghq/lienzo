@@ -1,8 +1,9 @@
-import type { Child } from "hono/jsx";
+import type { Child, FC } from "hono/jsx";
 import type { Project } from "../db.ts";
 import { SESSION_MAX_HOURS, type Open } from "../hours.ts";
 import { primary, quiet } from "./button.css.ts";
 import * as styles from "./opening.css.ts";
+import { Icon } from "./icons.tsx";
 import { showPage, type Crumb } from "./page.tsx";
 import { title as titled } from "./page.css.ts";
 import { nameOf, PROJECTS } from "./projects.tsx";
@@ -60,8 +61,31 @@ export const showNotice = (title: string, status: number, login?: string, projec
 
 type Session = { id: string; base: string; login: string; project: Project };
 
+// What the container says it is doing, in order. Before the first, it is not up.
+export const STEPS = ["clone", "install", "serve"] as const;
+
+const Steps: FC<{ project: Project }> = ({ project }) => {
+  const said = {
+    machine: "Get a machine",
+    clone: `Clone ${project.repo}`,
+    install: "Install its packages",
+    serve: `Run its ${project.config.dev} script`,
+  };
+
+  return (
+    <ol class={styles.steps}>
+      {(["machine", ...STEPS] as const).map((step, index) => (
+        <li class={styles.step} data-step={step} aria-current={index === 0 ? "step" : undefined}>
+          <Icon name="check" />
+          {said[step]}
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 export const showStarting = ({ id, base, login, project }: Session) => {
-  const start = `(${startCanvas})("/session/${id}/start", document.getElementById("said"), fetch, () => location.reload())`;
+  const start = `(${startCanvas})("/session/${id}", document.getElementById("said"), document.querySelectorAll("[data-step]"), fetch, () => location.reload(), (ms) => new Promise((resolve) => setTimeout(resolve, ms)))`;
 
   return showCard({
     title: `Opening ${base}`,
@@ -70,10 +94,9 @@ export const showStarting = ({ id, base, login, project }: Session) => {
     children: (
       <>
         <p class={styles.text} id="said" role="status">
-          Lienzo clones {project.repo}, installs its packages and starts its dev server. The canvas
-          opens here when it is ready.
+          The canvas opens here when the project runs.
         </p>
-        <div class={styles.track} />
+        <Steps project={project} />
         <form method="post" action={`/session/${id}/end`}>
           <button class={quiet}>Cancel</button>
         </form>

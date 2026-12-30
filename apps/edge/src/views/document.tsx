@@ -1,7 +1,7 @@
 import type { Child, FC } from "hono/jsx";
 import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
-import { FONT_FACE, MARK } from "../tokens.ts";
+import { FONT_FACE, MARK, UI } from "../tokens.ts";
 
 // A class that sets `display` would show an element marked `hidden`.
 const HIDDEN = "[hidden]{display:none!important}";
@@ -23,6 +23,7 @@ export const Document: FC<Shown> = ({ title, body, site, children }) => (
       <meta name="viewport" content="width=device-width" />
       <title>{title}</title>
       <link rel="icon" type="image/svg+xml" href={`${site ?? ""}${MARK}`} />
+      <link rel="stylesheet" href={`${site ?? ""}${UI}`} />
       <style
         dangerouslySetInnerHTML={{ __html: site === undefined ? HIDDEN + FONT_FACE : HIDDEN }}
       />

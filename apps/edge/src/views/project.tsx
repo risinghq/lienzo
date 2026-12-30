@@ -3,7 +3,8 @@ import type { Branch, Branches } from "../branches.ts";
 import type { Project } from "../db.ts";
 import type { Open } from "../hours.ts";
 import type { Folder } from "../inspect.ts";
-import { danger, primary, quiet } from "./button.css.ts";
+import { primary, quiet } from "./button.css.ts";
+import { Confirm } from "./confirm.tsx";
 import { Icon } from "./icons.tsx";
 import { Head, showPage } from "./page.tsx";
 import { section, wrong } from "./page.css.ts";
@@ -28,16 +29,23 @@ const Running: FC<{ session: Open }> = ({ session }) => (
         <span class={rows.running}>Running</span>
       </RowText>
       <div class={styles.actions}>
-        <form method="post" action={`/session/${session.id}/end`}>
-          <button class={quiet} title="Changes you did not propose are lost">
-            End session
-          </button>
-        </form>
+        <button class={quiet} popovertarget="end">
+          End session
+        </button>
         <a class={primary} href={`/session/${session.id}`}>
           Return to canvas
         </a>
       </div>
     </div>
+    <Confirm
+      id="end"
+      question="End this session?"
+      yes="End session"
+      no="Keep it running"
+      action={`/session/${session.id}/end`}
+    >
+      Changes you did not propose are lost. The frames stay in the project.
+    </Confirm>
   </div>
 );
 
@@ -149,25 +157,15 @@ const Remove: FC<{ project: Project }> = ({ project }) => (
         </button>
       </div>
     </div>
-    <form
-      class={styles.confirm}
+    <Confirm
       id="remove"
-      popover="auto"
-      method="post"
+      question={`Remove ${nameOf(project.repo)}?`}
+      yes="Remove project"
+      no="Keep it"
       action={`/project/${project.id}/remove`}
-      aria-labelledby="question"
     >
-      <h2 class={styles.question} id="question">
-        Remove {nameOf(project.repo)}?
-      </h2>
-      <p>Its frames and settings cannot be brought back.</p>
-      <div class={styles.answers}>
-        <button class={quiet} type="button" popovertarget="remove" popovertargetaction="hide">
-          Keep it
-        </button>
-        <button class={danger}>Remove project</button>
-      </div>
-    </form>
+      Its frames and settings cannot be brought back.
+    </Confirm>
   </>
 );
 
