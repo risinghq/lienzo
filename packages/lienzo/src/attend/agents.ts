@@ -54,9 +54,13 @@ const ADAPTED = new Map([
   ["codex", codex],
 ]);
 
+// The agents that start by their name alone, of those on this machine.
+export const installedAgents = () =>
+  [...ADAPTED.keys()].filter((program) => Bun.which(program) !== null);
+
 function found(program: string): string {
   const file = Bun.which(program);
-  if (file === null) throw new Error(`--agent needs \`${program}\` on the PATH`);
+  if (file === null) throw new Error(`the agent needs \`${program}\` on the PATH`);
 
   return file;
 }

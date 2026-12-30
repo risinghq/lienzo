@@ -9,11 +9,12 @@ import {
   type Result,
 } from "../../../src/protocol.ts";
 import { expect, read } from "../api.ts";
+import { listening } from "./agents.ts";
 import { ask } from "./bridge.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
-import { setNotice } from "./notice.ts";
-import { setPanel } from "./panel.ts";
+import { offerNote, setNotice } from "./notice.ts";
+import { isOpen, panel, setPanel } from "./panel.ts";
 import { selection, setArea, setSelection, type Area, type Target } from "./selection.ts";
 
 async function listed(): Promise<NoteData[]> {
@@ -66,7 +67,7 @@ export function begin(frame: string | undefined) {
   if (page) expect({ path: page.path, width: page.width, height: page.height });
 }
 
-export function addNote(
+export async function addNote(
   targets: Target[],
   text: string,
   attached: string[] = [],
@@ -79,13 +80,20 @@ export function addNote(
     height: `${frame.height}`,
   };
 
-  return send("note.add", {
+  const result = await send("note.add", {
     elements: JSON.stringify(targets.map(({ at, index }) => ({ at, index }))),
     text,
     ...namesOf(attached),
     ...wish,
     ...page,
   });
+  const showsNotes = isOpen() && panel() === "notes";
+  if (result.ok && !showsNotes && listening().length === 0) {
+    const { id } = result.data as NoteData;
+    offerNote(`Note ${id} waits for an agent.`, id);
+  }
+
+  return result;
 }
 
 // The page says what the area covers as the note is left, since an edit can move

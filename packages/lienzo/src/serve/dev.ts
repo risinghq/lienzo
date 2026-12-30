@@ -1,18 +1,22 @@
+import type { Subprocess } from "bun";
 import http from "node:http";
 import path from "node:path";
+import { runner, type Agents, type Runner } from "../attend/runner.ts";
 import { CONFIG } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
+import { answerFor, type AgentsQuestion } from "./agents-channel.ts";
 import { CANVAS, CLOSE, OWN_VITE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";
 import { announce, ensureVacant } from "./running.ts";
 
-// A dev server with lienzo added. `exited` settles when the server stops by
-// itself, with its exit code.
+// A dev server with lienzo added. `exited` settles when the server has stopped
+// and its agent with it, with the server's exit code.
 export type Running = {
   site: string;
   canvas: string;
+  agents: Runner;
   exited: Promise<number>;
   close(): Promise<void>;
 };
@@ -207,8 +211,8 @@ async function textOf(request: http.IncomingMessage): Promise<string> {
 // cannot run lienzo's middleware: it answers the canvas and its API, which
 // that server forwards here, and hears the address that server listens on.
 // Next's pages carry their own client, which reloads them.
-async function canvasServer(project: Project, listening: (site: string) => void) {
-  const answer = middleware(project, null);
+async function canvasServer(project: Project, agents: Agents, listening: (site: string) => void) {
+  const answer = middleware(project, null, { agents });
   const server = http.createServer(async (request, response) => {
     if (request.method === "POST" && request.url === LISTENING) {
       listening((JSON.parse(await textOf(request)) as { site: string }).site);
@@ -227,15 +231,18 @@ async function canvasServer(project: Project, listening: (site: string) => void)
   return { server, address: `http://127.0.0.1:${port}/` };
 }
 
+const isRunning = ({ exitCode, signalCode }: Subprocess) =>
+  exitCode === null && signalCode === null;
+
 // How long `dev` waits for the server to report its address.
 const WAIT = 60_000;
 
 // The server runs in the project's root, as `vite dev` does, because a
 // framework's plugin resolves its peers from there; a Nuxt app in a monorepo
 // is the exception `commandOf` names. A Vite server runs under Bun with the
-// preload that adds lienzo to every Vite server it creates, and reports on the
-// IPC channel. Next's server runs under Node with lienzo's hook, and reports
-// to lienzo's own server.
+// preload that adds lienzo to every Vite server it creates, and reports and asks
+// for agents on the IPC channel. Next's server runs under Node with lienzo's
+// hook, and reports to lienzo's own server.
 async function serve(
   project: Project,
   server: Server,
@@ -244,14 +251,27 @@ async function serve(
   wait = WAIT,
 ): Promise<Running> {
   const listening = Promise.withResolvers<string>();
-  const canvas = server === "next" ? await canvasServer(project, listening.resolve) : undefined;
+  const agents = runner({
+    root: project.root,
+    canvas: async () => new URL(BASE, await listening.promise).href,
+    tell: console.log,
+  });
+  const canvas =
+    server === "next" ? await canvasServer(project, agents, listening.resolve) : undefined;
+
+  async function hear(message: { site: string } | AgentsQuestion, from: Subprocess) {
+    if ("site" in message) return listening.resolve(message.site);
+
+    const answer = await answerFor(agents, message);
+    if (isRunning(from)) from.send(answer);
+  }
 
   const { command, cwd } = await commandOf(server, project.root, script, port);
   const child = Bun.spawn(command, {
     cwd,
     env: { ...process.env, ...envOf(project, port, canvas?.address) },
     stdio: ["inherit", "inherit", "inherit"],
-    ...(canvas ? {} : { ipc: (message: { site: string }) => listening.resolve(message.site) }),
+    ...(canvas ? {} : { ipc: hear }),
   });
 
   void child.exited.then((code) => {
@@ -272,7 +292,7 @@ async function serve(
   // A stopped server has no channel left to send on. `next dev` stops the
   // server it forks when it gets SIGTERM.
   const close = async () => {
-    if (child.exitCode === null && child.signalCode === null) {
+    if (isRunning(child)) {
       if (canvas) child.kill("SIGTERM");
       else child.send(CLOSE);
     }
@@ -290,13 +310,14 @@ async function serve(
     throw error;
   }
   const exited = child.exited.then(async (code) => {
-    await withdraw();
+    await Promise.all([withdraw(), agents.stop()]);
     return code;
   });
 
   return {
     site,
     canvas: canvasUrl,
+    agents,
     exited,
     close: async () => {
       await close();

@@ -213,7 +213,7 @@ export async function attend(options: Options): Promise<void> {
     return true;
   }
 
-  // A run that ended with its dev server left its note taken.
+  // A run that ended with its dev server, or was stopped, left its note taken.
   async function recover(notes: NoteData[]) {
     for (const { id, state, agent, thread } of notes) {
       if (state !== "taken" || agent !== name || thread.at(-1)?.by === "agent") continue;
@@ -256,4 +256,8 @@ export async function attend(options: Options): Promise<void> {
     await Promise.race([next, ...works]);
   }
   await Promise.all(works);
+
+  // A dev server that has stopped too hears nothing. The next start recovers.
+  const left = await unresolved();
+  if (left) await recover(left).catch(() => {});
 }

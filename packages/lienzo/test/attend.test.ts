@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { attend } from "../src/attend/attend.ts";
+import { runner, type Runner } from "../src/attend/runner.ts";
 import { loadProject } from "../src/project/project.ts";
 import {
   AGENTS_WORKING,
@@ -102,12 +103,14 @@ let server: Server;
 let origin: string;
 let stop: AbortController;
 let attending: Promise<void> | undefined;
+let agents: Runner;
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(folder, "project-"));
   await writeFile(path.join(root, "A.tsx"), `<p className="a">A</p>\n`);
   await writeFile(path.join(folder, "agent.ts"), AGENT);
-  const handle = middleware(await loadProject(root), null);
+  agents = runner({ root, canvas: async () => origin + BASE, tell: () => {} });
+  const handle = middleware(await loadProject(root), null, { agents });
   server = createServer((request, response) => handle(request, response, () => response.end()));
   await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -116,30 +119,35 @@ beforeEach(async () => {
 
 afterEach(async () => {
   stop.abort();
-  await attending;
+  await Promise.all([attending, agents.stop()]);
   attending = undefined;
   server.closeAllConnections();
   server.close();
+});
+
+const fake = (sees = false) => ({
+  name: "fake",
+  command: [process.execPath, path.join(folder, "agent.ts"), origin + API, sees ? "sees" : "blind"],
 });
 
 function start({ sandboxed = false, sees = false, asksToWrite = false } = {}) {
   attending = attend({
     canvas: origin + BASE,
     root,
-    launch: {
-      name: "fake",
-      command: [
-        process.execPath,
-        path.join(folder, "agent.ts"),
-        origin + API,
-        sees ? "sees" : "blind",
-      ],
-      sandboxed,
-      asksToWrite,
-    },
+    launch: { ...fake(sees), sandboxed, asksToWrite },
     tell: () => {},
     signal: stop.signal,
   });
+}
+
+async function control(route: string, body = {}, headers = {}): Promise<Result> {
+  const reply = await fetch(`${origin}${API}${route}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+
+  return (await reply.json()) as Result;
 }
 
 async function call(name: string, params: Record<string, string>, headers = {}) {
@@ -478,6 +486,45 @@ test("a guest's note starts nothing until the developer replies", async () => {
   await call("note.reply", { id: `${guests.id}`, text: "do it" });
   await noteWhen(guests.id, ({ state }) => state === "resolved");
   expect(await runs()).toEqual([`${own.id} do it`, `${guests.id} do it`]);
+});
+
+test("the canvas stops the agent and starts it again, one at a time", async () => {
+  await agents.call(fake());
+  const { id } = await add("hang");
+  await noteWhen(id, ({ state }) => state === "taken");
+  expect(await control("agents/start", { name: "fake" })).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining("already does the notes"),
+  });
+
+  expect((await control("agents/stop")).ok).toBe(true);
+  expect((await noteWhen(id, answered)).thread.at(-1)!.text).toContain("I was stopped");
+  const later = await add("do it");
+  expect((await call("note.list", {})) as unknown as NoteData[]).toContainEqual(
+    expect.objectContaining({ id: later.id, state: "open" }),
+  );
+
+  expect((await control("agents/start", { name: "fake" })).ok).toBe(true);
+  await noteWhen(later.id, ({ state }) => state === "resolved");
+});
+
+test("only the developer starts an agent, and only one that is known here", async () => {
+  await agents.call(fake());
+  await agents.stop();
+  const asked = { name: "fake" };
+
+  for (const headers of [{ [GUEST]: "1" }, agentHeaders("fake")]) {
+    expect(await control("agents", {}, headers)).toMatchObject({ ok: false });
+    expect(await control("agents/start", asked, headers)).toMatchObject({ ok: false });
+  }
+  expect(await control("agents/start", { name: `${process.execPath} -e 1` })).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining("no agent called"),
+  });
+
+  const note = await add("do it");
+  expect((await control("agents/start", asked)).ok).toBe(true);
+  await noteWhen(note.id, ({ state }) => state === "resolved");
 });
 
 test("a note whose run ended with the dev server says so", async () => {

@@ -11,7 +11,7 @@ import {
   type SelectionData,
 } from "../../src/protocol.ts";
 import { events as serverEvents, request } from "./server.ts";
-import { setListening, setWorking, showEdit } from "./state/agents.ts";
+import { hearListening, setWorking, showEdit } from "./state/agents.ts";
 import { filesChanged } from "./state/following.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
@@ -69,7 +69,7 @@ function connect() {
   );
 
   events.addEventListener(AGENTS_LISTENING, ({ data }: MessageEvent<string>) =>
-    setListening(JSON.parse(data) as string[]),
+    hearListening(JSON.parse(data) as string[]),
   );
 
   events.addEventListener(AGENTS_WORKING, ({ data }: MessageEvent<string>) =>
@@ -78,7 +78,7 @@ function connect() {
 
   // The browser reconnects a stream that broke, and gives up on one refused.
   events.onerror = () => {
-    setListening([]);
+    hearListening([]);
     setWorking([]);
     if (events.readyState === EventSource.CLOSED) setTimeout(connect, RECONNECT_MS);
   };

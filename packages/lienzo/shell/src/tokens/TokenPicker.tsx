@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { isPicked } from "../parts/colorPreview.ts";
 import { Menu, MenuItem } from "../parts/Menu.tsx";
 import { tokens } from "../state/tokens.ts";
@@ -24,13 +24,13 @@ export function TokenPicker(props: {
   const fits = () => fitting(tokens(), props.property);
 
   function List(own: { close: () => void }) {
-    const current = standingFor(fits(), props.property, props.value);
+    const current = createMemo(() => standingFor(fits(), props.property, props.value));
 
     return (
       <For each={fits()}>
         {({ name, value }) => (
           <MenuItem
-            checked={current.includes(name)}
+            checked={current().includes(name)}
             title={name}
             pick={() => {
               own.close();

@@ -1,12 +1,44 @@
 import { createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
-import type { AgentEdit, AgentWork, NoteArea, NoteData } from "../../../src/protocol.ts";
+import type { AgentEdit, AgentWork, NoteArea, NoteData, Result } from "../../../src/protocol.ts";
+import { start, stop } from "../api.ts";
 import { notesOn, pins } from "./notes.ts";
 
 const SHOWN_MS = 4_000;
 
 // The agents that start on a note by themselves.
-export const [listening, setListening] = createSignal<string[]>([]);
+const [listening, setListening] = createSignal<string[]>([]);
+export { listening };
+
+// What a person asked of the agents and has not happened yet.
+type Asked = { what: "start"; name: string } | { what: "stop" };
+const [asked, setAsked] = createSignal<Asked>();
+const [problem, setProblem] = createSignal<string>();
+export { asked, problem };
+
+export function hearListening(names: string[]) {
+  setListening(names);
+  if (names.length > 0 && asked()?.what === "start") setAsked(undefined);
+}
+
+async function answered(request: Promise<Result>): Promise<boolean> {
+  const result = await request.catch(() => ({ ok: false as const, reason: "lienzo is offline" }));
+  setProblem(result.ok ? undefined : result.reason);
+
+  return result.ok;
+}
+
+// An agent that started is ready once it listens, which can be a moment later.
+export async function startAgent(name: string) {
+  setAsked({ what: "start", name });
+  if (!(await answered(start(name)))) setAsked(undefined);
+}
+
+export async function stopAgents() {
+  setAsked({ what: "stop" });
+  await answered(stop());
+  setAsked(undefined);
+}
 
 const [working, setWorking] = createSignal<AgentWork[]>([]);
 export { setWorking };
