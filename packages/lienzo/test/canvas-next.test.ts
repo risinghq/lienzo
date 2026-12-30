@@ -89,7 +89,8 @@ test("the project's pages are found by name, and a layer from any page on the ca
 
   // A page with a parameter asks for its value before it opens.
   await find("open house [id]", "Open /house/[id]");
-  await page.getByText("Type a value for [id].").waitFor();
+  await page.getByText("A page links to this address.").waitFor();
+  expect(await page.getByLabel("Page", { exact: true }).inputValue()).toBe("/house/7");
   await page.keyboard.type("12");
   await page.keyboard.press("Enter");
   await page.frameLocator('iframe[src="/house/12"]').getByText("House 12").waitFor();
