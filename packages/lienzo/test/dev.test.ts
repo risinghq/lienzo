@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { chromium } from "playwright-core";
 import { loadProject } from "../src/project/project.ts";
 import { dev, serverOf, type Running } from "../src/serve/dev.ts";
 import { uncached } from "../src/serve/uncached.ts";
@@ -171,30 +172,60 @@ test.each([
   120_000,
 );
 
+// Writes the text of the paragraph in the React fixture, as the canvas does.
+async function setText({ canvas }: Running, text: string) {
+  const call = { name: "text.set", params: { at: "src/App.tsx:18:7", text } };
+  const reply = await fetch(new URL("api/run", canvas), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(call),
+  });
+  expect(await reply.json()).toMatchObject({ ok: true });
+}
+
 // A page that loads right after an edit shows it, however fast the edits come.
 test("the server gives the text of the last edit as soon as it is made", async () => {
   const running = await serveFixture("react");
   const app = new URL("src/App.tsx", running.site);
   const served = async () => (await fetch(app)).text();
 
-  const write = async (text: string) => {
-    const call = { name: "text.set", params: { at: "src/App.tsx:18:7", text } };
-    const reply = await fetch(new URL("api/run", running.canvas), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(call),
-    });
-    expect(await reply.json()).toMatchObject({ ok: true });
-  };
-
   try {
     await served();
 
     for (const text of ["First", "Second", "Third", "Fourth"]) {
-      await write(text);
+      await setText(running, text);
       expect(await served()).toContain(`"${text}"`);
     }
   } finally {
+    await running.close();
+  }
+}, 60_000);
+
+// Holds back Vite's client in the page, so it connects only after the edit was
+// reported to the pages open by then.
+test("a page that connects after an edit it did not get shows it", async () => {
+  const running = await serveFixture("react");
+  const browser = await chromium.launch({ channel: "chrome" });
+
+  try {
+    const page = await browser.newPage();
+    const { promise: isReported, resolve: letConnect } = Promise.withResolvers<void>();
+    await page.route("**/@vite/client", async (route) => {
+      await isReported;
+      await route.continue();
+    });
+
+    const holdsApp = page.waitForResponse("**/src/App.tsx");
+    await page.goto(running.site, { waitUntil: "commit" });
+    await (await holdsApp).finished();
+
+    await setText(running, "Later");
+    await Bun.sleep(300);
+    letConnect();
+
+    await page.getByText("Later").waitFor({ timeout: 10_000 });
+  } finally {
+    await browser.close();
     await running.close();
   }
 }, 60_000);
