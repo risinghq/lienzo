@@ -9,22 +9,23 @@ import { call, locate } from "./server/server.ts";
 import { playRun } from "./notes.ts";
 import { shareWheel } from "./wheel.ts";
 
-export type Line = { file: string; number: number; kind: "old" | "new"; text: string };
-
-export type Ran = { result: Result; lines: Line[] };
+export type { Result };
 
 export type Playground = {
   follow: typeof follow;
   shareWheel: typeof shareWheel;
 
-  // Runs a command of lienzo and says which lines it changed.
-  run: (name: string, params: Record<string, string>) => Promise<Ran>;
+  // Runs a command of lienzo.
+  run: (name: string, params: Record<string, string>) => Promise<Result>;
 
   // Where the element starts whose first line holds the text.
   locate: (file: string, text: string) => string;
 
-  // The lines that differ from the project's start.
-  changes: () => Line[];
+  // A file of the project as it is now.
+  read: (file: string) => string;
+
+  // How many lines differ from the project's start.
+  changedLines: () => number;
 
   // Hears each write to the project.
   onWrite: (heard: () => void) => void;
@@ -36,64 +37,37 @@ export type Playground = {
   playRun: typeof playRun;
 };
 
-type Sources = Map<string, string>;
-
-const textOf = (file: string) => {
+function read(file: string): string {
   const whole = path.join(ROOT, file);
 
   return has(whole) ? readText(whole) : "";
-};
-
-const sourcesNow = (): Sources => new Map(projectFiles().map((file) => [file, textOf(file)]));
-
-function linesIn(file: string, before: string, after: string): Line[] {
-  if (before === after) return [];
-  const { hunks } = structuredPatch(file, file, before, after, "", "", { context: 0 });
-
-  return hunks.flatMap(({ oldStart, newStart, lines }) => {
-    let old = oldStart;
-    let now = newStart;
-
-    return lines
-      .filter((line) => /^[-+]/.test(line))
-      .map((line): Line => {
-        const text = line.slice(1);
-
-        return line.startsWith("-")
-          ? { file, number: old++, kind: "old", text }
-          : { file, number: now++, kind: "new", text };
-      });
-  });
 }
 
-const linesSince = (before: Sources): Line[] =>
-  [...sourcesNow()].flatMap(([file, after]) => linesIn(file, before.get(file) ?? "", after));
+const sourcesNow = () => new Map(projectFiles().map((file) => [file, read(file)]));
 
-let running: Promise<unknown> = Promise.resolve();
+// A line written over another is one line.
+function linesBetween(before: string, after: string): number {
+  if (before === after) return 0;
+  const { hunks } = structuredPatch("", "", before, after, "", "", { context: 0 });
 
-// One at a time, so that no command is told the lines of another.
-function run(name: string, params: Record<string, string>): Promise<Ran> {
-  const ran = running.then(async () => {
-    const before = sourcesNow();
-    const result = await call({ name, params });
-
-    return { result, lines: linesSince(before) };
-  });
-  running = ran.catch(() => {});
-
-  return ran;
+  return hunks.reduce((sum, { oldLines, newLines }) => sum + Math.max(oldLines, newLines), 0);
 }
 
 // A scene may change the project before anyone sees it.
-let startedWith: Sources = new Map();
+let startedWith = new Map<string, string>();
 let putBack = () => {};
 
 const playground: Playground = {
   follow,
   shareWheel,
-  run,
+  run: (name, params) => call({ name, params }),
   locate,
-  changes: () => linesSince(startedWith),
+  read,
+  changedLines: () =>
+    [...sourcesNow()].reduce(
+      (sum, [file, after]) => sum + linesBetween(startedWith.get(file) ?? "", after),
+      0,
+    ),
   onWrite: (heard) =>
     watch((file) => {
       if (file.startsWith(`${ROOT}/`)) queueMicrotask(heard);

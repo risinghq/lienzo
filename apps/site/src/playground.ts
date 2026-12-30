@@ -1,7 +1,7 @@
 // Puts a live lienzo in each `data-playground` of the page, named by its scene.
 import type { Playground } from "../playground/api.ts";
 
-export type { Line, Playground, Ran } from "../playground/api.ts";
+export type { Playground, Result } from "../playground/api.ts";
 
 // The canvas needs a screen this wide for its panels. A smaller one shows the
 // pages alone.

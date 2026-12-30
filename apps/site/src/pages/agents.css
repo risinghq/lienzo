@@ -49,9 +49,18 @@
   background: var(--paper);
 }
 
-.run .button:disabled {
+.run .button[aria-disabled] {
   opacity: 0.6;
   cursor: default;
+}
+
+/* On a line of its own beside the button, so a longer step moves nothing. */
+.run-play p {
+  flex: 1 1 16em;
+}
+
+.run-step {
+  display: block;
 }
 
 .run-canvas {

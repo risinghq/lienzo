@@ -17,7 +17,10 @@
     <main class="lesson">
       <header class="page lesson-head">
         <h1>It writes what you would have written.</h1>
-        <p>Pick an edit. lienzo makes it on this shop and shows the lines it wrote.</p>
+        <p>
+          Press an edit. lienzo makes it on this shop, and its lines change here. Press it again to
+          take it back.
+        </p>
       </header>
 
       <div class="lesson-stage">
@@ -25,34 +28,58 @@
       </div>
 
       <div class="lesson-edits">
-        <section class="edit" data-edit="size">
+        <section class="edit">
           <h2>Pick a size</h2>
           <p>
             lienzo finds the name your theme has for it, puts that in place of the old one, and
             leaves every other byte alone.
           </p>
-          <div class="choices">
-            <button type="button" value="36px">36 px</button>
-            <button type="button" value="60px">60 px</button>
-            <button type="button" value="72px">72 px</button>
+          <div class="choices" data-edit="size">
+            <button class="choice" type="button" value="36px" aria-pressed="false">36 px</button>
+            <button class="choice" type="button" value="60px" aria-pressed="false">60 px</button>
+            <button class="choice" type="button" value="72px" aria-pressed="false">72 px</button>
           </div>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <div><!-- listing src/pages/Home.tsx 1 <h1 --></div>
         </section>
 
-        <section class="edit" data-edit="colour">
+        <section class="edit">
           <h2>Change a colour once</h2>
           <p>A token is one line of your stylesheet. Every page that reads it follows.</p>
-          <div class="choices">
-            <button type="button" value="#e3ac3f" style="--swatch: #e3ac3f">Ochre</button>
-            <button type="button" value="#a9c4a0" style="--swatch: #a9c4a0">Sage</button>
-            <button type="button" value="#f4b8a4" style="--swatch: #f4b8a4">Rose</button>
+          <div class="choices" data-edit="colour">
+            <button
+              class="choice"
+              type="button"
+              value="#e3ac3f"
+              aria-pressed="false"
+              style="--swatch: #e3ac3f"
+            >
+              Ochre
+            </button>
+            <button
+              class="choice"
+              type="button"
+              value="#a9c4a0"
+              aria-pressed="false"
+              style="--swatch: #a9c4a0"
+            >
+              Sage
+            </button>
+            <button
+              class="choice"
+              type="button"
+              value="#9db8d2"
+              aria-pressed="false"
+              style="--swatch: #9db8d2"
+            >
+              Sky
+            </button>
           </div>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <div><!-- listing src/style.css 1 --color-blossom: --></div>
         </section>
 
-        <section class="edit" data-edit="words">
+        <section class="edit">
           <h2>Type over the words</h2>
-          <form class="words">
+          <form class="words" data-words>
             <label for="headline">The headline</label>
             <div>
               <input
@@ -60,40 +87,42 @@
                 name="headline"
                 value="Edo, printed by hand"
                 autocomplete="off"
+                required
               />
               <button type="submit">Write it</button>
             </div>
           </form>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <div><!-- listing src/pages/Home.tsx 3 <h1 --></div>
         </section>
 
-        <section class="edit" data-edit="order">
+        <section class="edit">
           <h2>Move it, and its lines move</h2>
           <p>The paragraph goes past the buttons in the file, not only on the screen.</p>
-          <div class="choices">
-            <button type="button" value="after">Below the buttons</button>
-            <button type="button" value="before">Back above</button>
+          <div class="choices" data-edit="order">
+            <button class="choice" type="button" value="after" aria-pressed="false">
+              Text below the buttons
+            </button>
           </div>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <div><!-- listing src/pages/Home.tsx 11 </h1> --></div>
         </section>
 
-        <section class="edit" data-edit="wide">
+        <section class="edit">
           <h2>Resize the wide screens only</h2>
           <p>An edit in a wide frame holds from that width up. The phone keeps its own size.</p>
-          <div class="choices">
-            <button type="button" value="60px">60 px</button>
-            <button type="button" value="128px">128 px</button>
+          <div class="choices" data-edit="wide">
+            <button class="choice" type="button" value="60px" aria-pressed="false">60 px</button>
+            <button class="choice" type="button" value="128px" aria-pressed="false">128 px</button>
           </div>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <div><!-- listing src/pages/Home.tsx 1 <h1 --></div>
         </section>
 
-        <section class="edit" data-edit="refusal">
+        <section class="edit">
           <h2>What it cannot write, it refuses</h2>
           <p>A print card needs a print, and only your code can give it one.</p>
           <div class="choices">
-            <button type="button" value="PrintCard">Add a print card</button>
+            <button class="choice" type="button" data-refusal>Add a print card</button>
           </div>
-          <div class="diff" data-wrote aria-live="polite"></div>
+          <p class="refused" data-refused aria-live="polite">The reason shows here.</p>
         </section>
 
         <p class="lesson-next"><a class="button" href="/start">Open it on your project</a></p>

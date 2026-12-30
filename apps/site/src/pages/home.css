@@ -46,26 +46,46 @@
   line-height: 1.1;
 }
 
-.yours-diff {
-  --diff-edge: var(--edge);
-
-  margin-top: 24px;
-}
-
-.yours-foot {
+.yours-state {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
-  margin-top: 24px;
+  align-items: center;
+  gap: 0 20px;
 }
 
-.yours-foot button {
+.yours-state button {
+  min-height: 44px;
   border: 0;
   padding: 0;
   background: none;
   color: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Each try beside the line it writes. */
+.tries {
+  display: grid;
+  gap: 28px;
+  margin-block: 28px 32px;
+  padding-block: 0;
+  list-style: none;
+}
+
+.tries > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.tries .choice {
+  justify-self: start;
+}
+
+.yours-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
 }
 
 .choose {
@@ -147,8 +167,18 @@
     gap: 48px;
   }
 
-  .yours-diff {
-    font-size: clamp(16px, 1.55vw, 24px);
+  .tries {
+    gap: 16px;
+  }
+
+  .tries > li {
+    grid-template-columns: 17em minmax(0, 1fr);
+    align-items: end;
+    gap: 24px;
+  }
+
+  .tries .choice {
+    justify-self: stretch;
   }
 
   .closing-mark {
