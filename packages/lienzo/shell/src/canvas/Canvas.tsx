@@ -3,9 +3,16 @@ import { isDrawing } from "../state/area.ts";
 import { openForCanvas } from "../state/contextMenu.ts";
 import { frames } from "../state/frames.ts";
 import { frameGuides, marquee, marqueeFrames } from "../state/frame-drag.ts";
-import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
+import {
+  holding,
+  onWindowKeyDown,
+  onWindowKeyUp,
+  onWindowPaste,
+  onWindowBlur,
+} from "../state/keys.ts";
 import { onCanvasWheel, openView, pan, stage, view } from "../state/view.ts";
 import { AreaLayer } from "./AreaLayer.tsx";
+import { FileDrop } from "./FileDrop.tsx";
 import { FrameView } from "./FrameView.tsx";
 import styles from "./Canvas.module.css";
 
@@ -52,7 +59,8 @@ export function Canvas() {
 
     window.addEventListener("keydown", onWindowKeyDown);
     window.addEventListener("keyup", onWindowKeyUp);
-    window.addEventListener("blur", releaseKeys);
+    window.addEventListener("paste", onWindowPaste);
+    window.addEventListener("blur", onWindowBlur);
     surface.addEventListener("wheel", onCanvasWheel, { passive: false });
 
     openView();
@@ -60,7 +68,8 @@ export function Canvas() {
     return () => {
       window.removeEventListener("keydown", onWindowKeyDown);
       window.removeEventListener("keyup", onWindowKeyUp);
-      window.removeEventListener("blur", releaseKeys);
+      window.removeEventListener("paste", onWindowPaste);
+      window.removeEventListener("blur", onWindowBlur);
     };
   });
 
@@ -119,6 +128,7 @@ export function Canvas() {
       <Show when={isDrawing()}>
         <AreaLayer />
       </Show>
+      <FileDrop />
 
       <Show when={holding()}>
         <div class="fixed inset-0 z-10 cursor-grab" onPointerDown={drag} />

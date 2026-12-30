@@ -316,6 +316,27 @@ Below them, each package the project depends on has a group with the components
 it exports for the project's framework. A search opens the groups. A component
 that needs a package you have not installed names it, and cannot be placed.
 
+### Images
+
+"Images" in the "Insert" tab shows the image files of the project. Drag one onto
+a page, or click it to put it after the selected element. "Add an image" takes
+one of your own. You can also drop an image file from your desktop onto a page,
+or paste one after the selected element. Your image becomes a file of the
+project, in the folder that holds the most images, and one undo takes out both
+the file and the `<img>`.
+
+A PNG, JPEG, GIF, WebP or SVG of up to 5 MB is copied as it is. Any other image
+the browser can draw is redrawn as a WebP of at most 2000 px a side. On the
+playground of the site, an image of your own cannot be added.
+
+For a selected `<img>`, the inspector shows its file. "Change" shows another
+file of the project in its place, and "Add an image" one of your own. The field
+below holds the alternative text, for someone who cannot see the image. When
+code works out the `src`, the inspector says so and the file stays. The `Image`
+components of Next and Astro are not changed here.
+
+### Props and styles
+
 In React, Preact, Next and Solid, "Props of" shows the component that drew the
 element: a list for a prop with fixed values, such as a variant, a checkbox for
 true or false, and a field for text or a number. The first choice of a list

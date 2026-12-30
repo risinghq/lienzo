@@ -192,6 +192,21 @@ test("an image added to a note is kept as it came, and its agent sees it", async
   });
 });
 
+test("an image of the project is served, and no other file of it", async () => {
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`;
+  await writeFile(path.join(root, "logo.svg"), drawing);
+  const asset = (file: string) => fetch(`${base}asset/${encodeURIComponent(file)}`);
+
+  const served = await asset("logo.svg");
+  expect(served.headers.get("content-type")).toBe("image/svg+xml");
+  // Opened by its address, it runs no script.
+  expect(served.headers.get("content-security-policy")).toContain("default-src 'none'");
+  expect(await served.text()).toBe(drawing);
+
+  expect((await asset("A.tsx")).status).toBe(404);
+  expect((await asset("../logo.svg")).status).toBe(404);
+});
+
 test("a file added to a note is a PDF or text, and is served as no page", async () => {
   const add = (called: string, body: BodyInit) =>
     fetch(`${base}file?name=${encodeURIComponent(called)}`, { method: "POST", body });

@@ -8,10 +8,12 @@ import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { createAnswer } from "../state/answer.ts";
 import { revision } from "../state/edits.ts";
+import { listImages } from "../state/images.ts";
 import { listed } from "../state/listed.ts";
 import type { Item } from "../state/moving.ts";
 import { needsFromCode } from "./needs.ts";
 import { Package } from "./Package.tsx";
+import { Pictures } from "./Pictures.tsx";
 import { Row } from "./Row.tsx";
 
 // The text makes a new element show on the page before it has a style.
@@ -37,6 +39,11 @@ export function Insert() {
 
     return listed<InsertableData>(read("component.list", {}));
   });
+  const images = createAnswer(() => {
+    revision();
+
+    return listImages();
+  });
   // An edit changes no package, so this is read once each time the tab opens.
   const installed = createAnswer(() => listed<InstalledData>(read("component.installed", {})));
 
@@ -48,9 +55,11 @@ export function Insert() {
   const packaged = () =>
     (installed()?.items ?? []).filter(({ name, from }) => matches(`${name} ${from}`));
 
+  const pictures = () => (images()?.items ?? []).filter(matches);
+
   const packages = () => [...new Set(packaged().map((one) => one.package))];
-  const isAnswered = () => components() !== undefined && installed() !== undefined;
-  const count = () => found().length + elements().length + packaged().length;
+  const isAnswered = () => [components, images, installed].every((one) => one() !== undefined);
+  const count = () => found().length + pictures().length + elements().length + packaged().length;
 
   return (
     <div data-insert>
@@ -86,6 +95,7 @@ export function Insert() {
           <For each={elements()}>{(item) => <Row cargo={{ item }} />}</For>
         </Field>
       </Show>
+      <Pictures images={images} matches={matches} isSearch={wanted() !== ""} />
 
       <Show when={installed()?.problem}>
         {(why) => (

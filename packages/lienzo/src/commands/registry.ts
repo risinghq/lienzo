@@ -31,6 +31,7 @@ import {
   noteTake,
   noteUndo,
 } from "./note.ts";
+import { imageGet, imageInsert, imageList, imageSet } from "./image.ts";
 import { componentInstalled } from "./installed.ts";
 import { noteCopy } from "./note-copy.ts";
 import { pageList } from "./page.ts";
@@ -60,6 +61,10 @@ export const commands: Command[] = [
   elementRemove,
   elementCode,
   elementPaste,
+  imageList,
+  imageGet,
+  imageInsert,
+  imageSet,
   classSet,
   classRemove,
   variantSet,

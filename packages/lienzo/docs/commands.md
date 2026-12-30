@@ -138,6 +138,13 @@ id.
 | `component.get`       | `at`                   | Reads the props a component's tag states and the ones it takes.    |
 | `component.set`       | `at`, `name`, `value?` | Sets a prop of a component's tag, or takes it out without `value`. |
 
+| Command        | Parameters                             | Does                                                               |
+| -------------- | -------------------------------------- | ------------------------------------------------------------------ |
+| `image.list`   |                                        | Lists the project's images, and the folder where a new one goes.   |
+| `image.get`    | `at`                                   | Reads the file an `<img>` shows and its alternative text.          |
+| `image.insert` | `at`, `place`, `file`, `alt?`, `name?` | Adds an `<img>` that shows `file` before, after or inside it.      |
+| `image.set`    | `at`, `file?`, `alt?`, `name?`         | Shows another file in an `<img>`, or changes its alternative text. |
+
 ## Text
 
 `text.set` without `from` replaces the text of an element that holds only text.
@@ -387,6 +394,31 @@ element to select, by its id.
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }
 ```
+
+## Images
+
+`image.insert` writes an `<img>` with the size of the file as `width` and
+`height`, and `alt`, empty when it is not given:
+
+```sh
+bun src/cli.ts image.insert --root DIR --at src/Page.tsx:12:7 --place after --file src/assets/hero.webp --alt "The shop at night"
+```
+
+An image in `public`, or `static` in SvelteKit, is named by its address on the
+site. Any other is imported, and in Next and Astro its `.src` is read. A `.vue`
+file takes the relative path, which its compiler imports. A project without
+Tailwind also gets a rule that keeps the image inside its container.
+
+`image.set` keeps the `width` of the `<img>` and fits its `height` to the new
+file. It takes out `srcset` and `sizes`, and the import of the old file when
+nothing else names it. `image.get` returns `file`, or `null` when the address is
+not a file of the project, `alt`, and as `fixed` the reason `image.set` cannot
+change the file.
+
+`name` is for the canvas: it sent the image to the server before, and the
+command copies it to `file`. `/__lienzo/api/asset/<path>` returns an image of
+the project, with its path from the root encoded. Neither command follows the
+`base` of the Vite config, or writes the `Image` component of Next or Astro.
 
 ## Tokens
 
@@ -985,6 +1017,10 @@ A command refuses instead of guessing. The reasons:
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                                          |
 | `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                                        |
 | `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`, `element.paste`                                                                       |
+| The element is not an `<img>`, stands in a `<picture>`, spreads its props, or code works out its `src` or `alt`.                         | `image.set`                                                                                             |
+| `file` is not an image of the project.                                                                                                   | `image.insert`, `image.set`                                                                             |
+| `name` is given and `file` exists, is outside the project or has another extension, or the call is one of several.                       | `image.insert`, `image.set`                                                                             |
+| `name` is an SVG and the command came through a share.                                                                                   | `image.insert`, `image.set`                                                                             |
 | `with` names an element of another file.                                                                                                 | `element.code`, `element.duplicate`, `element.move`, `element.places`, `element.remove`, `element.wrap` |
 | `style` is given, and the file has no Tailwind, style block or CSS module.                                                               | `element.wrap`                                                                                          |
 | `code` is not one or more whole elements, or starts with a `v-else` whose `v-if` is not in it.                                           | `element.paste`                                                                                         |

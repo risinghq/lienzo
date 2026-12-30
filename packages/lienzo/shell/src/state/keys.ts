@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { chordOf } from "../../../src/bridge/chord.ts";
 import type { Key } from "../../../src/bridge/protocol.ts";
 import { actionFor } from "./actions.ts";
+import { holdsNewest, leftWindow, pasteFrom } from "./clipboard.ts";
 import { setCopies } from "./moving.ts";
 
 export const [holding, setHolding] = createSignal(false);
@@ -42,8 +43,21 @@ function isOfControl(event: KeyboardEvent): boolean {
 const copiesWords = (event: KeyboardEvent) =>
   ["Ctrl+C", "Ctrl+X"].includes(chordOf(event)) && Boolean(getSelection()?.toString());
 
+// The browser is left to paste, which tells whether an image is there.
+const pastesFromElsewhere = (event: KeyboardEvent) => chordOf(event) === "Ctrl+V" && !holdsNewest();
+
 export function onWindowKeyDown(event: KeyboardEvent) {
-  if (!isOfField(event) && !isOfControl(event) && !copiesWords(event)) onKeyDown(event);
+  if (isOfField(event) || isOfControl(event) || copiesWords(event)) return;
+
+  if (!pastesFromElsewhere(event)) onKeyDown(event);
+}
+
+export function onWindowPaste(event: ClipboardEvent) {
+  const isInField = (event.target as Element | null)?.closest("input, textarea, [contenteditable]");
+  if (event.defaultPrevented || isInField) return;
+
+  event.preventDefault();
+  pasteFrom(event.clipboardData);
 }
 
 export function onWindowKeyUp(event: KeyboardEvent) {
@@ -81,7 +95,8 @@ export function onKeyUp(event: Pick<Key, "key">) {
 }
 
 // A window that loses the focus, as to Alt+Tab, never hears the key come up.
-export function releaseKeys() {
+export function onWindowBlur() {
+  leftWindow();
   setHolding(false);
   setMeasuring(false);
   setCopies(false);

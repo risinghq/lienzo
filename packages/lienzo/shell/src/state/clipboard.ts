@@ -2,6 +2,8 @@ import { createSignal } from "solid-js";
 import type { CodeData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { apply, removeSelected } from "./edits.ts";
+import { imagesIn, keep } from "./images.ts";
+import { imageItem, putBy } from "./moving.ts";
 import { setNotice, showRefusal } from "./notice.ts";
 import { addresses, selected } from "./selection.ts";
 
@@ -9,6 +11,12 @@ import { addresses, selected } from "./selection.ts";
 const [copy, setCopy] = createSignal<Promise<CodeData | undefined>>();
 
 export const hasCopy = () => copy() !== undefined;
+
+// Whether nothing newer can be on the clipboard of the system: only outside the
+// canvas is something else copied.
+let isNewest = false;
+export const holdsNewest = () => hasCopy() && isNewest;
+export const leftWindow = () => (isNewest = false);
 
 async function codeAt([at, ...others]: string[]): Promise<CodeData | undefined> {
   if (at === undefined) return undefined;
@@ -33,7 +41,8 @@ async function copyOf(elements: string[]): Promise<CodeData | undefined> {
   setCopy(() => reading);
 
   const code = await reading;
-  if (!code && copy() === reading) setCopy(() => before);
+  if (code) isNewest = true;
+  else if (copy() === reading) setCopy(() => before);
 
   return code;
 }
@@ -60,4 +69,15 @@ export async function paste(place: "after" | "inside") {
 
   const copied = await copy();
   if (copied) await apply("element.paste", { at, place, ...copied });
+}
+
+// What the browser pastes: an image copied elsewhere, or else the last copy of
+// an element.
+export function pasteFrom(data: DataTransfer | null) {
+  const [image] = imagesIn(data);
+  if (!image) return hasCopy() ? void paste("after") : undefined;
+
+  const target = selected();
+  if (target?.at) void putBy({ item: imageItem(() => keep(image)) }, target);
+  else setNotice("Select an element to paste the image after it.");
 }

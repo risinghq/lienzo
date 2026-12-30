@@ -4,6 +4,8 @@ import path from "node:path";
 // Folders that hold installed or built code, not the project's source.
 const SKIPPED = new Set(["node_modules", "dist", "build", "out", "coverage"]);
 
+export const isSkipped = (folder: string) => folder.startsWith(".") || SKIPPED.has(folder);
+
 async function walk(root: string, folder: string, extensions: string[]): Promise<string[]> {
   const entries = await readdir(path.join(root, folder), { withFileTypes: true });
   const found: string[] = [];
@@ -12,8 +14,7 @@ async function walk(root: string, folder: string, extensions: string[]): Promise
     const relative = path.posix.join(folder, entry.name);
 
     if (entry.isDirectory()) {
-      const skipped = entry.name.startsWith(".") || SKIPPED.has(entry.name);
-      if (!skipped) found.push(...(await walk(root, relative, extensions)));
+      if (!isSkipped(entry.name)) found.push(...(await walk(root, relative, extensions)));
     } else if (extensions.some((extension) => entry.name.endsWith(extension))) {
       found.push(relative);
     }

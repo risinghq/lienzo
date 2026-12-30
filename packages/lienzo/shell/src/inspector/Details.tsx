@@ -8,6 +8,7 @@ import { Added } from "./Added.tsx";
 import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";
 import { createLook } from "./look.ts";
+import { Picture } from "./Picture.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Rule } from "./Rule.tsx";
 import { State } from "./State.tsx";
@@ -25,6 +26,9 @@ export function Details(props: { target: Target; detail: Detail }) {
     <>
       <Show when={selection().length === 1}>
         <Component />
+      </Show>
+      <Show when={selection().length === 1 && data().tag === "img"}>
+        <Picture at={props.target.at} />
       </Show>
       <Show when={data().text !== null} fallback={<Pieces at={props.target.at} />}>
         <Text at={props.target.at} text={data().text ?? ""} />

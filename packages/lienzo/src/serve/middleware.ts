@@ -4,6 +4,7 @@ import type { Agents } from "../attend/runner.ts";
 import { isBeside, isRead, run, titleOf } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
+import { imageAt } from "../project/images.ts";
 import { logFile } from "../project/log-file.ts";
 import { endRun } from "../project/notes.ts";
 import { warmDesign } from "../project/design.ts";
@@ -150,6 +151,8 @@ async function sendShell(response: ServerResponse, relative: string) {
 
 // What a person added, or lienzo drew. The browser must not guess that it is a
 // page.
+const ONLY_DRAWN = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
 async function sendContent(response: ServerResponse, content: Blob) {
   response.setHeader("content-type", content.type);
   response.setHeader("x-content-type-options", "nosniff");
@@ -340,6 +343,16 @@ export function middleware(
       const file = await fileIn(project, decodeURIComponent(route.slice("file/".length)));
 
       return file ? sendContent(response, file) : sendStatus(response, 404);
+    }
+
+    if (route.startsWith("asset/")) {
+      const file = decodeURIComponent(route.slice("asset/".length));
+      const image = await imageAt(project.root, file);
+      if (!image) return sendStatus(response, 404);
+      // An SVG opened by its address runs no script.
+      response.setHeader("content-security-policy", ONLY_DRAWN);
+
+      return sendContent(response, image);
     }
 
     if (request.method !== "POST") return sendStatus(response, 405);
