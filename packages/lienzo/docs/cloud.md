@@ -230,11 +230,11 @@ cannot claim to be an agent. `lienzo mcp` sends its commands as an agent.
 A link, a cookie and an agent token each carry the host, a role and the host's
 epoch. The role decides what the edge forwards:
 
-| Role     | Gets                                                        |
-| -------- | ----------------------------------------------------------- |
-| `editor` | Everything on the host.                                     |
-| `viewer` | `GET` and `HEAD` only. No commands, no MCP, no agent token. |
-| `agent`  | `/__lienzo/mcp` only.                                       |
+| Role     | Gets                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `editor` | Everything on the host.                                                                                              |
+| `viewer` | `GET` and `HEAD`, and `POST /__lienzo/api/person`, which says where they point. No commands, no MCP, no agent token. |
+| `agent`  | `/__lienzo/mcp` only.                                                                                                |
 
 A viewer opens one websocket, `/__lz/mirror`, and an agent opens none. A page of
 another site, another session included, cannot write to the host or open a

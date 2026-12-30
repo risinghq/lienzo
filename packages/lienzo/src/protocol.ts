@@ -80,6 +80,28 @@ export type AgentEdit = { agent: string; at: string[] };
 export const AGENTS_WORKING = "agents-working";
 export type AgentWork = { note: number; agent: string; doing: string };
 
+// The event that tells a canvas who else is at one, all of them, and the event
+// that tells what one of them does now.
+export const PEOPLE = "people";
+export const PERSON = "person";
+
+// The route where a canvas says what its person does. A viewer may post to it
+// and to nothing else.
+export const SAY = `${API}person`;
+
+// An element of a page someone has open at a width. Each browser lays its
+// frames out its own way, so a place on one canvas says nothing on another.
+export type PersonOn = { path: string; width: number; ref: { at: string; index: number } };
+
+// `pointer` is a point of the element, from 0 to 1 across its box and down it.
+// `name` is empty for someone who gave none.
+export type Presence = {
+  name: string;
+  pointer: (PersonOn & { x: number; y: number }) | null;
+  selected: PersonOn | null;
+};
+export type Person = Presence & { id: number };
+
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 

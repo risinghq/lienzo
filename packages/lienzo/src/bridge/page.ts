@@ -11,6 +11,7 @@ import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
 import { linksOf } from "./links.ts";
 import { matchedBy } from "./matched.ts";
+import { pointerIn } from "./pointer.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { whenDrawn } from "./drawn.ts";
 import { record } from "./record.ts";
@@ -289,6 +290,8 @@ const writing = writingIn({
   ended: (id, text) => tell("wrote", { id, text }),
 });
 
+const point = pointerIn({ refOf, boxOf, tell: (pointer) => tell("pointer", pointer) });
+
 const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown } = {
   record: ({ on }) => {
     recording.set(on);
@@ -419,6 +422,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return null;
   },
+  point,
 };
 
 async function answer(event: MessageEvent) {

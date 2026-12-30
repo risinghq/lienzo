@@ -4,12 +4,15 @@ import {
   AGENTS_WORKING,
   FILES_CHANGED,
   HISTORY_CHANGED,
+  PEOPLE,
+  PERSON,
   PICTURE_DRAWN,
   PICTURES_REFUSED,
   type AgentEdit,
   type AgentWork,
   type FrameData,
   type FramePicture,
+  type Person,
   type Question,
   type Result,
   type SelectionData,
@@ -20,6 +23,7 @@ import { bumpRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
 import { setIsRefused } from "./state/live.ts";
+import { introduce, setOthers, setPerson } from "./state/people.ts";
 import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
@@ -60,15 +64,36 @@ const ANSWERS: Record<Question["name"], (about: string) => Result | Promise<Resu
   variation: openVariation,
 };
 
-// A canvas that shows mirrors stays off the channel: the server would count it
-// as open and ask it what is selected.
+const isViewer = source === "snapshot";
+
+// A viewer hears only of the other people: the server would ask a canvas that
+// hears it all what is selected.
 export function listen() {
-  if (source === "live") connect();
+  const events = serverEvents(canvas, isViewer);
+  hearPeople(events);
+  if (!isViewer) hearProject(events);
+
+  // The browser reconnects a stream that broke, and gives up on one refused.
+  events.addEventListener("error", () => {
+    if (events.readyState === EventSource.CLOSED) setTimeout(listen, RECONNECT_MS);
+  });
 }
 
-function connect() {
-  const events = serverEvents(canvas);
+function hearPeople(events: EventSource) {
+  events.addEventListener("open", introduce);
 
+  events.addEventListener(PEOPLE, ({ data }: MessageEvent<string>) =>
+    setOthers(JSON.parse(data) as Person[]),
+  );
+
+  events.addEventListener(PERSON, ({ data }: MessageEvent<string>) =>
+    setPerson(JSON.parse(data) as Person),
+  );
+
+  events.addEventListener("error", () => setOthers([]));
+}
+
+function hearProject(events: EventSource) {
   events.addEventListener("open", streamOpened);
 
   events.addEventListener(PICTURE_DRAWN, ({ data }: MessageEvent<string>) =>
@@ -93,12 +118,10 @@ function connect() {
     setWorking(JSON.parse(data) as AgentWork[]),
   );
 
-  // The browser reconnects a stream that broke, and gives up on one refused.
-  events.onerror = () => {
+  events.addEventListener("error", () => {
     hearListening([]);
     setWorking([]);
-    if (events.readyState === EventSource.CLOSED) setTimeout(connect, RECONNECT_MS);
-  };
+  });
 
   events.onmessage = async (event: MessageEvent<string>) => {
     const { id, name, about = "" } = JSON.parse(event.data) as Question;

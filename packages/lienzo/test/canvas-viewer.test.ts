@@ -19,6 +19,8 @@ function edgeOf(site: string) {
   });
   const server = Bun.serve<string>({
     port: 0,
+    // An event stream can be silent for long.
+    idleTimeout: 0,
     fetch(request, serving) {
       const { pathname, search, searchParams } = new URL(request.url);
       if (pathname === "/__lienzo/api/role") return Response.json({ role: "viewer" });
@@ -27,7 +29,8 @@ function edgeOf(site: string) {
         return undefined;
       }
 
-      return fetch(new URL(pathname + search, site));
+      const { method, body } = request;
+      return fetch(new URL(pathname + search, site), { method, body });
     },
     websocket: {
       open(socket) {
@@ -72,4 +75,19 @@ test("a viewer's Layers lists the elements of the mirrored page", async () => {
 
   await layers.waitFor({ timeout: 10_000 });
   expect(await layers.getByRole("treeitem").count()).toBeGreaterThan(3);
+}, 30_000);
+
+test("an editor and a viewer see where the other points", async () => {
+  const editor = await browser.newPage();
+  await editor.goto(running.canvas);
+  const save = (of: Page) => of.frameLocator("iframe").first().locator("#save");
+  const pointer = (of: Page) => of.locator("[data-person-pointer]").getByText("Person");
+
+  for (const one of [editor, page]) await one.getByRole("button", { name: /^People/ }).waitFor();
+  await save(page).hover();
+  await pointer(editor).waitFor();
+  await save(editor).hover();
+  await pointer(page).waitFor();
+
+  await editor.close();
 }, 30_000);

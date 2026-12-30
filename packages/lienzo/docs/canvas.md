@@ -113,6 +113,29 @@ is one step of undo.
 - Guides show, and frames stop at them, only while the rulers show.
 - Elements you drag inside a page do not stop at guides.
 
+### Other people at the canvas
+
+When someone else opens the same canvas, you see where they point and what they
+have selected, each in their own colour with their name. Their faces stand at
+the top of the left panel. Press them to:
+
+- Write the name the others see. In a session you opened it is your GitHub name
+  until you change it. Without a name you are "Person 2".
+- Go to a person: the canvas moves to what they point at, and opens the page
+  first when it is not on yours. Ctrl K has the same as "Go to" and their name.
+
+Each person has their own frames, zoom and selection. A pointer is told as a
+place in an element, so it is on the same button at another zoom or in a frame
+of another width. A person with a viewer link is shown too.
+
+- A pointer shows only in a frame whose page runs, not over its picture.
+- Two tabs of yours are two people.
+- Names are what people write. They prove nothing about who someone is.
+- An agent that asks for the selection is refused while two people have the
+  canvas open, since it cannot know whose is meant.
+
+Nothing is sent while you are alone.
+
 ## Finding a page or a layer
 
 "Add frame" lists the pages of the project. They come from the files of its

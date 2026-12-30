@@ -194,6 +194,9 @@ export type Methods = {
   // While on, the page holds its last picture: its endless animations stop, and
   // its scripts get one animation frame a second.
   still: { params: { on: boolean }; result: null };
+  // While on, the page tells where the pointer is, for the other people at the
+  // canvas.
+  point: { params: { on: boolean }; result: null };
 };
 
 // What the page tells the canvas without being asked.
@@ -206,6 +209,9 @@ export type Events = {
   // Told once the page is ready, and each time they change.
   variations: PageVariation[];
   hover: Ref | null;
+  // The element under the pointer and how far across and down its box, from 0
+  // to 1.
+  pointer: { ref: Ref; x: number; y: number } | null;
   // `add` when Shift was held.
   select: { ref: Ref | null; add: boolean };
   // The primary button held and moved. `path` is the element the press was on

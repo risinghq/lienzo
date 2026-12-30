@@ -2,14 +2,15 @@ import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js"
 import { rowsOf } from "../layers/rows.ts";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { readyActions, written, type Action } from "../state/actions.ts";
-import { ask } from "../state/bridge.ts";
 import { addFrame, frames } from "../state/frames.ts";
 import { framesToSearch, readLayers, type Layer } from "../state/layers.ts";
 import { findPages, pages, parameterOf, setAsked } from "../state/pages.ts";
 import { isFinding, setIsFinding } from "../state/palette.ts";
+import { goTo as goToPerson, nameOf, others, placeOf } from "../state/people.ts";
+import { reveal } from "../state/reveal.ts";
 import { select, type Target } from "../state/selection.ts";
 import { STILL_BELOW_ZOOM } from "../state/tier.ts";
-import { fitElement, fitFrames } from "../state/view.ts";
+import { fitFrames } from "../state/view.ts";
 
 type Row = Pick<Action, "label" | "keys" | "run"> & { group: string };
 
@@ -25,6 +26,15 @@ const goTo = (): Row[] =>
     run: () => fitFrames([id], 0),
   }));
 
+const toPeople = (): Row[] =>
+  others()
+    .filter(placeOf)
+    .map((person) => ({
+      label: `Go to ${nameOf(person)}`,
+      group: "Person",
+      run: () => void goToPerson(person),
+    }));
+
 function openPage(path: string) {
   if (parameterOf(path)) return void setAsked(path);
 
@@ -39,21 +49,16 @@ const toOpen = (): Row[] =>
     run: () => openPage(path),
   }));
 
-// An element can be out of view in its page, and its page out of view on the
-// canvas.
-async function goToLayer(target: Target) {
-  const { frame, at, index } = target;
+function goToLayer(target: Target) {
   select(target, false);
-
-  const box = await ask(frame, "reveal", { ref: { at, index } }).catch(() => null);
-  if (box) fitElement(frame, box);
+  void reveal(target.frame, target);
 }
 
 const layerRows = (layers: Layer[], page: string): Row[] =>
   rowsOf(layers, () => true, [], "").map(({ target, component, tag, text }) => ({
     label: [component, tag, text].filter(Boolean).join(" "),
     group: `Layer on ${page}`,
-    run: () => void goToLayer(target),
+    run: () => goToLayer(target),
   }));
 
 // The layers of every page on the canvas, in the order of their frames. Each
@@ -76,7 +81,7 @@ function Search(props: { close(): void }) {
   const [typed, setTyped] = createSignal("");
   const query = () => typed().trim();
 
-  const actions = untrack(() => [...readyActions(), ...goTo()]);
+  const actions = untrack(() => [...readyActions(), ...toPeople(), ...goTo()]);
   const layers = untrack(createLayers);
   const matching = (rows: Row[]) =>
     rows.filter(({ label, group }) => hasWords(`${label} ${group}`, query()));

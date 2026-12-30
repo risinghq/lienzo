@@ -96,6 +96,27 @@ the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
 
+### The people at a canvas
+
+[people.ts](../src/serve/people.ts) knows who has a canvas open, on the same
+stream. Each shell posts its name, pointer and selection to `api/person`, and
+the others get them as events:
+
+| Event    | Holds                     | Sent when                       |
+| -------- | ------------------------- | ------------------------------- |
+| `people` | Everyone but the receiver | It connects, or one comes, goes |
+| `person` | One person                | They move, select or rename     |
+
+A canvas is known to the server by its secret id, and to the others by a number.
+A viewer opens the stream with `viewer`: it gets these two events alone, and is
+no canvas that a question goes to.
+
+A pointer crosses screens as an element and a share of its box
+([pointer.ts](../src/bridge/pointer.ts)). The shell that gets it asks its own
+page for the box of that element, as it does for a note's pin. The shell
+([people.ts](../shell/src/state/people.ts)) has one post on its way at a time,
+at most ten a second, and none while nobody else is there.
+
 ### The history
 
 One log holds what was done to a project ([log.ts](../src/project/log.ts)). An

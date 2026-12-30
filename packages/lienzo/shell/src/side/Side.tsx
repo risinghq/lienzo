@@ -20,6 +20,7 @@ import { Notes } from "../notes/Notes.tsx";
 import { Icon, type IconNode } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TipButton } from "../parts/Tooltip.tsx";
+import { People } from "./People.tsx";
 import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
 import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel.ts";
@@ -87,6 +88,7 @@ export function Side() {
       <div class="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3">
         <img src={mark} alt="lienzo" class="size-4" />
         <span class="min-w-0 flex-1 truncate font-medium">{info()?.name}</span>
+        <People />
         <IconButton
           icon={PanelLeft}
           label={isOpen() ? "Hide the panel" : "Show the panel"}

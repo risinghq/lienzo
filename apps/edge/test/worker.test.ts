@@ -310,6 +310,18 @@ test("a session's host reaches its dev server as localhost, and its control stay
     withSessions,
   );
   expect(sent.status).toBe(403);
+  // They say where they point, from the canvas itself only.
+  const say = (origin: string) =>
+    handle(
+      new Request(`${host}/__lienzo/api/person`, {
+        method: "POST",
+        headers: { ...viewer, origin },
+        body: "{}",
+      }),
+      withSessions,
+    );
+  expect((await say(new URL(host).origin)).status).toBe(200);
+  expect((await say("https://elsewhere.example")).status).toBe(403);
   expect((await get("/__lienzo/mcp", viewer)).status).toBe(403);
   const editor = { cookie: await cookieFor("editor", 0) };
   expect((await get("/", editor)).status).toBe(200);

@@ -1,0 +1,54 @@
+@reference "../style.css";
+
+.faces {
+  @apply flex h-7 shrink-0 items-center rounded-md px-1 hover:bg-raised;
+}
+
+.face {
+  @apply grid size-5 shrink-0 place-items-center rounded-full text-[9px] leading-none font-semibold text-white;
+
+  background: var(--person);
+}
+
+/* Each covers the edge of the one before, with a line of the panel between. */
+.faces .face {
+  box-shadow: 0 0 0 2px var(--color-panel);
+}
+
+.faces .face + .face {
+  margin-left: -4px;
+}
+
+.more {
+  @apply pl-1 text-tag text-muted;
+}
+
+.list {
+  @apply p-1.5;
+
+  inset: auto;
+  width: min(17rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  transform-origin: 0 0;
+}
+
+.you {
+  @apply flex flex-col gap-1 px-1.5 pt-1 pb-2.5 text-small text-muted;
+}
+
+.you input {
+  @apply text-ink;
+}
+
+.row {
+  @apply flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-raised aria-disabled:hover:bg-transparent;
+}
+
+.name {
+  @apply min-w-0 flex-1 truncate;
+}
+
+.place {
+  @apply max-w-[45%] shrink-0 truncate text-small text-muted;
+}
