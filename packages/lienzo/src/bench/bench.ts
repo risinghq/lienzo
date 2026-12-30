@@ -16,7 +16,17 @@ export type Bench = {
 };
 
 // What a gesture cost: the animation frames the page drew while it ran.
-export type Motion = { fps: number; p95: number; worst: number; layouts: number };
+// The milliseconds are the main thread's work for one of them.
+export type Motion = {
+  fps: number;
+  p95: number;
+  worst: number;
+  layouts: number;
+  scriptMs: number;
+  styleMs: number;
+  layoutMs: number;
+  taskMs: number;
+};
 
 const FRAME_KEY = "lienzo.frames";
 const VIEWPORT = { width: 1440, height: 900 };
@@ -96,7 +106,15 @@ async function rendererOf(browser: Browser): Promise<string> {
   return `${glRenderer ?? "unknown"}, ${gpu.featureStatus?.rasterization ?? "unknown"}`;
 }
 
-type Counters = () => Promise<{ layouts: number; nodes: number }>;
+type Counts = {
+  layouts: number;
+  nodes: number;
+  script: number;
+  style: number;
+  layout: number;
+  task: number;
+};
+type Counters = () => Promise<Counts>;
 
 async function countersOf(page: Page): Promise<Counters> {
   const cdp = await page.context().newCDPSession(page);
@@ -106,7 +124,14 @@ async function countersOf(page: Page): Promise<Counters> {
     const { metrics } = await cdp.send("Performance.getMetrics");
     const by = (name: string) => metrics.find((metric) => metric.name === name)?.value ?? 0;
 
-    return { layouts: by("LayoutCount"), nodes: by("Nodes") };
+    return {
+      layouts: by("LayoutCount"),
+      nodes: by("Nodes"),
+      script: by("ScriptDuration"),
+      style: by("RecalcStyleDuration"),
+      layout: by("LayoutDuration"),
+      task: by("TaskDuration"),
+    };
   };
 }
 
@@ -127,12 +152,18 @@ async function motion(
   const gaps = times.slice(1).map((time, index) => time - times[index]!);
   const sorted = gaps.toSorted((one, other) => one - other);
   const total = times.length > 1 ? times.at(-1)! - times[0]! : 1;
+  const each = (kind: "script" | "style" | "layout" | "task") =>
+    Math.round(((after[kind] - before[kind]) * 10_000) / Math.max(1, gaps.length)) / 10;
 
   return {
     fps: Math.round((gaps.length / total) * 1000),
     p95: Math.round(sorted[Math.floor(sorted.length * 0.95)] ?? 0),
     worst: Math.round(sorted.at(-1) ?? 0),
     layouts: after.layouts - before.layouts,
+    scriptMs: each("script"),
+    styleMs: each("style"),
+    layoutMs: each("layout"),
+    taskMs: each("task"),
   };
 }
 
