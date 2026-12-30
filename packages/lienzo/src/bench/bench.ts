@@ -3,7 +3,9 @@ import { chromium, type Browser, type Page } from "playwright-core";
 
 export type Bench = {
   frames: number;
-  renderer: string;
+  // What drew it at the start, at rest and at the end. Chrome gives up a GPU
+  // that fails under the load, and draws the rest on the CPU.
+  renderers: string[];
   // From the first request until every frame shows its page.
   load: { ms: number; pan: Motion };
   // Once the canvas has rested.
@@ -58,7 +60,7 @@ function seedFrames(paths: string[], count: number) {
 const launch = () =>
   chromium.launch({
     channel: "chrome",
-    args: ["--use-angle=gl-egl", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"],
+    args: ["--use-angle=gl-egl", "--ignore-gpu-blocklist"],
   });
 
 type Usage = { memoryMB: number; cpuSeconds: number };
@@ -161,6 +163,7 @@ export async function bench(canvas: string, paths: string[], count: number): Pro
     await page.addInitScript(seedFrames(paths, count));
     await page.addInitScript(CLOCK);
     const read = await countersOf(page);
+    const renderers = [await rendererOf(browser)];
 
     const started = performance.now();
     await page.goto(canvas, { waitUntil: "commit" });
@@ -181,6 +184,8 @@ export async function bench(canvas: string, paths: string[], count: number): Pro
       cpuPercent: Math.round(((after.cpuSeconds - before.cpuSeconds) / REST_MS) * 100_000),
     };
 
+    renderers.push(await rendererOf(browser));
+
     const working = { pan: await pan(page, read), zoom: await zoom(page, read) };
     await page.keyboard.press("Shift+Digit1");
     await page.waitForTimeout(REST_MS);
@@ -188,7 +193,7 @@ export async function bench(canvas: string, paths: string[], count: number): Pro
 
     return {
       frames: count,
-      renderer: await rendererOf(browser),
+      renderers: [...renderers, await rendererOf(browser)],
       load: { ms: loadMs, pan: panWhileLoading },
       rest,
       working,
