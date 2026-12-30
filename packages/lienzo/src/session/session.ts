@@ -1,9 +1,9 @@
-import { mkdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { changesOf, cloneAt } from "../job/job.ts";
 import { MIRROR_PATH } from "../mirror/transport.ts";
 import { Watchers } from "../mirror/watchers.ts";
-import { settingsFile, settingsText } from "../project/settings.ts";
+import { keepSettings, settingsFile, settingsText } from "../project/settings.ts";
 
 // What a session opens in its clone: the dev server, reachable on the session's
 // public port, the address it has inside the container, and the path of the
@@ -23,17 +23,6 @@ type Wanted = { repo: string; sha: string; token?: string; root?: string; config
 
 // `repo` is kept without the token. `project` is the folder in the clone.
 type Started = { dir: string; project: string; repo: string; sha: string; opened: Opened };
-
-// The stored settings go where lienzo keeps its own, outside the clone, so the
-// session's changes hold only what the person edited. A repository that commits
-// a lienzo.json is opened with that.
-async function keepSettings(project: string, config: unknown): Promise<void> {
-  const settings = await settingsFile(project);
-  if (settings.committed || config === undefined) return;
-
-  await mkdir(path.dirname(settings.file), { recursive: true });
-  await Bun.write(settings.file, `${JSON.stringify(config, null, 2)}\n`);
-}
 
 async function start(open: Open, work: string, wanted: Wanted, report: Report): Promise<Started> {
   const { token, repo, sha, root = "", config } = wanted;

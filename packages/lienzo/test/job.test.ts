@@ -29,19 +29,22 @@ function memoryStore(): Store & { manifests: Manifest[] } {
   };
 }
 
+const FRAMES = { frames: [{ id: "home", path: "/", width: 300, height: 200 }] };
+
 // A committed project inside the repo, so a clone made beside it resolves the
 // repo's node_modules.
-async function committedReact(): Promise<{ origin: string; work: string; sha: string }> {
+async function committedReact(
+  root = "",
+  config: object | null = FRAMES,
+): Promise<{ origin: string; work: string; sha: string }> {
   const base = path.join(repo, ".tmp", `job-${process.pid}-${folders.length}`);
   const origin = path.join(base, "origin");
-  await mkdir(origin, { recursive: true });
-  await cp(path.join(repo, "fixture", "react"), origin, { recursive: true });
+  const project = path.join(origin, root);
+  await mkdir(project, { recursive: true });
+  await cp(path.join(repo, "fixture", "react"), project, { recursive: true });
+  if (config) await Bun.write(path.join(project, "lienzo.json"), JSON.stringify(config));
   await Bun.write(
-    path.join(origin, "lienzo.json"),
-    JSON.stringify({ frames: [{ id: "home", path: "/", width: 300, height: 200 }] }),
-  );
-  await Bun.write(
-    path.join(origin, "src", "main.tsx"),
+    path.join(project, "src", "main.tsx"),
     `import { createRoot } from "react-dom/client";
 createRoot(document.getElementById("root")!).render(
   <p>before</p>,
@@ -83,6 +86,17 @@ test("a job captures its commit, and a step changes the capture and files it und
   expect(store.manifests.map((m) => m.commit)).toEqual([sha, edited.manifest.commit]);
   expect(await readdir(work)).toEqual([]);
 }, 120_000);
+
+test("a project in a folder that commits no settings is captured with the ones the job carries", async () => {
+  const { origin, work, sha } = await committedReact("apps/web", null);
+  const runner = localRunner({ work, install: async () => {} });
+  const config = { frames: [{ id: "small", path: "/", width: 320, height: 240 }] };
+
+  const done = await runner.run({ repo: origin, sha, root: "apps/web", config }, memoryStore());
+
+  expect(done).toMatchObject({ ok: true, manifest: { commit: sha } });
+  expect(done.ok && Object.keys(done.manifest.frames)).toEqual(["small@320x240"]);
+}, 60_000);
 
 test("a step that is refused fails the job and names the step", async () => {
   const { origin, work, sha } = await committedReact();

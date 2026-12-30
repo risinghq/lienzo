@@ -52,6 +52,8 @@ export function runArgs(
     job.sha,
     "--steps",
     JSON.stringify(job.steps ?? []),
+    ...(job.root ? ["--folder", job.root] : []),
+    ...(job.config === undefined ? [] : ["--config", JSON.stringify(job.config)]),
   ];
 }
 
