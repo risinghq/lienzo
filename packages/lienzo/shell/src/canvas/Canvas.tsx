@@ -2,11 +2,12 @@ import { For, onCleanup, onMount, Show } from "solid-js";
 import { isDrawing } from "../state/area.ts";
 import { openForCanvas } from "../state/contextMenu.ts";
 import { frames } from "../state/frames.ts";
+import { frameGuides, marquee, marqueeFrames } from "../state/frame-drag.ts";
 import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
-import { setSelected } from "../state/selection.ts";
 import { onCanvasWheel, openView, pan, stage, view } from "../state/view.ts";
 import { AreaLayer } from "./AreaLayer.tsx";
 import { FrameView } from "./FrameView.tsx";
+import styles from "./Canvas.module.css";
 
 function drag(event: PointerEvent) {
   const target = event.currentTarget as HTMLElement;
@@ -31,8 +32,9 @@ export function Canvas() {
 
     if (event.button !== 0 || !isEmptyAt(event)) return;
 
-    setSelected(undefined);
-    drag(event);
+    event.preventDefault();
+    if (holding()) drag(event);
+    else marqueeFrames(event);
   }
 
   const isEmptyAt = ({ target }: Event) => target === surface || target === layer;
@@ -73,13 +75,46 @@ export function Canvas() {
     >
       <div
         ref={layer}
-        class="fixed top-0 left-0 flex w-max items-start gap-20"
+        class={styles.layer}
         style={{
           transform: `translate(${view().x}px, ${view().y}px) scale(${view().zoom})`,
           "transform-origin": "0 0",
         }}
       >
         <For each={frames}>{(frame) => <FrameView frame={frame} />}</For>
+
+        <For each={frameGuides()}>
+          {(guide) => (
+            <div
+              class={styles.guide}
+              data-frame-guide
+              style={{
+                left: `${guide.x}px`,
+                top: `${guide.y}px`,
+                width: `${guide.width}px`,
+                height: `${guide.height}px`,
+                "min-width": `${1 / view().zoom}px`,
+                "min-height": `${1 / view().zoom}px`,
+              }}
+            />
+          )}
+        </For>
+
+        <Show when={marquee()}>
+          {(box) => (
+            <div
+              class={styles.marquee}
+              data-frame-marquee
+              style={{
+                left: `${box().x}px`,
+                top: `${box().y}px`,
+                width: `${box().width}px`,
+                height: `${box().height}px`,
+                "outline-width": `${1 / view().zoom}px`,
+              }}
+            />
+          )}
+        </Show>
       </div>
 
       <Show when={isDrawing()}>

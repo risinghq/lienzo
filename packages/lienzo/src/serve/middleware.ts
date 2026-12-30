@@ -284,8 +284,31 @@ export function middleware(
 
     if (request.method !== "POST") return sendStatus(response, 405);
 
-    if (route === "undo") return sendJson(response, await queue(past.undo));
-    if (route === "redo") return sendJson(response, await queue(past.redo));
+    if (route === "undo" || route === "redo") {
+      const { canvas } = await bodyOf(request);
+      return sendJson(
+        response,
+        await queue(() => past[route](typeof canvas === "string" ? canvas : undefined)),
+      );
+    }
+
+    if (route === "canvas-step") {
+      const { canvas, before, after } = await bodyOf(request);
+      if (typeof canvas !== "string" || typeof before !== "string" || typeof after !== "string") {
+        return sendStatus(response, 400, "canvas, before and after must be strings");
+      }
+      return sendJson(response, await queue(async () => past.recordCanvas(canvas, before, after)));
+    }
+
+    if (route === "frame-picture") {
+      const { frame } = await bodyOf(request);
+      const result = await runAs(agentOf(request), request, "frame.screenshot", {
+        frame: String(frame),
+      });
+      if (!result.ok) return sendJson(response, result);
+      const { file } = result.data as { file: string };
+      return sendContent(response, Bun.file(file));
+    }
 
     if (route === "agents" || route === "agents/start" || route === "agents/stop") {
       return sendJson(response, await askAgents(route, request));

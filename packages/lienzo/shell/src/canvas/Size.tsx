@@ -1,7 +1,8 @@
 import { For } from "solid-js";
 import { worked } from "../parts/sum.ts";
 import { TextField } from "../parts/TextField.tsx";
-import { resize, type Frame } from "../state/frames.ts";
+import { frames, resize, resizeFrom, type Frame } from "../state/frames.ts";
+import { frameGesture } from "../state/frame-drag.ts";
 import { view } from "../state/view.ts";
 
 type Side = "width" | "height";
@@ -56,8 +57,6 @@ const EDGES: Edge[] = [
   { sides: ["width", "height"], class: "top-full left-full", cursor: "nwse-resize" },
 ];
 
-// The right edge, the bottom edge and the corner of a frame, outside its page.
-// The left and top ones stay put, since the frames stand in a row.
 export function Edges(props: { frame: Frame }) {
   const grip = (edge: Edge, side: Side) =>
     edge.sides.includes(side) ? `${GRIP / view().zoom}px` : undefined;
@@ -65,10 +64,11 @@ export function Edges(props: { frame: Frame }) {
   function drag(event: PointerEvent & { currentTarget: HTMLElement }, { sides }: Edge) {
     if (event.button !== 0) return;
     event.preventDefault();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
-    const handle = event.currentTarget;
     const from = { x: event.clientX, y: event.clientY };
     const { width, height } = props.frame;
+    const start = frames.map((frame) => ({ aside: undefined, ...frame }));
 
     const move = ({ clientX, clientY }: PointerEvent) => {
       const { zoom } = view();
@@ -76,16 +76,9 @@ export function Edges(props: { frame: Frame }) {
         width: width + (clientX - from.x) / zoom,
         height: height + (clientY - from.y) / zoom,
       };
-      resize(props.frame, Object.fromEntries(sides.map((side) => [side, size[side]])), false);
+      resizeFrom(start, props.frame, Object.fromEntries(sides.map((side) => [side, size[side]])));
     };
-    const stop = () => {
-      handle.removeEventListener("pointermove", move);
-      resize(props.frame, {});
-    };
-
-    handle.setPointerCapture(event.pointerId);
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("lostpointercapture", stop, { once: true });
+    frameGesture(event, move);
   }
 
   return (

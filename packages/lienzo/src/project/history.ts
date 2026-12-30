@@ -7,6 +7,13 @@ import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session } from "./project.ts";
 
 type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
+type CanvasEdit = { canvas: string; before: string; after: string };
+type Entry = Edit | CanvasEdit;
+
+// A canvas step belongs to one browser, and what happens to the source leaves
+// it where it is.
+const dropSource = (entries: Entry[]) =>
+  entries.splice(0, entries.length, ...entries.filter((entry) => "canvas" in entry));
 
 // A step to write, its texts held as `bytes` says.
 type Rewrite = Step & { bytes?: boolean };
@@ -73,8 +80,8 @@ export function history(
   written: (file: string) => void = () => {},
   kept?: Steps,
 ) {
-  const done: Edit[] = [];
-  const undone: Edit[] = [];
+  const done: Entry[] = [];
+  const undone: Entry[] = [];
   const steps = ledger(kept);
 
   function wrote(step: Step, by: Actor) {
@@ -91,9 +98,9 @@ export function history(
     for (const { file, before, bytes } of rewrites) {
       if ((await contentAt(path.join(project.root, file), bytes)) === before) continue;
 
-      done.length = 0;
-      undone.length = 0;
-      return { ok: false, reason: `${file} changed outside lienzo; history cleared` };
+      dropSource(done);
+      dropSource(undone);
+      return { ok: false, reason: `${file} changed outside lienzo; source history cleared` };
     }
 
     for (const rewrite of rewrites) {
@@ -111,18 +118,23 @@ export function history(
   // Forgets an agent's edits to these files, whose texts are no longer theirs.
   function forget(files: string[], since: number) {
     const kept = done.filter(
-      ({ by, time, changes }) =>
-        by === "human" || time < since || !changes.some(({ file }) => files.includes(file)),
+      (entry) =>
+        "canvas" in entry ||
+        entry.by === "human" ||
+        entry.time < since ||
+        !entry.changes.some(({ file }) => files.includes(file)),
     );
     done.splice(0, done.length, ...kept);
-    undone.length = 0;
+    dropSource(undone);
   }
 
   const session: Session = {
     ledger: steps,
 
     edits: () =>
-      done.flatMap(({ changes, by }) => perFile(changes).map(({ file }) => ({ file, by }))),
+      done.flatMap((entry) =>
+        "canvas" in entry ? [] : perFile(entry.changes).map(({ file }) => ({ file, by: entry.by })),
+      ),
 
     restored(restored, since) {
       forget(
@@ -136,30 +148,54 @@ export function history(
   return {
     session,
 
+    recordCanvas(canvas: string, before: string, after: string): Result {
+      if (before !== after) {
+        done.push({ canvas, before, after });
+        // Only this canvas's redo dies: a source step's or another canvas's
+        // stays reachable.
+        undone.splice(
+          0,
+          undone.length,
+          ...undone.filter((entry) => !("canvas" in entry) || entry.canvas !== canvas),
+        );
+      }
+      return { ok: true, changed: [] };
+    },
+
     record(changes: Change[], moved?: Moved[], by: Actor = "human") {
       if (changes.length === 0) return;
 
       done.push({ changes, by, moved, time: Date.now() });
-      undone.length = 0;
+      dropSource(undone);
       for (const change of perFile(changes)) wrote(read(forward(change)), by);
     },
 
-    async undo(): Promise<Result> {
-      const edit = done.at(-1);
+    async undo(canvas?: string): Promise<Result> {
+      const index = done.findLastIndex((entry) => !("canvas" in entry) || entry.canvas === canvas);
+      const edit = done[index];
       if (!edit) return { ok: false, reason: "nothing to undo" };
 
-      const result = await write(perFile(edit.changes).map(back), selectedBefore(edit));
-      if (result.ok) undone.push(done.pop()!);
+      const result: Result =
+        "canvas" in edit
+          ? { ok: true, changed: [], data: { canvasState: edit.before, canvasFrom: edit.after } }
+          : await write(perFile(edit.changes).map(back), selectedBefore(edit));
+      if (result.ok) undone.push(...done.splice(index, 1));
 
       return result;
     },
 
-    async redo(): Promise<Result> {
-      const edit = undone.at(-1);
+    async redo(canvas?: string): Promise<Result> {
+      const index = undone.findLastIndex(
+        (entry) => !("canvas" in entry) || entry.canvas === canvas,
+      );
+      const edit = undone[index];
       if (!edit) return { ok: false, reason: "nothing to redo" };
 
-      const result = await write(perFile(edit.changes).map(forward), selectedAfter(edit));
-      if (result.ok) done.push(undone.pop()!);
+      const result: Result =
+        "canvas" in edit
+          ? { ok: true, changed: [], data: { canvasState: edit.after, canvasFrom: edit.before } }
+          : await write(perFile(edit.changes).map(forward), selectedAfter(edit));
+      if (result.ok) done.push(...undone.splice(index, 1));
 
       return result;
     },

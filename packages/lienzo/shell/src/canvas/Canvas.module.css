@@ -1,0 +1,20 @@
+.layer {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.guide {
+  position: absolute;
+  z-index: 20;
+  background: var(--color-removed);
+  pointer-events: none;
+}
+
+.marquee {
+  position: absolute;
+  z-index: 20;
+  background: color-mix(in oklch, var(--color-accent) 12%, transparent);
+  outline: solid var(--color-accent);
+  pointer-events: none;
+}

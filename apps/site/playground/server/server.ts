@@ -18,6 +18,7 @@ import {
   type Result,
   type SeenPlace,
 } from "../../../../packages/lienzo/src/protocol.ts";
+import type { RouteBody } from "../../../../packages/lienzo/shell/src/api.ts";
 import { places } from "../../../../packages/lienzo/src/serve/places.ts";
 import path from "path-browserify";
 import { readText, watch, write } from "./files.ts";
@@ -105,20 +106,35 @@ const KEEPS_NO_FILES = {
   reason: "The playground keeps no pictures or files. On your project, the agent gets them.",
 };
 
-const ROUTES: Record<string, (body: never) => unknown> = {
+const STARTS_NO_AGENT = {
+  ok: false as const,
+  reason: "The playground starts no agent. On your project, yours answers the notes.",
+};
+
+// Keyed to every route the shell posts: one that is missing fails typecheck
+// here, not a person in the canvas.
+const ROUTES: { [R in keyof RouteBody]: (body: RouteBody[R]) => unknown } = {
   project: () => info,
   role: () => ({ role: "editor" }),
   run: call,
   read: readAll,
-  undo: () => queue(past.undo),
-  redo: () => queue(past.redo),
+  undo: ({ canvas }) => queue(() => past.undo(canvas)),
+  redo: ({ canvas }) => queue(() => past.redo(canvas)),
+  "canvas-step": ({ canvas, before, after }) =>
+    queue(async () => past.recordCanvas(canvas, before, after)),
   places: (asked: SeenPlace[]) => seen.find(asked),
   answer,
   expect: () => null,
+  "frame-picture": () => KEEPS_NO_FILES,
+  agents: () => STARTS_NO_AGENT,
+  "agents/start": () => STARTS_NO_AGENT,
+  "agents/stop": () => STARTS_NO_AGENT,
+  image: () => KEEPS_NO_FILES,
+  file: () => KEEPS_NO_FILES,
 };
 
 export async function request(route: string, init?: RequestInit): Promise<Response> {
-  const handler = ROUTES[route];
+  const handler = ROUTES[route as keyof RouteBody];
   if (!handler) return Response.json(KEEPS_NO_FILES);
 
   const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;

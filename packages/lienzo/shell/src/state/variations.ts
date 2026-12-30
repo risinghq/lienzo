@@ -1,9 +1,16 @@
-import { batch } from "solid-js";
 import type { PageVariation } from "../../../src/bridge/protocol.ts";
 import { baseOf, type Result, type ShownVersion, type VersionData } from "../../../src/protocol.ts";
-import { tell } from "./bridge.ts";
 import { apply } from "./edits.ts";
-import { frames, openBeside, openedFrom, removeFrames, setShows, type Frame } from "./frames.ts";
+import {
+  changeFrames,
+  followEdit,
+  frames,
+  openBeside,
+  openedFrom,
+  removeFrames,
+  setShows,
+  type Frame,
+} from "./frames.ts";
 import { offerRestore, setNotice } from "./notice.ts";
 import { selected } from "./selection.ts";
 import { STILL_BELOW_ZOOM } from "./tier.ts";
@@ -33,16 +40,12 @@ export const drawsShown = ({ id, shows }: Frame) =>
   shows !== undefined &&
   !!variationIn(id, shows.variation)?.versions.some(({ name }) => name === shows.version);
 
-function show(frame: string, version: ShownVersion | undefined) {
-  setShows(frame, version);
-  tell(frame, "show", { version: version ?? null, reveal: version !== undefined });
-}
-
 // The version the origin shows when the versions are compared.
 const baseIn = (versions: PageVariation["versions"]) => baseOf(versions.map(({ name }) => name))!;
 
-// Shows a version in the frame itself, in place of the one it shows.
-export const pick = (frame: Frame, version: ShownVersion) => show(frame.id, version);
+// Shows a version in the frame itself, in place of the one it shows. The page
+// hears it through FrameView's effect on `shows`, so undo and redo reach it.
+export const pick = (frame: Frame, version: ShownVersion) => setShows(frame.id, version);
 
 // Opens a frame for each version beside the origin, which shows the base one.
 // Frames already open stay, and those of versions the page lost go.
@@ -54,12 +57,17 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
     frame.shows?.variation === name && frame.shows.version === version;
   const unopened = others.filter((version) => !open.some(isOf(version.name)));
 
-  batch(() => {
+  // The opens, removals and the shown version are one step: one undo puts
+  // back the canvas as it was.
+  changeFrames(() => {
     const stale = open.filter((frame) => !others.some((version) => isOf(version.name)(frame)));
     removeFrames(stale.map(({ id }) => id));
-    show(origin.id, { variation: name, version: base });
+    setShows(origin.id, { variation: name, version: base });
 
-    for (const version of unopened) openBeside(origin, { variation: name, version: version.name });
+    openBeside(
+      origin,
+      unopened.map((version) => ({ variation: name, version: version.name })),
+    );
   });
 
   const compared = [origin, ...openedFrom(origin.id)];
@@ -78,8 +86,10 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
 }
 
 export function closeVersions(origin: string) {
-  removeFrames(openedFrom(origin).map(({ id }) => id));
-  show(origin, undefined);
+  changeFrames(() => {
+    removeFrames(openedFrom(origin).map(({ id }) => id));
+    setShows(origin, undefined);
+  });
 }
 
 // Makes the version the frame shows the only one in the source. The frame the
@@ -98,10 +108,10 @@ export async function keep(frame: Frame) {
   offerRestore(`Kept ${kept.name} and removed the other versions.`);
 
   const origin = frames.find(({ id }) => id === frame.of) ?? frame;
-  batch(() => {
+  followEdit(() => {
     const group = openedFrom(frame.of ?? frame.id).filter(({ id }) => id !== origin.id);
     removeFrames(group.map(({ id }) => id));
-    show(origin.id, shows);
+    setShows(origin.id, shows);
   });
 
   // Until the page has the edit, a frame with no version to show would go back
@@ -110,7 +120,7 @@ export async function keep(frame: Frame) {
   for (const end = performance.now() + LONGEST_MS; isDrawn() && performance.now() < end;) {
     await sleep(STEP_MS);
   }
-  show(origin.id, undefined);
+  setShows(origin.id, undefined);
 }
 
 const drawing = (name: string) =>
