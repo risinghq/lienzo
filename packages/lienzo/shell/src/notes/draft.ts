@@ -24,7 +24,7 @@ export function createDraft(
   const [attached, setAttached] = createSignal<string[]>([]);
   const [adding, setAdding] = createSignal(0);
   let added: Promise<void> = Promise.resolve();
-  let isSending = false;
+  const [isSending, setIsSending] = createSignal(false);
 
   async function addOne(file: File) {
     if (attached().length >= MOST_ATTACHED) {
@@ -51,10 +51,10 @@ export function createDraft(
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (isSending || text().trim() === "") return;
+    if (isSending() || text().trim() === "") return;
 
     const sent = text();
-    isSending = true;
+    setIsSending(true);
     try {
       const result = await send(
         sent,
@@ -66,7 +66,7 @@ export function createDraft(
       setText((now) => (now === sent ? "" : now));
       setAttached([]);
     } finally {
-      isSending = false;
+      setIsSending(false);
     }
   }
 
@@ -99,8 +99,11 @@ export function createDraft(
     attached,
     add,
     remove: (name: string) => setAttached((names) => names.filter((one) => one !== name)),
+    isSending,
     isAdding: () => adding() > 0,
     isEmpty: () => text().trim() === "" && attached().length === 0 && adding() === 0,
+    // What the field for its text needs, so that the browser says when it is empty.
+    field: { required: true, pattern: ".*\\S.*" },
     // What the form of the draft listens to.
     form: {
       onFocusIn: () => begun?.(),

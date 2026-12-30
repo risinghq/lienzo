@@ -33,6 +33,7 @@ export function Keys() {
       <div
         id="keys"
         popover="auto"
+        data-enter="scale"
         class="popover tool-popover max-h-[calc(100vh-5rem)] w-[min(38rem,calc(100vw-1.5rem))] columns-1 gap-8 overflow-y-auto px-4 py-3 sm:columns-2"
       >
         <For each={GROUPS}>

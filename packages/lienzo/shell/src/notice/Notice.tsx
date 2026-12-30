@@ -1,4 +1,6 @@
+import { X } from "lucide";
 import { Show } from "solid-js";
+import { IconButton } from "../parts/IconButton.tsx";
 import { stepBack } from "../state/edits.ts";
 import { showNote } from "../state/notes.ts";
 import { clearNotice, notice } from "../state/notice.ts";
@@ -6,40 +8,56 @@ import { Handoff } from "./Handoff.tsx";
 
 const onInk = "rounded-md bg-panel/15 px-2 py-0.5 font-medium hover:bg-panel/25";
 
+// The region is always there: a screen reader reads what comes into one that it
+// already knows.
 export function Notice() {
   return (
-    <Show when={notice()}>
-      {(shown) => (
-        <div
-          data-notice
-          role="status"
-          class="fixed bottom-16 left-1/2 z-30 w-max max-w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2.5 text-panel shadow-lg"
-        >
-          {shown().text}
-          <Show when={shown().undoable}>
-            <button type="button" class={`ml-3 ${onInk}`} onClick={() => void stepBack()}>
-              Restore
-            </button>
-          </Show>
-          <Show when={shown().note}>
-            {(id) => (
-              <button
-                type="button"
-                class={`ml-3 ${onInk}`}
-                onClick={() => {
-                  showNote(id());
-                  clearNotice();
-                }}
-              >
-                Show note
-              </button>
-            )}
-          </Show>
-          <Show when={shown().handoff} keyed>
-            {(text) => <Handoff text={text} at={shown().at} />}
-          </Show>
-        </div>
-      )}
-    </Show>
+    <div
+      role="status"
+      class="pointer-events-none fixed inset-x-3 bottom-16 z-30 flex justify-center"
+    >
+      <Show when={notice()}>
+        {(shown) => (
+          <div
+            data-notice
+            data-enter="rise"
+            class="pointer-events-auto flex max-w-[36rem] min-w-0 items-start gap-2 rounded-lg bg-ink py-2.5 pr-2 pl-3.5 text-panel shadow-lg"
+          >
+            <div class="min-w-0 wrap-break-word">
+              {shown().text}
+              <Show when={shown().undoable}>
+                <button type="button" class={`ml-3 ${onInk}`} onClick={() => void stepBack()}>
+                  Restore
+                </button>
+              </Show>
+              <Show when={shown().note}>
+                {(id) => (
+                  <button
+                    type="button"
+                    class={`ml-3 ${onInk}`}
+                    onClick={() => {
+                      showNote(id());
+                      clearNotice();
+                    }}
+                  >
+                    Show note
+                  </button>
+                )}
+              </Show>
+              <Show when={shown().handoff} keyed>
+                {(text) => <Handoff text={text} at={shown().at} />}
+              </Show>
+            </div>
+
+            <IconButton
+              icon={X}
+              label="Dismiss"
+              class="-my-1 text-panel/70 hover:bg-panel/25 hover:text-panel active:bg-panel/35"
+              onClick={clearNotice}
+            />
+          </div>
+        )}
+      </Show>
+    </div>
   );
 }

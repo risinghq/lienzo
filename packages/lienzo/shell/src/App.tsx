@@ -4,6 +4,7 @@ import { ContextMenu } from "./canvas/ContextMenu.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
+import { Tooltips } from "./parts/Tooltip.tsx";
 import { Side } from "./side/Side.tsx";
 import { isBare } from "./state/panel.ts";
 import { isInPast } from "./state/steps.ts";
@@ -29,6 +30,7 @@ export function App() {
       <Notice />
       <Palette />
       <ContextMenu />
+      <Tooltips />
     </>
   );
 }

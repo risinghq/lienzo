@@ -1,3 +1,4 @@
+import { MotionList } from "@risinghq/ui/solid/feedback";
 import { For, Match, refresh, Show, Switch } from "solid-js";
 import type { StepChanges, StepData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
@@ -178,14 +179,14 @@ export function History() {
     at === 0 || dayOf(steps[at]!.time) !== dayOf(steps[at - 1]!.time);
 
   return (
-    <div data-history>
+    <div data-history onKeyDown={walk}>
       <Switch>
         <Match when={problem()}>
           {(why) => <Problem what="The history" why={why()} retry={() => void readSteps()} />}
         </Match>
 
         <Match when={steps.length > 0}>
-          <ol onKeyDown={walk}>
+          <MotionList as="ol">
             <For each={steps}>
               {(step, at) => (
                 <>
@@ -196,7 +197,7 @@ export function History() {
                 </>
               )}
             </For>
-          </ol>
+          </MotionList>
 
           <Show when={now() !== undefined}>
             <div class="px-3 pt-3">

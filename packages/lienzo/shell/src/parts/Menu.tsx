@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { TipButton } from "./Tooltip.tsx";
 
 const WIDTH = 224;
 const MOST = 280;
@@ -7,16 +8,23 @@ const GAP = 4;
 
 const STEPS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
-// Where a list opens in the window, in px, and how tall it can get there.
-export type MenuPlace = { left: number; top?: number; bottom?: number; most: number };
+// Where a list opens in the window, in px, how tall it can get there, and the
+// corner it grows from.
+export type MenuPlace = {
+  left: number;
+  top?: number;
+  bottom?: number;
+  most: number;
+  from: `${"top" | "bottom"} ${"left" | "right"}`;
+};
 
 function placeBy(button: DOMRect): MenuPlace {
   const below = innerHeight - button.bottom - GAP;
   const left = Math.max(GAP, Math.min(button.right - WIDTH, innerWidth - WIDTH - GAP));
 
   return below >= Math.min(MOST, button.top)
-    ? { left, top: button.bottom + GAP, most: MOST }
-    : { left, bottom: innerHeight - button.top + GAP, most: MOST };
+    ? { left, top: button.bottom + GAP, most: MOST, from: "top right" }
+    : { left, bottom: innerHeight - button.top + GAP, most: MOST, from: "bottom right" };
 }
 
 const px = (value: number | undefined) => (value === undefined ? "auto" : `${value}px`);
@@ -88,12 +96,13 @@ export function MenuList(props: {
       return;
     }
 
-    const { left, top, bottom, most } = props.place();
+    const { left, top, bottom, most, from } = props.place();
     Object.assign(menu.style, {
       left: px(left),
       top: px(top),
       bottom: px(bottom),
       maxHeight: px(most),
+      transformOrigin: from,
     });
     setOpen(true);
     props.onOpen?.();
@@ -128,6 +137,7 @@ export function MenuList(props: {
         props.ref(node);
       }}
       popover="auto"
+      data-enter="scale"
       role="menu"
       tabindex={-1}
       // The list has the focus as soon as it shows, so no key pressed before a
@@ -163,18 +173,17 @@ export function Menu(props: {
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
+      <TipButton
+        ref={(node: HTMLButtonElement) => (button = node)}
         aria-label={props.label}
         aria-haspopup="menu"
         aria-expanded={open() ? "true" : "false"}
-        title={props.title}
+        tip={{ text: props.title }}
         class={props.class}
         onClick={() => list.togglePopover({ source: button })}
       >
         {props.sign}
-      </button>
+      </TipButton>
 
       <MenuList
         ref={(node) => (list = node)}

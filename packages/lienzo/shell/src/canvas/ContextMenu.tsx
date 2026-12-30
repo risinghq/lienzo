@@ -34,11 +34,12 @@ const WIDTH = 288;
 const EDGE = 2;
 
 function placeAt({ x, y }: Opened) {
-  const left = Math.max(0, x + WIDTH > innerWidth ? x - WIDTH + EDGE : x - EDGE);
+  const side = x + WIDTH > innerWidth ? "right" : "left";
+  const left = Math.max(0, side === "right" ? x - WIDTH + EDGE : x - EDGE);
 
   return y < innerHeight / 2
-    ? { left, top: y - EDGE, most: innerHeight - y - EDGE }
-    : { left, bottom: innerHeight - y - EDGE, most: y - EDGE };
+    ? { left, top: y - EDGE, most: innerHeight - y - EDGE, from: `top ${side}` as const }
+    : { left, bottom: innerHeight - y - EDGE, most: y - EDGE, from: `bottom ${side}` as const };
 }
 
 // What the right button opens: the actions of the canvas on what is selected,

@@ -39,7 +39,7 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
   await page.getByRole("button", { name: "Save as frame" }).click();
 
   // A browser starts to play the steps, which a busy machine takes long over.
-  const playing = page.getByRole("button", { name: "Playing the steps twice…" });
+  const playing = page.getByRole("status").getByText("Playing the steps twice");
   await playing.waitFor();
   await playing.waitFor({ state: "detached", timeout: 60_000 });
   expect(await stepsBecome(0)).toEqual([]);
