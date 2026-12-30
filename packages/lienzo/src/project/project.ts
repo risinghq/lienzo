@@ -1,12 +1,14 @@
 import path from "node:path";
-import type { Moved, Question, Result } from "../protocol.ts";
-import type { ClassAttribute } from "../source/language.ts";
+import type { Question, Result } from "../protocol.ts";
+import { languageOf, type ClassAttribute } from "../source/language.ts";
 import type { Holds } from "./holds.ts";
+import { identity, type Identity } from "./identity.ts";
 import type { Ledger, Step } from "./ledger.ts";
+import { shelfIn, shelfOf } from "./shelf.ts";
 
 // An edit a command made, kept so it can be undone. A structure edit keeps the
-// element selected before it and the one selected after it, so undo and redo
-// select them again.
+// ids of the element selected before it and the one selected after it, so undo
+// and redo select them again.
 export type Change = {
   file: string;
   before: string;
@@ -48,6 +50,13 @@ export type Project = {
   // Whether class names are Tailwind utilities, which override each other.
   tailwind: boolean;
 
+  // The keys that the elements of its files keep through edits.
+  identity: Identity;
+
+  // Whether answers name an element by its id, as the canvas needs. An agent
+  // and a terminal read `file:line:column`.
+  ids?: boolean;
+
   // Who runs the command, a person when absent.
   by?: Actor;
 
@@ -59,8 +68,8 @@ export type Project = {
   guest?: boolean;
 
   // Called with what one edit wrote, one change per file. Undo takes them back
-  // together. `moved` is where the edit left the elements its caller follows.
-  record?: (changes: Change[], moved?: Moved[]) => void;
+  // together.
+  record?: (changes: Change[]) => void;
 
   // Called with the files a command is about to write. It throws when the agent
   // of another note holds one. Present only for an agent started on a note.
@@ -127,5 +136,18 @@ export async function loadProject(root: string, attribute?: ClassAttribute): Pro
       attribute ??
       ("solid-js" in needs || "vue" in needs || "nuxt" in needs ? "class" : "className"),
     tailwind: await declaredAbove(absolute, "tailwindcss"),
+    identity: identityOf(absolute),
   };
+}
+
+const identityOf = (root: string) => identity(shelfIn(shelfOf(root)), languageOf);
+
+// A project as text, for the process that serves its pages. The identity is
+// functions, so that process makes its own over the same records.
+export const packed = (project: Project) => JSON.stringify({ ...project, identity: undefined });
+
+export function unpacked(text: string): Project {
+  const project = JSON.parse(text) as Omit<Project, "identity">;
+
+  return { ...project, identity: identityOf(project.root) };
 }

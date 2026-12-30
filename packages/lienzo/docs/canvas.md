@@ -491,8 +491,8 @@ The "Flow" tab records a flow and saves it as a frame with
 3. Press "Stop". Reorder a step with ↑ and ↓, or remove it with ×.
 4. Name the flow and press "Save as frame".
 
-A step names its element by its `data-lz` stamp, with `nth` only when other
-elements share the stamp. Typing is one `fill` with the field's final value.
+A step names its element by its place in the source, with `nth` only when one
+tag draws several elements. Typing is one `fill` with the field's final value.
 Hovering is not recorded, and a `<select>` is not supported.
 
 The save runs [`frame.add`](commands.md#flows), which plays the flow twice and

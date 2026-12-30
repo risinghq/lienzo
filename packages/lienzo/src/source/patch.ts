@@ -6,7 +6,11 @@ import { refuse, type Refusal } from "./refusal.ts";
 
 // `select` is the offset in `code` of the element a structure edit leaves
 // selected, or null when it leaves none. Other edits keep the selection.
-export type Patch = { ok: true; code: string; select?: number | null; rung?: Rung } | Refusal;
+// `from` is the offset in the old text of the element the edit moved or
+// removed. Without it the selected element is a new one.
+export type Patch =
+  | { ok: true; code: string; select?: number | null; from?: number; rung?: Rung }
+  | Refusal;
 
 // Replaces the text between an element's tags, keeping the whitespace around it.
 export function patchText(source: string, at: Location, text: string): Patch {

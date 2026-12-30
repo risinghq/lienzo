@@ -5,7 +5,7 @@ import { sameRule } from "./matched.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
-import { chosenReach, locations, selected, selection, setChosenReach } from "./selection.ts";
+import { addresses, chosenReach, selected, selection, setChosenReach } from "./selection.ts";
 
 function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
   return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
@@ -152,7 +152,7 @@ function together(edits: Edit[]): Edit[] {
 export async function writeSelection(
   editsOf: (known: Detail | undefined) => (Edit | undefined)[],
 ): Promise<Result | undefined> {
-  const targets = locations().flatMap((at) => selection().find((one) => one.at === at) ?? []);
+  const targets = addresses().flatMap((at) => selection().find((one) => one.at === at) ?? []);
   const several = targets.length > 1;
   const known = several ? await Promise.all(targets.map(detailOf)) : [detail()];
   const edits = known.flatMap(editsOf);
@@ -186,7 +186,7 @@ function tryDeclaration(
   const target = selected();
   if (!target) return undefined;
 
-  const before = locations();
+  const edited = addresses();
   const id = newPreview();
   const showing = (value: string) => ({ id, target, styles: stylesOf(value) });
   let shown: Preview | undefined;
@@ -194,7 +194,7 @@ function tryDeclaration(
   const trial = {
     show(value: string) {
       shown = showing(value);
-      show(shown, before);
+      show(shown, edited);
     },
 
     // The page keeps showing it until the edit is there: on a shared canvas
@@ -206,14 +206,14 @@ function tryDeclaration(
       try {
         result = await write(value);
       } finally {
-        await endPreview(showing(value), before, result);
+        await endPreview(showing(value), result);
       }
 
       return result;
     },
 
     drop() {
-      if (shown) void endPreview(shown, before, undefined);
+      if (shown) void endPreview(shown, undefined);
     },
   };
 

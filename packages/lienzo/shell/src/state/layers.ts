@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { ask } from "./bridge.ts";
 import { frames, type Frame } from "./frames.ts";
 import { isSame, selected, selectedFrames, type Target } from "./selection.ts";
@@ -69,7 +69,7 @@ export async function readLayers(frame: string): Promise<Layer[]> {
 export function filesOn(frame: string): string[] {
   const files = new Set<string>();
   const add = ({ target, children }: Layer) => {
-    if (target.at !== "") files.add(parseLocation(target.at).file);
+    if (target.at !== "") files.add(fileOf(target.at));
     children.forEach(add);
   };
   layersOf(frame).forEach(add);

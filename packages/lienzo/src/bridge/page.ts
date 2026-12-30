@@ -1,4 +1,4 @@
-import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
+import { ATTRIBUTE, VARIATION, VERSION } from "../protocol.ts";
 import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
@@ -613,16 +613,6 @@ function notify() {
   });
 }
 
-// A page that carries its own overrides, as the site's playground does, marks them.
-function loadOverrides() {
-  if (document.querySelector("[data-lienzo-overrides]")) return;
-
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = OVERRIDES;
-  document.head.append(link);
-}
-
 // A scrollbar takes width from the page, and a frame is as wide as it says.
 function hideScrollbars() {
   const sheet = new CSSStyleSheet();
@@ -633,7 +623,6 @@ function hideScrollbars() {
 if (parent !== window) {
   wireStill();
   wire();
-  loadOverrides();
   hideScrollbars();
   tell("ready", null);
   variations.refresh();

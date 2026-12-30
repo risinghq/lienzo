@@ -1,4 +1,5 @@
 import path from "node:path";
+import { locate } from "../project/address.ts";
 import { sourceFiles } from "../project/files.ts";
 import type { Project } from "../project/project.ts";
 import type { CodeData, Result } from "../protocol.ts";
@@ -7,7 +8,7 @@ import { familyOf } from "../source/family.ts";
 import type { Spot } from "../source/insert.ts";
 import { importsIn, type Import } from "../source/jsx/import.ts";
 import { languageOf, TEMPLATES, type Element } from "../source/language.ts";
-import { parseLocation, type Location } from "../source/location.ts";
+import { fileOf } from "../source/location.ts";
 import { codeOf, pasteCode, type Pasted } from "../source/paste.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { chainOf } from "../source/region.ts";
@@ -18,30 +19,30 @@ import { addImport, isRelative, reaches, specifierFor } from "./imports.ts";
 import { modulesOf, type Modules } from "./modules.ts";
 import { registeredIn } from "./registered.ts";
 
-function locationsIn(text: string): Location[] {
+function addressesIn(text: string): string[] {
   const parsed: unknown = JSON.parse(text);
   if (!Array.isArray(parsed) || parsed.some((at) => typeof at !== "string")) {
-    throw new Error("with is a JSON array of locations");
+    throw new Error("with is a JSON array of addresses");
   }
 
-  return parsed.map(parseLocation);
+  return parsed as string[];
 }
 
 export const elementCode: Command = {
   name: "element.code",
   does: "Reads an element's code and the file it is from, which element.paste takes.",
   params: { at: AT },
-  optional: { with: "a JSON array of the locations of more elements of the file" },
+  optional: { with: "a JSON array of the addresses of more elements of the file" },
   reads: true,
 
   async run(project, params) {
     const { location, source } = await open(project, need(params, "at"));
-    const others = locationsIn(params.with ?? "[]");
-    if (others.some(({ file }) => file !== location.file)) {
+    const others = addressesIn(params.with ?? "[]");
+    if (others.some((at) => fileOf(at) !== location.file)) {
       return refuse("the elements are in several files, and one copy is of one file");
     }
 
-    const read = codeOf(source, [location, ...others]);
+    const read = codeOf(source, [location, ...others.map((at) => locate(project, at, source))]);
     if (!read.ok) return read;
 
     const data: CodeData = { code: read.code, from: location.file };
@@ -211,16 +212,16 @@ export const elementPaste: Command = {
     const spot = SPOTS.find((one) => one === params.place);
     if (!spot) throw new Error(`place "${params.place}" is not one of ${SPOTS.join(", ")}`);
 
-    const location = parseLocation(at);
-    const from = params.from ?? location.file;
-    if (!TEMPLATES.includes(path.extname(from)) || familyOf(from) !== familyOf(location.file)) {
-      return refuse(`${location.file} cannot draw what ${from} holds`);
+    const file = fileOf(at);
+    const from = params.from ?? file;
+    if (!TEMPLATES.includes(path.extname(from)) || familyOf(from) !== familyOf(file)) {
+      return refuse(`${file} cannot draw what ${from} holds`);
     }
 
     const modules = modulesOf(project);
-    const target = await modules.open(location.file);
+    const target = await modules.open(file);
     const origin = await modules.open(from);
-    const pasted = pasteCode(target.source, location, code, spot);
+    const pasted = pasteCode(target.source, locate(project, at, target.source), code, spot);
     if (!pasted.ok) return pasted;
 
     const imports = await importsFor({ project, modules, origin, target }, pasted);
@@ -228,7 +229,7 @@ export const elementPaste: Command = {
 
     let patch: { ok: true; code: string; select: number } = pasted;
     for (const wanted of imports) {
-      const added = addImport(location.file, patch, wanted, origin);
+      const added = addImport(file, patch, wanted, origin);
       if (!added.ok) return added;
       patch = added;
     }
@@ -236,11 +237,11 @@ export const elementPaste: Command = {
 
     return editFile(
       project,
-      location.file,
+      file,
       (source) =>
         source === target.source
           ? { ok: true, code: after, select }
-          : refuse(`${location.file} changed while the paste was made`),
+          : refuse(`${file} changed while the paste was made`),
       at,
     );
   },

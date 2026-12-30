@@ -14,6 +14,21 @@ export function parseLocation(text: string): Location {
   return { file: match[1]!, line: Number(match[2]), column: Number(match[3]) };
 }
 
+// An element whatever the text of its file is now: `src/App.tsx#k3f9a2`. The
+// key is the one `identity` gives the element, which it keeps through edits.
+export type Id = { file: string; key: string };
+
+export const formatId = ({ file, key }: Id) => `${file}#${key}`;
+
+// What names an element to a command: its id, or its location.
+export function parseAddress(text: string): Id | Location {
+  const match = /^(.+)#([0-9a-z]+)$/.exec(text);
+
+  return match ? { file: match[1]!, key: match[2]! } : parseLocation(text);
+}
+
+export const fileOf = (at: string) => parseAddress(at).file;
+
 // Lines and columns count from 1, columns in UTF-16 units, as editors do.
 export function positionOf(source: string, offset: number): Position {
   const before = source.slice(0, offset);

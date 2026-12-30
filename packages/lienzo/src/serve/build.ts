@@ -1,6 +1,6 @@
 import path from "node:path";
 import { CONFIG } from "../project/config.ts";
-import type { Project } from "../project/project.ts";
+import { packed, type Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
 import { BUILD, OWN_VITE, PROJECT } from "./env.ts";
 
@@ -38,7 +38,7 @@ export async function build(project: Project): Promise<number> {
       ...process.env,
       NODE_ENV: "production",
       [BUILD]: "1",
-      [PROJECT]: JSON.stringify(project),
+      [PROJECT]: packed(project),
       BUN_OPTIONS: [process.env.BUN_OPTIONS, preload].filter(Boolean).join(" "),
     },
     stdio: ["inherit", "inherit", "inherit"],

@@ -358,7 +358,8 @@ export const noteScreenshot: Command = {
   beside: true,
 
   async run(project, params): Promise<Result> {
-    const note = await readNote(project, idOf(params));
+    // The page marks its elements with their ids.
+    const note = await readNote({ ...project, ids: true }, idOf(params));
     const { id, page, area } = note;
     if (!page) return { ok: false, reason: `note ${id} does not name its page` };
 

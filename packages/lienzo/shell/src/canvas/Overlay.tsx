@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { agentOn } from "../state/agents.ts";
 import { drawn } from "../state/area.ts";
 import { boxesOf } from "../state/boxes.ts";
@@ -218,7 +218,7 @@ function landingShown(): (Rect & { inside: boolean; file?: string }) | undefined
     y: outer.y + mark.y,
     inside: landing.place === "inside",
     // An element that moves stays in its file.
-    file: "target" in cargo ? undefined : parseLocation(landing.to).file,
+    file: "target" in cargo ? undefined : fileOf(landing.to),
   };
 }
 

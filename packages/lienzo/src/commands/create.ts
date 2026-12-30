@@ -1,9 +1,10 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { locate } from "../project/address.ts";
 import { stackNamed } from "../project/detect.ts";
 import { declaredAbove, type Project } from "../project/project.ts";
 import { extractElement } from "../source/extract.ts";
-import { parseLocation } from "../source/location.ts";
+import { fileOf } from "../source/location.ts";
 import { pageFile } from "../source/page.ts";
 import { refuse } from "../source/refusal.ts";
 import { REACT_FRAMEWORKS, storyFile } from "../source/story-file.ts";
@@ -74,13 +75,14 @@ export const componentExtract: Command = {
 
   async run(project, params) {
     const at = need(params, "at");
-    const location = parseLocation(at);
-    const file = path.join(path.dirname(location.file), `${need(params, "name")}.tsx`);
+    const name = need(params, "name");
+    const from = fileOf(at);
+    const file = path.join(path.dirname(from), `${name}.tsx`);
     if (await exists(project, file)) return refuse(`${file} exists`);
 
     let component = "";
-    const edited = await editFile(project, location.file, (source) => {
-      const moved = extractElement(location.file, source, location, need(params, "name"));
+    const edited = await editFile(project, from, (source) => {
+      const moved = extractElement(from, source, locate(project, at, source), name);
       if (!moved.ok) return moved;
 
       component = moved.component;
@@ -90,6 +92,6 @@ export const componentExtract: Command = {
 
     const created = await createFile(project, file, component);
 
-    return created.ok ? { ...created, changed: [location.file, file] } : created;
+    return created.ok ? { ...created, changed: [from, file] } : created;
   },
 };

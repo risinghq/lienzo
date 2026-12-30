@@ -21,6 +21,10 @@ export const PROPS_USAGE = "lienzo.usage.props";
 // The prop that carries the same for a Vue component's tag.
 export const VUE_USAGE = "ref_key";
 
+// The symbol of the page-wide record of the component tags of Svelte files: for
+// each file, the address of each tag by its `line:column` in the stamped code.
+export const SVELTE_TAGS = "lienzo.svelte.tags";
+
 // What the source writes on an element and on each version of it an agent
 // offers: the name they share, and the version's own.
 export const VARIATION = "data-lienzo-variation";
@@ -61,8 +65,8 @@ export const GUEST = "x-lienzo-guest";
 // The event that tells a canvas which agents listen for notes, by name.
 export const AGENTS_LISTENING = "agents-listening";
 
-// The event that tells a canvas what an agent's command edited: where each
-// element is after it.
+// The event that tells a canvas which elements an agent's command edited, by
+// their ids.
 export const AGENT_EDITED = "agent-edited";
 export type AgentEdit = { agent: string; at: string[] };
 
@@ -74,13 +78,9 @@ export type AgentWork = { note: number; agent: string; doing: string };
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 
-// The stylesheet a framed page loads: the project's `lienzo.overrides.css`.
-export const OVERRIDES = `${BASE}overrides.css`;
-
-// How a class edit reached the source: in the class list the source states,
-// in a string argument of a class helper such as `cn(...)`, or as a rule in
-// the project's overrides file.
-export type Rung = "literal" | "helper" | "override";
+// How a class edit reached the source: in the class list the source states, or
+// in a string argument of a class helper such as `cn(...)`.
+export type Rung = "literal" | "helper";
 
 // `changed` lists the files a command wrote, relative to the project root.
 export type Result =
@@ -88,19 +88,8 @@ export type Result =
   | { ok: false; reason: string };
 
 // What an edit that moves the selection returns, and its undo and redo: the
-// location of the element to select, or null to clear the selection.
+// address of the element to select, or null to clear the selection.
 export type Placed = { at: string | null };
-
-// Where an edit left an element the caller follows, or null when the edit
-// rewrote it. `transaction` returns these for its `follow`, and so do its undo
-// and redo.
-export type Moved = { from: string; to: string | null };
-export type Followed = { moved: Moved[] };
-
-// An element a canvas follows through edits made outside it. `seen` names the
-// text of its file that the canvas saw it in, as the last answer gave it.
-export type SeenPlace = { at: string; seen?: string };
-export type FoundPlace = Moved & { seen?: string };
 
 // What `element.get` returns. null marks a class list or text the source
 // computes, which no command can set.
@@ -116,9 +105,12 @@ export type TextPiece = { text: string; places: TextPlace[]; own: boolean };
 export type TextPlace = { at: string; path: string[]; likely: boolean };
 export type TextData = { pieces: TextPiece[] };
 
-// What `element.places` returns: the locations `element.move` takes as `to`,
+// What `element.places` returns: the addresses `element.move` takes as `to`,
 // for `before` and `after`, and for `inside`.
 export type PlacesData = { beside: string[]; inside: string[] };
+
+// What `element.where` returns: the element's line, or null when it is gone.
+export type WhereData = { place: string | null };
 
 // One row of `token.list`. `file` is the stylesheet that declares the token.
 // `theme`, as `.dark`, says when the value holds, and is absent for the value
@@ -235,9 +227,9 @@ export type PropData = {
   fallback: string | number | boolean | null;
 };
 
-// What `component.get` returns. `file` declares the component, or is null when
-// it comes from outside the project.
-export type ComponentData = { name: string; file: string | null; props: PropData[] };
+// What `component.get` returns. `at` is the address of the tag, and `file`
+// declares the component, or is null when it comes from outside the project.
+export type ComponentData = { at: string; name: string; file: string | null; props: PropData[] };
 
 // What `element.code` returns: an element's code, and the file it is from.
 export type CodeData = { code: string; from: string };

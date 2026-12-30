@@ -1,4 +1,4 @@
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { keyOf, type Layer } from "../state/layers.ts";
 import type { Target } from "../state/selection.ts";
 
@@ -17,8 +17,6 @@ export type RowData = {
   component: string | undefined;
   isParent: boolean;
 };
-
-const fileOf = (at: string) => (at === "" ? "" : parseLocation(at).file);
 
 // What people call the component a file holds: `Card` for `src/Card.tsx`, and
 // the folder's name for an `index`, unless it is the router's own `pages`.
@@ -56,7 +54,7 @@ export function rowsOf(
 
   function add(layer: Layer, depth: number, above: string[], parent?: string): RowData | undefined {
     const { target, tag, text, children } = layer;
-    const file = fileOf(target.at);
+    const file = target.at === "" ? "" : fileOf(target.at);
     const isNew = file !== "" && !above.includes(file);
     const row: RowData = {
       key: keyOf(target),

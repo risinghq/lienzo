@@ -49,7 +49,9 @@ test("a note follows its element through edits made outside lienzo", async () =>
   expect(await elements()).toEqual([{ at: "A.tsx:7:5", index: 0 }]);
 
   await writeFile(file, moved.replace(/ *<p className.*\n/, ""));
-  expect(await elements()).toEqual([{ at: "A.tsx:7:5", index: 0, lost: true }]);
+  expect(await elements()).toEqual([
+    { at: expect.stringMatching(/^A\.tsx#/), index: 0, lost: true },
+  ]);
 
   await writeFile(file, moved);
   expect(await elements()).toEqual([{ at: "A.tsx:7:5", index: 0 }]);
@@ -224,7 +226,7 @@ test("undo of a note keeps a person's edits and their undo", async () => {
     ...project,
     by: who,
     session: past.session,
-    record: (changes, moved) => past.record(changes, moved, who),
+    record: (changes) => past.record(changes, who),
   });
   const set = (who: Actor, at: string, text: string) => run(by(who), "text.set", { at, text });
 

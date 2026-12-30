@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
 import type { Agents } from "../attend/runner.ts";
+import { idsIn } from "../project/address.ts";
 import type { Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import { familyOf } from "../source/family.ts";
@@ -8,14 +9,18 @@ import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
 import { resend } from "./resend.ts";
+import { svelteTags } from "./svelte-tags.ts";
 
-// Stamps source locations on the elements of every file a language reads,
-// while the dev server runs. A build is left alone unless `build` is set. With
-// a project, it also serves the canvas, which can start one of the `agents`.
+// Marks the elements of every file a language reads with their addresses,
+// while the dev server runs. With a project it also serves the canvas, which
+// can start one of the `agents`, and an address is the element's id. A build is
+// left alone unless `build` is set, and its addresses are locations, which name
+// the same elements in every checkout of a commit.
 export default function lienzo(
   project?: Project,
   { build = false, agents }: { build?: boolean; agents?: Agents } = {},
-): Plugin {
+): Plugin[] {
+  const svelte = svelteTags();
   let root = "";
   let server: ViteDevServer | undefined;
 
@@ -31,7 +36,7 @@ export default function lienzo(
     return family === "jsx" && project?.classAttribute === "className" ? "react" : undefined;
   };
 
-  return {
+  const plugin: Plugin = {
     name: "lienzo",
     apply: (_, env) => build || env.command === "serve",
     enforce: "pre",
@@ -80,7 +85,7 @@ export default function lienzo(
         const found = languageOf(id);
         if (!found.ok) return undefined;
 
-        // Locations are relative to the project root, which a framework's
+        // Addresses are relative to the project root, which a framework's
         // Vite root may sit under: Nuxt's is the `app/` directory.
         const relative = path
           .relative(project?.root ?? root, id)
@@ -91,8 +96,15 @@ export default function lienzo(
         // A file lienzo cannot read goes to the framework as it is, and the
         // framework reports the error at its own line.
         try {
-          // Solid has no component left in the page to carry a mark.
-          return stamp(found.language, relative, code, { usages: usagesIn(relative) });
+          const stamped = stamp(found.language, relative, code, {
+            usages: usagesIn(relative),
+            address: server && project ? idsIn(project, relative, code) : undefined,
+          });
+          if (server && stamped && familyOf(relative) === "svelte") {
+            svelte.keep(id, relative, stamped.tags());
+          }
+
+          return stamped && { code: stamped.code, map: stamped.map };
         } catch (error) {
           this.warn(`left unmarked: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;
@@ -111,4 +123,6 @@ export default function lienzo(
       client.hot.send({ type: "full-reload", path: "*" });
     },
   };
+
+  return [plugin, svelte.plugin];
 }

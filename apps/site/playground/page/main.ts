@@ -28,7 +28,6 @@ openAddress();
 followLinks();
 
 const styles = styleElement("data-styles");
-const overrides = styleElement("data-lienzo-overrides");
 const root = createRoot(document.getElementById("root")!);
 
 let revision = 0;
@@ -37,7 +36,6 @@ function draw(build: Build) {
   const App = modulesOf(build).load(APP).App as FunctionComponent<{ revision: number }>;
 
   if (styles.textContent !== build.css) styles.textContent = build.css;
-  overrides.textContent = build.overrides;
   revision += 1;
   flushSync(() => root.render(createElement(App, { revision })));
   if (version) showVersion(showing(version));

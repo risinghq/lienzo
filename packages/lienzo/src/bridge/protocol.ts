@@ -49,10 +49,9 @@ export type Boxes = {
 export type PageLayer = Named & { children: PageLayer[] };
 export type Named = { ref: Ref; tag: string; text: string };
 
-// A component's tag that drew a node: its location, and the version of the file
-// that location was read from.
-// `version` is missing when the page only knows the place.
-export type Usage = { at: string; version?: string };
+// A component's tag that drew a node. `at` is its id, or its location when the
+// page only knows that.
+export type Usage = { at: string };
 
 // A node's own rules, and those of the `::before` and `::after` drawn in it.
 export type Applied<T> = { own: T[]; generated: T[] };

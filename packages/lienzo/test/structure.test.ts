@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { edit } from "../src/commands/file.ts";
 import { history } from "../src/project/history.ts";
-import type { Project } from "../src/project/project.ts";
+import { idOf } from "../src/project/address.ts";
+import { loadProject } from "../src/project/project.ts";
 import { languageOf } from "../src/source/language.ts";
-import { formatLocation, positionOf, type Location } from "../src/source/location.ts";
+import { offsetOf, positionOf, type Location } from "../src/source/location.ts";
 import {
   duplicateElement,
   moveElement,
@@ -75,7 +76,7 @@ test.each(files)(
   ({ file, source }) => {
     const patch = removeElement(source, at(file, source, a));
 
-    expect(patch).toEqual({
+    expect(patch).toMatchObject({
       ok: true,
       code: source.replace(new RegExp(`[ \\t]*${a}\\n`), ""),
       select: null,
@@ -127,32 +128,39 @@ test("undo selects the removed element again, and redo clears the selection", as
   const root = await mkdtemp(path.join(tmpdir(), "lienzo-structure-"));
   await writeFile(path.join(root, "List.tsx"), jsx);
 
-  const project: Project = { root, name: "list", classAttribute: "className", tailwind: false };
+  const project = await loadProject(root);
   const past = history(project);
   const recording = { ...project, record: past.record };
-  const where = "List.tsx:3:5";
+  const removed = idOf(project, "List.tsx:3:5", jsx);
 
-  expect(await edit(recording, where, removeElement)).toEqual({
+  expect(await edit(recording, "List.tsx:3:5", removeElement)).toEqual({
     ok: true,
     changed: ["List.tsx"],
     data: { at: null },
   });
-  expect(await past.undo()).toMatchObject({ ok: true, data: { at: where } });
+  expect(await past.undo()).toMatchObject({ ok: true, data: { at: removed } });
   expect(await past.redo()).toMatchObject({ ok: true, data: { at: null } });
 });
 
-test("duplicate gives the copy's location, which redo selects again", async () => {
+test("duplicate gives the copy's address, and undo and redo select what they leave", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "lienzo-structure-"));
-  await writeFile(path.join(root, "List.tsx"), jsx);
+  const file = path.join(root, "List.tsx");
+  await writeFile(file, jsx);
 
-  const project: Project = { root, name: "list", classAttribute: "className", tailwind: false };
+  const project = await loadProject(root);
   const past = history(project);
   const recording = { ...project, record: past.record };
+  const original = idOf(project, "List.tsx:3:5", jsx);
 
-  const copy = { ok: true, changed: ["List.tsx"], data: { at: "List.tsx:4:5" } };
-  expect(await edit(recording, "List.tsx:3:5", duplicateElement)).toEqual(copy);
-  expect(await past.undo()).toMatchObject({ data: { at: "List.tsx:3:5" } });
-  expect(await past.redo()).toMatchObject({ data: copy.data });
+  expect(await edit(recording, "List.tsx:3:5", duplicateElement)).toEqual({
+    ok: true,
+    changed: ["List.tsx"],
+    data: { at: "List.tsx:4:5" },
+  });
+  const copy = idOf(project, "List.tsx:4:5", await Bun.file(file).text());
+  expect(copy).not.toBe(original);
+  expect(await past.undo()).toMatchObject({ data: { at: original } });
+  expect(await past.redo()).toMatchObject({ data: { at: copy } });
 });
 
 // One list per language, its items in the order `ids` gives.
@@ -257,7 +265,7 @@ test("a move to the place the element holds changes nothing", () => {
     to: b,
   });
 
-  expect(patch).toEqual({ ok: true, code: source, select: source.indexOf(`<li id="a"`) });
+  expect(patch).toMatchObject({ ok: true, code: source, select: source.indexOf(`<li id="a"`) });
 });
 
 const pages = [
@@ -296,7 +304,7 @@ test.each(pages)(
     const title = at(page.file, source, `<h1 id="t"`);
     const moved = moveElement(source, title, { side: "inside", to: end });
 
-    expect(moved).toEqual({ ok: true, code: page.of("", heading), select: expect.any(Number) });
+    expect(moved).toMatchObject({ ok: true, code: page.of("", heading) });
     if (moved.ok) expect(moved.code.slice(moved.select!)).toStartWith(heading);
 
     // Into the loop, which binds nothing the title uses, and back out.
@@ -334,17 +342,16 @@ test.each(pages)("lists exactly the places a move takes, in $file", (page) => {
   const source = page.of(`<h1 id="t">${page.title}</h1>`, "");
   const all = languageOf(page.file);
   if (!all.ok) throw new Error(all.reason);
-  const spots = all.language
-    .elements(page.file, source)
-    .map(({ start }) => ({ file: page.file, ...positionOf(source, start) }));
+  const starts = all.language.elements(page.file, source).map(({ start }) => start);
 
   for (const snippet of [`<h1 id="t"`, `<b id="row"`, `<i id="guarded"`]) {
     const from = at(page.file, source, snippet);
     const takes = (side: "before" | "inside") =>
-      spots.filter(
-        (to) =>
-          formatLocation(to) !== formatLocation(from) && moveElement(source, from, { side, to }).ok,
-      );
+      starts.filter((start) => {
+        const to = { file: page.file, ...positionOf(source, start) };
+
+        return start !== offsetOf(source, from) && moveElement(source, from, { side, to }).ok;
+      });
 
     expect(placesOf(source, from)).toEqual({
       ok: true,
@@ -384,8 +391,6 @@ test.each([
   if (!patch.ok) expect(patch.reason).toContain(reason);
 });
 
-const otherFile = { file: "Other.tsx", line: 3, column: 5 };
-
 test.each([
   [
     "the first item earlier",
@@ -403,14 +408,6 @@ test.each([
     `<li id="a"`,
     { side: "later" },
     "<li> is part of a v-if chain",
-  ],
-  [
-    "an item to another file",
-    "List.tsx",
-    jsx,
-    `<li id="a"`,
-    { side: "after", to: otherFile },
-    "<li> moves within its file",
   ],
 ] as [string, string, string, string, Place, string][])(
   "refuses to move %s",

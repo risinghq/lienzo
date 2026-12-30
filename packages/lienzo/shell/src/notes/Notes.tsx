@@ -2,6 +2,7 @@ import { createEffect, For, Show } from "solid-js";
 import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Place } from "../parts/Place.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { urlOf } from "../server.ts";
 import { doingOn, listening } from "../state/agents.ts";
@@ -42,10 +43,14 @@ function stateOf(note: NoteData): string {
   return doing ? `${agent}: ${doing}` : `${agent} has it`;
 }
 
-function placeOf({ at, lost }: NoteElement, { place }: NoteData): string {
-  const where = place ? `${place} ${at}` : at;
-
-  return lost ? `${where} (gone)` : where;
+function Where(props: { element: NoteElement; note: NoteData }) {
+  return (
+    <span class="block font-mono text-small break-all text-muted">
+      <Show when={props.note.place}>{(place) => `${place()} `}</Show>
+      <Place at={props.element.at} />
+      <Show when={props.element.lost}> (gone)</Show>
+    </span>
+  );
 }
 
 const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
@@ -126,11 +131,7 @@ function Note(props: { note: NoteData }) {
             </Show>
           </span>
           <For each={props.note.area ? props.note.elements.slice(0, 1) : props.note.elements}>
-            {(element) => (
-              <span class="block font-mono text-small break-all text-muted">
-                {placeOf(element, props.note)}
-              </span>
-            )}
+            {(element) => <Where element={element} note={props.note} />}
           </For>
         </span>
       </button>

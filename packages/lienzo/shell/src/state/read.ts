@@ -12,6 +12,10 @@ import { writtenRule } from "./written.ts";
 
 type Read = { at: string; data: ElementData; module: RuleData[]; style?: StyleData };
 
+// An element whose source cannot be read now, such as while its file does not
+// parse, and why.
+type Unread = { at: string; reason: string };
+
 // A style field writes the element's own `rules`, and never `generated`, the
 // rules of its `::before` and `::after`.
 export type Detail = {
@@ -34,16 +38,13 @@ async function styleOf(at: string): Promise<StyleData | undefined> {
   return result.ok ? (result.data as StyleData) : undefined;
 }
 
-async function sourceOf(at: string, matters = () => true): Promise<Read | undefined> {
+async function sourceOf(at: string): Promise<Read | Unread> {
   const [result, style, module] = await Promise.all([
     read("element.get", { at }),
     styleOf(at),
     moduleRuleOf(at),
   ]);
-  if (!result.ok) {
-    if (matters()) setNotice(result.reason);
-    return undefined;
-  }
+  if (!result.ok) return { at, reason: result.reason };
 
   return { at, data: result.data as ElementData, module, style };
 }
@@ -80,32 +81,27 @@ function detailFrom({ at, data, module, style }: Read, page: Applied<RuleData>):
 
 // What the source says of an element now, selected or not.
 export async function detailOf(target: Target): Promise<Detail | undefined> {
-  const [known, page] = await Promise.all([sourceOf(target.at), pageRulesOf(target)]);
+  const [read, page] = await Promise.all([sourceOf(target.at), pageRulesOf(target)]);
+  if ("data" in read) return detailFrom(read, page);
 
-  return known && detailFrom(known, page);
+  setNotice(read.reason);
+  return undefined;
 }
-
-// The last element whose source was read.
-let known: string | undefined;
 
 const [answer] = createResource(
   () => {
     const target = selected();
     return target?.at ? { at: target.at, revision: revision() } : undefined;
   },
-  // The page tells of a changed file before the edit's own answer says where
-  // the element went, so a read of its old place can fail after that.
-  async ({ at }) => {
-    const read = await sourceOf(at, () => selected()?.at === at && known !== at);
-    if (read) known = at;
-
-    return read;
-  },
+  ({ at }) => sourceOf(at),
 );
 
-// Whether an edit made outside the canvas left nothing at the selected
-// element's place.
-export const isLost = () => answer.state === "ready" && !answer() && known === selected()?.at;
+// Why the source of the selected element cannot be read, when it cannot.
+export function unreadReason(): string | undefined {
+  const read = current(answer);
+
+  return read && "reason" in read ? read.reason : undefined;
+}
 
 const [found] = createResource(
   () => {
@@ -119,5 +115,5 @@ export const detail = createMemo((): Detail | undefined => {
   const read = current(answer);
   const page = current(found)?.rules;
 
-  return read && page && detailFrom(read, page);
+  return read && "data" in read && page ? detailFrom(read, page) : undefined;
 });

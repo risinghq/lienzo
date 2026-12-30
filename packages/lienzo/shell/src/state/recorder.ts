@@ -28,8 +28,9 @@ export function clearSteps() {
   setSteps([]);
 }
 
-export function describe(step: Step): string {
-  const target = step.nth === undefined ? step.at : `${step.at} #${step.nth + 1}`;
+// `place` is where people find the element the step is on.
+export function describe(step: Step, place: string): string {
+  const target = step.nth === undefined ? place : `${place} #${step.nth + 1}`;
   if (step.do === "fill") return `type "${step.value}" in ${target}`;
   if (step.do === "press") return `press ${step.key} in ${target}`;
 

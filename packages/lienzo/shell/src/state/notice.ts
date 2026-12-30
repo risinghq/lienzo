@@ -34,15 +34,17 @@ export function offerNote(text: string, note: number) {
   if (!now?.undoable && !now?.handoff) setShown({ text, note });
 }
 
-export function showRefusal(reason: string, edit?: Edit) {
-  setShown({ text: reason, handoff: edit && handoffOf(edit, reason), at: edit?.params.at });
+// `place` is the line of the element the edit was to.
+export function showRefusal(reason: string, edit?: Edit, place?: string) {
+  setShown({ text: reason, handoff: edit && handoffOf(edit, reason, place), at: edit?.params.at });
 }
 
-function handoffOf(edit: Edit, reason: string): string {
+function handoffOf(edit: Edit, reason: string, place: string | undefined): string {
   const params = Object.entries(edit.params).map(([name, value]) => `${name}: ${value}`);
 
   return [
     `lienzo refused this edit to ${info()?.name ?? "the project"}. Make it in the source by hand.`,
+    ...(place === undefined ? [] : [`Element: ${place}`]),
     `Command: ${edit.name}`,
     ...params,
     `Reason: ${reason}`,

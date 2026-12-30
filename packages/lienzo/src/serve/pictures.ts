@@ -47,7 +47,8 @@ export async function drawNote(
   when: "before" | "after",
   queue: <T>(task: () => Promise<T>) => Promise<T>,
 ): Promise<string | undefined> {
-  const note = await readNote(project, id);
+  // The page marks its elements with their ids.
+  const note = await readNote({ ...project, ids: true }, id);
   const { page, area, place, versions } = note;
   if (!page) return undefined;
 

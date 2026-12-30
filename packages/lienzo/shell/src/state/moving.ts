@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import type { Landing } from "../../../src/bridge/protocol.ts";
 import type { PlacesData } from "../../../src/protocol.ts";
 import { familyOf } from "../../../src/source/family.ts";
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { apply } from "./edits.ts";
@@ -150,7 +150,7 @@ export async function letGoThere() {
 // code takes nothing beside it, as with the root of a component.
 export async function putBy(cargo: { item: Item } | { wish: true }, target: Target) {
   const { at } = target;
-  const { beside, inside } = await openingsIn(parseLocation(at).file);
+  const { beside, inside } = await openingsIn(fileOf(at));
   const place = !beside.includes(at) && inside.includes(at) ? "inside" : "after";
 
   if ("wish" in cargo) setGap({ target, place });

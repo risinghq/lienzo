@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { Project } from "../../project/project.ts";
+import { epochOf, shelfOf } from "../../project/shelf.ts";
 import { PROJECT } from "../env.ts";
 import type { Options } from "./loader.ts";
 
@@ -32,7 +33,10 @@ type LoadConfig = (phase: string, ...rest: unknown[]) => Promise<Config>;
 // Only what the browser runs marks its components. React warns of a symbol on
 // the props a server component hands to a client one.
 function loaderFor(root: string, usages: boolean) {
-  return { loader: LOADER, options: { root, usages } satisfies Options };
+  const elements = shelfOf(root);
+  const options: Options = { root, usages, elements, epoch: epochOf(elements) };
+
+  return { loader: LOADER, options };
 }
 
 function withLoader(config: Config, root: string): Config {

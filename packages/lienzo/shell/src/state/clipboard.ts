@@ -3,7 +3,7 @@ import type { CodeData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { apply, removeSelected } from "./edits.ts";
 import { setNotice, showRefusal } from "./notice.ts";
-import { locations, selected } from "./selection.ts";
+import { addresses, selected } from "./selection.ts";
 
 // The last copy. A paste can be asked for before the copy was read.
 const [copy, setCopy] = createSignal<Promise<CodeData | undefined>>();
@@ -27,9 +27,9 @@ async function codeAt([at, ...others]: string[]): Promise<CodeData | undefined> 
   return data;
 }
 
-async function copyOf(places: string[]): Promise<CodeData | undefined> {
+async function copyOf(elements: string[]): Promise<CodeData | undefined> {
   const before = copy();
-  const reading = codeAt(places);
+  const reading = codeAt(elements);
   setCopy(() => reading);
 
   const code = await reading;
@@ -39,14 +39,16 @@ async function copyOf(places: string[]): Promise<CodeData | undefined> {
 }
 
 export async function copySelected() {
-  const places = locations();
-  const code = await copyOf(places);
-  if (code) setNotice(places.length > 1 ? `${places.length} elements copied.` : "Element copied.");
+  const elements = addresses();
+  const code = await copyOf(elements);
+  if (!code) return;
+
+  setNotice(elements.length > 1 ? `${elements.length} elements copied.` : "Element copied.");
 }
 
 export async function cutSelected() {
-  const places = locations();
-  if (await copyOf(places)) await removeSelected(places);
+  const elements = addresses();
+  if (await copyOf(elements)) await removeSelected(elements);
 }
 
 export async function paste(place: "after" | "inside") {

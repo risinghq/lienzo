@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
-import type { Project } from "../src/project/project.ts";
+import { loadProject } from "../src/project/project.ts";
 import { loadConfig } from "../src/project/settings.ts";
 
 const roots: string[] = [];
@@ -15,7 +15,7 @@ async function folder(committed?: unknown) {
   roots.push(root);
   if (committed !== undefined)
     await writeFile(path.join(root, "lienzo.json"), JSON.stringify(committed));
-  const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
+  const project = await loadProject(root);
   const past = history(project);
 
   return { root, past, project: { ...project, record: past.record, session: past.session } };

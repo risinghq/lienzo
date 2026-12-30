@@ -4,7 +4,7 @@ import { agentHeaders } from "../serve/agent.ts";
 import { filesFor } from "../serve/files.ts";
 import { attachedTo } from "../serve/images.ts";
 import { fileOn, imageOn, runOn } from "../serve/running.ts";
-import { parseLocation } from "../source/location.ts";
+import { fileOf } from "../source/location.ts";
 import type { Launch } from "./agents.ts";
 import { doingOf } from "./doing.ts";
 import { promptOf } from "./prompt.ts";
@@ -97,7 +97,7 @@ async function hold({ canvas, launch, signal }: Options, note: number, files: st
   return reply?.ok === true && ((await reply.json()) as { held: boolean }).held;
 }
 
-const filesOf = ({ elements }: NoteData) => elements.map(({ at }) => parseLocation(at).file);
+const filesOf = ({ elements }: NoteData) => elements.map(({ at }) => fileOf(at));
 
 // The oldest of the unresolved notes that waits for an agent and is on none of
 // the files of those under way, whose agents would keep this one waiting. An

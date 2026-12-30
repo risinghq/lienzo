@@ -3,7 +3,7 @@ import { sourceFiles } from "../project/files.ts";
 import type { Project } from "../project/project.ts";
 import type { TextData, TextPiece } from "../protocol.ts";
 import { elementAt, type Element } from "../source/language.ts";
-import { formatLocation, offsetOf, positionOf } from "../source/location.ts";
+import { formatLocation, positionOf } from "../source/location.ts";
 import { patchText } from "../source/patch.ts";
 import { flat, type Named, type Piece } from "../source/pieces.ts";
 import { refuse } from "../source/refusal.ts";
@@ -175,16 +175,10 @@ export const textSet: Command = {
       );
     }
 
-    const selected = only.file === location.file ? offsetOf(source, location) : undefined;
-
-    return editFile(
-      project,
-      only.file,
-      (now) =>
-        now === only.source
-          ? patchPiece(now, only.piece, text, selected)
-          : refuse(`${only.file} changed; try again`),
-      at,
+    return editFile(project, only.file, (now) =>
+      now === only.source
+        ? patchPiece(now, only.piece, text)
+        : refuse(`${only.file} changed; try again`),
     );
   },
 };

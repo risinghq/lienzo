@@ -3,7 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { runner, type Agents, type Runner } from "../attend/runner.ts";
 import { CONFIG } from "../project/config.ts";
-import type { Project } from "../project/project.ts";
+import { packed, type Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
 import { answerFor, type AgentsQuestion } from "./agents-channel.ts";
@@ -182,7 +182,7 @@ function joined(...options: (string | undefined)[]): string {
 function envOf(project: Project, port?: number, canvas?: string): Record<string, string> {
   const common = {
     NODE_ENV: "development",
-    [PROJECT]: JSON.stringify(project),
+    [PROJECT]: packed(project),
     ...(port === undefined ? {} : { [PORT]: String(port) }),
   };
   if (canvas === undefined) {

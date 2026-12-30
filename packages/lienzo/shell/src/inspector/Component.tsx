@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
+import { Place } from "../parts/Place.tsx";
 import {
   chooseComponent,
   chosenComponent,
@@ -43,44 +44,36 @@ export function Component() {
   const shown = () => all()[chosenComponent()];
 
   return (
-    <>
-      <Show when={shown()}>
-        {(component) => (
-          <Field label={`Props of <${component().name}>`}>
-            <div data-component>
-              <Show when={all().length > 1}>
-                <select
-                  aria-label="Component"
-                  class="select mb-1"
-                  onChange={(event) => chooseComponent(Number(event.currentTarget.value))}
-                >
-                  <For each={all()}>
-                    {(one, index) => (
-                      <option value={index()} selected={index() === chosenComponent()}>
-                        {one.name}, {one.at}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </Show>
+    <Show when={shown()}>
+      {(component) => (
+        <Field label={`Props of <${component().name}>`}>
+          <div data-component>
+            <Show when={all().length > 1}>
+              <select
+                aria-label="Component"
+                class="select mb-1"
+                onChange={(event) => chooseComponent(Number(event.currentTarget.value))}
+              >
+                <For each={all()}>
+                  {(one, index) => (
+                    <option value={index()} selected={index() === chosenComponent()}>
+                      {one.name}, <Place at={one.at} />
+                    </option>
+                  )}
+                </For>
+              </select>
+            </Show>
 
-              <Show when={all().length === 1}>
-                <div class="mb-1 font-mono text-small break-all text-muted">{component().at}</div>
-              </Show>
+            <Show when={all().length === 1}>
+              <div class="mb-1 font-mono text-small break-all text-muted">
+                <Place at={component().at} />
+              </div>
+            </Show>
 
-              <Props component={component()} />
-            </div>
-          </Field>
-        )}
-      </Show>
-
-      <Show when={componentsAround()?.outdated}>
-        <Field label="Component props">
-          <p class="text-muted">
-            The page shows a component from before its file changed. Reload the canvas to edit it.
-          </p>
+            <Props component={component()} />
+          </div>
         </Field>
-      </Show>
-    </>
+      )}
+    </Show>
   );
 }

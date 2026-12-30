@@ -15,6 +15,7 @@ import {
   elementOpenings,
   elementPlaces,
   elementRemove,
+  elementWhere,
   elementWrap,
 } from "./element.ts";
 import {
@@ -46,6 +47,7 @@ const dispatch: Dispatch = (project, name, params) => run(project, name, params)
 // Every command lienzo has. A new one is added here and nowhere else.
 export const commands: Command[] = [
   elementGet,
+  elementWhere,
   elementDuplicate,
   elementMove,
   elementWrap,

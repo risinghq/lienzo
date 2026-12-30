@@ -2,10 +2,11 @@
 // would. The pages are of the same origin and take it from this window.
 import path from "path-browserify";
 import { transform } from "sucrase";
+import { idsIn } from "../../../../packages/lienzo/src/project/address.ts";
 import { languageOf } from "../../../../packages/lienzo/src/source/language.ts";
-import { OVERRIDES_FILE } from "../../../../packages/lienzo/src/source/overrides.ts";
 import { stamp } from "../../../../packages/lienzo/src/source/stamp.ts";
-import { has, readText, watch } from "./files.ts";
+import { readText, watch } from "./files.ts";
+import { opened } from "./opened.ts";
 import { pictureUrls, projectFiles, ROOT } from "./project.ts";
 import { stylesheetOf } from "./tailwind.ts";
 
@@ -17,12 +18,13 @@ export type Build = {
   code: Map<string, string>;
   pictures: Map<string, string>;
   css: string;
-  overrides: string;
 };
 
 function compiled(file: string, source: string): string {
   const found = languageOf(file);
-  const stamped = found.ok && stamp(found.language, file, source, { usages: "react" });
+  const stamped =
+    found.ok &&
+    stamp(found.language, file, source, { usages: "react", address: idsIn(opened, file, source) });
 
   return transform(stamped ? stamped.code : source, {
     transforms: ["typescript", "jsx", "imports"],
@@ -35,13 +37,11 @@ function compiled(file: string, source: string): string {
 async function build(): Promise<Build> {
   const scripts = projectFiles().filter((file) => SCRIPT.test(file));
   const sources = new Map(scripts.map((file) => [file, readText(path.join(ROOT, file))]));
-  const overrides = path.join(ROOT, OVERRIDES_FILE);
 
   return {
     code: new Map([...sources].map(([file, source]) => [file, compiled(file, source)])),
     pictures: pictureUrls,
     css: await stylesheetOf(readText(path.join(ROOT, STYLESHEET)), [...sources.values()]),
-    overrides: has(overrides) ? readText(overrides) : "",
   };
 }
 

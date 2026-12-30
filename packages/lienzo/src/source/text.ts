@@ -30,18 +30,16 @@ function written(source: string, piece: Piece, text: string): string | Refusal {
     : `"${whole}"`;
 }
 
-// Replaces one piece. `selected` is the offset of an element of the same file,
-// which moves when the piece comes before it.
-export function patchPiece(source: string, piece: Piece, text: string, selected?: number): Patch {
+export function patchPiece(source: string, piece: Piece, text: string): Patch {
   if (!text.trim()) return refuse("the new text is empty");
 
   const next = written(source, piece, text);
   if (typeof next !== "string") return next;
 
-  const code = new MagicString(source).overwrite(piece.start, piece.end, next).toString();
-  if (selected === undefined || piece.start > selected) return { ok: true, code };
-
-  return { ok: true, code, select: selected + code.length - source.length };
+  return {
+    ok: true,
+    code: new MagicString(source).overwrite(piece.start, piece.end, next).toString(),
+  };
 }
 
 // What a component gets between its tags and through its attributes.

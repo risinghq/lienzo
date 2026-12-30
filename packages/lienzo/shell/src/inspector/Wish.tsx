@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { createDraft } from "../notes/draft.ts";
 import { addNote, begin } from "../state/notes.ts";
 import { setGap, type Gap } from "../state/selection.ts";
@@ -25,7 +25,7 @@ export function Wish(props: { gap: Gap }) {
   );
 
   const where = () =>
-    `${WHERE[props.gap.place]} the outlined element, in ${parseLocation(props.gap.target.at).file}`;
+    `${WHERE[props.gap.place]} the outlined element, in ${fileOf(props.gap.target.at)}`;
 
   return (
     <Ask

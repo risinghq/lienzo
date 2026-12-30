@@ -24,7 +24,7 @@ export type Command = {
 };
 
 export const AT =
-  "location of the element's tag, file:line:column, as its data-lz attribute gives it";
+  "address of the element: the file:line:column of its tag, or the id its data-lz attribute gives";
 
 export function need(params: Params, name: string): string {
   const value = params[name];

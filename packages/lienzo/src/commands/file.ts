@@ -1,8 +1,9 @@
 import path from "node:path";
+import { addressesIn, idOf, idsIn, locate } from "../project/address.ts";
 import { writeContent } from "../project/content.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Placed, Result } from "../protocol.ts";
-import { formatLocation, parseLocation, positionOf, type Location } from "../source/location.ts";
+import { fileOf, offsetOf, type Location } from "../source/location.ts";
 import type { Patch } from "../source/patch.ts";
 
 // Reads a file of the project. A path outside the project is an error.
@@ -19,11 +20,18 @@ export async function read(project: Project, relative: string) {
   return { file, source };
 }
 
-// Reads the file a location names.
+// Reads the file that holds an element, and where in it the element starts.
 export async function open(project: Project, at: string) {
-  const location = parseLocation(at);
+  const { file, source } = await read(project, fileOf(at));
 
-  return { location, ...(await read(project, location.file)) };
+  return { location: locate(project, at, source), file, source };
+}
+
+// An element's address, however it was given, as the command's caller reads it.
+export async function addressed(project: Project, at: string): Promise<string> {
+  const { location, source } = await open(project, at);
+
+  return addressesIn(project, location.file, source)(offsetOf(source, location));
 }
 
 // Applies a patch to a file of the project and records it for undo. `at` is
@@ -41,25 +49,27 @@ export async function editFile(
   if (!patched.ok) return patched;
   if (patched.code === source) return { ok: true, changed: [] };
 
-  const change: Change = { file: relative, before: source, after: patched.code };
-  const { select } = patched;
+  const { code, select, from } = patched;
+  if (!project.staged) project.claim?.([relative]);
+  const selected = select === undefined || at === undefined ? undefined : idOf(project, at, source);
+
+  // Before the write: a dev server reads the new text as soon as it is there.
+  const trace = select === undefined ? undefined : { from, to: select };
+  project.identity.edited(relative, source, code, trace);
+
+  const change: Change = { file: relative, before: source, after: code };
   let placed: Placed | undefined;
-
-  if (select !== undefined && at !== undefined) {
-    const after =
-      select === null
-        ? null
-        : formatLocation({ file: relative, ...positionOf(patched.code, select) });
-
-    change.at = { before: at, after };
-    placed = { at: after };
+  if (selected !== undefined && select !== undefined) {
+    const gone = select === null;
+    change.at = {
+      before: selected,
+      after: gone ? null : idsIn(project, relative, code)(select),
+    };
+    placed = { at: gone ? null : addressesIn(project, relative, code)(select) };
   }
 
-  if (project.staged) project.staged.set(file, patched.code);
-  else {
-    project.claim?.([relative]);
-    await Bun.write(file, patched.code);
-  }
+  if (project.staged) project.staged.set(file, code);
+  else await Bun.write(file, code);
   project.record?.([change]);
 
   return { ok: true, changed: [relative], data: placed, rung: patched.rung };
@@ -104,13 +114,11 @@ export async function copyIn(project: Project, relative: string, from: Blob): Pr
   return { ok: true, changed: [relative] };
 }
 
-// Applies a patch to the file a location names.
+// Applies a patch to the file that holds an element.
 export function edit(
   project: Project,
   at: string,
   patch: (source: string, location: Location) => Patch,
 ): Promise<Result> {
-  const location = parseLocation(at);
-
-  return editFile(project, location.file, (source) => patch(source, location), at);
+  return editFile(project, fileOf(at), (source) => patch(source, locate(project, at, source)), at);
 }
