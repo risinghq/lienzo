@@ -1595,6 +1595,67 @@ test("Shift-click removes a selected element, and Delete takes all of them", asy
   await phone().locator("#brand").nth(1).waitFor({ state: "detached" });
 }, 30_000);
 
+test("a drag in a frame selects what it touches, Escape cancels it, and Shift adds", async () => {
+  const swept = page.locator("[data-sweep]");
+  const rows = () =>
+    page
+      .locator("[data-layers] [role=treeitem][aria-selected=true]")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("title")!.split(":")[1]));
+  const rowsBecome = (...lines: string[]) =>
+    until(async () => Bun.deepEquals((await rows()).sort(), lines));
+  const sweep = async (from: string, to: string) => {
+    const first = (await phone().locator(from).boundingBox())!;
+    const last = (await phone().locator(to).boundingBox())!;
+    await page.mouse.move(first.x + 150, first.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(last.x + 5, last.y + last.height - 2, { steps: 5 });
+    await swept.waitFor();
+  };
+
+  await sweep("#save", "#brand");
+  await page.mouse.up();
+  await rowsBecome("11", "18", "19");
+
+  await sweep("#module", "#narrow");
+  await page.keyboard.press("Escape");
+  await swept.waitFor({ state: "detached" });
+  await page.mouse.up();
+  await rowsBecome("11", "18", "19");
+
+  await page.keyboard.down("Shift");
+  await sweep("#narrow", "#narrow");
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await rowsBecome("11", "18", "19", "25");
+}, 30_000);
+
+test("the right button selects what is under it and opens a menu of actions and layers", async () => {
+  const before = await source();
+  const menu = page.getByRole("menu", { name: "Element" });
+
+  await phone().locator("#brand").click({ button: "right" });
+  await page.locator("[data-selection]", { hasText: /^p / }).waitFor();
+  await menu.getByRole("menuitem", { name: /^Duplicate/ }).click();
+  await phone().locator("#brand").nth(1).waitFor();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await sourceBecomes(before);
+  await phone().locator("#brand").nth(1).waitFor({ state: "detached" });
+
+  await phone().locator("#brand").click({ button: "right" });
+  await menu
+    .getByRole("group", { name: "Under the pointer" })
+    .getByRole("menuitem", { name: /^main/ })
+    .click();
+  await page.locator("[data-selection]", { hasText: /^main / }).waitFor();
+  await menu.waitFor({ state: "hidden" });
+
+  await page.locator("[data-handle=place]").click({ button: "right" });
+  await menu.waitFor();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  await page.locator("[data-selection]", { hasText: /^main / }).waitFor();
+}, 30_000);
+
 test("the gap of a flex container drags as one value and writes source on release", async () => {
   const before = await source();
   await phone()
@@ -1740,9 +1801,9 @@ test("an absolutely positioned element is moved by its label, on both axes at on
     return placed;
   };
   const grip = page.locator("[data-handle=position]");
-  const dragBy = async (x: number, y: number) => {
+  const dragBy = async (x: number, y: number, held = grip) => {
     const scale = await scaleOf();
-    const from = await hold(grip);
+    const from = await hold(held);
     await page.keyboard.down("Control");
     await page.mouse.move(from.x + x * scale, from.y + y * scale, { steps: 5 });
     await page.keyboard.up("Control");
@@ -1778,6 +1839,14 @@ test("an absolutely positioned element is moved by its label, on both axes at on
     await framesShow("#brand", "right", "40px");
     await phone().locator("#brand").click();
     await dragBy(-40, 0);
+    await page.mouse.up();
+    await sourceBecomes(right.replace("right-10", "right-20"));
+    await undo.click();
+    await sourceBecomes(right);
+
+    // The element itself is as good a grip as its label, once it is selected.
+    await framesShow("#brand", "right", "40px");
+    await dragBy(-40, 0, phone().locator("#brand"));
     await page.mouse.up();
     await sourceBecomes(right.replace("right-10", "right-20"));
     await undo.click();
@@ -1891,7 +1960,7 @@ test("text beside an expression, and text from data, are edited in the inspector
   await reload();
 }, 30_000);
 
-test("an element is dragged into another parent, by its label and in Layers", async () => {
+test("an element is dragged into another parent, in the page, by its label and in Layers", async () => {
   const original = await source();
   const brand = `      <p id="brand" className="text-brand">\n        Brand\n      </p>\n`;
   const box = (inside: string) =>
@@ -1905,9 +1974,10 @@ test("an element is dragged into another parent, by its label and in Layers", as
     flat(start.replace(plain, "")).replace(flat(after), flat(after) + flat(plain));
   const flatSource = async () => flat(await source());
 
-  const drag = async () => {
+  const drag = async (grip = place) => {
     await phone().locator("#plain").click();
-    await place.hover();
+    await page.locator("[data-selection]", { hasText: /^p / }).waitFor();
+    await grip.hover();
     await page.mouse.down();
     const to = await centreOf(phone().locator("#cell"));
     await page.mouse.move(to.x + 10, to.y, { steps: 5 });
@@ -1929,6 +1999,13 @@ test("an element is dragged into another parent, by its label and in Layers", as
     await sourceBecomes(movedTo(`<b id="cell">One</b>`), flatSource);
     await phone().locator("#box > #plain").waitFor();
     await page.locator("[data-selection]", { hasText: /^p / }).waitFor();
+    await undo.click();
+    await sourceBecomes(start);
+
+    await phone().locator("main > #plain").waitFor();
+    await drag(phone().locator("#plain"));
+    await page.mouse.up();
+    await sourceBecomes(movedTo(`<b id="cell">One</b>`), flatSource);
     await undo.click();
     await sourceBecomes(start);
 

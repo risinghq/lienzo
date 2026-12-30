@@ -1,7 +1,8 @@
 import { ATTRIBUTE, OVERRIDES, VARIATION, VERSION } from "../protocol.ts";
-import { coveredBy, holderOf } from "./area.ts";
+import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
+import { dragsIn } from "./drag.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
 import { insetsOf } from "./insets.ts";
@@ -24,6 +25,7 @@ import {
   type Events,
   type Matched,
   type Methods,
+  type Named,
   type PageLayer,
   type Ref,
 } from "./protocol.ts";
@@ -92,10 +94,41 @@ function refAt(point: { x: number; y: number }): Ref | null {
   return node && refOf(node);
 }
 
+const isStamped = () => document.body.querySelector(`[${ATTRIBUTE}]`) !== null;
+
+// The stamped element at the point and the ones around it.
+function pathAt(point: { x: number; y: number }): Ref[] {
+  const path: Ref[] = [];
+  let node = elementAt(point)?.closest(`[${ATTRIBUTE}]`);
+  while (node) {
+    path.push(refOf(node)!);
+    node = node.parentElement?.closest(`[${ATTRIBUTE}]`);
+  }
+
+  return path;
+}
+
+// A menu lists them, and past these a person would use the layers.
+const MOST_STACKED = 8;
+
+function stackAt(point: { x: number; y: number }): Named[] {
+  const top = elementAt(point);
+  if (!top) return [];
+
+  const nodes = [top, ...document.elementsFromPoint(point.x, point.y)].flatMap((node) =>
+    isStamped() ? (node.closest(`[${ATTRIBUTE}]`) ?? []) : node,
+  );
+
+  return [...new Set(nodes)].slice(0, MOST_STACKED).flatMap((node) => {
+    const ref = refOf(node);
+    return ref ? { ref, tag: node.localName, text: wordsOf(node) } : [];
+  });
+}
+
 // A page the source stamps shows its stamped nodes. A page with none shows
 // every element, so a person can still pick and read one.
 function layers(): PageLayer[] {
-  return document.body.querySelector(`[${ATTRIBUTE}]`) ? stampedLayers() : domLayers();
+  return isStamped() ? stampedLayers() : domLayers();
 }
 
 const HIDDEN_TAGS = new Set(["script", "style", "link", "meta", "noscript", "template"]);
@@ -260,6 +293,8 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   count: ({ at }) => nodesOf(at).length,
   layers: () => layers(),
   nodeAt: (point) => refAt(point),
+  stack: (point) => stackAt(point),
+  touched: (area) => touchedBy(area).map((node) => ({ ref: refOf(node)!, box: boxOf(node)! })),
   holder: (drawn) => {
     const node = holderOf(drawn);
     const ref = node && refOf(node);
@@ -384,9 +419,18 @@ async function answer(event: MessageEvent) {
   }
 }
 
-// In the canvas a click selects, so the page's own handlers must not see it.
-// While recording, the page acts as it does for a visitor.
-const SWALLOWED = ["mousedown", "pointerdown", "submit", "dblclick"];
+// In the canvas a click selects, so the page's own handlers must not see it,
+// and the browser drags no image and selects no words. While recording, the
+// page acts as it does for a visitor.
+const SWALLOWED = [
+  "mousedown",
+  "pointerdown",
+  "submit",
+  "dblclick",
+  "auxclick",
+  "dragstart",
+  "selectstart",
+];
 
 const isMiddle = (event: Event) => (event as MouseEvent).button === 1;
 
@@ -427,6 +471,15 @@ function swallow(event: Event) {
 
   event.preventDefault();
   if (event.type === "pointerdown") writing.end();
+}
+
+// In a text being typed the browser's own menu has the spelling and the paste.
+function openMenu(event: MouseEvent) {
+  if (!event.isTrusted || recording.on || writing.holds(event)) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  tell("menu", { x: event.clientX, y: event.clientY });
 }
 
 function writeAt(event: MouseEvent) {
@@ -494,13 +547,21 @@ function wire() {
   );
   document.addEventListener("mouseleave", () => tell("hover", null));
 
+  // Before the presses are swallowed, which ends the text being typed.
+  const drags = dragsIn(
+    (drag) => tell("drag", drag),
+    (event) => event.isTrusted && !recording.on && !writing.holds(event) && isStamped(),
+    pathAt,
+  );
+
+  document.addEventListener("contextmenu", openMenu, true);
   document.addEventListener(
     "click",
     (event) => {
       if (!event.isTrusted || recording.on) return;
       event.preventDefault();
       event.stopPropagation();
-      if (writing.holds(event)) return;
+      if (writing.holds(event) || drags.wasDrag) return;
 
       const ref = refAt({ x: event.clientX, y: event.clientY });
       tell("select", { ref, add: event.shiftKey });

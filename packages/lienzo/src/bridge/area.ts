@@ -39,6 +39,38 @@ export function holderOf(area: Rect): Element | null {
   return holder;
 }
 
+const isDrawn = (node: Element) => node.getClientRects().length > 0;
+
+// The nearest stamped element around the node that has a box. One with
+// `display: contents` has none, and stands for what it holds.
+function outerOf(node: Element): Element | null {
+  let outer = node.parentElement?.closest(STAMPED) ?? null;
+  while (outer && !isDrawn(outer)) outer = outer.parentElement?.closest(STAMPED) ?? null;
+
+  return outer;
+}
+
+function touches(node: Element, { x, y, width, height }: Rect): boolean {
+  const box = node.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return false;
+
+  return box.left < x + width && box.right > x && box.top < y + height && box.bottom > y;
+}
+
+// The elements an area picks: those it touches of the ones directly in its
+// holder, so a pull across two cards picks the cards and not their words. An
+// area with nothing in it but its holder picks that.
+export function touchedBy(area: Rect): Element[] {
+  const holder = holderOf(area);
+  if (!holder) return [];
+
+  const touched = [...holder.querySelectorAll(STAMPED)].filter(
+    (node) => touches(node, area) && outerOf(node) === holder,
+  );
+
+  return touched.length > 0 || !touches(holder, area) ? touched : [holder];
+}
+
 function partIn(node: Element, area: Rect): number {
   const box = node.getBoundingClientRect();
   const width = Math.min(box.right, area.x + area.width) - Math.max(box.left, area.x);

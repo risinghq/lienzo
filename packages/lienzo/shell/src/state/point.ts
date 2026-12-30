@@ -1,3 +1,4 @@
+import type { Rect } from "../../../src/bridge/protocol.ts";
 import { documents } from "./frames.ts";
 
 export type Pointer = Pick<MouseEvent, "clientX" | "clientY">;
@@ -22,7 +23,45 @@ export function pointIn(frame: string, { clientX, clientY }: Pointer) {
   if (!iframe) return undefined;
 
   const outer = iframe.getBoundingClientRect();
-  const scale = outer.width / iframe.offsetWidth;
+  const scale = scaleOf(frame);
 
   return { x: (clientX - outer.x) / scale, y: (clientY - outer.y) / scale };
+}
+
+// How large the canvas draws a page.
+export function scaleOf(frame: string): number {
+  const iframe = documents.get(frame);
+
+  return iframe ? iframe.getBoundingClientRect().width / iframe.offsetWidth : 1;
+}
+
+type Point = { x: number; y: number };
+
+// Where the canvas shows a point of a page, which is what `pointIn` takes.
+export function pointerAt(frame: string, { x, y }: Point): Pointer {
+  const outer = documents.get(frame)?.getBoundingClientRect();
+  const scale = scaleOf(frame);
+
+  return { clientX: (outer?.x ?? 0) + x * scale, clientY: (outer?.y ?? 0) + y * scale };
+}
+
+// The pointer in a frame's page, or at the page's nearest edge.
+export function pointWithin(frame: string, pointer: Pointer): Point | undefined {
+  const point = pointIn(frame, pointer);
+  const { offsetWidth, offsetHeight } = documents.get(frame) ?? {};
+  if (!point || !offsetWidth || !offsetHeight) return undefined;
+
+  return {
+    x: Math.min(offsetWidth, Math.max(0, point.x)),
+    y: Math.min(offsetHeight, Math.max(0, point.y)),
+  };
+}
+
+export function rectBetween(from: Point, to: Point): Rect {
+  return {
+    x: Math.min(from.x, to.x),
+    y: Math.min(from.y, to.y),
+    width: Math.abs(to.x - from.x),
+    height: Math.abs(to.y - from.y),
+  };
 }

@@ -54,11 +54,13 @@ export function area() {
 // Whether an edit made outside the canvas took the selected element away.
 export const [isGone, setIsGone] = createSignal(false);
 
-export function setSelected(target: Target | undefined) {
+export function selectAll(targets: Target[]) {
   setIsGone(false);
   setArea(undefined);
-  setSelection(target ? [target] : []);
+  setSelection(targets);
 }
+
+export const setSelected = (target: Target | undefined) => selectAll(target ? [target] : []);
 
 function joins(target: Target): boolean {
   const current = selected();

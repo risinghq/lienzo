@@ -3,10 +3,13 @@ import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge
 import { chords } from "./actions.ts";
 import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
 import { setBoxes } from "./boxes.ts";
+import { openInPage } from "./contextMenu.ts";
 import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { dragged } from "./pageDrag.ts";
+import { pointerAt } from "./point.ts";
 import { addStep, recording } from "./recorder.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
@@ -47,7 +50,12 @@ function frameOf(event: MessageEvent): string | undefined {
 // The page cancels the press of a click, so the browser leaves the focus on the
 // control used last, and that control would take the next key. The focus does
 // not go to the page: what is typed after Ctrl+K has to reach the list it opens.
+// Nor does the browser close an open menu, as it does for a press outside a page.
 function leaveControl() {
+  for (const open of document.querySelectorAll<HTMLElement>("[popover=auto]:popover-open")) {
+    open.hidePopover();
+  }
+
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && focused.localName !== "iframe") focused.blur();
 }
@@ -94,6 +102,17 @@ function heard(frame: string, notice: Notice) {
     select(ref ? { frame, ...ref } : undefined, add);
   }
 
+  if (event === "drag") {
+    const drag = data as Events["drag"];
+    if (drag.phase === "start") leaveControl();
+    dragged(frame, drag);
+  }
+
+  if (event === "menu") {
+    leaveControl();
+    void openInPage(frame, pointerAt(frame, data as Events["menu"]));
+  }
+
   if (event === "boxes") setBoxes(frame, data as Events["boxes"]);
 
   if (event === "key") {
@@ -108,12 +127,10 @@ function heard(frame: string, notice: Notice) {
   }
 
   if (event === "wheel") {
-    const { x, y, deltaY } = data as Events["wheel"];
-    const iframe = documents.get(frame)!;
-    const box = iframe.getBoundingClientRect();
-    const scale = box.width / iframe.offsetWidth;
+    const { deltaY, ...point } = data as Events["wheel"];
+    const { clientX, clientY } = pointerAt(frame, point);
 
-    zoomByWheel(box.x + x * scale, box.y + y * scale, deltaY);
+    zoomByWheel(clientX, clientY, deltaY);
   }
 }
 

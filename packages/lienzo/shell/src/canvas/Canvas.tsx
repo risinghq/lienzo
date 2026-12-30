@@ -1,5 +1,6 @@
 import { For, onCleanup, onMount, Show } from "solid-js";
 import { isDrawing } from "../state/area.ts";
+import { openForCanvas } from "../state/contextMenu.ts";
 import { frames } from "../state/frames.ts";
 import { holding, onWindowKeyDown, onWindowKeyUp, releaseKeys } from "../state/keys.ts";
 import { setSelected } from "../state/selection.ts";
@@ -28,10 +29,19 @@ export function Canvas() {
       return;
     }
 
-    if (event.target !== surface && event.target !== layer) return;
+    if (event.button !== 0 || !isEmptyAt(event)) return;
 
     setSelected(undefined);
     drag(event);
+  }
+
+  const isEmptyAt = ({ target }: Event) => target === surface || target === layer;
+
+  function openMenu(event: MouseEvent) {
+    if (!isEmptyAt(event)) return;
+
+    event.preventDefault();
+    openForCanvas(event);
   }
 
   onMount(() => {
@@ -59,6 +69,7 @@ export function Canvas() {
       classList={{ "cursor-grab": holding() }}
       data-surface
       onPointerDown={press}
+      onContextMenu={openMenu}
     >
       <div
         ref={layer}

@@ -31,6 +31,7 @@ type RowProps = {
   isSearching: boolean;
   onKeyDown(event: KeyboardEvent): void;
   onSelect(add: boolean): void;
+  onMenu(event: MouseEvent): void;
   onToggle(): void;
 };
 
@@ -88,6 +89,7 @@ export function Row(props: RowProps) {
       onDragEnd={endDrag}
       onKeyDown={props.onKeyDown}
       onClick={(event) => props.onSelect(event.shiftKey)}
+      onContextMenu={(event) => props.onMenu(event)}
       onMouseEnter={() => setHovered(target)}
       onMouseLeave={() => setHovered(undefined)}
     >

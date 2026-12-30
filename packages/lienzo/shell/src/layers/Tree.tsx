@@ -1,4 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, on } from "solid-js";
+import { openForElement } from "../state/contextMenu.ts";
 import { keyOf } from "../state/layers.ts";
 import { isSame, select, selected, selection, setSelection } from "../state/selection.ts";
 import { dragged } from "./drag.ts";
@@ -50,6 +51,15 @@ export function Tree(props: TreeProps) {
       else select(row.target, add);
     });
     focus();
+  }
+
+  function openMenu(row: RowData | undefined, event: MouseEvent) {
+    if (!row) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    openForElement(row.target, event);
+    setCurrent(row.key);
   }
 
   props.ref((firstMatch) => {
@@ -107,6 +117,8 @@ export function Tree(props: TreeProps) {
         class="group/tree relative outline-none"
         style={{ height: `${props.rows.length * ROW_HEIGHT}px` }}
         onKeyDown={walk}
+        // The menu key asks on the tree, which holds the focus of its rows.
+        onContextMenu={(event) => openMenu(active(), event)}
         onFocus={(event) => {
           if (event.relatedTarget instanceof Node && tree?.contains(event.relatedTarget)) return;
 
@@ -129,6 +141,7 @@ export function Tree(props: TreeProps) {
                 setCurrent(row.key);
                 focus();
               }}
+              onMenu={(event) => openMenu(row, event)}
               onToggle={() => props.onToggle(row.key)}
             />
           )}

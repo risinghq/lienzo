@@ -12,6 +12,7 @@ import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
 import { isGone, selected, selection, setSelected } from "./selection.ts";
+import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
 
 export type Group = "Selection" | "Edit" | "View" | "Panels";
@@ -36,7 +37,8 @@ const hasElement = () => Boolean(selected()?.at);
 const canDraw = () => recording() === undefined;
 
 function leave() {
-  if (isDrawing()) stopDrawing();
+  if (sweep()) cancelSweep();
+  else if (isDrawing()) stopDrawing();
   else if (moving()) cancelMoving();
   else if (isDragging()) void cancelDrag();
   else setSelected(undefined);
@@ -95,7 +97,12 @@ export const ACTIONS = {
     group: "Selection",
     keys: ["Escape"],
     can: () =>
-      isDrawing() || moving() !== undefined || isDragging() || selected() !== undefined || isGone(),
+      sweep() !== undefined ||
+      isDrawing() ||
+      moving() !== undefined ||
+      isDragging() ||
+      selected() !== undefined ||
+      isGone(),
     run: leave,
   },
 
@@ -232,7 +239,7 @@ export type ActionId = keyof typeof ACTIONS;
 const all: Action[] = Object.values(ACTIONS);
 const byChord = new Map(all.flatMap((action) => (action.keys ?? []).map((key) => [key, action])));
 
-const isReady = ({ can }: Action) => can?.() ?? true;
+export const isReady = ({ can }: Action) => can?.() ?? true;
 
 export const readyActions = () => all.filter(isReady);
 
