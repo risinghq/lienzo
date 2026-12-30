@@ -1,9 +1,14 @@
 import type { Manifest, Store } from "@risinghq/lienzo/capture/store";
+import type { Config } from "@risinghq/lienzo/config";
 
 export type Job = {
   repo: string;
   sha: string;
   steps?: { name: string; params: Record<string, string> }[];
+
+  // The folder of the repository the project lives in, and its settings.
+  root?: string;
+  config?: Config;
 };
 
 // `changed` is what the job's steps wrote, ready for a proposal to commit.
@@ -36,7 +41,7 @@ export function parseJob(value: unknown): Job | string {
 
 // The same job always names the same container, so a repeat reuses its clone.
 export async function jobKey(job: Job): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify([job.repo, job.sha, job.steps ?? []]));
+  const bytes = new TextEncoder().encode(JSON.stringify(job));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
 
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");

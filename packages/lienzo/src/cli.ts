@@ -53,6 +53,8 @@ function usage(): string {
     "      --repo  repository to clone",
     "      --sha  commit to capture",
     "      [--steps]  JSON array of {name, params} commands applied before capture",
+    "      [--folder]  folder of the project in the repository, its root when absent",
+    "      [--config]  JSON settings of a project that commits no lienzo.json",
     "      [--work]  folder to clone in",
     "  job-server  Serves jobs over HTTP: POST /run, then GET /manifests/SHA and /blobs/HASH.",
     "      [--port]  port to listen on, 8080 by default",
@@ -137,7 +139,13 @@ async function main(): Promise<number> {
   if (name === "job") {
     if (!params.repo || !params.sha) throw new Error("job needs --repo and --sha");
     const done = await localRunner({ work: params.work ?? os.tmpdir() }).run(
-      { repo: params.repo, sha: params.sha, steps: JSON.parse(params.steps ?? "[]") },
+      {
+        repo: params.repo,
+        sha: params.sha,
+        steps: JSON.parse(params.steps ?? "[]"),
+        root: params.folder,
+        config: params.config === undefined ? undefined : JSON.parse(params.config),
+      },
       diskStore(root),
     );
     if (!done.ok) {

@@ -287,14 +287,19 @@ sends its cookie.
 
 The service's token alone may call these:
 
-| Route                  | Does                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `POST /jobs`           | Takes `{repo, sha, steps}`, captures the commit in a container and returns its manifest's commit. |
-| `POST /checks`         | Takes `{repo, base, sha, on?}` and places a check run on `on`, which links the review.            |
-| `PUT /blobs`           | Stores PNG bytes and returns their hash.                                                          |
-| `GET /blobs/<hash>`    | Returns the PNG. It needs no token, since an image tag cannot send one.                           |
-| `PUT /manifests/<sha>` | Stores a manifest, which must name that commit.                                                   |
-| `GET /manifests/<sha>` | Returns the manifest.                                                                             |
+| Route                  | Does                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `POST /jobs`           | Takes `{project, sha, steps}`, captures the commit in a container and returns its manifest's commit. |
+| `POST /checks`         | Takes `{repo, base, sha, on?}` and places a check run on `on`, which links the review.               |
+| `PUT /blobs`           | Stores PNG bytes and returns their hash.                                                             |
+| `GET /blobs/<hash>`    | Returns the PNG. It needs no token, since an image tag cannot send one.                              |
+| `PUT /manifests/<sha>` | Stores a manifest, which must name that commit.                                                      |
+| `GET /manifests/<sha>` | Returns the manifest.                                                                                |
+
+A job of a `project` runs in the project's folder with its stored settings. A
+job can name a `repo` URL instead, and then finds only the `lienzo.json` that
+the repository commits at its top. A commit holds one capture: a later job
+replaces it.
 
 A refusal carries its reason as the body. `POST /sessions` answers
 `{ok, reason, open?}` instead: 409 when you have a session open, with its id in
