@@ -19,6 +19,12 @@ const GROUPS: Record<Opened["on"], ActionId[][]> = {
     ["fit", "actualSize", "zoomIn", "zoomOut"],
     ["bare", "find"],
   ],
+  frame: [
+    ["page", "duplicate"],
+    ["undo", "redo"],
+    ["saveFrame", "tidy", "fitSelection"],
+    ["remove"],
+  ],
 };
 
 const WIDTH = 288;
@@ -47,7 +53,11 @@ export function ContextMenu() {
   return (
     <MenuList
       ref={(node) => (list = node)}
-      label={contextMenu()?.on === "canvas" ? "Canvas" : "Element"}
+      label={
+        contextMenu()
+          ? { canvas: "Canvas", element: "Element", frame: "Frame" }[contextMenu()!.on]
+          : "Menu"
+      }
       width={WIDTH}
       place={() => placeAt(contextMenu()!)}
       onClose={closeContextMenu}

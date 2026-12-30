@@ -9,10 +9,37 @@ export function isSame(one: Target | undefined, other: Target | undefined): bool
 }
 
 // More than one target only when all of them are stamped and in one frame.
-export const [selection, setSelection] = createSignal<Target[]>([], {
+const [selection, setElements] = createSignal<Target[]>([], {
   equals: (one, other) =>
     one.length === other.length && one.every((target, at) => isSame(target, other[at])),
 });
+export { selection };
+
+const [selectedFrames, setFrameIds] = createSignal<string[]>([]);
+export { selectedFrames, setFrameIds };
+
+export function setSelection(value: Target[] | ((current: Target[]) => Target[])) {
+  return batch(() => {
+    const targets = setElements(value);
+    if (targets.length > 0) setFrameIds([]);
+    return targets;
+  });
+}
+
+export function selectFrames(ids: string[]) {
+  batch(() => {
+    setSelected(undefined);
+    setHovered(undefined);
+    setFrameIds(ids);
+  });
+}
+
+export function selectFrame(id: string, add = false) {
+  const current = selectedFrames();
+  selectFrames(
+    add ? (current.includes(id) ? current.filter((one) => one !== id) : [...current, id]) : [id],
+  );
+}
 
 // The one the panels read, which is the last one added.
 export const selected = createMemo(() => selection().at(-1), undefined, { equals: isSame });
@@ -55,6 +82,7 @@ export function area() {
 export const [isGone, setIsGone] = createSignal(false);
 
 export function selectAll(targets: Target[]) {
+  setFrameIds([]);
   setIsGone(false);
   setArea(undefined);
   setSelection(targets);

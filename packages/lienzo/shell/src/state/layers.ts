@@ -3,7 +3,7 @@ import type { PageLayer } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
 import { ask } from "./bridge.ts";
 import { frames, type Frame } from "./frames.ts";
-import { isSame, selected, type Target } from "./selection.ts";
+import { isSame, selected, selectedFrames, type Target } from "./selection.ts";
 import { perFrame } from "./told.ts";
 
 export type Layer = { target: Target; tag: string; text: string; children: Layer[] };
@@ -40,7 +40,7 @@ export function forgetLayers(frame: string) {
 }
 
 export function layerFrame(): string | undefined {
-  return selected()?.frame ?? frames[0]?.id;
+  return selected()?.frame ?? selectedFrames().at(-1) ?? frames[0]?.id;
 }
 
 export function layersOf(frame: string): Layer[] {

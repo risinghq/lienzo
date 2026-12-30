@@ -1,20 +1,20 @@
 // A scene's pages without the canvas around them, for a screen too small for
 // its panels.
 import "./storage.ts";
-import type { Frame } from "../../../packages/lienzo/shell/src/state/frames.ts";
+import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames.ts";
 import { announce } from "./api.ts";
 import { sceneOf } from "./scenes.ts";
 import { pageAt } from "./server/server.ts";
 
 const GAP = 12;
 
-function addressOf({ path, shows }: Frame) {
+function addressOf({ path, shows }: SavedFrame) {
   const address = pageAt(path);
 
   return shows ? address.replace("#", `?shows=${shows.variation}:${shows.version}#`) : address;
 }
 
-function draw(shown: Frame) {
+function draw(shown: SavedFrame) {
   const slot = document.createElement("div");
   const frame = document.createElement("iframe");
 

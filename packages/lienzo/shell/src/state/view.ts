@@ -1,9 +1,9 @@
 import { createSignal } from "solid-js";
 import type { Rect } from "../../../src/bridge/protocol.ts";
 import { boxesOf } from "./boxes.ts";
-import { documents } from "./frames.ts";
+import { documents, frameBounds, frames } from "./frames.ts";
 import { isBare, isOpen, NARROW } from "./panel.ts";
-import { selected } from "./selection.ts";
+import { selected, selectedFrames } from "./selection.ts";
 
 export type View = { x: number; y: number; zoom: number };
 
@@ -70,7 +70,12 @@ type Area = { left: number; top: number; width: number; height: number };
 
 // The part of the canvas that no card covers.
 function openRoom(): Area {
-  const { left, top, width, height } = stage.surface!.getBoundingClientRect();
+  const { left, top, width, height } = stage.surface?.getBoundingClientRect() ?? {
+    left: 0,
+    top: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  };
   const isNarrow = width < NARROW;
   if (isBare()) return { left, top, width, height };
 
@@ -103,11 +108,10 @@ function fitArea({ left, top, width, height }: Area, least: number, room = openR
 }
 
 function fitAll(least: number) {
-  const { surface, layer } = stage;
-  if (!surface || !layer) return;
-
-  const { offsetWidth: width, offsetHeight: height } = layer;
-  fitArea({ left: 0, top: 0, width, height }, least);
+  fitFrames(
+    frames.map(({ id }) => id),
+    least,
+  );
 }
 
 export const fit = () => fitAll(0);
@@ -115,6 +119,7 @@ export const fit = () => fitAll(0);
 export const openView = () => fitAll(READABLE);
 
 export function fitSelection() {
+  if (selectedFrames().length) return fitFrames(selectedFrames(), 0);
   const frame = selected()?.frame;
   const box = frame === undefined ? undefined : boxesOf(frame)?.selected;
   if (box) fitElement(frame!, box);
@@ -146,15 +151,9 @@ export function fitFrames(ids: string[], least: number, room?: Area) {
   const { surface, layer } = stage;
   if (!surface || !layer) return;
 
-  const drawn = [...layer.querySelectorAll<HTMLElement>("[data-frame]")].filter(({ dataset }) =>
-    ids.includes(dataset.frame!),
-  );
+  const drawn = frames.filter(({ id }) => ids.includes(id));
   if (drawn.length === 0) return;
 
-  const left = Math.min(...drawn.map((frame) => frame.offsetLeft));
-  const top = Math.min(...drawn.map((frame) => frame.offsetTop));
-  const right = Math.max(...drawn.map((frame) => frame.offsetLeft + frame.offsetWidth));
-  const bottom = Math.max(...drawn.map((frame) => frame.offsetTop + frame.offsetHeight));
-
-  fitArea({ left, top, width: right - left, height: bottom - top }, least, room);
+  const { x: left, y: top, width, height } = frameBounds(drawn);
+  fitArea({ left, top, width, height }, least, room);
 }

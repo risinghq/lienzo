@@ -1,9 +1,12 @@
 import X from "lucide-solid/icons/x";
 import { createEffect, on, onCleanup, type JSX } from "solid-js";
-import { BRIDGE } from "../../../src/protocol.ts";
+import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
+import { openForFrame } from "../state/contextMenu.ts";
 import { documents, removeFrames, type Frame } from "../state/frames.ts";
+import { dragFrame, isFrameDragging } from "../state/frame-drag.ts";
+import { selectedFrames, selectFrame } from "../state/selection.ts";
 import { forget } from "../state/hearing.ts";
 import { loaded } from "../state/project.ts";
 import { source } from "../state/source.ts";
@@ -14,6 +17,7 @@ import { blankPage, mirrored } from "./mirrored.ts";
 import { Edges, Size } from "./Size.tsx";
 import { Theme } from "./Theme.tsx";
 import { Versions } from "./Versions.tsx";
+import styles from "./FrameView.module.css";
 
 const MARK = "data-lienzo-bridge";
 
@@ -39,12 +43,10 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
   }
 }
 
-// What stands above a frame. It keeps its size at every zoom, since a person
-// also works with all the frames in view, and takes no room in the row.
 function Head(props: { frame: Frame; children: JSX.Element }) {
   return (
     <div
-      class="absolute bottom-full left-0 flex flex-col gap-1 pb-1.5 text-small focus-within:z-10 hover:z-10"
+      class={`${styles.head} text-small`}
       style={{
         width: `${props.frame.width * view().zoom}px`,
         transform: `scale(${1 / view().zoom})`,
@@ -80,6 +82,19 @@ export function FrameView(props: { frame: Frame }) {
     ),
   );
 
+  // Which version the page draws follows `shows`, so an undo or a redo that
+  // puts it back reaches the page too.
+  createEffect(
+    on(
+      () => JSON.stringify(props.frame.shows ?? null),
+      (shown) => {
+        const version = JSON.parse(shown) as ShownVersion | null;
+        tell(props.frame.id, "show", { version, reveal: version !== null });
+      },
+      { defer: true },
+    ),
+  );
+
   onCleanup(() => {
     stopWatching?.();
     documents.delete(props.frame.id);
@@ -88,24 +103,56 @@ export function FrameView(props: { frame: Frame }) {
   });
 
   return (
-    <div class="relative shrink-0" data-frame={props.frame.id}>
+    <div
+      class={`${styles.frame} group`}
+      data-frame={props.frame.id}
+      data-frame-selected={selectedFrames().includes(props.frame.id) ? "" : undefined}
+      style={{
+        left: `${props.frame.x}px`,
+        top: `${props.frame.y}px`,
+        "--outline-width": `${2 / view().zoom}px`,
+      }}
+    >
       <Head frame={props.frame}>
         <Versions frame={props.frame} />
-        <div class="group relative flex w-full items-center gap-2 overflow-hidden whitespace-nowrap text-muted focus-within:w-max focus-within:min-w-full focus-within:bg-ground hover:w-max hover:min-w-full hover:bg-ground">
-          <span class="font-medium text-ink">{props.frame.path}</span>
-          <Size frame={props.frame} />
-
-          <Theme frame={props.frame} />
-
+        <div
+          class={`${styles.bar} text-muted`}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            openForFrame(props.frame.id, event);
+          }}
+        >
           <button
             type="button"
-            class="ml-auto grid size-5 place-items-center rounded opacity-0 group-hover:opacity-100 hover:bg-line hover:text-ink focus-visible:opacity-100"
+            class={styles.name}
+            data-frame-name
+            title={`Select frame ${props.frame.path} ${props.frame.width} × ${props.frame.height}`}
+            aria-pressed={selectedFrames().includes(props.frame.id)}
+            onPointerDown={(event) => dragFrame(event, props.frame.id)}
+            onClick={(event) => {
+              if (event.detail === 0 && !selectedFrames().includes(props.frame.id))
+                selectFrame(props.frame.id, event.shiftKey);
+            }}
+          >
+            <span class={styles.path}>{props.frame.path}</span>{" "}
+            <span class={styles.size}>
+              {props.frame.width} × {props.frame.height}
+            </span>
+          </button>
+        </div>
+
+        <div class={styles.controls} hidden={isFrameDragging()}>
+          <Size frame={props.frame} />
+          <button
+            type="button"
+            class={styles.remove}
             title="Remove frame"
             aria-label="Remove frame"
             onClick={() => removeFrames([props.frame.id])}
           >
             <X size={13} />
           </button>
+          <Theme frame={props.frame} />
         </div>
       </Head>
 

@@ -1,13 +1,13 @@
 // What a playground opens with, by the `scene` in its address.
-import type { Frame } from "../../../packages/lienzo/shell/src/state/frames.ts";
+import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames.ts";
 import type { PanelId } from "../../../packages/lienzo/shell/src/state/panel.ts";
 import { leaveNotes } from "./notes.ts";
 import { writeVersions, VERSION_NAMES } from "./versions.ts";
 
 export type Scene = {
-  frames: Frame[];
+  frames: SavedFrame[];
   // What a screen too small for the canvas shows of it.
-  small?: Frame[];
+  small?: SavedFrame[];
 
   panel?: PanelId;
 
@@ -21,13 +21,13 @@ export type Scene = {
   prepare?: () => void | Promise<void>;
 };
 
-const HOME: Frame = { id: "home", path: "/", width: 1280, height: 800 };
-const PHONE: Frame = { id: "phone", path: "/", width: 390, height: 844 };
-const STUDIO: Frame = { id: "studio", path: "/studio", width: 1280, height: 800 };
+const HOME: SavedFrame = { id: "home", path: "/", width: 1280, height: 800 };
+const PHONE: SavedFrame = { id: "phone", path: "/", width: 390, height: 844 };
+const STUDIO: SavedFrame = { id: "studio", path: "/studio", width: 1280, height: 800 };
 
 const HEADLINE = { file: "src/pages/Home.tsx", text: "<h1 " };
 
-const versions: Frame[] = VERSION_NAMES.map((version, index) => ({
+const versions: SavedFrame[] = VERSION_NAMES.map((version, index) => ({
   ...PHONE,
   id: `version-${index}`,
   shows: { variation: "top", version },

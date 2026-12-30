@@ -15,7 +15,27 @@ Open the canvas address. Without `--port`, Vite picks the port.
 
 A frame is one page of the project at one width. The canvas starts with `/` at
 390 and 1280 px. To add one, press + in the bottom bar, type a path and pick a
-screen. The × above a frame removes it. The browser remembers the frames.
+screen. The × above a frame removes it. The browser remembers each frame's size
+and place, including an empty canvas. Saved frames without a place start in a
+row.
+
+Select a frame by its name above the page. Shift-click adds or removes one. Drag
+a box over empty canvas to select the frames inside it; Shift toggles those
+frames. Selecting frames clears the element selection, and selecting an element
+clears the frames.
+
+Drag a selected name to move every selected frame. Edges and centres snap to
+other frames, and gaps snap to the gap between neighbouring frames. Guide lines
+show the alignment. Hold Ctrl or ⌘ to turn snapping off, or Shift to keep one
+axis. Escape cancels the drag, including while those keys are held.
+
+New frames open in the nearest free place to the right of their origin, and so
+do copies and themes. [Versions](#versions) stand right beside it: the frames in
+the way move over and return once the versions close. A frame that grows into
+its neighbours moves them too. "Tidy frames" in the command list arranges the
+selected frames, or all frames when none are selected, in one row per page path,
+from narrow to wide. "Save a picture of the frame (PNG)" downloads the selected
+frame's page at its width and height. Select one frame to use it.
 
 A page scrolls inside its frame. To change the size of a frame, type over the
 width or the height above it, or drag its right edge, its bottom edge or the
@@ -68,37 +88,39 @@ scrolls its page to it and zooms to it.
 
 ## Pointer and keys
 
-| Input                         | Does                                                                       |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| Click in a frame              | Selects the element. The page hears only the clicks its scripts make.      |
-| Double click a text           | Opens it to be [typed over](#text-in-the-page).                            |
-| Drag in a frame               | Selects [every element the area touches](#several-elements).               |
-| Drag the selected element     | Moves it, as its label does.                                               |
-| Right button                  | Selects the element and opens its [menu](#the-right-button).               |
-| Wheel in a frame              | Scrolls the page.                                                          |
-| Wheel on the background       | Pans the canvas.                                                           |
-| Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
-| Drag the background           | Pans the canvas. The gap between frames is background.                     |
-| Drag with the middle button   | Pans from anywhere, over a frame too.                                      |
-| Space and drag                | Pans, over a frame too.                                                    |
-| A                             | Starts drawing an area to leave a [note](#notes) on. Escape stops it.      |
-| Enter                         | Selects the first child. With none, opens the element's text.              |
-| Shift Enter                   | Selects the parent.                                                        |
-| Tab, Shift Tab                | Selects the next sibling, or the previous one.                             |
-| Escape                        | Clears the selection.                                                      |
-| Ctrl K                        | Finds a command, [a page or a layer](#finding-a-page-or-a-layer).          |
-| Shift 1, Shift 2, Shift 0     | Zooms to every frame, to the selected element, to 100%.                    |
-| Ctrl +, Ctrl -                | Zooms in, out.                                                             |
-| Ctrl \                        | Hides the panels, or brings them back.                                     |
-| Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                |
-| Shift and click               | Adds the element to the selection, or takes it out.                        |
-| Ctrl D                        | Duplicates the selected elements and selects the copies.                   |
-| Ctrl C, Ctrl X                | Copies the selected elements, or cuts them.                                |
-| Ctrl V, Ctrl Shift V          | Pastes after the selected element, or inside it.                           |
-| Ctrl Alt C, Ctrl Alt V        | Copies the [style](#copy-and-paste) of the element, or pastes it.          |
-| Delete, Backspace             | Removes the selected elements.                                             |
-| Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next. |
-| Hold Alt and point            | Measures from the selected element to the one under the pointer.           |
+| Input                         | Does                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Click in a frame              | Selects the element. The page hears only the clicks its scripts make.                                         |
+| Double click a text           | Opens it to be [typed over](#text-in-the-page).                                                               |
+| Drag in a frame               | Selects [every element the area touches](#several-elements).                                                  |
+| Drag the selected element     | Moves it, as its label does.                                                                                  |
+| Right button                  | Selects the element and opens its [menu](#the-right-button); on a frame's bar, its frame menu.                |
+| Wheel in a frame              | Scrolls the page.                                                                                             |
+| Wheel on the background       | Pans the canvas.                                                                                              |
+| Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                                                         |
+| Drag the background           | Selects frames inside the box. Shift adds or removes them.                                                    |
+| Drag a frame name             | Moves the selected frames. Ctrl disables snapping; Shift keeps one axis.                                      |
+| Drag with the middle button   | Pans from anywhere, over a frame too.                                                                         |
+| Space and drag                | Pans, over a frame too.                                                                                       |
+| A                             | Starts drawing an area to leave a [note](#notes) on. Escape stops it.                                         |
+| Enter                         | Enters a selected frame's root element, or the selected element's first child. With no child, opens its text. |
+| Shift Enter                   | Selects the parent.                                                                                           |
+| Tab, Shift Tab                | Selects the next sibling, or the previous one.                                                                |
+| Escape                        | Clears the selection.                                                                                         |
+| Ctrl K                        | Finds a command, [a page or a layer](#finding-a-page-or-a-layer).                                             |
+| Shift 1, Shift 2, Shift 0     | Zooms to every frame, to the selection, to 100%.                                                              |
+| Ctrl +, Ctrl -                | Zooms in, out.                                                                                                |
+| Ctrl \                        | Hides the panels, or brings them back.                                                                        |
+| Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                                                   |
+| Shift and click               | Adds the element to the selection, or takes it out.                                                           |
+| Ctrl D                        | Duplicates selected frames or elements and selects the copies.                                                |
+| Arrows, Shift and arrows      | Moves selected frames by 1 or 10 canvas units.                                                                |
+| Ctrl C, Ctrl X                | Copies the selected elements, or cuts them.                                                                   |
+| Ctrl V, Ctrl Shift V          | Pastes after the selected element, or inside it.                                                              |
+| Ctrl Alt C, Ctrl Alt V        | Copies the [style](#copy-and-paste) of the element, or pastes it.                                             |
+| Delete, Backspace             | Removes the selected frames or elements.                                                                      |
+| Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next.                                    |
+| Hold Alt and point            | Measures from the selected element to the one under the pointer.                                              |
 
 The keys work with the focus in a page too, and the page does not hear them. In
 a panel, Tab, Enter, Space and the arrows belong to the control that has the
@@ -388,11 +410,12 @@ Neither changes the source, so nothing reaches Changes.
 
 The panel on the left has seven tabs: "Layers", "Insert", "Tokens", "Stories",
 "Flow", "Notes" and "Changes". "Layers" shows the page of the selected element's
-frame, or of the first frame, as a tree. A row is one element that a source tag
-drew, with its tag and its first words. The outermost element of a component
-carries the component's name, and the tooltip of a row its `file:line:column`.
-Nodes that no tag of the project drew, such as a library component's own markup,
-are left out, and their children move up to the nearest drawn element.
+frame, the last selected frame, or the first frame, as a tree. A row is one
+element that a source tag drew, with its tag and its first words. The outermost
+element of a component carries the component's name, and the tooltip of a row
+its `file:line:column`. Nodes that no tag of the project drew, such as a library
+component's own markup, are left out, and their children move up to the nearest
+drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -626,11 +649,17 @@ For a hosted session, point the agent at the session with `--canvas`
 
 ## Undo
 
-Undo steps back through the edits made from this canvas since the dev server
-started. If a file changed outside lienzo since the edit, undo refuses and
-clears its history, so it never overwrites that change. Undo and redo of a
-duplicate or a removal select the element that edit started from or left. After
-an edit of several elements they stay selected, except the ones it removed.
+Undo steps back through source edits and frame changes in the order they were
+made. Adding, moving, resizing, duplicating, tidying and removing frames can be
+undone. A drag or a move of several frames is one step. A frame step changes no
+source file, including files an agent edited. Redo puts the step back. The
+history lasts until the dev server stops; a frame's place survives a reload.
+
+If a file changed outside lienzo since a source edit, undo refuses and clears
+the source history, so it never overwrites that change. Frame steps remain. Undo
+and redo of an element duplicate or removal select the element that edit started
+from or left. After an edit of several elements they stay selected, except the
+ones it removed.
 
 An edit made outside the canvas, by an agent or in your editor, does not lose
 the selection either. It moves to where the element is now. When the element is

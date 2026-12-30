@@ -3,14 +3,21 @@ import type { Named } from "../../../src/bridge/protocol.ts";
 import { ask } from "./bridge.ts";
 import { pointIn, type Pointer } from "./point.ts";
 import { recording } from "./recorder.ts";
-import { isSame, selection, setSelected, type Target } from "./selection.ts";
+import {
+  isSame,
+  selectFrames,
+  selection,
+  selectedFrames,
+  setSelected,
+  type Target,
+} from "./selection.ts";
 
 // The menu of the right button, where the pointer was. `on` says whose actions
 // it lists, and `under` the elements the page has there, the topmost first.
 export type Opened = {
   x: number;
   y: number;
-  on: "element" | "canvas";
+  on: "element" | "canvas" | "frame";
   under: { target: Target; tag: string; text: string }[];
 };
 
@@ -21,6 +28,14 @@ export const closeContextMenu = () => setContextMenu(undefined);
 
 export function openForCanvas({ clientX, clientY }: Pointer) {
   setContextMenu({ x: clientX, y: clientY, on: "canvas", under: [] });
+}
+
+// The actions act on the selected frames. A frame outside them becomes the
+// selection, as a press on its name would make it.
+export function openForFrame(id: string, { clientX, clientY }: Pointer) {
+  if (!selectedFrames().includes(id)) selectFrames([id]);
+
+  setContextMenu({ x: clientX, y: clientY, on: "frame", under: [] });
 }
 
 // The actions act on the selection. An element outside it becomes the selection.

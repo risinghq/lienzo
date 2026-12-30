@@ -4,6 +4,28 @@ import { request } from "./server.ts";
 type Params = Record<string, string>;
 type Waiting = { name: string; params: Params; answered: PromiseWithResolvers<Result> };
 
+// Every route a lienzo server answers, and the JSON body its POST carries.
+// The playground's server keys its handlers to these names, so a route it
+// lacks fails its typecheck rather than answering a refusal.
+export type RouteBody = {
+  project: never;
+  role: never;
+  run: { name: string; params: Params };
+  read: { name: string; params: Params }[];
+  undo: { canvas: string };
+  redo: { canvas: string };
+  "canvas-step": { canvas: string; before: string; after: string };
+  places: SeenPlace[];
+  answer: { id: string; result: Result };
+  expect: NotePage;
+  "frame-picture": { frame: string };
+  agents: object;
+  "agents/start": { name: string };
+  "agents/stop": object;
+  image: never;
+  file: never;
+};
+
 let waiting: Waiting[] = [];
 
 // lienzo answers in JSON. The edge in front of a shared canvas refuses in
@@ -82,13 +104,16 @@ export const start = (name: string) => post("agents/start", { name });
 
 export const stop = () => post("agents/stop", {});
 
-export function undo() {
-  return post("undo", {});
+export function undo(canvas: string) {
+  return post("undo", { canvas });
 }
 
-export function redo() {
-  return post("redo", {});
+export function redo(canvas: string) {
+  return post("redo", { canvas });
 }
+
+export const recordCanvas = (canvas: string, before: string, after: string) =>
+  post("canvas-step", { canvas, before, after });
 
 export async function project(): Promise<ProjectInfo> {
   const reply = await request("project");

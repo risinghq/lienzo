@@ -1,8 +1,9 @@
 import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
-import { redo, run, undo } from "../api.ts";
+import { run } from "../api.ts";
+import { restoreFrames } from "./frames.ts";
+import { inOrder, step } from "./history.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
-import { queue } from "./queue.ts";
 import { follow, followMoved, isFollowed, isPlaced, locations } from "./selection.ts";
 
 const [revision, setRevision] = createSignal(0);
@@ -16,10 +17,6 @@ export const isEditing = () => sent > 0;
 // How many edits of this canvas were answered. Each can move the selection.
 export const answered = () => answers;
 
-// Requests in flight together can reach the server in any order, and the older
-// of two values would then be the one that stays.
-const inOrder = queue();
-
 async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result> {
   sent++;
   const result = await inOrder(send).finally(() => {
@@ -29,6 +26,17 @@ async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result>
 
   if (result.ok && isPlaced(result.data)) follow(result.data);
   if (result.ok && isFollowed(result.data)) followMoved(result.data);
+  if (
+    result.ok &&
+    typeof result.data === "object" &&
+    result.data !== null &&
+    "canvasState" in result.data
+  ) {
+    restoreFrames(
+      String(result.data.canvasState),
+      "canvasFrom" in result.data ? String(result.data.canvasFrom) : undefined,
+    );
+  }
 
   if (!result.ok) showRefusal(result.reason, edit);
   else if (edit?.name === "element.remove") offerRestore("Element deleted.");
@@ -80,9 +88,9 @@ export async function removeSelected(places = locations()) {
 }
 
 export function stepBack() {
-  return settle(undo);
+  return settle(() => step("undo"));
 }
 
 export function stepForward() {
-  return settle(redo);
+  return settle(() => step("redo"));
 }

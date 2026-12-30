@@ -25,6 +25,8 @@ const OF_CONTROLS = ["Enter", " ", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "
 // Whoever walks the panels with the keyboard keeps the keys that press a
 // control and leave it. A control that was clicked does not take them.
 function isOfControl(event: KeyboardEvent): boolean {
+  if ((event.target as Element | null)?.matches("[data-frame-name]"))
+    return event.key === "Tab" || event.key === " ";
   if ((event.target as Element | null)?.matches('[role="tree"], [role="treeitem"]')) {
     return event.key === "Tab";
   }
@@ -61,7 +63,7 @@ export function onKeyDown(event: Pressed) {
     setMeasuring(true);
   }
 
-  const action = actionFor(chordOf(event));
+  const action = actionFor(event.key === "Escape" ? "Escape" : chordOf(event));
   if (!action) return;
 
   stop();

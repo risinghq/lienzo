@@ -4,6 +4,15 @@ import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
 import { enter, toParent, toSibling } from "./family.ts";
+import { enterFrame, saveFramePicture } from "./frame-actions.ts";
+import { cancelFrameDrag, isFrameDragging } from "./frame-drag.ts";
+import {
+  duplicateFrames,
+  frames,
+  nudgeFrames,
+  removeSelectedFrames,
+  tidyFrames,
+} from "./frames.ts";
 import { setIsSearchingLayers } from "./layers.ts";
 import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
 import { cancelMoving, moving } from "./moving.ts";
@@ -11,7 +20,8 @@ import { setNotice } from "./notice.ts";
 import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
-import { isGone, selected, selection, setSelected } from "./selection.ts";
+import { isGone, selected, selectedFrames, selection, setSelected } from "./selection.ts";
+import { source } from "./source.ts";
 import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
 
@@ -32,12 +42,15 @@ export type Action = {
 const ZOOM_STEP = 1.25;
 
 const hasElement = () => Boolean(selected()?.at);
+const hasFrames = () => selectedFrames().length > 0;
+const hasSelection = () => selected() !== undefined || hasFrames();
 
 // In a page that records, its keys are a visitor's.
 const canDraw = () => recording() === undefined;
 
 function leave() {
   if (sweep()) cancelSweep();
+  else if (isFrameDragging()) cancelFrameDrag();
   else if (isDrawing()) stopDrawing();
   else if (moving()) cancelMoving();
   else if (isDragging()) void cancelDrag();
@@ -63,6 +76,14 @@ const opens = (id: PanelId, label: string): Action => ({
   },
 });
 
+const nudge = (label: string, key: string, dx: number, dy: number, step = 1): Action => ({
+  label,
+  group: "Selection",
+  keys: [step === 1 ? key : `Shift+${key}`],
+  can: hasFrames,
+  run: () => nudgeFrames(dx * step, dy * step),
+});
+
 export const ACTIONS = {
   parent: {
     label: "Select the parent",
@@ -77,6 +98,13 @@ export const ACTIONS = {
     keys: ["Enter"],
     can: () => selected() !== undefined,
     run: enter,
+  },
+  page: {
+    label: "Select the frame's page",
+    group: "Selection",
+    keys: ["Enter"],
+    can: hasFrames,
+    run: enterFrame,
   },
   next: {
     label: "Select the next sibling",
@@ -101,7 +129,8 @@ export const ACTIONS = {
       isDrawing() ||
       moving() !== undefined ||
       isDragging() ||
-      selected() !== undefined ||
+      isFrameDragging() ||
+      hasSelection() ||
       isGone(),
     run: leave,
   },
@@ -142,15 +171,15 @@ export const ACTIONS = {
     label: "Duplicate",
     group: "Edit",
     keys: ["Ctrl+D"],
-    can: hasElement,
-    run: duplicateSelected,
+    can: () => hasElement() || hasFrames(),
+    run: () => (hasFrames() ? duplicateFrames() : duplicateSelected()),
   },
   remove: {
     label: "Delete",
     group: "Edit",
     keys: ["Delete", "Backspace"],
-    can: hasElement,
-    run: () => removeSelected(),
+    can: () => hasElement() || hasFrames(),
+    run: () => (hasFrames() ? removeSelectedFrames() : removeSelected()),
   },
   earlier: {
     label: "Move before the previous sibling",
@@ -175,11 +204,26 @@ export const ACTIONS = {
   },
 
   fit: { label: "Zoom to fit every frame", group: "View", keys: ["Shift+1"], run: fit },
+  tidy: { label: "Tidy frames", group: "View", can: () => frames.length > 0, run: tidyFrames },
+  saveFrame: {
+    label: "Save a picture of the frame (PNG)",
+    group: "View",
+    can: () => source === "live" && selectedFrames().length === 1,
+    run: saveFramePicture,
+  },
+  frameLeft: nudge("Move frames left 1 px", "ArrowLeft", -1, 0),
+  frameRight: nudge("Move frames right 1 px", "ArrowRight", 1, 0),
+  frameUp: nudge("Move frames up 1 px", "ArrowUp", 0, -1),
+  frameDown: nudge("Move frames down 1 px", "ArrowDown", 0, 1),
+  frameLeftFar: nudge("Move frames left 10 px", "ArrowLeft", -1, 0, 10),
+  frameRightFar: nudge("Move frames right 10 px", "ArrowRight", 1, 0, 10),
+  frameUpFar: nudge("Move frames up 10 px", "ArrowUp", 0, -1, 10),
+  frameDownFar: nudge("Move frames down 10 px", "ArrowDown", 0, 1, 10),
   fitSelection: {
     label: "Zoom to the selection",
     group: "View",
     keys: ["Shift+2"],
-    can: () => selected() !== undefined,
+    can: hasSelection,
     run: fitSelection,
   },
   actualSize: {
@@ -237,26 +281,30 @@ export const ACTIONS = {
 export type ActionId = keyof typeof ACTIONS;
 
 const all: Action[] = Object.values(ACTIONS);
-const byChord = new Map(all.flatMap((action) => (action.keys ?? []).map((key) => [key, action])));
+
+// Actions may share a chord when what is selected says which one it is.
+const byChord = Map.groupBy(
+  all.flatMap((action) => (action.keys ?? []).map((key) => ({ key, action }))),
+  ({ key }) => key,
+);
 
 export const isReady = ({ can }: Action) => can?.() ?? true;
 
 export const readyActions = () => all.filter(isReady);
 
-export function actionFor(chord: string): Action | undefined {
-  const action = byChord.get(chord);
-
-  return action && isReady(action) ? action : undefined;
-}
+export const actionFor = (chord: string): Action | undefined =>
+  byChord.get(chord)?.find(({ action }) => isReady(action))?.action;
 
 // The chords that do something now, which a page leaves to the canvas.
 export const chords = createMemo(
-  () => [...byChord].flatMap(([chord, action]) => (isReady(action) ? chord : [])),
+  () => [...byChord.keys()].filter((chord) => actionFor(chord) !== undefined),
   [],
   { equals: (one, other) => one.join() === other.join() },
 );
 
 const SIGNS: Record<string, string> = {
+  ArrowLeft: "←",
+  ArrowRight: "→",
   ArrowUp: "↑",
   ArrowDown: "↓",
   Escape: "Esc",
