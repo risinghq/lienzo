@@ -59,6 +59,9 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
   const reached = reach();
   const steps = ledger();
 
+  // What a person called the point after a step, by its id.
+  const names = new Map<number, string>();
+
   // The ids of a selection may not outlast the process.
   const selections = new Map<number, Selected>();
 
@@ -74,6 +77,7 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
   function follow(entry: Entry) {
     entries.push(entry);
     reached.follow(entry);
+    if (entry.kind === "name") names.set(entry.of, entry.name);
 
     const by = isEdit(entry) ? entry.by : "human";
     const passed = (isEdit(entry) && entry.passed) || [];
@@ -210,6 +214,22 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
     return first;
   }
 
+  // The files that differ between now and a step, of those a step after it
+  // touched. Throws when the log dropped a text it needs.
+  async function changedSince(
+    id: number,
+  ): Promise<{ file: string; then?: Uint8Array; now?: Uint8Array }[]> {
+    const changed = [];
+    for (const [file, { from }] of textsAfter(id)) {
+      const now = await bytesAt(at(file));
+      const then = from === null ? undefined : log.textOf(from);
+      if (from !== null && !then) throw new Error(`the history no longer holds ${file} as it was`);
+      if ((now && digest(now)) !== (then && digest(then))) changed.push({ file, then, now });
+    }
+
+    return changed;
+  }
+
   const editAt = (id: number) =>
     entries.find((entry) => entry.id === id && isEdit(entry) && entry.touched.length > 0);
 
@@ -220,6 +240,7 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
       entries.flatMap((entry): StepData[] => {
         if (!isEdit(entry) || entry.touched.length === 0) return [];
         const { id, time, by, agent, title, touched } = entry;
+        const name = names.get(id);
 
         return [
           {
@@ -228,6 +249,7 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
             by,
             ...(agent !== undefined && { agent }),
             title,
+            ...(name && { name }),
             files: touched.map(({ file }) => file),
             undone: reached.isUndone(id),
           },
@@ -250,23 +272,40 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
       }));
     },
 
+    async since(id) {
+      if (!editAt(id) && id !== 0) return undefined;
+
+      return (await changedSince(id)).map(({ file, then, now }) => ({
+        file,
+        before: then && textOf(then),
+        after: now && textOf(now),
+        ...(![then, now].every((content) => !content || isText(content)) && {
+          bytes: true as const,
+        }),
+      }));
+    },
+
+    name(id, name) {
+      if (!editAt(id)) return { ok: false, reason: `there is no step ${id}` };
+      if ((names.get(id) ?? "") !== name) happened({ kind: "name", of: id, name });
+
+      return { ok: true, changed: [] };
+    },
+
     async returnTo(id, { by = "human", agent, claim }) {
       const past = editAt(id);
       if (!past && id !== 0) return { ok: false, reason: `there is no step ${id}` };
 
-      const changes: Worked[] = [];
-      for (const [file, { from }] of textsAfter(id)) {
-        const before = await bytesAt(at(file));
-        const after = from === null ? undefined : log.textOf(from);
-        if (from !== null && !after)
-          return { ok: false, reason: `the history no longer holds ${file} as it was` };
-        if ((before && digest(before)) === (after && digest(after))) continue;
-        changes.push({ file, before, after });
-      }
+      const changes = (await changedSince(id)).map(({ file, then, now }) => ({
+        file,
+        before: now,
+        after: then,
+      }));
 
       claim?.(changes.map(({ file }) => file));
       for (const { file, after } of changes) await putBytes(at(file), after);
-      const title = past && isEdit(past) ? returnTitle(past.title) : "Return to the start";
+      const title =
+        past && isEdit(past) ? returnTitle(names.get(id) || past.title) : "Return to the start";
       edited({ by, agent, title }, changes);
 
       return { ok: true, changed: changes.map(({ file }) => file) };
@@ -299,7 +338,7 @@ export function history(project: Project, log: Log = memoryLog(), heard: Heard =
 
     // The last step, when it is one a person reads in the history.
     newest(): number | undefined {
-      const last = entries.findLast(({ kind }) => kind !== "canvas" && kind !== "cleared");
+      const last = entries.findLast(({ kind }) => !["canvas", "cleared", "name"].includes(kind));
 
       return last && editAt(last.id)?.id;
     },

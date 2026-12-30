@@ -61,6 +61,30 @@ test("a step shows the page as it was, and a return puts its files back", async 
   expect(await steps.nth(2).evaluate((step) => step === document.activeElement)).toBe(true);
 }, 60_000);
 
+test("a named point is found again, and drawn beside now", async () => {
+  const { page } = canvas;
+  await writeHeading("Third");
+  const steps = page.locator("[data-step] > button");
+  await until(async () => (await steps.count()) === 4);
+  // The first step is the one with a picture.
+  await steps.last().click();
+  await page.getByLabel("Name of this point").fill("Before the header");
+  await page.keyboard.press("Tab");
+
+  await page.getByLabel("Only named points").check();
+  await until(async () => (await steps.count()) === 1);
+  expect(await steps.first().innerText()).toContain("Before the header");
+
+  await page.getByRole("button", { name: "Since then" }).click();
+  await page.locator("[data-step-details]").getByText("First</h1>").waitFor();
+  const line = page.getByRole("slider", { name: "Page as it was, against now" });
+  await line.press("ArrowRight");
+  expect(await line.getAttribute("aria-valuenow")).toBe("55");
+
+  await page.getByRole("button", { name: "Back to now" }).click();
+  await line.waitFor({ state: "detached" });
+}, 60_000);
+
 test("a guest gets no picture drawn for the developer", async () => {
   const { data } = await run("history.list", {});
   const { id } = data.find(({ picture }) => picture)!;

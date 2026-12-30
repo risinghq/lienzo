@@ -1,0 +1,36 @@
+/* A length is as many pixels of the screen, however far the canvas is zoomed. */
+.wipe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(24 * var(--px));
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  outline: none;
+  touch-action: none;
+
+  &::before {
+    position: absolute;
+    inset: 0 calc(11 * var(--px));
+    background: var(--color-ink);
+    content: "";
+  }
+
+  &::after {
+    position: absolute;
+    top: 50%;
+    left: calc(4 * var(--px));
+    width: calc(16 * var(--px));
+    height: calc(32 * var(--px));
+    border: calc(2 * var(--px)) solid var(--color-ink);
+    border-radius: calc(8 * var(--px));
+    background: var(--color-panel);
+    content: "";
+    transform: translateY(-50%);
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    border-color: var(--color-accent);
+  }
+}

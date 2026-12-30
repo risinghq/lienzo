@@ -1,9 +1,12 @@
 import { createTwoFilesPatch } from "diff";
 import type { Change, Project, Session } from "../project/project.ts";
-import type { Result, StepChanges, StepData } from "../protocol.ts";
+import type { FileChanges, Result, SinceChanges, StepChanges, StepData } from "../protocol.ts";
 import { need, type Command, type Params } from "./command.ts";
 
 const MOST = 200;
+
+// A name is one line of a list.
+const LONGEST_NAME = 80;
 
 // Two texts with little in common take jsdiff minutes.
 const LONGEST_MS = 1_000;
@@ -55,6 +58,9 @@ function diffOf({ file, before, after, bytes }: Change): string | null {
   return patch ?? null;
 }
 
+const diffsOf = (changes: Change[]): FileChanges =>
+  changes.map((change) => ({ file: change.file, diff: diffOf(change) }));
+
 export const historyList: Command = {
   name: "history.list",
   does: "Lists the steps that changed files, by commands or by the agents on notes, newest first. They are kept when the dev server stops.",
@@ -78,10 +84,42 @@ export const historyShow: Command = {
 
   async run(project, params): Promise<Result> {
     const step = stepIn(project, params);
-    const texts = sessionOf(project).textsOf(step.id) ?? [];
-    const changes = texts.map((change) => ({ file: change.file, diff: diffOf(change) }));
+    const changes = diffsOf(sessionOf(project).textsOf(step.id) ?? []);
 
     return { ok: true, changed: [], data: { ...step, changes } satisfies StepChanges };
+  },
+};
+
+export const historyCompare: Command = {
+  name: "history.compare",
+  does: "Shows what changed between a step and now, as a diff of each file that later steps changed. Edits made to those files outside lienzo count too.",
+  params: { step: "the step's id, as history.list gives it, or 0 for the start" },
+  reads: true,
+
+  async run(project, params): Promise<Result> {
+    const id = wholeNumber(need(params, "step"), "step");
+    const since = await sessionOf(project).since(id);
+    if (!since) throw new Error(`the history holds no step ${id}`);
+
+    return { ok: true, changed: [], data: { changes: diffsOf(since) } satisfies SinceChanges };
+  },
+};
+
+export const historyName: Command = {
+  name: "history.name",
+  does: "Names the point after a step, so that a person finds it again. An empty name takes it out.",
+  params: {
+    step: "the step's id, as history.list gives it",
+    name: `up to ${LONGEST_NAME} characters, as "Before the new header"`,
+  },
+
+  async run(project, params): Promise<Result> {
+    const name = (params.name ?? "").trim().replace(/\s+/g, " ");
+    if (name.length > LONGEST_NAME) {
+      throw new Error(`the name is longer than ${LONGEST_NAME} characters`);
+    }
+
+    return sessionOf(project).name(wholeNumber(need(params, "step"), "step"), name);
   },
 };
 

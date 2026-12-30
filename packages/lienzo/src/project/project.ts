@@ -43,6 +43,13 @@ export type Session = {
   // What a step did to each file, or undefined when it is not kept.
   textsOf(id: number): Change[] | undefined;
 
+  // How the files that later steps touched differ now from what a step left.
+  // Step 0 is the start. Undefined when the step is not kept.
+  since(id: number): Promise<Change[] | undefined>;
+
+  // Calls the point after a step by a name, or by none with an empty one.
+  name(id: number, name: string): Result;
+
   // Puts every file that later steps touched back as a step left it, as a step
   // of its own. Step 0 is the start.
   returnTo(id: number, who: Pick<Project, "by" | "agent" | "claim">): Promise<Result>;

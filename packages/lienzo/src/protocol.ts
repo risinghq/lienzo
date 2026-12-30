@@ -315,14 +315,23 @@ export type StepData = {
   by: "human" | "agent";
   agent?: string;
   title: string;
+
+  // What a person called the point after it.
+  name?: string;
   files: string[];
   undone: boolean;
   picture?: PageView;
 };
 
-// What `history.show` returns: the step, and its diff of each file, or null for
-// a file that is not text or too different to compare.
-export type StepChanges = StepData & { changes: { file: string; diff: string | null }[] };
+// A diff of each file, or null for one that is not text or too different to
+// compare.
+export type FileChanges = { file: string; diff: string | null }[];
+
+// What `history.show` returns: the step, and what it did.
+export type StepChanges = StepData & { changes: FileChanges };
+
+// What `history.compare` returns: what changed after a step.
+export type SinceChanges = { changes: FileChanges };
 
 // The event that says the history has a new step, or a step a new picture.
 export const HISTORY_CHANGED = "history";

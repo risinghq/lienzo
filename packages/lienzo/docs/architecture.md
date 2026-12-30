@@ -677,7 +677,7 @@ shell/src/
   flow/         the panel that records a flow and saves it as a frame
   notes/        the panel for the notes left for an agent
   changes/      the panel for the changes to commit
-  history/      the panel for the steps, and the return to one
+  history/      the panel for the steps, their names, and the return to one
   side/         the card whose tabs hold the panels above
   notice/       the status toast and the hand-off to an agent
   tools/        the tools under the canvas: add a frame, undo, zoom, keys
