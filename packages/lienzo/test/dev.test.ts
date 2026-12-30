@@ -171,6 +171,34 @@ test.each([
   120_000,
 );
 
+// A page that loads right after an edit shows it, however fast the edits come.
+test("the server gives the text of the last edit as soon as it is made", async () => {
+  const running = await serveFixture("react");
+  const app = new URL("src/App.tsx", running.site);
+  const served = async () => (await fetch(app)).text();
+
+  const write = async (text: string) => {
+    const call = { name: "text.set", params: { at: "src/App.tsx:18:7", text } };
+    const reply = await fetch(new URL("api/run", running.canvas), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(call),
+    });
+    expect(await reply.json()).toMatchObject({ ok: true });
+  };
+
+  try {
+    await served();
+
+    for (const text of ["First", "Second", "Third", "Fourth"]) {
+      await write(text);
+      expect(await served()).toContain(`"${text}"`);
+    }
+  } finally {
+    await running.close();
+  }
+}, 60_000);
+
 // The CLI finds the canvas `dev` announced for the root, so the canvas can
 // undo an agent's edit.
 test("an edit the CLI makes while dev runs joins the canvas's undo history", async () => {
