@@ -61,7 +61,7 @@ export default function lienzo(
       server = dev;
       if (!project) return;
       const client = `${dev.config.base}@vite/client`;
-      const written = resend(dev.watcher);
+      const written = resend(dev);
       dev.middlewares.use(middleware(project, client, { written, agents }));
     },
 

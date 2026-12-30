@@ -1,4 +1,4 @@
-import type { FSWatcher } from "vite";
+import type { ViteDevServer } from "vite";
 
 // Long enough for the watcher to report a write it saw.
 const LATE = 100;
@@ -9,13 +9,18 @@ const LATE = 100;
 // the change itself when the watcher stays quiet after the last write. Vite
 // reads a file when it handles the change, so any change heard after the last
 // write already carries that write.
-export function resend(watcher: FSWatcher) {
+//
+// The report is for the pages already open. One that loads before it would get
+// the module Vite built from the earlier text, so that is dropped at the write.
+export function resend({ watcher, environments }: ViteDevServer) {
   const heard = new Map<string, number>();
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 
   watcher.on("change", (file: string) => heard.set(file, performance.now()));
 
   return (file: string) => {
+    for (const { moduleGraph } of Object.values(environments)) moduleGraph.onFileChange(file);
+
     const wrote = performance.now();
     clearTimeout(waiting.get(file));
     waiting.set(
