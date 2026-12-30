@@ -612,6 +612,10 @@ function wire() {
   );
 }
 
+function tellScroll() {
+  tell("scroll", { x: window.scrollX, y: window.scrollY });
+}
+
 // A hot reload rewrites many nodes at once; one notice per animation frame is
 // enough.
 let pending = false;
@@ -639,6 +643,8 @@ if (parent !== window) {
   wire();
   hideScrollbars();
   tell("ready", null);
+  tellScroll();
+  window.addEventListener("scroll", tellScroll, { passive: true });
   whenDrawn(() => tell("drawn", null));
   variations.refresh();
   notify();

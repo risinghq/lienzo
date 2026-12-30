@@ -1,0 +1,81 @@
+.ruler {
+  position: fixed;
+  z-index: 15;
+  overflow: hidden;
+  background: var(--color-panel);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  user-select: none;
+}
+
+.ruler[data-axis="y"] {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--ruler);
+  border-bottom: 1px solid var(--color-line);
+  cursor: ns-resize;
+}
+
+.ruler[data-axis="x"] {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--ruler);
+  border-right: 1px solid var(--color-line);
+  cursor: ew-resize;
+}
+
+.corner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 16;
+  width: var(--ruler);
+  height: var(--ruler);
+  border: solid var(--color-line);
+  border-width: 0 1px 1px 0;
+  background: var(--color-panel);
+}
+
+.mark {
+  position: absolute;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.ruler[data-axis="y"] .mark {
+  top: 0;
+  left: 0;
+  height: 100%;
+  padding: 2px 0 0 4px;
+  border-left: 1px solid var(--color-line);
+}
+
+/* The number reads upwards, from its mark. */
+.ruler[data-axis="x"] .mark {
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 0 2px 4px 0;
+  border-top: 1px solid var(--color-line);
+  writing-mode: vertical-rl;
+  writing-mode: sideways-lr;
+}
+
+.span {
+  position: absolute;
+  background: color-mix(in oklch, var(--color-accent) 18%, transparent);
+}
+
+.ruler[data-axis="y"] .span {
+  top: 0;
+  height: 100%;
+}
+
+.ruler[data-axis="x"] .span {
+  left: 0;
+  width: 100%;
+}

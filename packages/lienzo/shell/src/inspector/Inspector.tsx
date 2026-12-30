@@ -60,7 +60,7 @@ export function Inspector() {
         class={[
           "card fixed right-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] overflow-x-hidden overflow-y-auto",
           {
-            "top-3 max-h-[calc(100%-1.5rem)]": !inSession,
+            "top-[calc(0.75rem+var(--ruler))] max-h-[calc(100%-1.5rem-var(--ruler))]": !inSession,
             // Below the controls the host of a session draws in that corner.
             "top-15 max-h-[calc(100%-4.5rem)]": inSession,
           },

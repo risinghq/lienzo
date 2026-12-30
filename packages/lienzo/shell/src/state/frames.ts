@@ -1,5 +1,6 @@
 import { createStore, flush, reconcile } from "solid-js";
 import type { ShownVersion } from "../../../src/protocol.ts";
+import { canvasGuides, persistGuides, setCanvasGuides, type Guides } from "./canvas-guides.ts";
 import {
   bringBack,
   frameBounds,
@@ -24,7 +25,7 @@ export type { Frame } from "./frame-layout.ts";
 // What a frame may be saved or seeded as: without a place it starts in the
 // row, as before places existed.
 export type SavedFrame = Omit<Frame, "x" | "y"> & Partial<Pick<Frame, "x" | "y">>;
-type Snapshot = { frames: Frame[]; selected: string[] };
+type Snapshot = { frames: Frame[]; guides: Guides; selected: string[] };
 
 const KEY = "lienzo.frames";
 const starting: SavedFrame[] = [
@@ -62,6 +63,7 @@ type Change = (list: Frame[]) => void;
 
 function persist() {
   localStorage.setItem(KEY, JSON.stringify(frames));
+  persistGuides();
 }
 
 // What reads the frames after this reads them changed.
@@ -70,7 +72,18 @@ function edit(change: Change) {
   flush();
 }
 
-export const frameSnapshot = () => JSON.stringify({ frames, selected: selectedFrames() });
+export const frameSnapshot = () =>
+  JSON.stringify({ frames, guides: canvasGuides(), selected: selectedFrames() } satisfies Snapshot);
+
+// Whether two snapshots are the same but for what is selected.
+function isSameCanvas(one: string, other: string): boolean {
+  const drawn = (snapshot: string) => {
+    const { frames, guides } = JSON.parse(snapshot) as Snapshot;
+    return JSON.stringify([frames, guides]);
+  };
+
+  return drawn(one) === drawn(other);
+}
 
 function restoreChanges(restored: Frame[], from: Frame[]): Frame[] {
   const before = new Map(from.map((frame) => [frame.id, frame]));
@@ -92,8 +105,8 @@ function restoreChanges(restored: Frame[], from: Frame[]): Frame[] {
 
 export function restoreFrames(snapshot: string, from?: string) {
   const restored = JSON.parse(snapshot) as Snapshot;
-  if (from)
-    restored.frames = restoreChanges(restored.frames, (JSON.parse(from) as Snapshot).frames);
+  const left = from === undefined ? undefined : (JSON.parse(from) as Snapshot);
+  if (left) restored.frames = restoreChanges(restored.frames, left.frames);
   const byId = new Map(restored.frames.map((frame) => [frame.id, frame]));
   const ids = restored.selected.filter((id) => byId.has(id));
 
@@ -101,6 +114,9 @@ export function restoreFrames(snapshot: string, from?: string) {
   // step does not drop the element the person had selected.
   if (ids.length > 0) selectFrames(ids);
   else setFrameIds([]);
+  if (JSON.stringify(restored.guides) !== JSON.stringify(left?.guides)) {
+    setCanvasGuides(restored.guides);
+  }
   edit(reconcile(restored.frames, "id"));
   persist();
 }
@@ -108,9 +124,7 @@ export function restoreFrames(snapshot: string, from?: string) {
 export function finishFrameChange(before: string) {
   persist();
   const after = frameSnapshot();
-  if (JSON.stringify((JSON.parse(before) as Snapshot).frames) !== JSON.stringify(frames)) {
-    recordFrames(before, after);
-  }
+  if (!isSameCanvas(before, after)) recordFrames(before, after);
 }
 
 // One change is one step of the history, whatever it does to the frames.

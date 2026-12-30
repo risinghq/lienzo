@@ -90,6 +90,29 @@ The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
 
+### Rulers and guides
+
+Shift R shows a ruler along the top and the left of the canvas. The marks
+measure the canvas, and the selected element or frame is shown as a band on
+both. Drag out of a ruler to make a guide: out of the top one for a horizontal
+guide, out of the left one for a vertical guide.
+
+- Dropped on a page, the guide belongs to that page. It is measured from the
+  page's top left corner, scrolls with it and goes when its frame does.
+- Dropped anywhere else, it belongs to the canvas, and frames you move stop at
+  it.
+
+A guide stops at the edges and the middle of the selected element and of the
+frame. Ctrl turns that off. Drag a guide back onto its ruler to remove it, or
+focus it: arrows move it by 1 px, with Shift by 10, and Delete removes it. The
+right button on the canvas also adds guides and removes all of them. Each change
+is one step of undo.
+
+- Guides are kept in your browser, as the frames are. Another person does not
+  see them.
+- Guides show, and frames stop at them, only while the rulers show.
+- Elements you drag inside a page do not stop at guides.
+
 ## Finding a page or a layer
 
 "Add frame" lists the pages of the project. They come from the files of its
@@ -136,6 +159,7 @@ scrolls its page to it and zooms to it.
 | Shift 1, Shift 2, Shift 0     | Zooms to every frame, to the selection, to 100%.                                                              |
 | Ctrl +, Ctrl -                | Zooms in, out.                                                                                                |
 | Ctrl \                        | Hides the panels, or brings them back.                                                                        |
+| Shift R                       | Shows or hides the [rulers and guides](#rulers-and-guides).                                                   |
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                                                   |
 | Shift and click               | Adds the element to the selection, or takes it out.                                                           |
 | Ctrl D                        | Duplicates selected frames or elements and selects the copies.                                                |
@@ -216,8 +240,8 @@ The end of the menu lists up to eight elements that lie over each other at the
 pointer, the top one first. Point at a line to see its element outlined, and
 click the line to select it. That reaches an element another one covers.
 
-On the empty canvas the menu has undo, zoom, the panels and the list of
-commands.
+On the empty canvas the menu has undo, zoom, the panels, the rulers and guides,
+and the list of commands.
 
 ### Text in the page
 

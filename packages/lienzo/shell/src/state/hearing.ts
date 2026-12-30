@@ -14,6 +14,7 @@ import { dragged } from "./pageDrag.ts";
 import { pointerAt } from "./point.ts";
 import { addStep, recording } from "./recorder.ts";
 import { isReady, setReady } from "./ready.ts";
+import { setScroll } from "./scrolls.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
@@ -34,6 +35,7 @@ export function sleep(frame: string) {
 export function forget(frame: string) {
   sleep(frame);
   setBoxes(frame, undefined);
+  setScroll(frame, undefined);
   setDrawn(frame, undefined);
   forgetLayers(frame);
 }
@@ -132,6 +134,8 @@ function heard(frame: string, notice: Notice) {
   }
 
   if (event === "boxes") setBoxes(frame, data as Events["boxes"]);
+
+  if (event === "scroll") setScroll(frame, data as Events["scroll"]);
 
   if (event === "key") {
     const key = data as Events["key"];

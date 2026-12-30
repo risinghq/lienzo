@@ -80,7 +80,7 @@ export function Side() {
     <aside
       aria-label="Project"
       class={[
-        "card fixed top-3 left-3 z-20 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col has-[[data-change]]:w-[26rem]",
+        "card fixed top-[calc(0.75rem+var(--ruler))] left-[calc(0.75rem+var(--ruler))] z-20 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col has-[[data-change]]:w-[26rem]",
         { "bottom-3": isOpen(), "max-md:top-15": inSession },
       ]}
     >
