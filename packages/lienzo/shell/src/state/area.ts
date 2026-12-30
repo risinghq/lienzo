@@ -1,9 +1,8 @@
 import { batch, createSignal } from "solid-js";
 import type { Rect } from "../../../src/bridge/protocol.ts";
 import { ask } from "./bridge.ts";
-import { documents } from "./frames.ts";
 import { setNotice } from "./notice.ts";
-import { frameBeneath, pointIn, type Pointer } from "./point.ts";
+import { frameBeneath, pointWithin, rectBetween, type Pointer } from "./point.ts";
 import { recording } from "./recorder.ts";
 import { setArea, setSelected } from "./selection.ts";
 
@@ -24,18 +23,6 @@ export function stopDrawing() {
   setIsDrawing(false);
 }
 
-// The pointer in a frame's page, or at the page's nearest edge.
-function pointWithin(frame: string, pointer: Pointer) {
-  const point = pointIn(frame, pointer);
-  const { offsetWidth, offsetHeight } = documents.get(frame) ?? {};
-  if (!point || !offsetWidth || !offsetHeight) return undefined;
-
-  return {
-    x: Math.min(offsetWidth, Math.max(0, point.x)),
-    y: Math.min(offsetHeight, Math.max(0, point.y)),
-  };
-}
-
 export function startArea(pointer: Pointer): boolean {
   const frame = frameBeneath(pointer);
   const from = frame !== undefined && frame !== recording() && pointWithin(frame, pointer);
@@ -48,16 +35,7 @@ export function startArea(pointer: Pointer): boolean {
 export function stretchArea(pointer: Pointer) {
   const now = drawn();
   const to = now && pointWithin(now.frame, pointer);
-  if (!to) return;
-
-  const { from } = now;
-  const area = {
-    x: Math.min(from.x, to.x),
-    y: Math.min(from.y, to.y),
-    width: Math.abs(to.x - from.x),
-    height: Math.abs(to.y - from.y),
-  };
-  setDrawn({ ...now, area });
+  if (to) setDrawn({ ...now, area: rectBetween(now.from, to) });
 }
 
 // Selects the element that holds the area, and asks what should change in it.

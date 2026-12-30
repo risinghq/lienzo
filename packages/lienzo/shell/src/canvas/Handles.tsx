@@ -1,64 +1,30 @@
 import { For, Show, type JSX } from "solid-js";
 import type { Insets } from "../../../src/bridge/protocol.ts";
-import {
-  cancelDrag,
-  drag,
-  dragTo,
-  drop,
-  letGo,
-  snapValues,
-  startDrag,
-  type Values,
-} from "../state/drag.ts";
+import { cancelDrag, drag, drop, letGo, startDrag } from "../state/drag.ts";
 import { selectAt } from "../state/pick.ts";
 import { selected } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
-import {
-  draggedInset,
-  draggedValue,
-  HANDLES,
-  isVertical,
-  propertyOf,
-  SIDES,
-  type Handle,
-  type Pull,
-} from "./spacing.ts";
+import { byInsets, pullTo, type Pulled } from "./pulling.ts";
+import { draggedValue, HANDLES, isVertical, propertyOf, type Handle } from "./spacing.ts";
 
 const HIT = 10;
 const BAR = 3;
 const SIZE_BAR = 5;
 const SLACK = 3;
-const REACH = 5;
 
-type Dragging = {
-  surface: HTMLElement;
-  scale: number;
-  values: Values;
-  // The values after a move of `by` page pixels.
-  after: (by: { x: number; y: number }, pull: (property: string) => Pull) => Values;
-};
-
-function press(event: PointerEvent, { surface, scale, values, after }: Dragging) {
+function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled) {
   const target = selected();
   if (event.button !== 0 || !target) return;
-  if (!startDrag({ target, values })) return;
+  if (!startDrag({ target, values: pulled.values })) return;
 
   const listening = new AbortController();
   const { signal } = listening;
   let moving = false;
 
   const move = (moved: PointerEvent) => {
-    const x = moved.clientX - event.clientX;
-    const y = moved.clientY - event.clientY;
-    moving ||= Math.hypot(x, y) >= SLACK;
-    if (!moving) return;
-
-    const freely = moved.ctrlKey || moved.metaKey;
-    const pull = (property: string) =>
-      freely
-        ? { step: 1, snaps: [], reach: 0 }
-        : { step: 4, snaps: snapValues(property), reach: REACH / scale };
-    dragTo(after({ x: x / scale, y: y / scale }, pull));
+    const far = Math.hypot(moved.clientX - event.clientX, moved.clientY - event.clientY);
+    moving ||= far >= SLACK;
+    if (moving) pullTo(event, moved, moved.ctrlKey || moved.metaKey, pulled);
   };
   const end = (finish: () => Promise<void>) => () => {
     listening.abort();
@@ -88,34 +54,13 @@ export function Grip(props: {
   surface: HTMLElement;
   children: JSX.Element;
 }) {
-  function pressGrip(event: PointerEvent) {
-    const { insets, scale, surface } = props;
-    const sides = SIDES.flatMap((side) => {
-      const value = insets[side];
-      return value === undefined ? [] : [{ side, value }];
-    });
-
-    press(event, {
-      surface,
-      scale,
-      values: Object.fromEntries(sides.map(({ side, value }) => [side, value])),
-      after: ({ x, y }, pull) =>
-        Object.fromEntries(
-          sides.map(({ side, value }) => [
-            side,
-            draggedInset(side, value, isVertical(side) ? y : x, pull(side)),
-          ]),
-        ),
-    });
-  }
-
   return (
     <span
       ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
       class="pointer-events-auto flex cursor-move touch-none items-center gap-1"
       data-handle="position"
       title={`Drag to move. ${FREELY}`}
-      onPointerDown={pressGrip}
+      onPointerDown={(event) => press(event, props.surface, byInsets(props.insets, props.scale))}
     >
       <svg
         width="8"
@@ -136,8 +81,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
   function pressHandle(event: PointerEvent, handle: Handle) {
     const property = propertyOf(handle);
 
-    press(event, {
-      surface: props.surface,
+    press(event, props.surface, {
       scale: props.scale,
       values: { [property]: handle.value },
       after: ({ x, y }, pull) => ({

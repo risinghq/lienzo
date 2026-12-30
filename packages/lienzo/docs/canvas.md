@@ -59,6 +59,9 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | ----------------------------- | -------------------------------------------------------------------------- |
 | Click in a frame              | Selects the element. The page hears only the clicks its scripts make.      |
 | Double click a text           | Opens it to be [typed over](#text-in-the-page).                            |
+| Drag in a frame               | Selects [every element the area touches](#several-elements).               |
+| Drag the selected element     | Moves it, as its label does.                                               |
+| Right button                  | Selects the element and opens its [menu](#the-right-button).               |
 | Wheel in a frame              | Scrolls the page.                                                          |
 | Wheel on the background       | Pans the canvas.                                                           |
 | Ctrl or ⌘ and wheel, or pinch | Zooms at the pointer.                                                      |
@@ -112,7 +115,8 @@ Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a hand
 selects what is under it. A box too small for the handles shows them when you
 zoom in.
 
-To put an element somewhere else in the code, drag its label. A red line shows
+To put an element somewhere else in the code, select it and drag it, or drag its
+label. The outermost element of a page has only the label. A red line shows
 where it goes: beside the element nearest to the pointer, or inside an empty
 one, which gets a red outline. Near the edge of an element the line goes beside
 it, and further in, beside what it holds. The line shows only places the code
@@ -120,17 +124,30 @@ can take: in the same source file, and not out of a loop or a condition the
 element uses. Where there is none the pointer says so, and letting go changes
 nothing. Escape cancels.
 
-An absolutely positioned element moves freely instead: drag its label, which
-then shows a move icon. The drag snaps and cancels as the handles do, and
-releasing writes both axes as one undo step. Each axis changes the side that
-already places the element, so one held by `right` stays held by `right`. An
-axis with both sides set and no size of its own does not move, because it would
-stretch.
+An absolutely positioned element moves freely instead, and its label shows a
+move icon. The drag snaps and cancels as the handles do, and releasing writes
+both axes as one undo step. Each axis changes the side that already places the
+element, so one held by `right` stays held by `right`. An axis with both sides
+set and no size of its own does not move, because it would stretch.
 
 Hold Alt and point at another element of the same frame to see how far it is
 from the selected one, in the page's pixels. Red lines show the space between
 two elements that are apart. When one lies inside the other, or they overlap,
 the lines go from each edge to the other's same edge.
+
+### The right button
+
+On an element, in the page or in the layers, the right button selects it and
+opens the actions the canvas has for it, each with its key. An action that
+cannot run now is dimmed. When several elements stay selected, the menu acts on
+all of them: press on one of them to keep them.
+
+The end of the menu lists up to eight elements that lie over each other at the
+pointer, the top one first. Point at a line to see its element outlined, and
+click the line to select it. That reaches an element another one covers.
+
+On the empty canvas the menu has undo, zoom, the panels and the list of
+commands.
 
 ### Text in the page
 
@@ -147,14 +164,21 @@ the canvas says so and the page keeps its text.
 ### Several elements
 
 Shift-click selects several elements of one frame, in the page or in the layers.
-In another frame it starts a new selection. The handles and the inspector show
-the element added last. A field whose value differs between them shows "Mixed",
-and the chips are the classes they all have. A style or class edit reaches every
-selected element, each where its own style lives: its class at the frame's
-breakpoint, or its rule. The whole edit is one undo step. If one of the elements
-has no style lienzo can write, none of them changes. A drag shows on all of them
-and does not snap. Moving, by the label or with Alt ↑ and Alt ↓, takes one
-selected element.
+In another frame it starts a new selection.
+
+A drag in a page does the same by area. It selects the elements the area
+touches, among the children of the element the area lies in, and outlines them
+as you drag. With Shift held as the drag starts, they are added to the
+selection. Escape cancels the drag and keeps the earlier selection. A drag that
+starts on the one selected element moves it instead.
+
+The handles and the inspector show the element added last. A field whose value
+differs between them shows "Mixed", and the chips are the classes they all have.
+A style or class edit reaches every selected element, each where its own style
+lives: its class at the frame's breakpoint, or its rule. The whole edit is one
+undo step. If one of the elements has no style lienzo can write, none of them
+changes. A drag shows on all of them and does not snap. Moving, by the label or
+with Alt ↑ and Alt ↓, takes one selected element.
 
 ### Copy and paste
 

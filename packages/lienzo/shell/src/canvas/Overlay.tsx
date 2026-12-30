@@ -4,14 +4,17 @@ import { parseLocation } from "../../../src/source/location.ts";
 import { agentOn } from "../state/agents.ts";
 import { drawn } from "../state/area.ts";
 import { boxesOf } from "../state/boxes.ts";
+import { openInPage, openOnLabel } from "../state/contextMenu.ts";
 import { drag, isDragging } from "../state/drag.ts";
 import { documents } from "../state/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
 import { moving } from "../state/moving.ts";
 import { notesOn } from "../state/notes.ts";
+import { frameBeneath } from "../state/point.ts";
 import { recording } from "../state/recorder.ts";
 import { area, hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
 import { spacing } from "../state/spacing.ts";
+import { sweep } from "../state/sweep.ts";
 import { isWriting } from "../state/typing.ts";
 import { writable } from "../state/writing.ts";
 import { AgentBox } from "./AgentBox.tsx";
@@ -110,6 +113,18 @@ function areaBox(): Box | undefined {
   const chosen = area();
   const holder = chosen && boxesOf(chosen.target.frame)?.selected;
   return holder ? clipped(chosen.target.frame, areaIn(holder, chosen.box)) : undefined;
+}
+
+function sweepBox(): Box | undefined {
+  const now = sweep();
+
+  return now && clipped(now.frame, now.area);
+}
+
+function touchedBoxes(): Box[] {
+  const now = sweep();
+
+  return (now?.touched ?? []).flatMap(({ box }) => clipped(now!.frame, box) ?? []);
 }
 
 type AtWork = { agent: string; doing?: string; box: Box };
@@ -273,21 +288,25 @@ export function Overlay() {
     equals: sameValue,
   });
   const [areaShown, setAreaShown] = createSignal<Box | undefined>(undefined, { equals: same });
+  const [sweepShown, setSweepShown] = createSignal<Box | undefined>(undefined, { equals: same });
   const [agents, setAgents] = createSignal<AtWork[]>([], { equals: sameValue });
   const [pins, setPins] = createSignal<Pin[]>([], { equals: sameValue });
 
   let root!: HTMLDivElement;
   let handle = requestAnimationFrame(function measure() {
+    // What a sweep would leave out of the selection is not shown as selected.
+    const isLeft = sweep()?.adds === false;
     setHoverBox(isWriting() ? undefined : boxOf(hovered(), "hover"));
-    setSelectBox(boxOf(selected(), "selected"));
-    setOthers(otherBoxes());
+    setSelectBox(isLeft ? undefined : boxOf(selected(), "selected"));
+    setOthers([...(isLeft ? [] : otherBoxes()), ...touchedBoxes()]);
+    setSweepShown(sweepBox());
     const distances = measurement();
     setMeasured(distances);
     const areaNow = areaBox();
     setAreaShown(areaNow);
     // The bands and their numbers would lie under the distances or the area, and
     // over the words being typed.
-    setBands(distances || areaNow || isWriting() ? undefined : bandsOf(selected()));
+    setBands(distances || areaNow || sweep() || isWriting() ? undefined : bandsOf(selected()));
     setAgents(agentsShown());
     setPins(pinsShown());
 
@@ -295,6 +314,24 @@ export function Overlay() {
   });
 
   onCleanup(() => cancelAnimationFrame(handle));
+
+  // A handle covers a part of a page, and the menu is about the page.
+  function openMenu(event: MouseEvent) {
+    const frame = frameBeneath(event);
+    if (frame === undefined) return;
+
+    event.preventDefault();
+    void openInPage(frame, event);
+  }
+
+  function openLabelMenu(event: MouseEvent) {
+    const target = selected();
+    if (!target) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    void openOnLabel(target, event);
+  }
 
   const cursor = () => {
     if (moving()) return moving()?.landing ? "grabbing" : "no-drop";
@@ -323,6 +360,7 @@ export function Overlay() {
       class="pointer-events-none fixed inset-0 z-10 select-none"
       style={{ cursor: cursor() }}
       data-overlay
+      onContextMenu={openMenu}
     >
       <Show when={hoverBox()}>
         {(box) => <div class="absolute outline outline-1 outline-accent/60" style={place(box())} />}
@@ -345,7 +383,10 @@ export function Overlay() {
             data-selection
             style={place(box())}
           >
-            <span class="absolute bottom-[calc(100%+4px)] -left-0.5 rounded bg-accent px-1.5 py-px font-mono text-tag whitespace-nowrap text-on-accent">
+            <span
+              class="absolute bottom-[calc(100%+4px)] -left-0.5 rounded bg-accent px-1.5 py-px font-mono text-tag whitespace-nowrap text-on-accent"
+              onContextMenu={openLabelMenu}
+            >
               <Show
                 when={grip()}
                 fallback={
@@ -440,6 +481,16 @@ export function Overlay() {
           <div
             class="absolute bg-accent/15 outline outline-2 outline-dashed outline-accent"
             data-area
+            style={place(box())}
+          />
+        )}
+      </Show>
+
+      <Show when={sweepShown()}>
+        {(box) => (
+          <div
+            class="absolute bg-accent/10 outline outline-1 outline-accent"
+            data-sweep
             style={place(box())}
           />
         )}

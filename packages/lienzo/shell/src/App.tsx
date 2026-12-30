@@ -1,4 +1,5 @@
 import { Canvas } from "./canvas/Canvas.tsx";
+import { ContextMenu } from "./canvas/ContextMenu.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
@@ -22,6 +23,7 @@ export function App() {
       </div>
       <Notice />
       <Palette />
+      <ContextMenu />
     </>
   );
 }

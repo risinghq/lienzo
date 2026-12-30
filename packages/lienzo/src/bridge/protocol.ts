@@ -46,7 +46,8 @@ export type Boxes = {
 
 // A stamped node, what it says by itself, and the stamped nodes nearest below
 // it.
-export type PageLayer = { ref: Ref; tag: string; text: string; children: PageLayer[] };
+export type PageLayer = Named & { children: PageLayer[] };
+export type Named = { ref: Ref; tag: string; text: string };
 
 // A component's tag that drew a node: its location, and the version of the file
 // that location was read from.
@@ -105,6 +106,10 @@ export type Methods = {
   count: { params: { at: string }; result: number };
   layers: { params: Record<string, never>; result: PageLayer[] };
   nodeAt: { params: { x: number; y: number }; result: Ref | null };
+  // The elements at the point, the topmost first.
+  stack: { params: { x: number; y: number }; result: Named[] };
+  // The stamped elements that an area touches, all at one level of the page.
+  touched: { params: Rect; result: { ref: Ref; box: Box }[] };
   // The stamped element that holds a part of the page, and the part from its
   // top left corner.
   holder: { params: Rect; result: { ref: Ref; area: Rect } | null };
@@ -178,6 +183,16 @@ export type Events = {
   hover: Ref | null;
   // `add` when Shift was held.
   select: { ref: Ref | null; add: boolean };
+  // The primary button held and moved. `path` is the element the press was on
+  // and those around it, the innermost first. `add` when Shift was held at the
+  // press, `freely` while Ctrl or ⌘ is.
+  drag:
+    | { phase: "start"; x: number; y: number; path: Ref[]; add: boolean }
+    | { phase: "move"; x: number; y: number; freely: boolean }
+    | { phase: "end" }
+    | { phase: "cancel" };
+  // The right button, or the key for it.
+  menu: { x: number; y: number };
   // A text of the node is open to be typed over. `wrote` ends it, with the new
   // text or with none when it stays as it was.
   writing: { id: number; ref: Ref; text: string };
