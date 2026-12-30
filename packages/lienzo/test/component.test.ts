@@ -69,6 +69,7 @@ test("props come from cva variants and types, through a path alias and a barrel 
   await write(`<Button variant="ghost" columns={2} onPress={go} id="x">Ir</Button>`);
 
   expect(await get()).toEqual({
+    at: AT,
     name: "Button",
     file: "src/ui/button.tsx",
     props: [
@@ -117,22 +118,17 @@ test("component.set writes each kind of value, and takes a prop out", async () =
   expect(await set("size", `"a \\"b\\""`)).toBe(tag(` size={"a \\"b\\""} columns={2}`));
 });
 
-test("a computed prop, an element and a file changed since are refused", async () => {
-  const set = (params: Record<string, string>) =>
-    run(project, "component.set", { at: AT, name: "size", value: `"lg"`, ...params });
+test("a computed prop and an element are refused", async () => {
+  const set = () => run(project, "component.set", { at: AT, name: "size", value: `"lg"` });
 
   await write(`<Button size={size} />`);
-  expect(await set({})).toEqual({
+  expect(await set()).toEqual({
     ok: false,
     reason: "size of <Button> is computed, not a literal",
   });
-  expect(await set({ version: "00000000" })).toEqual({
-    ok: false,
-    reason: "src/A.tsx changed since the page drew this component",
-  });
 
   await write(`<button />`);
-  expect(await set({})).toEqual({
+  expect(await set()).toEqual({
     ok: false,
     reason: "<button> is an element, not a component",
   });

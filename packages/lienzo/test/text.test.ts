@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
-import type { Project } from "../src/project/project.ts";
+import { loadProject } from "../src/project/project.ts";
 import type { TextData } from "../src/protocol.ts";
 import { formatLocation, positionOf } from "../src/source/location.ts";
 
@@ -14,7 +14,7 @@ async function projectOf(files: Record<string, string>) {
   const root = await mkdtemp(path.join(tmpdir(), "lienzo-text-"));
   roots.push(root);
   for (const [file, code] of Object.entries(files)) await Bun.write(path.join(root, file), code);
-  const project: Project = { root, name: "text", classAttribute: "className", tailwind: false };
+  const project = await loadProject(root);
 
   // The element whose tag starts with the snippet.
   const at = (file: string, snippet: string) =>
@@ -205,13 +205,4 @@ export const Nav = () => <Link label="Docs" />;
   });
   expect(await set(a, "Docs", "Guides", footer)).toMatchObject({ ok: true, changed: ["data.ts"] });
   expect(await read("data.ts")).toBe(data.replace(`"Docs" }] }];`, `"Guides" }] }];`));
-});
-
-test("the edit says where the element went when text before it changed", async () => {
-  const source = `export const A = () => { const x = "Hi"; return <p>{x}</p>; };\n`;
-  const { at, set } = await projectOf({ "A.tsx": source });
-
-  expect(await set(at("A.tsx", "<p>"), "Hi", "Hello")).toMatchObject({
-    data: { at: `A.tsx:1:${source.indexOf("<p>") + 1 + 3}` },
-  });
 });

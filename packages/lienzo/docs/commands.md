@@ -87,17 +87,26 @@ bun src/cli.ts settings --root DIR
 Prints the path of the file the project's [settings](configuration.md) are in,
 and what it holds.
 
-## Locations
+## Addresses
 
-`--at` is `file:line:column` of the `<` that opens the element, with the file
-relative to the project root. Lines and columns count from 1. In the running
-site, each DOM element carries its location in a `data-lz` attribute.
+`--at` names an element in one of two ways:
+
+- Its location, `file:line:column` of the `<` that opens it. Lines and columns
+  count from 1. Commands answer with locations.
+- Its id, `file#key`, which the `data-lz` attribute of each DOM element holds in
+  the running site. An id names the same element after the file changes, so it
+  is the one to keep between edits. `element.where` tells its location now.
+
+The file is relative to the project root in both. See
+[Architecture](architecture.md#elements-that-last) for how an element keeps its
+id.
 
 ## The commands
 
 | Command             | Parameters                             | Does                                                         |
 | ------------------- | -------------------------------------- | ------------------------------------------------------------ |
 | `element.get`       | `at`                                   | Reads the tag, the class list and the text.                  |
+| `element.where`     | `at`                                   | Tells the element's location, or `null` when it is gone.     |
 | `element.duplicate` | `at`                                   | Copies the element right after itself.                       |
 | `element.move`      | `at`, `place`, `to`                    | Moves the element to another place in its file.              |
 | `element.places`    | `at`                                   | Lists where `element.move` can put the element.              |
@@ -121,11 +130,11 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
 | `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |
 
-| Command          | Parameters                         | Does                                                               |
-| ---------------- | ---------------------------------- | ------------------------------------------------------------------ |
-| `component.list` |                                    | Lists the components `element.insert` can place.                   |
-| `component.get`  | `at`, `version?`                   | Reads the props a component's tag states and the ones it takes.    |
-| `component.set`  | `at`, `name`, `value?`, `version?` | Sets a prop of a component's tag, or takes it out without `value`. |
+| Command          | Parameters             | Does                                                               |
+| ---------------- | ---------------------- | ------------------------------------------------------------------ |
+| `component.list` |                        | Lists the components `element.insert` can place.                   |
+| `component.get`  | `at`                   | Reads the props a component's tag states and the ones it takes.    |
+| `component.set`  | `at`, `name`, `value?` | Sets a prop of a component's tag, or takes it out without `value`. |
 
 ## Text
 
@@ -162,7 +171,7 @@ Each place has:
 ## Component props
 
 `component.get` and `component.set` work on a component's tag in a JSX file,
-such as `<Button variant="ghost">`, and `at` is the tag's location. An element
+such as `<Button variant="ghost">`, and `at` is the tag's address. An element
 such as `<button>` takes `prop.set`.
 
 ```sh
@@ -186,9 +195,7 @@ of a `cva` call used through `VariantProps`. A component from a package has
 such as a function or an object, shows only when the tag writes it.
 
 `value` is JSON. `true` is written as the bare name and a new prop goes last, so
-it overrides a spread before it. `version` is what the canvas read from the
-page, and the command refuses when the file is a different one now. A caller
-that has just read the file leaves it out.
+it overrides a spread before it.
 
 ## Creating
 
@@ -230,10 +237,8 @@ file, and one undo takes the whole edit back. It is refused if a file changed on
 disk while the calls ran. A transaction does not hold another, and neither list
 holds `change.commit` or `change.propose`.
 
-A call can move the elements after it to another line or column, so order the
-calls of one file from its last location to its first. `--follow` takes a JSON
-array of locations and returns `moved`, with where each one is after the calls:
-`{ "from", "to" }`, where `to` is `null` for an element they removed.
+A call can move the elements after it to another line or column. Name them by
+id, or order the calls of one file from its last location to its first.
 
 `touches` runs the same calls and writes nothing. It returns each file the calls
 would change, with the SHA-256 of its text before and after.
@@ -246,18 +251,10 @@ it, `class.set` adds the class at the end and replaces nothing. When
 
 A class edit reports the `rung` it ran on:
 
-| `rung`     | Where the edit went                                                                                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `literal`  | The class list the source states.                                                                                                                                             |
-| `helper`   | A string argument of `cn(...)`, `clsx(...)`, `cx(...)`, `classNames(...)` or `twMerge(...)` in JSX. `class.set` and `class.remove` change the first argument the edit alters. |
-| `override` | A rule in `lienzo.overrides.css` at the project root, keyed by the element's `data-lz` location. Only `class.set`, in a Tailwind project, for a class with no variant.        |
-
-`class.set` reaches the override only when the class attribute is computed and
-no string argument of a helper carries it. The rule holds the CSS Tailwind
-writes for the class, and the canvas loads the file in each frame. Fold it into
-the source and delete the rule: the file is a record of edits that had no place
-in the code, and `change.list` shows it. A rule goes stale when an edit above
-the element moves its line.
+| `rung`    | Where the edit went                                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `literal` | The class list the source states.                                                                                                                                             |
+| `helper`  | A string argument of `cn(...)`, `clsx(...)`, `cx(...)`, `classNames(...)` or `twMerge(...)` in JSX. `class.set` and `class.remove` change the first argument the edit alters. |
 
 `element.duplicate` and `element.remove` change the list of children the element
 stands in. An element alone on its lines is removed with them, and its copy gets
@@ -267,10 +264,10 @@ children and comments inside it included.
 
 `element.move` takes `place`. `earlier` and `later` step the element past its
 previous or next sibling. `before` and `after` put it next to the element at
-`to`, a location anywhere in the same file, and `inside` makes it the last child
-of that element. An element alone on its lines moves with them and takes the
-indent of the lines it moves to. An element that shares a line takes the blanks
-that part it from its neighbour along.
+`to`, anywhere in the same file, and `inside` makes it the last child of that
+element. An element alone on its lines moves with them and takes the indent of
+the lines it moves to. An element that shares a line takes the blanks that part
+it from its neighbour along.
 
 A move may take an element into or out of a loop, a condition, a slot or a
 callback. It refuses when the element uses a name that this code binds or tests:
@@ -337,8 +334,8 @@ refused.
 
 Each edit that adds, moves or removes an element returns the element to select
 next as `data.at`: the location of the copy, the wrapper, the moved or the new
-element, or `null` after a removal. Its undo and redo return it too: undo gives
-the location the edit started from.
+element, or `null` after a removal. Its undo and redo tell the canvas which
+element to select, by its id.
 
 ```json
 { "ok": true, "changed": ["src/App.tsx"], "data": { "at": "src/App.tsx:19:7" } }
@@ -502,8 +499,8 @@ canvas, and an agent does it.
 
 `at` is where the element is now: a note follows its element through edits made
 in lienzo or outside it. When an edit removes the tag, or rewrites it past
-recognition, the element has `"lost": true` and `at` is its last place. Undoing
-that edit finds it again.
+recognition, the element has `"lost": true` and `at` is its id. Undoing that
+edit finds it again.
 
 `agent` names the agent that has a taken note, as its MCP client calls itself,
 and is `null` for any other note. A message with `"guest": true` came through a
@@ -890,8 +887,8 @@ A command refuses instead of guessing. The reasons:
 | Case                                                                                                                                     | Command                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | No language reads the file's extension, such as `.mdx`.                                                                                  | all that take `at`                                                                      |
-| No element starts at the location. The file changed.                                                                                     | all that take `at`                                                                      |
-| The class attribute is an expression the ladder cannot reach: not a class helper, or `class.remove`, or a class with a variant.          | `class.set`, `class.remove`                                                             |
+| No element starts at the location, or the element of the id is gone. The file changed.                                                   | all that take `at`                                                                      |
+| The class attribute is an expression, and no string argument of a class helper carries the class.                                        | `class.set`, `class.remove`                                                             |
 | The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                                                             |
 | The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                                                             |
 | The element holds elements or expressions, not only text.                                                                                | `text.set`                                                                              |
@@ -955,7 +952,6 @@ A command refuses instead of guessing. The reasons:
 | The source computes the arg.                                                                                                             | `args.set`                                                                              |
 | `value` is not a JSON string, number or boolean.                                                                                         | `args.set`, `component.set`                                                             |
 | `at` is an element, not a component, or its file is not JSX.                                                                             | `component.get`, `component.set`                                                        |
-| `version` is given and the file is not that version.                                                                                     | `component.get`, `component.set`                                                        |
 | The source computes the prop.                                                                                                            | `component.set`                                                                         |
 | No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
 | The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |

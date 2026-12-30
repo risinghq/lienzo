@@ -11,24 +11,13 @@ import { serial } from "../project/serial.ts";
 import { snapshot } from "../project/snapshot.ts";
 import { stepsOf } from "../project/steps.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import {
-  API,
-  BASE,
-  BRIDGE,
-  MCP,
-  OVERRIDES,
-  type ProjectInfo,
-  type Result,
-  type SeenPlace,
-} from "../protocol.ts";
-import { OVERRIDES_FILE } from "../source/overrides.ts";
+import { API, BASE, BRIDGE, MCP, type ProjectInfo, type Result } from "../protocol.ts";
 import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
-import { places } from "./places.ts";
 import { sources } from "./sources.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
@@ -126,16 +115,12 @@ async function sendBridge(response: ServerResponse) {
   response.end(await bridgeScript());
 }
 
-async function sendOverrides(project: Project, response: ServerResponse) {
-  const file = Bun.file(path.join(project.root, OVERRIDES_FILE));
-
-  response.setHeader("content-type", "text/css");
-  response.setHeader("cache-control", "no-store");
-  response.end((await file.exists()) ? await file.text() : "");
-}
-
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
+// Who sent a command. `agent` is the agent's name, and undefined for a person.
+// `ids` asks for elements by id: the canvas does, a person's terminal does not.
+type Caller = { agent?: string; ids?: boolean };
+
 // `written` hears each file lienzo writes, by absolute path. `agents` are the
 // ones a person can start from the canvas.
 export function middleware(
@@ -154,16 +139,15 @@ export function middleware(
     ask: open.ask,
     session: past.session,
   };
-  const seen = places(served);
+
   // An edit reads a file, then writes it, and undo checks the file against
   // its record before it writes. Interleaved, two edits lose one and two
   // undos clear the history, so commands and undo/redo run one at a time.
   // `answer` stays outside: a queued command can be waiting on it.
   const queue = serial();
 
-  // `agent` names the agent that runs the command, and is undefined for a person.
   async function runAs(
-    agent: string | undefined,
+    { agent, ids }: Caller,
     request: IncomingMessage,
     name: string,
     params: unknown,
@@ -190,16 +174,19 @@ export function middleware(
       site: siteOf(request),
       by,
       agent,
+      ids,
       guest: isGuest(request),
       claim,
-      record(changes, moved) {
+      record(changes) {
         made.push(...changes);
-        past.record(changes, moved, by);
+        past.record(changes, by);
       },
     };
     const task = async () => {
       const result = await run(recording, name, given);
-      if (agent !== undefined && made.length > 0) open.edited(editOf(agent, given, made));
+      if (agent !== undefined && made.length > 0) {
+        open.edited(editOf(project, agent, given, made));
+      }
 
       return result;
     };
@@ -220,7 +207,7 @@ export function middleware(
     return Promise.all(
       calls.map(({ name, params }) =>
         isRead(String(name))
-          ? runAs(undefined, request, String(name), params)
+          ? runAs({ ids: true }, request, String(name), params)
           : { ok: false as const, reason: `${name} is not a command that only reads` },
       ),
     );
@@ -302,7 +289,7 @@ export function middleware(
 
     if (route === "frame-picture") {
       const { frame } = await bodyOf(request);
-      const result = await runAs(agentOf(request), request, "frame.screenshot", {
+      const result = await runAs({ agent: agentOf(request) }, request, "frame.screenshot", {
         frame: String(frame),
       });
       if (!result.ok) return sendJson(response, result);
@@ -379,10 +366,10 @@ export function middleware(
     }
 
     if (route === "run") {
-      const { name, params } = await bodyOf(request);
-      const agent = agentOf(request);
+      const { name, params, ids } = await bodyOf(request);
+      const caller = { agent: agentOf(request), ids: ids === true };
 
-      return sendJson(response, await runAs(agent, request, String(name), params));
+      return sendJson(response, await runAs(caller, request, String(name), params));
     }
 
     if (route === "read") {
@@ -390,13 +377,6 @@ export function middleware(
       if (!Array.isArray(calls)) return sendStatus(response, 400, "the body is a list of calls");
 
       return sendJson(response, await readAll(request, calls as Called[]));
-    }
-
-    if (route === "places") {
-      const asked = await jsonOf(request);
-      if (!Array.isArray(asked)) return sendStatus(response, 400, "the body is a list of places");
-
-      return sendJson(response, await seen.find(asked as SeenPlace[]));
     }
 
     return sendStatus(response, 404);
@@ -407,7 +387,6 @@ export function middleware(
 
     if (!url.startsWith(BASE)) return next();
     if (url === BRIDGE) return void sendBridge(response);
-    if (url === OVERRIDES) return void sendOverrides(project, response);
     if ((url === MCP || url.startsWith(API)) && isForeign(request)) {
       return sendStatus(response, 403, "another site's page cannot run commands here");
     }
@@ -416,7 +395,7 @@ export function middleware(
 
       return void serveHttp(
         {
-          run: (name, params) => runAs(agent, request, name, params),
+          run: (name, params) => runAs({ agent }, request, name, params),
           image: (name) => imageIn(project, name),
           file: (name) => fileIn(project, name),
         },

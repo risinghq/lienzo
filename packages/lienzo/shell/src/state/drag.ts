@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
 import { ask } from "./bridge.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
-import { locations, selection, type Target } from "./selection.ts";
+import { addresses, selection, type Target } from "./selection.ts";
 import { readSpacing } from "./spacing.ts";
 import { setStyles } from "./writing.ts";
 
@@ -66,7 +66,7 @@ export function dragTo(values: Values) {
 
   const next = { ...now, values };
   setDrag(next);
-  show(previewOf(next), locations());
+  show(previewOf(next), addresses());
 }
 
 export function letGo() {
@@ -76,8 +76,8 @@ export function letGo() {
   setDrag(undefined);
 }
 
-async function finish(landing: Held, before: string[], result?: Result) {
-  await endPreview(previewOf(landing), before, result);
+async function finish(landing: Held, result?: Result) {
+  await endPreview(previewOf(landing), result);
   await readSpacing();
   if (drag() === landing) setDrag(undefined);
 }
@@ -88,11 +88,10 @@ export async function drop() {
 
   const moved = changed(now.values, from);
   from = undefined;
-  const before = locations();
   const result =
     moved.length > 0 ? await setStyles(inPixels(moved)).catch(() => undefined) : undefined;
 
-  await finish(now, before, result);
+  await finish(now, result);
 }
 
 export async function cancelDrag() {
@@ -102,5 +101,5 @@ export async function cancelDrag() {
   const back = { ...now, values: from };
   from = undefined;
   setDrag(back);
-  await finish(back, locations());
+  await finish(back);
 }

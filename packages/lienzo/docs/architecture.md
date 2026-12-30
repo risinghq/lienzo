@@ -25,10 +25,10 @@ Solid app in the browser that draws the canvas. They share one file,
    address of the first HTTP server that answers lienzo's API, and stops a
    process that has none within 60 seconds.
 2. The plugin transforms each file a language reads before the framework does.
-   [stamp.ts](../src/source/stamp.ts) adds `data-lz="file:line:column"` to every
-   element the language marks as drawn by the browser, so a node on the page
-   names the tag that made it. In React it also marks each component's tag; see
-   [Component props](#component-props).
+   [stamp.ts](../src/source/stamp.ts) adds `data-lz="file#key"` to every element
+   the language marks as drawn by the browser, so a node on the page names the
+   tag that made it; see [Elements that last](#elements-that-last). In React it
+   also marks each component's tag; see [Component props](#component-props).
 3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
    `/__lienzo/`. It serves the built shell, an API and the bridge script
    ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
@@ -129,10 +129,9 @@ A note on an area keeps the box from the corner of the innermost element around
 it, not from the page's. So the area moves with that element when the page above
 it changes ([area.ts](../src/bridge/area.ts)).
 
-A note keeps, for each element, its location and the text of the file that held
-it ([notes.ts](../src/project/notes.ts)). Each read compares that text with the
-file now ([anchor.ts](../src/project/anchor.ts)) and moves the location along.
-While the tag cannot be found the old text stays, so undoing the edit finds it.
+A note keeps the id of each of its elements
+([notes.ts](../src/project/notes.ts)), so an edit moves none of them.
+
 A screenshot takes seconds and writes no source, so its command is marked
 `beside` and runs outside the queue that holds the edits in order. The dev
 server keeps Chrome open for a minute after a drawing
@@ -354,9 +353,9 @@ the page (`element.openings`).
 A component to insert is read from its source, like its props
 ([component.ts](../src/source/component.ts)), and
 [place.ts](../src/commands/place.ts) writes its tag and its import in one edit.
-The page stamps no node with the location of a component's tag, so the bridge
-finds what the tag drew by the mark React keeps in its fibers. That is how the
-new component is selected.
+The page stamps no node with the id of a component's tag, so the bridge finds
+what the tag drew by the mark React keeps in its fibers. That is how the new
+component is selected.
 
 Copied code can use names its new file does not have.
 [scope.ts](../src/source/scope.ts) finds the names the code reads and what each
@@ -384,22 +383,48 @@ A language whose files always write `class` names it as its `classAttribute`, as
 Svelte, Vue and Astro do. JSX leaves it to the project, which picks `class` for
 Solid and Vue and `className` otherwise.
 
+## Elements that last
+
+A line names an element until the next edit above it. So lienzo gives each
+element of a file a key, and `file#key` is its id: what the page's stamps, the
+selection, the notes and the undo history hold.
+
+[identity.ts](../src/project/identity.ts) keeps the keys of each file's elements
+for its last 50 texts, by the digest of the text. A text it has not seen takes
+its keys from the text it saw last: [identity.ts](../src/source/identity.ts)
+matches the elements of the two, first the equal ones and then the changed ones
+by what is around and inside them. So an element keeps its key whoever changed
+the file. A command also says which element it moved or copied, which two equal
+siblings do not tell.
+
+A text always has the same keys. Undo brings back the ids of the text it brings
+back, and a bundler's cache of an old build is right when that text returns.
+
+The keys of a new element are a digest of the text it first appeared in, so two
+processes that read one change agree. They share the records under the state
+folder ([shelf.ts](../src/project/shelf.ts)). Next's loader runs under Node and
+reads them there.
+
+An agent and a terminal read lines, since they read files. The canvas asks for
+ids with its commands, and a command takes both. A build and a saved flow name
+lines, because they are used where the records are not.
+
 ## Component props
 
 A component draws no node of its own, and an attribute on its tag could reach
 the page. So on a React project's dev server the stamp ends each component's tag
-with a spread of one symbol, which holds the tag's location and the version of
-its file. React 19 and Preact keep a symbol in a component's props and never
-write it to the page. React 18 copies the props without it, so for a project on
-it [react18.ts](../src/serve/react18.ts) wraps the JSX runtime and keeps each
-mark in a page-wide `WeakMap`, by the props React made.
+with a spread of one symbol, which holds the tag's id. React 19 and Preact keep
+a symbol in a component's props and never write it to the page. React 18 copies
+the props without it, so for a project on it
+[react18.ts](../src/serve/react18.ts) wraps the JSX runtime and keeps each mark
+in a page-wide `WeakMap`, by the props React made.
 
 Under Next, only the modules the browser runs carry marks: React warns of a
 symbol on props a server component hands to a client one. For a tag a server
 component wrote, React keeps the stack of the call, and
 [next.ts](../src/bridge/next.ts) asks the dev server's
-`__nextjs_original-stack-frames` where that is in the source. Such a location
-has no version.
+`__nextjs_original-stack-frames` where that is in the source. That answer is a
+location, which every command takes too.
 
 [components.ts](../src/bridge/components.ts) reads the tags over the selected
 node, the nearest first: from the React fibers
@@ -410,9 +435,8 @@ from its source, and [usage.ts](../src/source/jsx/usage.ts) reads and writes the
 tag.
 
 React skips a memoized component whose props are equal, and does not compare
-symbols. After an edit elsewhere in the file, such a component still carries the
-old location. The version tells the command, which refuses it, and the inspector
-asks for a reload.
+symbols, so such a component keeps the mark of an earlier text. The mark is an
+id, so it still names the tag.
 
 The gaps:
 
@@ -442,8 +466,8 @@ preload exits two seconds after `dev` asks it to close.
 The gaps:
 
 - Nuxt runs under Bun. Server code that fails under Bun fails in `dev`.
-- A component in a layer outside the app's root is not stamped, because its
-  location would fall outside the project.
+- A component in a layer outside the app's root is not stamped, because its file
+  is outside the project.
 - A page hydrates after it shows. An edit made before then leaves the frame with
   the old markup, because Vue keeps the server's markup on a mismatch. Reloading
   the frame shows the edit.
@@ -497,6 +521,8 @@ The gaps:
 | Type       | Is                                                         | Defined in                                      |
 | ---------- | ---------------------------------------------------------- | ----------------------------------------------- |
 | `Location` | `file:line:column` of an element's `<`.                    | [location.ts](../src/source/location.ts)        |
+| `Address`  | A location, or an id: `file#key`.                          | [location.ts](../src/source/location.ts)        |
+| `Identity` | The keys of each file's elements, for each recent text.    | [identity.ts](../src/project/identity.ts)       |
 | `Language` | The extensions a language reads, and how it reads a file.  | [language.ts](../src/source/language.ts)        |
 | `Element`  | One element: offsets of its name, attributes and text.     | [language.ts](../src/source/language.ts)        |
 | `Tag`      | An element's name, text, classes and module member.        | [language.ts](../src/source/language.ts)        |
@@ -505,7 +531,7 @@ The gaps:
 | `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)        |
 | `Result`   | What a command returns to any caller.                      | [protocol.ts](../src/protocol.ts)               |
 | `Project`  | Root, name, class attribute and whether it uses Tailwind.  | [project.ts](../src/project/project.ts)         |
-| `Target`   | A node on the canvas: frame, location and index.           | [selection.ts](../shell/src/state/selection.ts) |
+| `Target`   | A node on the canvas: frame, id and index.                 | [selection.ts](../shell/src/state/selection.ts) |
 
 ## Folders
 
@@ -574,42 +600,42 @@ A component reads signals from `state/` and never from another component.
 
 State modules and what each owns:
 
-| Module          | Owns                                                       |
-| --------------- | ---------------------------------------------------------- |
-| `bridge.ts`     | The connection to each page's bridge.                      |
-| `told.ts`       | How what a page tells is held: whole, one per frame.       |
-| `boxes.ts`      | The hover and selection boxes of each frame.               |
-| `tracking.ts`   | Telling each page which element to mark, and following it. |
-| `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.    |
-| `source.ts`     | Whether frames are live pages or snapshots.                |
-| `tier.ts`       | Which frames are near the view, and when pages hold still. |
-| `selection.ts`  | The selected targets and the hovered one.                  |
-| `following.ts`  | Finding the selected elements after an edit made outside.  |
-| `pick.ts`       | Selecting what a page draws at a point of the canvas.      |
-| `read.ts`       | What the source says of the selected element.              |
-| `writing.ts`    | Where a style edit of the selected elements goes.          |
-| `spacing.ts`    | The spacing, size and position of the selected element.    |
-| `drag.ts`       | The values being dragged.                                  |
-| `preview.ts`    | Styles the page shows until the edit that writes them.     |
-| `edits.ts`      | Applying a command, and the undo history.                  |
-| `queue.ts`      | Running work one after another, in the order it was given. |
-| `wanted.ts`     | The value last set in a control, until a read holds it.    |
-| `notes.ts`      | The notes, and the one the panel shows.                    |
-| `panel.ts`      | Which tab of the side panel is open, and if panels show.   |
-| `notice.ts`     | The status line.                                           |
-| `actions.ts`    | What the canvas does when asked, with its name and keys.   |
-| `keys.ts`       | Running the action of a key, and the keys held down.       |
-| `palette.ts`    | Whether the list of commands is open.                      |
-| `family.ts`     | Selecting the parent, a child or a sibling.                |
-| `frames.ts`     | The frames on the canvas.                                  |
-| `variations.ts` | The versions each page holds, and comparing them.          |
-| `view.ts`       | Pan and zoom.                                              |
-| `hidden.ts`     | The elements hidden on the canvas.                         |
-| `layers.ts`     | The tree of each page.                                     |
-| `pages.ts`      | The pages a frame can open, and the one asked for.         |
-| `recorder.ts`   | The steps of a recording.                                  |
-| `stories.ts`    | The stories of the project.                                |
-| `project.ts`    | The project's name and settings.                           |
+| Module          | Owns                                                         |
+| --------------- | ------------------------------------------------------------ |
+| `bridge.ts`     | The connection to each page's bridge.                        |
+| `told.ts`       | How what a page tells is held: whole, one per frame.         |
+| `boxes.ts`      | The hover and selection boxes of each frame.                 |
+| `tracking.ts`   | Telling each page which element to mark, and following it.   |
+| `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.      |
+| `source.ts`     | Whether frames are live pages or snapshots.                  |
+| `tier.ts`       | Which frames are near the view, and when pages hold still.   |
+| `selection.ts`  | The selected targets and the hovered one.                    |
+| `places.ts`     | The line people read for an element, and dropping gone ones. |
+| `pick.ts`       | Selecting what a page draws at a point of the canvas.        |
+| `read.ts`       | What the source says of the selected element.                |
+| `writing.ts`    | Where a style edit of the selected elements goes.            |
+| `spacing.ts`    | The spacing, size and position of the selected element.      |
+| `drag.ts`       | The values being dragged.                                    |
+| `preview.ts`    | Styles the page shows until the edit that writes them.       |
+| `edits.ts`      | Applying a command, and the undo history.                    |
+| `queue.ts`      | Running work one after another, in the order it was given.   |
+| `wanted.ts`     | The value last set in a control, until a read holds it.      |
+| `notes.ts`      | The notes, and the one the panel shows.                      |
+| `panel.ts`      | Which tab of the side panel is open, and if panels show.     |
+| `notice.ts`     | The status line.                                             |
+| `actions.ts`    | What the canvas does when asked, with its name and keys.     |
+| `keys.ts`       | Running the action of a key, and the keys held down.         |
+| `palette.ts`    | Whether the list of commands is open.                        |
+| `family.ts`     | Selecting the parent, a child or a sibling.                  |
+| `frames.ts`     | The frames on the canvas.                                    |
+| `variations.ts` | The versions each page holds, and comparing them.            |
+| `view.ts`       | Pan and zoom.                                                |
+| `hidden.ts`     | The elements hidden on the canvas.                           |
+| `layers.ts`     | The tree of each page.                                       |
+| `pages.ts`      | The pages a frame can open, and the one asked for.           |
+| `recorder.ts`   | The steps of a recording.                                    |
+| `stories.ts`    | The stories of the project.                                  |
+| `project.ts`    | The project's name and settings.                             |
 
 ## The site
 
@@ -674,11 +700,9 @@ the agents page is a recorded one played back.
   file, selector and condition, and the shell keys rules by property, so a read
   after an edit keeps the field being typed in. A CSS-module class rename
   rebuilds the tree.
-- A location names a line, so an edit made outside the canvas can leave it on
-  another element. When a file changes, the shell asks `api/places` where the
-  selected elements went before any panel reads again. The server keeps the
-  texts it told the canvas of ([places.ts](../src/serve/places.ts)) and compares
-  them with the file. An edit of this canvas says itself where they went.
+- The canvas holds ids and never a line, so a change of a file moves nothing it
+  holds. It asks `element.where` for the line that people read, and drops from
+  the selection an element that is gone.
 - A page that loads again forgets what it was told. The canvas keeps the hidden
   list and sends it again.
 - Boxes are placed every animation frame, because the canvas pans and zooms

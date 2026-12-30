@@ -6,7 +6,7 @@ import { changeCommit, changeList, changePropose } from "../src/commands/change.
 import { copyIn, editFile } from "../src/commands/file.ts";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
-import type { Project } from "../src/project/project.ts";
+import { loadProject } from "../src/project/project.ts";
 import type { ChangeData } from "../src/protocol.ts";
 
 function git(cwd: string, ...args: string[]): string {
@@ -33,7 +33,7 @@ async function repository() {
   git(top, "add", ".");
   git(top, "commit", "--quiet", "-m", "start");
 
-  const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
+  const project = await loadProject(root);
   const past = history(project);
   const session = { ...project, record: past.record, session: past.session };
   const swap = (file: string, from: string, to: string) =>
@@ -213,9 +213,8 @@ test("a commit by hand is a new start, and an edit by hand between two of lienzo
 
 test("the changes need a dev server's session", async () => {
   const { root } = await repository();
-  const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
 
-  expect(await changeList.run(project, {})).toEqual({
+  expect(await changeList.run(await loadProject(root), {})).toEqual({
     ok: false,
     reason: "no dev server serves the project; run lienzo dev",
   });

@@ -5,9 +5,8 @@ import type { Excerpt, Nearby } from "../protocol.ts";
 import { around, joined, textOf, type NamedClass, type Range } from "../source/around.ts";
 import { holdsCss } from "../source/blocks.ts";
 import { TEMPLATES } from "../source/language.ts";
-import { parseLocation } from "../source/location.ts";
 import { ruleLines, type RuleLines } from "../source/rules.ts";
-import { read } from "./file.ts";
+import { open, read } from "./file.ts";
 import { declared } from "./token.ts";
 
 // What fits in a prompt without slowing the agent that reads it.
@@ -36,8 +35,7 @@ async function sourceAround(project: Project, places: string[]) {
   let lines = 0;
 
   for (const at of places) {
-    const location = parseLocation(at);
-    const { source } = await read(project, location.file);
+    const { location, source } = await open(project, at);
     const found = around(source, location);
     if (!found.ok || !found.range) continue;
 

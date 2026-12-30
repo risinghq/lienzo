@@ -1,7 +1,8 @@
 import type { Project } from "../project/project.ts";
-import type { FrameData, Question, Result } from "../protocol.ts";
+import type { FrameData, Question, Result, SelectionData } from "../protocol.ts";
 import { screenshot, versionShots } from "../serve/screenshot.ts";
 import { need, type Command } from "./command.ts";
+import { addressed } from "./file.ts";
 
 // What only the open canvas knows, asked of it through the dev server.
 export function asked(project: Project, name: Question["name"], about?: string): Promise<Result> {
@@ -19,7 +20,17 @@ export const selectionGet: Command = {
   name: "selection.get",
   does: "Reads what the person selected on the open canvas: its frame, the location of its element, which of that element's nodes it is, and how many it draws.",
   params: {},
-  run: (project) => asked(project, "selection"),
+
+  async run(project) {
+    const answer = await asked(project, "selection");
+    if (!answer.ok) return answer;
+
+    // The canvas names a node that no element of the source draws by "".
+    const selected = answer.data as SelectionData;
+    if (selected.at === "") return answer;
+
+    return { ...answer, data: { ...selected, at: await addressed(project, selected.at) } };
+  },
 };
 
 export const frameList: Command = {

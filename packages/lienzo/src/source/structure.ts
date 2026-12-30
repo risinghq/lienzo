@@ -1,5 +1,5 @@
 import { elementAt, type Element } from "./language.ts";
-import { offsetOf, positionsIn, type Location } from "./location.ts";
+import { offsetOf, type Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import { nameLost } from "./region.ts";
@@ -63,11 +63,16 @@ export function removeElement(source: string, at: Location): Patch {
   const { element } = found;
   const { start, end } = linesOf(source, element) ?? element;
 
-  return { ok: true, code: source.slice(0, start) + source.slice(end), select: null };
+  return {
+    ok: true,
+    code: source.slice(0, start) + source.slice(end),
+    select: null,
+    from: element.start,
+  };
 }
 
-// Where a move puts the element: next to the element `to` or inside it as its
-// last child, or one place earlier or later among its siblings.
+// Where a move puts the element: next to the element `to` of the same file or
+// inside it as its last child, or one place earlier or later among its siblings.
 export type Place =
   | { side: "before" | "after" | "inside"; to: Location }
   | { side: "earlier" | "later"; to?: undefined };
@@ -79,7 +84,7 @@ export function moveElement(source: string, at: Location, place: Place): Patch {
   if (!found.ok) return found;
 
   const { element, elements } = found;
-  const target = targetOf(source, at.file, element, elements, place);
+  const target = targetOf(source, element, elements, place);
   if (!target.ok) return target;
   if (target.element.start === element.start) {
     return { ok: true, code: source, select: element.start };
@@ -94,27 +99,26 @@ export function moveElement(source: string, at: Location, place: Place): Patch {
   return move(source, element, elements, slot);
 }
 
-// The elements that `moveElement` takes as `to`: those the element can go next
-// to, and those it can go inside. A new indent can still refuse a move, when
-// the element holds text that an indent would change.
-export function placesOf(
-  source: string,
-  at: Location,
-): { ok: true; beside: Location[]; inside: Location[] } | Refusal {
+// Where the elements start that another can go next to, and those it can go
+// inside.
+export type Places = { beside: number[]; inside: number[] };
+
+// The elements that `moveElement` takes as `to`. A new indent can still refuse
+// a move, when the element holds text that an indent would change.
+export function placesOf(source: string, at: Location): ({ ok: true } & Places) | Refusal {
   const found = childAt(source, at);
   if (!found.ok) return found;
 
   const { elements } = found;
   const reads = found.element.reads();
-  const position = positionsIn(source);
-  const locate = (to: Element) => ({ file: at.file, ...position(to.start) });
+  const start = (to: Element) => to.start;
   const fits = (to: Element, inside: boolean) =>
     to !== found.element && !misplaced(found.element, elements, to, inside, reads);
 
   return {
     ok: true,
-    beside: elements.filter((to) => !fixedIn(to) && fits(to, false)).map(locate),
-    inside: elements.filter((to) => !closed(source, to) && fits(to, true)).map(locate),
+    beside: elements.filter((to) => !fixedIn(to) && fits(to, false)).map(start),
+    inside: elements.filter((to) => !closed(source, to) && fits(to, true)).map(start),
   };
 }
 
@@ -166,7 +170,6 @@ function misplaced(
 
 function targetOf(
   source: string,
-  file: string,
   element: Element,
   elements: Element[],
   place: Place,
@@ -187,10 +190,6 @@ function targetOf(
     if (fixed) return fixed;
 
     return { ok: true, element: neighbour, side: place.side === "earlier" ? "before" : "after" };
-  }
-
-  if (place.to.file !== file) {
-    return refuse(`${tag} moves within its file; ${place.to.file} is another`);
   }
 
   const to = elements.find((each) => each.start === offsetOf(source, place.to));
@@ -379,6 +378,7 @@ function move(source: string, element: Element, elements: Element[], slot: Slot)
       ok: true,
       code: source.slice(0, at) + insert + source.slice(at, cut.start) + source.slice(cut.end),
       select: at + lead,
+      from: element.start,
     };
   }
 
@@ -386,6 +386,7 @@ function move(source: string, element: Element, elements: Element[], slot: Slot)
     ok: true,
     code: source.slice(0, cut.start) + source.slice(cut.end, at) + insert + source.slice(at),
     select: at - (cut.end - cut.start) + lead,
+    from: element.start,
   };
 }
 

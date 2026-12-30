@@ -1,14 +1,16 @@
+import { readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { loadProject } from "../src/project/project.ts";
-import { OVERRIDES } from "../src/protocol.ts";
+import { idOf } from "../src/project/address.ts";
+import { loadProject, type Project } from "../src/project/project.ts";
 import { dev, type Running } from "../src/serve/dev.ts";
 
 export const repo = path.resolve(import.meta.dir, "..");
 
 export type Canvas = {
   root: string;
+  project: Project;
   page: Page;
   reload(): Promise<void>;
   close(): Promise<void>;
@@ -16,15 +18,15 @@ export type Canvas = {
 
 // A frame's elements show before its bridge listens, under Next as soon as the
 // server streams the HTML, and a click that lands first selects nothing. The
-// bridge appends the overrides stylesheet once it has wired its events.
+// bridge adopts the stylesheet that hides scrollbars once it has wired its events.
 async function framesListen(page: Page) {
-  await page.waitForFunction((overrides) => {
+  await page.waitForFunction(() => {
     const frames = [...document.querySelectorAll("iframe")];
     return (
       frames.length > 0 &&
-      frames.every((frame) => frame.contentDocument?.querySelector(`link[href="${overrides}"]`))
+      frames.every((frame) => (frame.contentDocument?.adoptedStyleSheets.length ?? 0) > 0)
     );
-  }, OVERRIDES);
+  });
 }
 
 // Vite sends an update only to the pages connected by then, so one that loads
@@ -42,6 +44,14 @@ async function framesHearVite(page: Page) {
 export async function save(file: string, text: string) {
   await Bun.sleep(100);
   await Bun.write(file, text);
+}
+
+// The id of the element whose tag starts a line of a file.
+export function idAt({ project }: Canvas, file: string, line: number): string {
+  const source = readFileSync(path.join(project.root, file), "utf8");
+  const column = source.split("\n")[line - 1]!.search(/\S/) + 1;
+
+  return idOf(project, `${file}:${line}:${column}`, source);
 }
 
 export async function until(holds: () => Promise<boolean>) {
@@ -81,7 +91,8 @@ export async function openCanvas(
   };
 
   try {
-    running = await dev(await loadProject(root), 0);
+    const project = await loadProject(root);
+    running = await dev(project, 0);
     browser = await chromium.launch({ channel: "chrome" });
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     // Marks each document once Vite's client in it is connected.
@@ -112,7 +123,7 @@ export async function openCanvas(
       await ready();
     };
 
-    return { root, page, reload, close };
+    return { root, project, page, reload, close };
   } catch (error) {
     await close();
     throw error;

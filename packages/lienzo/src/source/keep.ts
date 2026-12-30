@@ -61,5 +61,5 @@ export function keepVersion(source: string, at: Location, version: string): Patc
   const before = cuts.filter(({ start }) => start < kept[0]!.start);
   const select = kept[0]!.start - before.reduce((sum, { start, end }) => sum + end - start, 0);
 
-  return { ok: true, code: without(source, cuts), select };
+  return { ok: true, code: without(source, cuts), select, from: kept[0]!.start };
 }

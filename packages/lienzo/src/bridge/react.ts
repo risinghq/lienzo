@@ -54,10 +54,9 @@ export function fibersOver(node: Element): Fiber[] {
   return drawn;
 }
 
-// The mark on a component's props: the location of its tag and the version of
-// the file. React 18 copies the props without it, and lienzo's JSX runtime
-// keeps it beside them.
-export function markOf(props: unknown): [string, string] | undefined {
+// The mark on a component's props: the address of its tag. React 18 copies the
+// props without it, and lienzo's JSX runtime keeps it beside them.
+export function markOf(props: unknown): string | undefined {
   if (typeof props !== "object" || props === null) return undefined;
 
   const beside = (globalThis as Record<symbol, unknown>)[Symbol.for(PROPS_USAGE)];
@@ -65,5 +64,5 @@ export function markOf(props: unknown): [string, string] | undefined {
     (props as Record<symbol, unknown>)[usage] ??
     (beside instanceof WeakMap ? beside.get(props) : undefined);
 
-  return Array.isArray(mark) ? (mark as [string, string]) : undefined;
+  return typeof mark === "string" ? mark : undefined;
 }

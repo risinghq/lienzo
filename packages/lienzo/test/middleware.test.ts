@@ -4,14 +4,13 @@ import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Project } from "../src/project/project.ts";
+import { loadProject } from "../src/project/project.ts";
 import { stateFolder } from "../src/project/state.ts";
 import { API } from "../src/protocol.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 async function serve(root: string) {
-  const project: Project = { root, name: "site", classAttribute: "className", tailwind: false };
-  const handle = middleware(project, null);
+  const handle = middleware(await loadProject(root), null);
   const server = createServer((request, response) =>
     handle(request, response, () => {
       response.statusCode = 404;

@@ -1,6 +1,6 @@
 import { htmlTagNames } from "html-tag-names";
 import { elementAt, languageOf, type Element } from "./language.ts";
-import { positionsIn, type Location } from "./location.ts";
+import type { Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import {
@@ -12,6 +12,7 @@ import {
   reindent,
   slotInside,
   unitOf,
+  type Places,
 } from "./structure.ts";
 import { VOID } from "./tag.ts";
 
@@ -156,21 +157,17 @@ function insertInside(source: string, at: Location, tag: string): Patch {
 
 // The elements of a file that a new element can go next to, and those it can
 // go inside.
-export function openingsOf(
-  file: string,
-  source: string,
-): { ok: true; beside: Location[]; inside: Location[] } | Refusal {
+export function openingsOf(file: string, source: string): ({ ok: true } & Places) | Refusal {
   const found = languageOf(file);
   if (!found.ok) return found;
 
   const elements = found.language.elements(file, source);
-  const position = positionsIn(source);
-  const locate = (element: Element) => ({ file, ...position(element.start) });
+  const start = (element: Element) => element.start;
   const draws = (element: Element, inside: boolean) => !undrawnAt(element, elements, inside);
 
   return {
     ok: true,
-    beside: elements.filter((each) => !fixedIn(each) && draws(each, false)).map(locate),
-    inside: elements.filter((each) => !closed(source, each) && draws(each, true)).map(locate),
+    beside: elements.filter((each) => !fixedIn(each) && draws(each, false)).map(start),
+    inside: elements.filter((each) => !closed(source, each) && draws(each, true)).map(start),
   };
 }

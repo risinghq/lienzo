@@ -1,7 +1,7 @@
 import { plugin } from "bun";
 import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
-import type { Project } from "../project/project.ts";
+import { unpacked } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
 import { agentsOfDev } from "./agents-channel.ts";
 import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
@@ -76,7 +76,7 @@ async function report(server: http.Server) {
 const ENTRY = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]index\.js$/;
 
 export async function createServer(vite: Vite, config: InlineConfig = {}) {
-  const project = JSON.parse(process.env[PROJECT]!) as Project;
+  const project = unpacked(process.env[PROJECT]!);
   const port = process.env[PORT];
 
   const server = await vite.createServer({
@@ -102,7 +102,7 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
 // Adds the stamping plugin to a build's config. Vite's CLI builds through
 // `createBuilder`, and a script may call `build` itself.
 export function stamped(config: InlineConfig = {}): InlineConfig {
-  const project = JSON.parse(process.env[PROJECT]!) as Project;
+  const project = unpacked(process.env[PROJECT]!);
 
   return { ...config, plugins: [...(config.plugins ?? []), lienzo(project, { build: true })] };
 }

@@ -1,17 +1,42 @@
-import type { ElementData, PlacesData } from "../protocol.ts";
+import { addressesIn, find, locate } from "../project/address.ts";
+import type { Project } from "../project/project.ts";
+import type { ElementData, PlacesData, WhereData } from "../protocol.ts";
 import { insertElement, openingsOf, wrapElement, type Spot } from "../source/insert.ts";
 import { tagAt } from "../source/language.ts";
-import { formatLocation, parseLocation, type Location } from "../source/location.ts";
+import { fileOf, formatLocation } from "../source/location.ts";
+import { refuse } from "../source/refusal.ts";
 import {
   duplicateElement,
   moveElement,
   placesOf,
   removeElement,
   type Place,
+  type Places,
 } from "../source/structure.ts";
 import { AT, need, type Command } from "./command.ts";
-import { edit, open, read } from "./file.ts";
+import { edit, exists, open, read } from "./file.ts";
 import { placeComponent } from "./place.ts";
+
+export const elementWhere: Command = {
+  name: "element.where",
+  does: "Tells the file:line:column an element stands at now, as `place`, or null when it is gone.",
+  params: { at: AT },
+  reads: true,
+
+  async run(project, params) {
+    const at = need(params, "at");
+    const answer = (place: string | null) => {
+      const data: WhereData = { place };
+      return { ok: true as const, changed: [], data };
+    };
+    if (!(await exists(project, fileOf(at)))) return answer(null);
+
+    const { source } = await read(project, fileOf(at));
+    const found = find(project, at, source);
+
+    return answer(found ? formatLocation(found) : null);
+  },
+};
 
 export const elementRemove: Command = {
   name: "element.remove",
@@ -25,37 +50,48 @@ export const elementRemove: Command = {
 
 const SIDES = ["before", "after", "inside", "earlier", "later"] as const;
 
+type Aim = { side: "before" | "after" | "inside"; to: string } | { side: "earlier" | "later" };
+
 // `before`, `after` and `inside` take the element `to`; `earlier` and `later`
 // step past the neighbour.
-function placeOf(side: string, to: string | undefined): Place {
+function aimOf(side: string, to: string | undefined): Aim {
   if (side === "before" || side === "after" || side === "inside") {
     if (to === undefined) throw new Error(`place "${side}" needs the element "to"`);
-    return { side, to: parseLocation(to) };
+    return { side, to };
   }
   if (side === "earlier" || side === "later") return { side };
 
   throw new Error(`place "${side}" is not one of ${SIDES.join(", ")}`);
 }
 
+const placeIn = (project: Project, source: string, aim: Aim): Place =>
+  "to" in aim ? { side: aim.side, to: locate(project, aim.to, source) } : aim;
+
 export const elementMove: Command = {
   name: "element.move",
-  does: "Moves an element past a sibling, or anywhere else in its file, and returns its new location as `at`.",
+  does: "Moves an element past a sibling, or anywhere else in its file, and returns its new address as `at`.",
   params: { at: AT, place: SIDES.join(", ") },
-  optional: { to: "location of the element to move before, after or inside, as its last child" },
+  optional: { to: "address of the element to move before, after or inside, as its last child" },
 
-  run(project, params) {
-    const place = placeOf(need(params, "place"), params.to);
+  async run(project, params) {
+    const at = need(params, "at");
+    const aim = aimOf(need(params, "place"), params.to);
+    // The text of one file cannot place an id of another.
+    if ("to" in aim && fileOf(aim.to) !== fileOf(at)) {
+      return refuse(`an element moves within its file; ${fileOf(aim.to)} is another`);
+    }
 
-    return edit(project, need(params, "at"), (source, location) =>
-      moveElement(source, location, place),
+    return edit(project, at, (source, location) =>
+      moveElement(source, location, placeIn(project, source, aim)),
     );
   },
 };
 
-const placesData = (places: { beside: Location[]; inside: Location[] }): PlacesData => ({
-  beside: places.beside.map(formatLocation),
-  inside: places.inside.map(formatLocation),
-});
+function placesData(project: Project, file: string, source: string, places: Places): PlacesData {
+  const address = addressesIn(project, file, source);
+
+  return { beside: places.beside.map(address), inside: places.inside.map(address) };
+}
 
 export const elementPlaces: Command = {
   name: "element.places",
@@ -69,7 +105,11 @@ export const elementPlaces: Command = {
     const places = placesOf(source, location);
     if (!places.ok) return places;
 
-    return { ok: true, changed: [], data: placesData(places) };
+    return {
+      ok: true,
+      changed: [],
+      data: placesData(project, location.file, source, places),
+    };
   },
 };
 
@@ -126,10 +166,11 @@ export const elementOpenings: Command = {
 
   async run(project, params) {
     const file = need(params, "file");
-    const openings = openingsOf(file, (await read(project, file)).source);
+    const { source } = await read(project, file);
+    const openings = openingsOf(file, source);
     if (!openings.ok) return openings;
 
-    return { ok: true, changed: [], data: placesData(openings) };
+    return { ok: true, changed: [], data: placesData(project, file, source, openings) };
   },
 };
 

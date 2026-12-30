@@ -12,7 +12,7 @@ import {
 } from "../../src/protocol.ts";
 import { events as serverEvents, request } from "./server.ts";
 import { hearListening, setWorking, showEdit } from "./state/agents.ts";
-import { filesChanged } from "./state/following.ts";
+import { bumpRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
 import { selected } from "./state/selection.ts";
@@ -62,7 +62,7 @@ export function listen() {
 function connect() {
   const events = serverEvents();
 
-  events.addEventListener(FILES_CHANGED, () => void filesChanged());
+  events.addEventListener(FILES_CHANGED, () => void bumpRevision());
 
   events.addEventListener(AGENT_EDITED, ({ data }: MessageEvent<string>) =>
     showEdit(JSON.parse(data) as AgentEdit),

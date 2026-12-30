@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
 import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
 import type { NoteData, NoteElement, NoteMessage } from "../protocol.ts";
 import type { Region } from "../serve/screenshot.ts";
-import { parseLocation } from "../source/location.ts";
-import { placeIn } from "./anchor.ts";
+import { fileOf, offsetOf } from "../source/location.ts";
+import { addressesIn, idOf, locate } from "./address.ts";
 import type { Project } from "./project.ts";
 import { stateFolder } from "./state.ts";
 import {
@@ -17,17 +16,17 @@ import {
   type Turn,
 } from "./turn.ts";
 
-// An element as a note keeps it: its location in the text whose digest is
-// `source`, the last one that held it.
-type Anchor = { at: string; index: number; source: string };
 type Pictures = { before: string; region: Region; after?: string };
+
+// A note as it is kept. Its elements are named by their ids, so an edit moves
+// nothing here.
 type Stored = Omit<NoteData, "elements" | "changed" | "agent" | "pictures"> & {
-  elements: Anchor[];
+  elements: Pick<NoteElement, "at" | "index">[];
   agent?: string;
   turn?: Turn;
   pictures?: Pictures;
 };
-type Book = { next: number; notes: Stored[]; sources: Record<string, string> };
+type Book = { next: number; notes: Stored[] };
 
 export type Words = Pick<NoteMessage, "text" | "images" | "files">;
 
@@ -43,10 +42,7 @@ function messageOf({ by = "human", guest }: Project, { text, images, files }: Wo
   };
 }
 
-const digest = (text: string) => createHash("sha256").update(text).digest("hex");
-
-async function textOf(project: Project, at: string): Promise<string | undefined> {
-  const { file } = parseLocation(at);
+async function textOf(project: Project, file: string): Promise<string | undefined> {
   const absolute = path.resolve(project.root, file);
   if (path.relative(project.root, absolute).startsWith("..")) {
     throw new Error(`${file} is outside the project`);
@@ -68,53 +64,48 @@ async function load(project: Project): Promise<Book> {
 
   const file = Bun.file(path.join(folder, "notes.json"));
 
-  return (await file.exists())
-    ? ((await file.json()) as Book)
-    : { next: 1, notes: [], sources: {} };
+  return (await file.exists()) ? ((await file.json()) as Book) : { next: 1, notes: [] };
 }
 
 async function save(project: Project, book: Book) {
-  const used = new Set(book.notes.flatMap(({ elements }) => elements.map(({ source }) => source)));
-  const sources = Object.fromEntries(Object.entries(book.sources).filter(([key]) => used.has(key)));
-
   const file = path.join(stateFolder(project.root), "notes.json");
-  await Bun.write(`${file}.new`, JSON.stringify({ ...book, sources }));
+  await Bun.write(`${file}.new`, JSON.stringify(book));
   await rename(`${file}.new`, file);
 }
 
-// The element where it is now. Its anchor moves along while its tag is found,
-// and stays while it is not, so an undo finds it again.
-async function placed(project: Project, book: Book, anchor: Anchor): Promise<NoteElement> {
-  const now = await textOf(project, anchor.at);
-  const at = now === undefined ? null : placeIn(book.sources[anchor.source]!, now, anchor.at);
-  if (now === undefined || at === null) {
-    return { at: anchor.at, index: anchor.index, lost: true };
+type Text = { file: string; source: string };
+
+function addressIn(project: Project, at: string, { file, source }: Text): string | undefined {
+  try {
+    const place = locate(project, at, source);
+
+    return addressesIn(project, file, source)(offsetOf(source, place));
+  } catch {
+    return undefined;
   }
-
-  anchor.at = at;
-  anchor.source = digest(now);
-  book.sources[anchor.source] = now;
-
-  return { at, index: anchor.index };
 }
 
-async function shown(project: Project, book: Book, note: Stored): Promise<NoteData> {
+// The element as the caller names it now. One that is gone, or in a file that
+// does not parse, keeps its id, so an undo finds it again.
+async function placed(
+  project: Project,
+  { at, index }: Stored["elements"][number],
+): Promise<NoteElement> {
+  const file = fileOf(at);
+  const source = await textOf(project, file);
+  const now = source === undefined ? undefined : addressIn(project, at, { file, source });
+
+  return now === undefined ? { at, index, lost: true } : { at: now, index };
+}
+
+async function shown(project: Project, note: Stored): Promise<NoteData> {
   const { turn, agent = null, pictures: drawn, ...kept } = note;
   const pictures = drawn?.after ? { before: drawn.before, after: drawn.after } : null;
   const rest = { ...kept, agent, pictures };
   const changed = turn?.files.length ? { files: turn.files, undone: turn.undone } : null;
 
-  // What a resolved note was about can be gone, and nothing acts on it.
-  if (note.state === "resolved") {
-    return {
-      ...rest,
-      elements: note.elements.map(({ at, index }) => ({ at, index })),
-      changed,
-    };
-  }
-
   const elements: NoteElement[] = [];
-  for (const anchor of note.elements) elements.push(await placed(project, book, anchor));
+  for (const element of note.elements) elements.push(await placed(project, element));
 
   return { ...rest, elements, changed };
 }
@@ -123,11 +114,9 @@ async function shown(project: Project, book: Book, note: Stored): Promise<NoteDa
 // now.
 export async function listNotes(project: Project): Promise<NoteData[]> {
   const book = await load(project);
-  const before = JSON.stringify(book.notes);
 
   const notes: NoteData[] = [];
-  for (const note of book.notes) notes.push(await shown(project, book, note));
-  if (JSON.stringify(book.notes) !== before) await save(project, book);
+  for (const note of book.notes) notes.push(await shown(project, note));
 
   return notes;
 }
@@ -143,7 +132,7 @@ function noteOf(book: Book, id: number): Stored {
 export async function readNote(project: Project, id: number): Promise<NoteData> {
   const book = await load(project);
 
-  return shown(project, book, noteOf(book, id));
+  return shown(project, noteOf(book, id));
 }
 
 // The images and files that the messages of every note name.
@@ -162,27 +151,25 @@ export async function addNote(
 ): Promise<NoteData> {
   const book = await load(project);
 
-  const anchors: Anchor[] = [];
+  const kept: Stored["elements"] = [];
   for (const { at, index } of elements) {
-    const now = await textOf(project, at);
-    if (now === undefined) throw new Error(`${parseLocation(at).file} does not exist`);
+    const source = await textOf(project, fileOf(at));
+    if (source === undefined) throw new Error(`${fileOf(at)} does not exist`);
 
-    const source = digest(now);
-    book.sources[source] = now;
-    anchors.push({ at, index, source });
+    kept.push({ at: idOf(project, at, source), index });
   }
 
   const note: Stored = {
     id: book.next++,
     state: "open",
-    elements: anchors,
+    elements: kept,
     ...rest,
     thread: [messageOf(project, words)],
   };
   book.notes.push(note);
   await save(project, book);
 
-  return shown(project, book, note);
+  return shown(project, note);
 }
 
 // Changes one note, and returns it as it is after. `change` throws to refuse.
@@ -195,7 +182,7 @@ async function changeNote(
   const note = noteOf(book, id);
 
   await change(note, book);
-  const data = await shown(project, book, note);
+  const data = await shown(project, note);
   await save(project, book);
 
   return data;
@@ -251,8 +238,6 @@ export function stopNote(project: Project, id: number): Promise<NoteData> {
 export function resolveNote(project: Project, id: number, text?: string): Promise<NoteData> {
   return changeNote(project, id, async (note, book) => {
     if (text) note.thread.push(messageOf(project, { text }));
-    // Its elements are not followed from here on, so this is their last place.
-    for (const anchor of note.elements) await placed(project, book, anchor);
     note.state = "resolved";
     delete note.agent;
     await settle(project, book, note);

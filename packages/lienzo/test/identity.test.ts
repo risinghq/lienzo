@@ -90,14 +90,7 @@ describe("an edit says which of equal siblings it acted on", () => {
       { from: 0, to: 24 },
       "y 2 3 1",
     ],
-    [
-      "a copy, with text added at the top",
-      two,
-      "1 2",
-      `<!-- a --> ${three}`,
-      { to: 19 },
-      "1 + 2",
-    ],
+    ["a copy, with text added at the top", two, "1 2", `<!-- a --> ${three}`, { to: 19 }, "1 + 2"],
   ];
 
   test.each(cases)("%s", (_, before, names, after, trace, keys) => {

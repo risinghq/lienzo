@@ -1,10 +1,10 @@
 import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
-import { run } from "../api.ts";
+import { run, whereIs } from "../api.ts";
 import { restoreFrames } from "./frames.ts";
 import { inOrder, step } from "./history.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
-import { follow, followMoved, isFollowed, isPlaced, locations } from "./selection.ts";
+import { addresses, follow, isPlaced, setSelected } from "./selection.ts";
 
 const [revision, setRevision] = createSignal(0);
 export { revision };
@@ -25,7 +25,6 @@ async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result>
   });
 
   if (result.ok && isPlaced(result.data)) follow(result.data);
-  if (result.ok && isFollowed(result.data)) followMoved(result.data);
   if (
     result.ok &&
     typeof result.data === "object" &&
@@ -38,8 +37,10 @@ async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result>
     );
   }
 
-  if (!result.ok) showRefusal(result.reason, edit);
-  else if (edit?.name === "element.remove") offerRestore("Element deleted.");
+  if (!result.ok) {
+    const at = edit?.params.at;
+    showRefusal(result.reason, edit, (at && (await whereIs(at))) || undefined);
+  } else if (edit?.name === "element.remove") offerRestore("Element deleted.");
   else clearNotice();
 
   bumpRevision();
@@ -56,16 +57,13 @@ export function send(name: string, params: Record<string, string>) {
   return settle(() => run(name, params));
 }
 
-// Several calls as one undo step, which the selected elements outlive.
+// Several calls as one undo step.
 export function applyTogether(calls: Edit[]) {
-  return apply("transaction", {
-    calls: JSON.stringify(calls),
-    follow: JSON.stringify(locations()),
-  });
+  return apply("transaction", { calls: JSON.stringify(calls) });
 }
 
 export function duplicateSelected() {
-  const [only, ...others] = locations();
+  const [only, ...others] = addresses();
   if (only === undefined) return undefined;
   if (others.length === 0) return apply("element.duplicate", { at: only });
 
@@ -74,8 +72,8 @@ export function duplicateSelected() {
   );
 }
 
-export async function removeSelected(places = locations()) {
-  const [only, ...others] = places;
+export async function removeSelected(elements = addresses()) {
+  const [only, ...others] = elements;
   if (only === undefined) return;
   if (others.length === 0) {
     await apply("element.remove", { at: only });
@@ -84,7 +82,10 @@ export async function removeSelected(places = locations()) {
 
   const calls = [only, ...others].map((at) => ({ name: "element.remove", params: { at } }));
   const result = await applyTogether(calls);
-  if (result.ok) offerRestore(`${calls.length} elements deleted.`);
+  if (!result.ok) return;
+
+  setSelected(undefined);
+  offerRestore(`${calls.length} elements deleted.`);
 }
 
 export function stepBack() {

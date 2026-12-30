@@ -6,6 +6,7 @@ import { createResource, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { iconOf } from "../layers/kinds.ts";
 import { IconButton } from "../parts/IconButton.tsx";
+import { Place } from "../parts/Place.tsx";
 import { keysOf } from "../state/actions.ts";
 import { ask } from "../state/bridge.ts";
 import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
@@ -66,7 +67,9 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
         </div>
       </div>
 
-      <div class="font-mono text-small break-all text-muted">{props.target.at}</div>
+      <div class="font-mono text-small break-all text-muted">
+        <Place at={props.target.at} />
+      </div>
 
       <Show when={repeats() > 1}>
         <p class="mt-1.5 text-small text-muted">

@@ -3,7 +3,7 @@ import type { ElementData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { apply, applyTogether, revision } from "./edits.ts";
 import { detail } from "./read.ts";
-import { locations, selection } from "./selection.ts";
+import { addresses, selection } from "./selection.ts";
 import { reachedVariants } from "./writing.ts";
 
 const classesIn = (list: string) => list.split(/\s+/).filter(Boolean);
@@ -18,8 +18,8 @@ async function statedAt(at: string): Promise<Stated> {
 }
 
 const [ofSeveral] = createResource(
-  () => (selection().length > 1 ? { places: locations(), revision: revision() } : undefined),
-  ({ places }) => Promise.all(places.map(statedAt)),
+  () => (selection().length > 1 ? { elements: addresses(), revision: revision() } : undefined),
+  ({ elements }) => Promise.all(elements.map(statedAt)),
 );
 
 function stated(): Stated[] {
@@ -50,7 +50,7 @@ function write(name: "class.set" | "class.remove", places: string[], className: 
   return more.length === 0 ? apply(only.name, only.params) : applyTogether(calls);
 }
 
-export const addClass = (name: string) => write("class.set", locations(), name);
+export const addClass = (name: string) => write("class.set", addresses(), name);
 
 export function removeClass(name: string) {
   const holding = stated().filter(({ classes }) => classes?.includes(name));

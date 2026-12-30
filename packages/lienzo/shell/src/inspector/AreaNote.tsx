@@ -1,4 +1,4 @@
-import { parseLocation } from "../../../src/source/location.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { createDraft } from "../notes/draft.ts";
 import { addAreaNote, begin } from "../state/notes.ts";
 import { setArea, type Area } from "../state/selection.ts";
@@ -20,7 +20,7 @@ export function AreaNote(props: { area: Area }) {
   const where = () => {
     const { box, target } = props.area;
     const size = `${Math.round(box.width)} × ${Math.round(box.height)} px`;
-    return `The outlined area, ${size}, in ${parseLocation(target.at).file}`;
+    return `The outlined area, ${size}, in ${fileOf(target.at)}`;
   };
 
   return (

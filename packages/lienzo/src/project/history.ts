@@ -1,12 +1,11 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import type { Followed, Moved, Placed, Result } from "../protocol.ts";
+import type { Placed, Result } from "../protocol.ts";
 import { contentAt, textIn, writeContent } from "./content.ts";
 import { ledger, type Step, type Steps } from "./ledger.ts";
-import { movedBack } from "./moved.ts";
 import type { Actor, Change, Project, Session } from "./project.ts";
 
-type Edit = { changes: Change[]; by: Actor; time: number; moved?: Moved[] };
+type Edit = { changes: Change[]; by: Actor; time: number };
 type CanvasEdit = { canvas: string; before: string; after: string };
 type Entry = Edit | CanvasEdit;
 
@@ -57,16 +56,12 @@ function read({ file, before, after, bytes }: Rewrite): Step {
   return { file, before: plain(before), after: plain(after) };
 }
 
-function selectedBefore({ changes, moved }: Edit): Placed | Followed | undefined {
-  if (moved) return { moved: movedBack(moved) };
-
+function selectedBefore({ changes }: Edit): Placed | undefined {
   const at = changes.find((change) => change.at)?.at;
   return at && { at: at.before };
 }
 
-function selectedAfter({ changes, moved }: Edit): Placed | Followed | undefined {
-  if (moved) return { moved };
-
+function selectedAfter({ changes }: Edit): Placed | undefined {
   const at = changes.findLast((change) => change.at)?.at;
   return at && { at: at.after };
 }
@@ -91,10 +86,7 @@ export function history(
 
   // Every file is checked before any is written, so a refusal leaves the whole
   // edit in place.
-  async function write(
-    rewrites: Rewrite[],
-    select: Placed | Followed | undefined,
-  ): Promise<Result> {
+  async function write(rewrites: Rewrite[], select: Placed | undefined): Promise<Result> {
     for (const { file, before, bytes } of rewrites) {
       if ((await contentAt(path.join(project.root, file), bytes)) === before) continue;
 
@@ -162,10 +154,10 @@ export function history(
       return { ok: true, changed: [] };
     },
 
-    record(changes: Change[], moved?: Moved[], by: Actor = "human") {
+    record(changes: Change[], by: Actor = "human") {
       if (changes.length === 0) return;
 
-      done.push({ changes, by, moved, time: Date.now() });
+      done.push({ changes, by, time: Date.now() });
       dropSource(undone);
       for (const change of perFile(changes)) wrote(read(forward(change)), by);
     },

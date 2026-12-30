@@ -65,11 +65,12 @@ the state they leave:
 ```
 
 `do` is `click`, `hover`, `fill` (with `value`) or `press` (with `key`). `at` is
-the `data-lz` stamp of the element, `file:line:column`. A stamp that matches no
-element, or several, fails the frame. A component rendered in a list stamps all
-its elements alike, and `nth` picks one by its index among them in document
-order, counting from 0. The canvas's "Flow" tab records these steps; see
-[Canvas](canvas.md#flows).
+the element's location in the source, `file:line:column`, because a frame is
+also drawn from builds and fresh checkouts, which know no ids. A location that
+matches no element, or several, fails the frame. A component rendered in a list
+gives all its elements one location, and `nth` picks one by its index among them
+in document order, counting from 0. The canvas's "Flow" tab records these steps;
+see [Canvas](canvas.md#flows).
 
 Each `env` entry holds a `description` of the value and, optionally, a `docs`
 URL that says where to get it. The values stay out of the file. Locally they

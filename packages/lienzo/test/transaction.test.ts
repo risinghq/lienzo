@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { run } from "../src/commands/registry.ts";
 import { digest } from "../src/commands/stage.ts";
+import { idOf } from "../src/project/address.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject } from "../src/project/project.ts";
 
@@ -70,26 +71,29 @@ test("a transaction is one step of undo and redo over all its files", async () =
   expect(await texts()).toEqual(edited);
 });
 
-test("a transaction follows elements through its edits, its undo and its redo", async () => {
-  const { project, past } = await projectWith();
-  const remove = { name: "element.remove", params: { at: first } };
-  const edits = JSON.stringify([...JSON.parse(calls("1", "2")).reverse(), remove]);
-  const moved = [
-    { from: "A.tsx:2:3", to: "A.tsx:2:3" },
-    { from: second, to: first },
-    { from: "B.tsx:9:1", to: "B.tsx:9:1" },
-  ];
+test("an id names its element after an earlier call moved it, and after undo", async () => {
+  const { project, past, file } = await projectWith();
+  const id = idOf(project, second, source);
+  const placeOf = async () => {
+    const answer = await run(project, "element.where", { at: id });
+
+    return answer.ok && answer.data;
+  };
 
   const result = await run(project, "transaction", {
-    calls: edits,
-    follow: JSON.stringify(moved.map(({ from }) => from)),
+    calls: JSON.stringify([
+      { name: "element.remove", params: { at: first } },
+      { name: "text.set", params: { at: id, text: "2" } },
+    ]),
   });
 
-  expect(result).toMatchObject({ ok: true, data: { moved } });
-  expect(await past.undo()).toMatchObject({
-    data: { moved: moved.map(({ from, to }) => ({ from: to, to: from })) },
-  });
-  expect(await past.redo()).toMatchObject({ data: { moved } });
+  expect(result).toMatchObject({ ok: true });
+  expect(await Bun.file(file).text()).toBe(
+    source.replace(`    <p id="a">one</p>\n`, "").replace("two", "2"),
+  );
+  expect(await placeOf()).toEqual({ place: first });
+  await past.undo();
+  expect(await placeOf()).toEqual({ place: second });
 });
 
 test("undo of a transaction writes no file when one of them changed since", async () => {

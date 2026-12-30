@@ -1,7 +1,9 @@
 import type { IncomingMessage } from "node:http";
-import { movedBy } from "../project/moved.ts";
-import type { Change } from "../project/project.ts";
+import { idOf } from "../project/address.ts";
+import { perFile } from "../project/history.ts";
+import type { Change, Project } from "../project/project.ts";
 import { ACTOR, AGENT, GUEST, NOTE, type AgentEdit } from "../protocol.ts";
+import { fileOf } from "../source/location.ts";
 
 const UNNAMED = "Agent";
 const LONGEST = 40;
@@ -59,14 +61,30 @@ function namedIn(params: Record<string, string>): string[] {
   return calls.flatMap((call) => call.params.at ?? []);
 }
 
-// The elements a command was about, where its changes left them.
+// The ids of the elements a command was about. A command that places or removes
+// one says which. Any other names them in its parameters, as places in the text
+// it started from.
 export function editOf(
+  project: Project,
   agent: string,
   params: Record<string, string>,
   changes: Change[],
 ): AgentEdit {
   const placed = changes.flatMap(({ at }) => at?.after ?? []);
-  const followed = movedBy(changes, namedIn(params)).flatMap(({ to }) => to ?? []);
+  const texts = new Map(perFile(changes).map(({ file, before }) => [file, before]));
 
-  return { agent, at: [...new Set(placed.length > 0 ? placed : followed)] };
+  const named = namedIn(params).flatMap((at) => {
+    const text = texts.get(fileOf(at));
+    if (text === undefined) return [];
+
+    // A later call of a transaction can name a place that only an earlier one
+    // made.
+    try {
+      return [idOf(project, at, text)];
+    } catch {
+      return [];
+    }
+  });
+
+  return { agent, at: [...new Set(placed.length > 0 ? placed : named)] };
 }

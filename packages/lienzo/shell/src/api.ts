@@ -1,4 +1,4 @@
-import type { FoundPlace, NotePage, ProjectInfo, Result, SeenPlace } from "../../src/protocol.ts";
+import type { NotePage, ProjectInfo, Result, WhereData } from "../../src/protocol.ts";
 import { request } from "./server.ts";
 
 type Params = Record<string, string>;
@@ -10,12 +10,11 @@ type Waiting = { name: string; params: Params; answered: PromiseWithResolvers<Re
 export type RouteBody = {
   project: never;
   role: never;
-  run: { name: string; params: Params };
+  run: { name: string; params: Params; ids: true };
   read: { name: string; params: Params }[];
   undo: { canvas: string };
   redo: { canvas: string };
   "canvas-step": { canvas: string; before: string; after: string };
-  places: SeenPlace[];
   answer: { id: string; result: Result };
   expect: NotePage;
   "frame-picture": { frame: string };
@@ -55,7 +54,7 @@ export function expect(page: NotePage) {
 }
 
 export function run(name: string, params: Params): Promise<Result> {
-  return post("run", { name, params });
+  return post("run", { name, params, ids: true });
 }
 
 async function sendReads() {
@@ -84,12 +83,12 @@ export function read(name: string, params: Params): Promise<Result> {
   return answered.promise;
 }
 
-// Where the elements a canvas saw are now, or undefined when the server or the
-// edge in front of it does not tell.
-export async function places(asked: SeenPlace[]): Promise<FoundPlace[] | undefined> {
-  const found = await post<FoundPlace[]>("places", asked);
+// The line an element stands on, as `src/App.tsx:12:5`, or null when it is
+// gone. Undefined when the server cannot tell, as while its file does not parse.
+export async function whereIs(at: string): Promise<string | null | undefined> {
+  const result = await read("element.where", { at }).catch(() => undefined);
 
-  return Array.isArray(found) ? found : undefined;
+  return result?.ok ? (result.data as WhereData).place : undefined;
 }
 
 // The agents that can start on the developer's machine, by name, or undefined

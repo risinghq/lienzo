@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { API, FILES_CHANGED } from "../src/protocol.ts";
-import { openCanvas, repo, save, until, type Canvas } from "./canvas.ts";
+import { idAt, openCanvas, repo, save, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
 let root: string;
@@ -62,8 +62,9 @@ afterEach(async () => {
 // The narrow frame, where the fixture's `md:` classes do not apply.
 const phone = () => page.frameLocator("iframe").first();
 const inspector = () => page.locator("[data-inspector]");
+const elementAt = (line: number) => idAt(canvas, "src/App.tsx", line);
 const layerAt = (line: number) =>
-  page.locator(`[data-layers] [role=treeitem][title^="src/App.tsx:${line}:"]`);
+  page.locator(`[data-layers] [role=treeitem][data-at="${elementAt(line)}"]`);
 const padding = () =>
   phone()
     .locator("#save")
@@ -426,7 +427,8 @@ test("a refused edit copies the exact edit and its reason for an agent", async (
   const copied = await page.evaluate(() => navigator.clipboard.readText());
 
   expect(copied).toStartWith(`lienzo refused this edit to ${path.basename(root)}.`);
-  expect(copied).toContain("\nCommand: text.set\nat: src/App.tsx:18:7\ntext: a {b}\nReason: ");
+  expect(copied).toContain("\nElement: src/App.tsx:18:7\nCommand: text.set\n");
+  expect(copied).toContain("\ntext: a {b}\nReason: ");
   expect(await source()).toBe(before);
 }, 30_000);
 
@@ -499,7 +501,7 @@ test("searching and walking Layers selects the same elements on the canvas", asy
     await page.getByRole("status").getByText("1 match", { exact: true }).waitFor();
     expect(await tree.getByRole("treeitem").count()).toBe(2);
     await search.press("ArrowDown");
-    expect(await (await active()).getAttribute("title")).toBe("src/App.tsx:9:5");
+    expect(await (await active()).getAttribute("data-at")).toBe(elementAt(9));
     await page.keyboard.press("ArrowRight");
     expect(await (await active()).getAttribute("aria-selected")).toBe("true");
     await canvasShows("p", 18);
@@ -518,7 +520,7 @@ test("searching and walking Layers selects the same elements on the canvas", asy
 
     await search.focus();
     await search.press("Enter");
-    expect(await (await active()).getAttribute("title")).toBe("src/App.tsx:18:7");
+    expect(await (await active()).getAttribute("data-at")).toBe(elementAt(18));
     await search.focus();
     await search.press("Escape");
     expect(await search.inputValue()).toBe("");
@@ -528,20 +530,20 @@ test("searching and walking Layers selects the same elements on the canvas", asy
     expect(await layerAt(9).getAttribute("aria-selected")).toBe("true");
     await search.focus();
     await search.press("Escape");
-    expect(await (await active()).getAttribute("title")).toBe("src/App.tsx:9:5");
+    expect(await (await active()).getAttribute("data-at")).toBe(elementAt(9));
     await page.keyboard.press("ArrowRight");
     expect(await (await active()).getAttribute("aria-expanded")).toBe("true");
     await page.keyboard.press("Enter");
     await canvasShows("h1", 10);
     await page.keyboard.press("ArrowLeft");
-    expect(await (await active()).getAttribute("title")).toBe("src/App.tsx:9:5");
+    expect(await (await active()).getAttribute("data-at")).toBe(elementAt(9));
     await page.keyboard.press("End");
     expect(await (await active()).textContent()).toBe("BadgespanOld");
     await page.waitForFunction(() =>
       document.querySelector("[data-selection]")?.textContent?.startsWith("span "),
     );
     await page.keyboard.press("Home");
-    expect(await (await active()).getAttribute("title")).toBe("src/App.tsx:9:5");
+    expect(await (await active()).getAttribute("data-at")).toBe(elementAt(9));
 
     for (const { query, count } of [
       { query: "BuTtOn", count: 1 },
@@ -1599,9 +1601,9 @@ test("a drag in a frame selects what it touches, Escape cancels it, and Shift ad
   const rows = () =>
     page
       .locator("[data-layers] [role=treeitem][aria-selected=true]")
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("title")!.split(":")[1]));
-  const rowsBecome = (...lines: string[]) =>
-    until(async () => Bun.deepEquals((await rows()).sort(), lines));
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-at")));
+  const rowsBecome = (...lines: number[]) =>
+    until(async () => Bun.deepEquals(await rows(), lines.map(elementAt)));
   const sweep = async (from: string, to: string) => {
     const first = (await phone().locator(from).boundingBox())!;
     const last = (await phone().locator(to).boundingBox())!;
@@ -1613,19 +1615,19 @@ test("a drag in a frame selects what it touches, Escape cancels it, and Shift ad
 
   await sweep("#save", "#brand");
   await page.mouse.up();
-  await rowsBecome("11", "18", "19");
+  await rowsBecome(11, 18, 19);
 
   await sweep("#module", "#narrow");
   await page.keyboard.press("Escape");
   await swept.waitFor({ state: "detached" });
   await page.mouse.up();
-  await rowsBecome("11", "18", "19");
+  await rowsBecome(11, 18, 19);
 
   await page.keyboard.down("Shift");
   await sweep("#narrow", "#narrow");
   await page.mouse.up();
   await page.keyboard.up("Shift");
-  await rowsBecome("11", "18", "19", "25");
+  await rowsBecome(11, 18, 19, 25);
 }, 30_000);
 
 test("the right button selects what is under it and opens a menu of actions and layers", async () => {
@@ -1888,6 +1890,7 @@ test("a double click types over a text in the page, and writes it where the sour
     await phone().locator("b", { hasText: "One" }).waitFor();
 
     await phone().locator("#plain").click();
+    await inspector().getByText("src/App.tsx:20:7").waitFor();
     await page.keyboard.press("Enter");
     await field.waitFor();
     await page.keyboard.type("Dropped");
@@ -2332,16 +2335,15 @@ test("the inspector sets the props of the component that drew an element", async
   await page.unrouteAll({ behavior: "wait" });
   expect(await strong.isChecked()).toBe(false);
 
-  // React skips a memoized component whose props are equal, so this one still
-  // carries a location in the file as it was.
+  // React skips a memoized component whose props are equal, so this one keeps
+  // the mark it had before the edit.
   await tone.selectOption("");
   await sourceBecomes(before, badges);
   await framesShow("#two", "color", calm);
   await tone.selectOption("calm");
   await sourceBecomes(before.replace("id={name}>", 'id={name} tone="calm">'), badges);
   await phone().locator("#memoized").click();
-  await inspector().getByText("Reload the canvas to edit it").waitFor();
-  expect(await props.count()).toBe(0);
+  await props.getByText("src/Badges.tsx:11:7").waitFor();
 
   await page.getByRole("button", { name: "Undo" }).click();
   await sourceBecomes(before, badges);
@@ -2617,7 +2619,7 @@ test("an agent draws the versions of a note after their opening animation, and r
   const added = cli(
     "note.add",
     "--elements",
-    '[{"at":"src/App.tsx:1:1"}]',
+    '[{"at":"src/App.tsx:10:7"}]',
     "--text",
     "two ideas",
     "--versions",

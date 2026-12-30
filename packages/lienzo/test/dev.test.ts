@@ -108,7 +108,7 @@ test("a Nuxt project's pages carry data-lz", async () => {
 
   try {
     const page = await (await fetch(running.site)).text();
-    expect(page).toContain('data-lz="app/app.vue:');
+    expect(page).toContain('data-lz="app/app.vue#');
   } finally {
     await running.close();
   }
@@ -129,8 +129,8 @@ test.each(["astro dev", "SITE_DATA=data astro dev"])(
     try {
       expect(new URL(running.site).port).not.toBe("4321");
       const page = await (await fetch(running.site)).text();
-      expect(page).toContain('data-lz="src/pages/index.astro:13:7"');
-      expect(page).toContain('data-lz="src/components/Card.astro:5:1"');
+      expect(page).toContain('data-lz="src/pages/index.astro#');
+      expect(page).toContain('data-lz="src/components/Card.astro#');
 
       const [, source] = /<script type="module" src="([^"]+type=script[^"]+)"/.exec(page) ?? [];
       const code = await (await fetch(new URL(source!, running.site))).text();
@@ -159,8 +159,8 @@ test.each([
 
     try {
       const page = await (await fetch(running.site)).text();
-      expect(page).toContain('data-lz="app/page.tsx:');
-      expect(page).toContain('data-lz="app/Card.tsx:');
+      expect(page).toContain('data-lz="app/page.tsx#');
+      expect(page).toContain('data-lz="app/Card.tsx#');
 
       const info = await (await fetch(new URL("api/project", running.canvas))).json();
       expect(info).toMatchObject({ classAttribute: "className", client: null });

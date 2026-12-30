@@ -1,27 +1,21 @@
 // lienzo's server for one canvas, in the canvas's own page. It takes the place
 // of `shell/src/server.ts` and answers the same routes.
-import "./globals.ts";
 import { isBeside, isRead, run } from "../../../../packages/lienzo/src/commands/registry.ts";
+import { idOf } from "../../../../packages/lienzo/src/project/address.ts";
 import { warmDesign } from "../../../../packages/lienzo/src/project/design.ts";
 import { history } from "../../../../packages/lienzo/src/project/history.ts";
 import { holds } from "../../../../packages/lienzo/src/project/holds.ts";
-import {
-  loadProject,
-  type Actor,
-  type Change,
-  type Project,
-} from "../../../../packages/lienzo/src/project/project.ts";
+import type { Actor, Project } from "../../../../packages/lienzo/src/project/project.ts";
 import { serial } from "../../../../packages/lienzo/src/project/serial.ts";
 import {
   FILES_CHANGED,
   type ProjectInfo,
   type Result,
-  type SeenPlace,
 } from "../../../../packages/lienzo/src/protocol.ts";
 import type { RouteBody } from "../../../../packages/lienzo/shell/src/api.ts";
-import { places } from "../../../../packages/lienzo/src/serve/places.ts";
 import path from "path-browserify";
 import { readText, watch, write } from "./files.ts";
+import { opened } from "./opened.ts";
 import { ROOT } from "./project.ts";
 
 // What the shell uses of an `EventSource`.
@@ -33,11 +27,9 @@ class Channel extends EventTarget {
 
 type Called = { name: string; params: Record<string, string> };
 
-const opened = await loadProject(ROOT);
 const past = history(opened);
 const channel = new Channel();
 const project: Project = { ...opened, holds: holds(), session: past.session, ask };
-const seen = places(project);
 const queue = serial();
 
 const waiting = new Map<string, (result: Result) => void>();
@@ -67,7 +59,8 @@ export function call({ name, params }: Called, agent?: string): Promise<Result> 
     ...project,
     by,
     agent,
-    record: (changes: Change[], moved) => past.record(changes, moved, by),
+    ids: agent === undefined,
+    record: (changes) => past.record(changes, by),
   };
   const task = () => run(recording, name, params);
 
@@ -80,15 +73,17 @@ export function writeAs(by: Actor, file: string, after: string) {
   const before = readText(whole);
 
   write(whole, after);
-  past.record([{ file, before, after }], undefined, by);
+  past.record([{ file, before, after }], by);
 }
 
+// The id of the element whose first line holds the text.
 export function locate(file: string, text: string): string {
-  const lines = readText(path.join(ROOT, file)).split("\n");
+  const source = readText(path.join(ROOT, file));
+  const lines = source.split("\n");
   const line = lines.findIndex((one) => one.includes(text));
   if (line < 0) throw new Error(`${file} does not hold ${text}`);
 
-  return `${file}:${line + 1}:${lines[line]!.indexOf("<") + 1}`;
+  return idOf(project, `${file}:${line + 1}:${lines[line]!.indexOf("<") + 1}`, source);
 }
 
 const readAll = (calls: Called[]) =>
@@ -122,7 +117,6 @@ const ROUTES: { [R in keyof RouteBody]: (body: RouteBody[R]) => unknown } = {
   redo: ({ canvas }) => queue(() => past.redo(canvas)),
   "canvas-step": ({ canvas, before, after }) =>
     queue(async () => past.recordCanvas(canvas, before, after)),
-  places: (asked: SeenPlace[]) => seen.find(asked),
   answer,
   expect: () => null,
   "frame-picture": () => KEEPS_NO_FILES,

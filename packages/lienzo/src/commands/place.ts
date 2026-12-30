@@ -1,3 +1,4 @@
+import { locate } from "../project/address.ts";
 import { sourceFiles } from "../project/files.ts";
 import type { Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
@@ -8,7 +9,7 @@ import { insertTag, type Spot } from "../source/insert.ts";
 import { importedNames, type Import } from "../source/jsx/import.ts";
 import { attributeOf } from "../source/jsx/usage.ts";
 import type { Literal } from "../source/literal.ts";
-import { parseLocation } from "../source/location.ts";
+import { fileOf } from "../source/location.ts";
 import { namesIn } from "../source/names.ts";
 import { refuse } from "../source/refusal.ts";
 import { editFile } from "./file.ts";
@@ -71,10 +72,10 @@ export async function placeComponent(
   name: string,
   file: string,
 ): Promise<Result> {
-  const target = parseLocation(at);
+  const target = fileOf(at);
   const family = familyOf(file);
-  if (familyOf(target.file) !== family) {
-    return refuse(`${target.file} cannot draw ${name}, which ${file} holds`);
+  if (familyOf(target) !== family) {
+    return refuse(`${target} cannot draw ${name}, which ${file} holds`);
   }
 
   const modules = modulesOf(project);
@@ -82,8 +83,8 @@ export async function placeComponent(
   const module = await modules.open(file);
   const component = componentsIn(module).find((one) => one.name === name);
   if (!component) return refuse(`${file} exports no component ${name}`);
-  if (await reaches(modules, module, target.file, registered)) {
-    return refuse(`${name} draws what ${target.file} holds, so it would draw itself without end`);
+  if (await reaches(modules, module, target, registered)) {
+    return refuse(`${name} draws what ${target} holds, so it would draw itself without end`);
   }
 
   const start = await startOf({ module, node: component.node });
@@ -92,18 +93,19 @@ export async function placeComponent(
   }
 
   const part = { ...component, module };
-  const into = await modules.open(target.file);
+  const into = await modules.open(target);
   const wanted = await importOf(project, modules, into, part, registered.get(file));
   if ("reason" in wanted) return wanted;
 
   return editFile(
     project,
-    target.file,
+    target,
     (source) => {
-      const patch = insertTag(source, target, tagOf(family, wanted.name, name, start), spot);
+      const tag = tagOf(family, wanted.name, name, start);
+      const patch = insertTag(source, locate(project, at, source), tag, spot);
       if (!patch.ok || wanted.present) return patch;
 
-      return addImport(target.file, { code: patch.code, select: patch.select! }, wanted, module);
+      return addImport(target, { code: patch.code, select: patch.select! }, wanted, module);
     },
     at,
   );

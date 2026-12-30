@@ -78,8 +78,7 @@ test("a computed class the ladder cannot reach is refused and the file is untouc
   expect(code).toBe(1);
   expect(result).toEqual({
     ok: false,
-    reason:
-      "className of <h1> is computed, not a literal, and md:p-8 holds a variant, which an override does not carry",
+    reason: "className of <h1> is computed, not a literal",
   });
   expect(await Bun.file(app).text()).toBe(before);
 }, 30_000);

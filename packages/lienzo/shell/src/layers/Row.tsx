@@ -4,6 +4,7 @@ import Eye from "lucide-solid/icons/eye";
 import EyeOff from "lucide-solid/icons/eye-off";
 import { Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { fileOf } from "../../../src/source/location.ts";
 import { ask } from "../state/bridge.ts";
 import { isHidden, remember } from "../state/hidden.ts";
 import { setNotice } from "../state/notice.ts";
@@ -64,7 +65,8 @@ export function Row(props: RowProps) {
       aria-selected={isSelected()}
       aria-expanded={isParent ? props.isOpen : undefined}
       tabIndex={-1}
-      title={target.at}
+      data-at={target.at}
+      title={target.at === "" ? undefined : fileOf(target.at)}
       class="group/row absolute inset-x-1 flex cursor-default items-center gap-1.5 rounded-md pr-1 text-small whitespace-nowrap select-none"
       classList={{
         "bg-accent/15": isSelected(),

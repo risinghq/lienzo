@@ -1,6 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
-import type { Followed, Moved, NoteArea, NotePlace, Placed } from "../../../src/protocol.ts";
-import { parseLocation } from "../../../src/source/location.ts";
+import type { NoteArea, NotePlace, Placed } from "../../../src/protocol.ts";
 
 export type Target = { frame: string; at: string; index: number };
 
@@ -48,7 +47,7 @@ export const [hovered, setHovered] = createSignal<Target | undefined>(undefined,
   equals: isSame,
 });
 
-// The screens the user chose for an element's style edits, by its location.
+// The screens the user chose for an element's style edits, by its address.
 export type Reach = { at: string; everywhere: boolean };
 
 export const [chosenReach, setChosenReach] = createSignal<Reach>();
@@ -105,16 +104,8 @@ export function select(target: Target | undefined, add: boolean) {
   setSelection(others.length < selection().length ? others : [...others, target]);
 }
 
-// Each selected location once, the last of a file first: an edit shifts the
-// locations after it.
-export function locations(): string[] {
-  const places = [...new Set(selection().map(({ at }) => at))].map((at) => ({
-    at,
-    ...parseLocation(at),
-  }));
-
-  return places.sort((a, b) => b.line - a.line || b.column - a.column).map(({ at }) => at);
-}
+// Each selected element of the source once, however often the page draws it.
+export const addresses = (): string[] => [...new Set(selection().map(({ at }) => at))];
 
 let anchor: Omit<Target, "at"> | undefined;
 
@@ -122,42 +113,9 @@ export function isPlaced(data: unknown): data is Placed {
   return typeof data === "object" && data !== null && "at" in data;
 }
 
-export function isFollowed(data: unknown): data is Followed {
-  return typeof data === "object" && data !== null && "moved" in data;
-}
-
 export function follow({ at }: Placed) {
   const current = selected();
   if (current) anchor = { frame: current.frame, index: current.index };
 
   setSelected(at === null || !anchor ? undefined : { ...anchor, at });
-}
-
-export function placeIn(moved: Moved[], at: string): string | null {
-  const move = moved.find(({ from }) => from === at);
-
-  return move ? move.to : at;
-}
-
-function movedWith<Chosen extends { target: Target }>(chosen: Chosen | undefined, moved: Moved[]) {
-  const at = chosen && placeIn(moved, chosen.target.at);
-
-  return chosen && at ? { ...chosen, target: { ...chosen.target, at } } : undefined;
-}
-
-export function followMoved({ moved }: Followed) {
-  batch(() => {
-    setSelection((targets) =>
-      targets.flatMap((target) => {
-        const at = placeIn(moved, target.at);
-        return at === null ? [] : [{ ...target, at }];
-      }),
-    );
-    setGap((chosen) => movedWith(chosen, moved));
-    setArea((chosen) => movedWith(chosen, moved));
-    setChosenReach((chosen) => {
-      const at = chosen && placeIn(moved, chosen.at);
-      return chosen && at ? { ...chosen, at } : undefined;
-    });
-  });
 }

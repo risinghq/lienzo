@@ -4,6 +4,7 @@ import Circle from "lucide-solid/icons/circle";
 import Square from "lucide-solid/icons/square";
 import X from "lucide-solid/icons/x";
 import { createSignal, For, Show } from "solid-js";
+import type { Step } from "../../../src/project/step.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
@@ -11,6 +12,7 @@ import { TextField } from "../parts/TextField.tsx";
 import { ask } from "../state/bridge.ts";
 import { apply } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
+import { createPlace } from "../state/places.ts";
 import {
   clearSteps,
   describe,
@@ -20,6 +22,12 @@ import {
   setRecording,
   steps,
 } from "../state/recorder.ts";
+
+function StepText(props: { step: Step }) {
+  const place = createPlace(() => props.step.at);
+
+  return <>{describe(props.step, place())}</>;
+}
 
 export function Flow() {
   const [chosen, setChosen] = createSignal<string>();
@@ -97,7 +105,9 @@ export function Flow() {
           <For each={steps}>
             {(step, index) => (
               <li data-step class="group flex items-start py-0.5 pr-1.5 pl-3 hover:bg-raised">
-                <span class="min-w-0 flex-1 py-[5px] break-words">{describe(step)}</span>
+                <span class="min-w-0 flex-1 py-[5px] break-words">
+                  <StepText step={step} />
+                </span>
                 <span class="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
                   <IconButton
                     icon={ArrowUp}

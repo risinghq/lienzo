@@ -1,12 +1,15 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import { CONFIG, withFrame, withoutFrame, type NewFrame } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { settingsFile, settingsText } from "../project/settings.ts";
+import { step, type Step } from "../project/step.ts";
 import type { Result } from "../protocol.ts";
+import { parseAddress } from "../source/location.ts";
 import type { Patch } from "../source/patch.ts";
 import { need, type Command } from "./command.ts";
-import { editFile } from "./file.ts";
+import { addressed, editFile } from "./file.ts";
 
 // Changes the project's settings where they are. The repository's own file is
 // an edit like any other. Lienzo's own is outside the repository, so it is
@@ -28,6 +31,19 @@ async function changeSettings(project: Project, patch: (text: string) => Patch):
   return { ok: true, changed: [] };
 }
 
+// The steps with each element named as `ids` says. The dev server's pages mark
+// elements with ids. A saved flow names places instead, since it replays on
+// builds and in fresh checkouts, which know no ids.
+function withAddresses(project: Project, steps: Step[], ids: boolean): Promise<Step[]> {
+  return Promise.all(
+    steps.map(async (one) => {
+      if ("key" in parseAddress(one.at) === ids) return one;
+
+      return { ...one, at: await addressed({ ...project, ids }, one.at) };
+    }),
+  );
+}
+
 export const frameAdd: Command = {
   name: "frame.add",
   does: "Adds a frame to the project's settings: the repository's lienzo.json when it has one, else lienzo's own file outside the repository. A frame is a page path at a size, with the steps that act on it first.",
@@ -41,12 +57,15 @@ export const frameAdd: Command = {
     height: "the height in px, 800 by default",
   },
   async run(project, params) {
-    let steps: unknown;
+    let given: unknown;
     try {
-      steps = JSON.parse(need(params, "steps"));
+      given = JSON.parse(need(params, "steps"));
     } catch {
       return { ok: false, reason: "steps is not JSON" };
     }
+    // Steps of another shape are refused with the frame, which says why.
+    const read = z.array(step).safeParse(given);
+    const steps = read.success ? await withAddresses(project, read.data, false) : given;
     const frame = {
       id: need(params, "id"),
       path: need(params, "path"),
@@ -65,10 +84,10 @@ export const frameAdd: Command = {
     // A flow that cannot be replayed to the same pixels twice is not saved.
     // The replay needs the page served, so a project with no dev server is
     // saved on trust and `lienzo snap` is the check.
-    if (project.site && Array.isArray(steps) && steps.length > 0) {
+    if (project.site && read.success && read.data.length > 0) {
       const { replay } = await import("../capture/replay.ts");
       const played = await replay(project.site, {
-        steps,
+        steps: await withAddresses(project, read.data, true),
         id: frame.id,
         path: frame.path,
         width: frame.width ?? 1280,

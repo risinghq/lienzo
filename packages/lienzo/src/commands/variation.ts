@@ -30,7 +30,7 @@ export const variationKeep: Command = {
   name: "variation.keep",
   does: "Makes one version of an element the only one: removes the others from the file, and the variation attributes from the one that stays. The canvas runs it when a person presses Keep, so run it only when the person names the version to you.",
   params: {
-    at: "location of any version's tag, file:line:column, as its data-lz attribute gives it",
+    at: "address of any version's tag: its file:line:column, or the id its data-lz attribute gives",
     version: "the version to keep, as data-lienzo-version has it",
   },
 

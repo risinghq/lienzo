@@ -1,6 +1,6 @@
 import { Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
-import { detail, isLost } from "../state/read.ts";
+import { detail, unreadReason } from "../state/read.ts";
 import { area, gap, isGone, selected, type Target } from "../state/selection.ts";
 import { inSession } from "../state/source.ts";
 import { AreaNote } from "./AreaNote.tsx";
@@ -14,8 +14,8 @@ function Selected(props: { target: Target }) {
   return (
     <>
       <Show
-        when={!isLost()}
-        fallback={<Hint>The code around this element changed. Select it again to edit it.</Hint>}
+        when={!unreadReason()}
+        fallback={<Hint>Its code cannot be read now: {unreadReason()}.</Hint>}
       >
         <Heading target={props.target} tag={detail()?.data.tag} />
       </Show>

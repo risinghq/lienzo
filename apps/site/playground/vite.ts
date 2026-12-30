@@ -12,6 +12,7 @@ const here = (file: string) => path.join(HERE, file);
 const SWAPPED = new Map([
   [path.join(LIENZO, "shell/src/server.ts"), here("server/server.ts")],
   [path.join(LIENZO, "src/project/git.ts"), here("server/git.ts")],
+  [path.join(LIENZO, "src/project/shelf.ts"), here("server/shelf.ts")],
   [path.join(LIENZO, "src/project/spawn.ts"), here("server/spawn.ts")],
 ]);
 

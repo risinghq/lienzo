@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
+import { designOf } from "../src/project/design.ts";
 import { openCanvas, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
 
+// Tailwind builds its index as the canvas opens. The first edit waits for it,
+// which on a busy machine takes longer than a test waits for an edit.
 beforeAll(async () => {
   canvas = await openCanvas("react");
+  const design = await designOf(canvas.project, "src/App.tsx");
+  await design!.canonical("[padding:0px]");
 }, 60_000);
 
 afterAll(() => canvas.close(), 20_000);
