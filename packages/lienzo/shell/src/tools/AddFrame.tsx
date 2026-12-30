@@ -5,7 +5,15 @@ import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { addFrame } from "../state/frames.ts";
-import { asked, findPages, pages, parameterOf, setAsked, type Page } from "../state/pages.ts";
+import {
+  asked,
+  exampleOf,
+  findPages,
+  pages,
+  parameterOf,
+  setAsked,
+  type Page,
+} from "../state/pages.ts";
 import { STILL_BELOW_ZOOM } from "../state/tier.ts";
 import { fitFrames } from "../state/view.ts";
 
@@ -35,6 +43,7 @@ export function AddFrame() {
   let popover!: HTMLDivElement;
   let input!: HTMLInputElement;
   const [typed, setTyped] = createSignal("");
+  const [example, setExample] = createSignal<string>();
 
   const rows = createMemo(() => matching(typed().trim()));
   const { row, field, Rows, restart } = createFinder({
@@ -49,13 +58,21 @@ export function AddFrame() {
     restart();
   }
 
-  // Selects the part that waits for a value, so that typing replaces it.
-  function askFor(parameter: string, address: string) {
-    type(address);
+  // Selects the part that waits for a value, so that typing replaces it, and
+  // puts a real one there unless the person typed first.
+  async function askFor(parameter: string, route: string) {
+    type(route);
     input.focus();
 
-    const start = address.indexOf(parameter);
+    const start = route.indexOf(parameter);
     input.setSelectionRange(start, start + parameter.length);
+
+    const found = await exampleOf(route);
+    if (!found || input.value !== route || !popover.matches(":popover-open")) return;
+
+    setExample(found.address);
+    type(found.address);
+    input.setSelectionRange(found.start, found.end);
   }
 
   function add(width: number) {
@@ -63,7 +80,7 @@ export function AddFrame() {
     if (path === undefined) return input.focus();
 
     const parameter = parameterOf(path);
-    if (parameter) return askFor(parameter, path);
+    if (parameter) return void askFor(parameter, path);
 
     const added = addFrame(path, width);
     popover.hidePopover();
@@ -75,7 +92,7 @@ export function AddFrame() {
 
     setAsked(undefined);
     popover.showPopover();
-    askFor(parameterOf(address)!, address);
+    void askFor(parameterOf(address)!, address);
   });
 
   return (
@@ -99,6 +116,7 @@ export function AddFrame() {
           if (event.newState !== "open") return;
 
           type("");
+          setExample(undefined);
           findPages();
         }}
       >
@@ -135,6 +153,12 @@ export function AddFrame() {
           {(parameter) => (
             <p class="mt-1.5 text-small text-muted">Type a value for {parameter()}.</p>
           )}
+        </Show>
+
+        <Show when={typed() !== "" && typed() === example()}>
+          <p class="mt-1.5 text-small text-muted">
+            A page links to this address. Type to open another.
+          </p>
         </Show>
 
         <div role="group" aria-label="Screen" class="mt-3 grid grid-cols-2 gap-1.5">
