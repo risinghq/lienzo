@@ -1,19 +1,22 @@
-import SizeIcon from "lucide-solid/icons/a-large-small";
-import Baseline from "lucide-solid/icons/baseline";
-import Lower from "lucide-solid/icons/case-lower";
-import Capital from "lucide-solid/icons/case-sensitive";
-import Upper from "lucide-solid/icons/case-upper";
-import Italic from "lucide-solid/icons/italic";
-import Bold from "lucide-solid/icons/letter-b";
-import LetterSpacing from "lucide-solid/icons/letter-spacing";
-import Strike from "lucide-solid/icons/strikethrough";
-import Center from "lucide-solid/icons/text-align-center";
-import End from "lucide-solid/icons/text-align-end";
-import Justify from "lucide-solid/icons/text-align-justify";
-import Start from "lucide-solid/icons/text-align-start";
-import Family from "lucide-solid/icons/type";
-import Underline from "lucide-solid/icons/underline";
-import LineHeight from "lucide-solid/icons/arrows-from-axis-dashed-horizontal";
+import {
+  ALargeSmall as SizeIcon,
+  Baseline,
+  CaseLower as Lower,
+  CaseSensitive as Capital,
+  CaseUpper as Upper,
+  Italic,
+  LetterB as Bold,
+  LetterSpacing,
+  Strikethrough as Strike,
+  TextAlignCenter as Center,
+  TextAlignEnd as End,
+  TextAlignJustify as Justify,
+  TextAlignStart as Start,
+  Type as Family,
+  Underline,
+  ArrowsFromAxisDashedHorizontal as LineHeight,
+} from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { Choices, type Choice } from "../parts/Choices.tsx";
 import { setStyle } from "../state/writing.ts";
 import { setOrClear } from "./clear.ts";
@@ -48,13 +51,13 @@ export function Typography(props: { look: Look }) {
   return (
     <div class="grid grid-cols-2 gap-1.5">
       <div class="col-span-2 flex">
-        <Value of="font-family" look={props.look} sign={<Family size={13} />} />
+        <Value of="font-family" look={props.look} sign={<Icon icon={Family} size={13} />} />
       </div>
-      <Value of="font-size" look={props.look} sign={<SizeIcon size={14} />} />
-      <Value of="font-weight" look={props.look} sign={<Bold size={13} />} />
-      <Value of="line-height" look={props.look} sign={<LineHeight size={13} />} />
-      <Value of="letter-spacing" look={props.look} sign={<LetterSpacing size={13} />} />
-      <Value of="color" look={props.look} sign={<Baseline size={13} />} />
+      <Value of="font-size" look={props.look} sign={<Icon icon={SizeIcon} size={14} />} />
+      <Value of="font-weight" look={props.look} sign={<Icon icon={Bold} size={13} />} />
+      <Value of="line-height" look={props.look} sign={<Icon icon={LineHeight} size={13} />} />
+      <Value of="letter-spacing" look={props.look} sign={<Icon icon={LetterSpacing} size={13} />} />
+      <Value of="color" look={props.look} sign={<Icon icon={Baseline} size={13} />} />
       <Choices
         label="text-align"
         choices={ALIGNS}

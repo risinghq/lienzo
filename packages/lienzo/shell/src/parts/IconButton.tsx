@@ -1,10 +1,11 @@
-import { splitProps, type JSX } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import type { Icon } from "./Icon.ts";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { Icon, type IconNode } from "./Icon.tsx";
 
-type Props = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "title" | "children"> & {
-  icon: Icon;
+type Props = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "title" | "children" | "class"> & {
+  icon: IconNode;
   label: string;
+  class?: string;
   // The keys that do the same.
   keys?: string;
   // More than the label says.
@@ -12,18 +13,18 @@ type Props = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "title" | "childr
 };
 
 export function IconButton(props: Props) {
-  const [own, rest] = splitProps(props, ["icon", "label", "keys", "title", "class"]);
-  const title = () => own.title ?? (own.keys ? `${own.label} (${own.keys})` : own.label);
+  const rest = omit(props, "icon", "label", "keys", "title", "class");
+  const title = () => props.title ?? (props.keys ? `${props.label} (${props.keys})` : props.label);
 
   return (
     <button
       type="button"
       {...rest}
-      class={own.class ? `icon-button ${own.class}` : "icon-button"}
-      aria-label={own.label}
+      class={["icon-button", props.class]}
+      aria-label={props.label}
       title={title()}
     >
-      <Dynamic component={own.icon} size={15} stroke-width={1.75} />
+      <Icon icon={props.icon} size={15} />
     </button>
   );
 }

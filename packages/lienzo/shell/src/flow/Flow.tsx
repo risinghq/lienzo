@@ -1,8 +1,5 @@
-import ArrowDown from "lucide-solid/icons/arrow-down";
-import ArrowUp from "lucide-solid/icons/arrow-up";
-import Circle from "lucide-solid/icons/circle";
-import Square from "lucide-solid/icons/square";
-import X from "lucide-solid/icons/x";
+import { ArrowDown, ArrowUp, Circle, Square, X } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { createSignal, For, Show } from "solid-js";
 import type { Step } from "../../../src/project/step.ts";
 import { Button } from "../parts/Button.tsx";
@@ -89,9 +86,15 @@ export function Flow() {
         <Button main={steps.length === 0} disabled={!frame()} onClick={() => void toggle()}>
           <Show
             when={recording() === undefined}
-            fallback={<Square size={10} fill="currentColor" aria-hidden="true" />}
+            fallback={<Icon icon={Square} size={10} fill="currentColor" aria-hidden="true" />}
           >
-            <Circle size={10} fill="currentColor" aria-hidden="true" class="text-red-500" />
+            <Icon
+              icon={Circle}
+              size={10}
+              fill="currentColor"
+              aria-hidden="true"
+              class="text-red-500"
+            />
           </Show>
           {recording() === undefined ? "Record" : "Stop"}
         </Button>
@@ -140,7 +143,7 @@ export function Flow() {
             main
             type="submit"
             class="mt-2"
-            aria-busy={saving()}
+            aria-busy={saving() ? "true" : "false"}
             disabled={recording() !== undefined || name().trim() === ""}
           >
             {saving() ? "Playing the steps twice…" : "Save as frame"}

@@ -18,9 +18,7 @@ export function ColorControls(
   const change = (patch: Parameters<typeof changeColor>[1]) =>
     props.change(changeColor(props.color, patch));
 
-  createEffect(() => {
-    const angle = hue();
-    const most = mostChroma();
+  function draw(angle: number, most: number) {
     const brush = canvas.getContext("2d");
     if (!brush) return;
 
@@ -30,7 +28,12 @@ export function ColorControls(
         brush.fillRect(x, y, 2, 2);
       }
     }
-  });
+  }
+
+  createEffect(
+    () => [hue(), mostChroma()] as const,
+    ([angle, most]) => draw(angle, most),
+  );
 
   function areaStep(key: string, amount: number) {
     if (key === "Home" || key === "End") return change({ l: key === "Home" ? 0 : 1 });

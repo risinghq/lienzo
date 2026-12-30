@@ -1,7 +1,5 @@
-import Plus from "lucide-solid/icons/plus";
-import Inner from "lucide-solid/icons/square-arrow-down";
-import Trash from "lucide-solid/icons/trash";
-import { createMemo, Index, Show } from "solid-js";
+import { Plus, SquareArrowDown as Inner, Trash } from "lucide";
+import { createMemo, For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { Letter } from "../parts/Glyphs.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
@@ -74,7 +72,7 @@ function Layer(props: {
         <IconButton
           icon={Inner}
           label="Inside the element"
-          aria-pressed={props.shadow.inset}
+          aria-pressed={props.shadow.inset ? "true" : "false"}
           onClick={() => void setStyle("box-shadow", props.change({ inset: !props.shadow.inset }))}
         />
         <IconButton icon={Trash} label={`Remove shadow ${props.number}`} onClick={props.remove} />
@@ -124,7 +122,7 @@ export function Shadows(props: { look: Look; hasSteps: boolean }) {
         fallback={<Value of="box-shadow" look={props.look} />}
       >
         <div class="grid gap-3">
-          <Index each={layers()}>
+          <For keyed={false} each={layers()}>
             {(shadow, index) => (
               <Layer
                 number={index + 1}
@@ -133,7 +131,7 @@ export function Shadows(props: { look: Look; hasSteps: boolean }) {
                 remove={() => remove(index)}
               />
             )}
-          </Index>
+          </For>
         </div>
       </Show>
 

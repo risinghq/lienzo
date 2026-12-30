@@ -1,10 +1,11 @@
-import { createResource, For, Index, Show } from "solid-js";
+import { For, refresh, Show } from "solid-js";
 import type { ArgData, StoryData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
 import { Problem } from "../parts/Problem.tsx";
+import { createAnswer } from "../state/answer.ts";
 import { answered, apply, revision } from "../state/edits.ts";
 import { frames } from "../state/frames.ts";
 import { listed, type Listed } from "../state/listed.ts";
@@ -48,11 +49,12 @@ function Arg(props: { story: StoryData; arg: ArgData; began: number }) {
 }
 
 function Story(props: { story: StoryData }) {
-  const [args, { refetch }] = createResource(
-    () => [props.story, revision()] as const,
-    ([story]) => readArgs(story),
-  );
-  const list = () => args.latest?.items ?? [];
+  const args = createAnswer(() => {
+    revision();
+
+    return readArgs(props.story);
+  });
+  const list = () => args()?.items ?? [];
 
   return (
     <Field label={`${props.story.title} / ${props.story.name}`}>
@@ -60,20 +62,20 @@ function Story(props: { story: StoryData }) {
         when={list().length > 0}
         fallback={
           <Show
-            when={args.latest?.problem}
+            when={args()?.problem}
             fallback={
-              <Show when={!args.loading}>
+              <Show when={args()}>
                 <p class="text-muted">This story declares no literal args.</p>
               </Show>
             }
           >
-            {(why) => <Problem what="The args" why={why()} retry={() => void refetch()} />}
+            {(why) => <Problem what="The args" why={why()} retry={() => refresh(args)} />}
           </Show>
         }
       >
-        <Index each={list()}>
-          {(arg) => <Arg story={props.story} arg={arg()} began={args.latest!.began} />}
-        </Index>
+        <For keyed={false} each={list()}>
+          {(arg) => <Arg story={props.story} arg={arg()} began={args()!.began} />}
+        </For>
       </Show>
     </Field>
   );

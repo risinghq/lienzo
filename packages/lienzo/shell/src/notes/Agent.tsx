@@ -1,7 +1,8 @@
-import { createEffect, createResource, For, on, Show } from "solid-js";
+import { createEffect, createMemo, For, Show } from "solid-js";
 import { waitsForAgent } from "../../../src/protocol.ts";
 import { startable } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
+import { createAnswer } from "../state/answer.ts";
 import { asked, listening, problem, startAgent, stopAgents } from "../state/agents.ts";
 import { unresolved } from "../state/notes.ts";
 
@@ -37,7 +38,7 @@ function stateOf(names: string[]): string {
 // Starts and stops the agent that does the notes. Someone who may not, such as
 // a guest, does not see it.
 export function Agent() {
-  const [names] = createResource(startable);
+  const names = createAnswer(startable);
   let strip: HTMLElement | undefined;
 
   // The pressed button leaves with the state it was for, so the focus goes to
@@ -48,15 +49,14 @@ export function Agent() {
     hadFocus = true;
     void action();
   };
+  const isListening = createMemo(() => listening().length > 0);
   createEffect(
-    on(
-      () => listening().length > 0,
-      () => {
-        if (hadFocus) strip?.querySelector("button")?.focus();
-        hadFocus = false;
-      },
-      { defer: true },
-    ),
+    isListening,
+    () => {
+      if (hadFocus) strip?.querySelector("button")?.focus();
+      hadFocus = false;
+    },
+    { defer: true },
   );
 
   return (
@@ -86,7 +86,10 @@ export function Agent() {
             >
               <For each={startable()}>
                 {(name) => (
-                  <Button aria-disabled={!!asked()} onClick={() => press(() => startAgent(name))}>
+                  <Button
+                    aria-disabled={asked() ? "true" : "false"}
+                    onClick={() => press(() => startAgent(name))}
+                  >
                     Start {titleOf(name)}
                   </Button>
                 )}

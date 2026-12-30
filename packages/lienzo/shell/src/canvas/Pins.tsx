@@ -1,4 +1,4 @@
-import { For, Index } from "solid-js";
+import { For } from "solid-js";
 import { notes, showNote } from "../state/notes.ts";
 
 // The numbers of the notes on one element or area, and where its top left
@@ -8,7 +8,7 @@ export type Pin = { ids: number[]; x: number; y: number };
 
 export function Pins(props: { pins: Pin[] }) {
   return (
-    <Index each={props.pins}>
+    <For keyed={false} each={props.pins}>
       {(pin) => (
         <div
           class="absolute flex"
@@ -30,6 +30,6 @@ export function Pins(props: { pins: Pin[] }) {
           </For>
         </div>
       )}
-    </Index>
+    </For>
   );
 }

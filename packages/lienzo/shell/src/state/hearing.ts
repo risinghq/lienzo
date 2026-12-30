@@ -37,9 +37,9 @@ export function forget(frame: string) {
   forgetLayers(frame);
 }
 
-async function refreshLayers(frame: string) {
-  if (frame !== layerFrame() || !isReady(frame)) return;
+const hasTree = (frame: string) => frame === layerFrame() && isReady(frame);
 
+async function refreshLayers(frame: string) {
   try {
     setLayers(frame, await ask(frame, "layers", {}));
   } catch {
@@ -106,7 +106,7 @@ function heard(frame: string, notice: Notice) {
     pageChanged();
   }
 
-  if (event === "changed") void refreshLayers(frame);
+  if (event === "changed" && hasTree(frame)) void refreshLayers(frame);
 
   if (event === "hover") {
     const ref = data as Events["hover"];
@@ -165,13 +165,16 @@ export function connect() {
   createRoot(() => {
     followSelection();
 
-    createEffect(() => {
+    const readyFrame = () => {
       const frame = layerFrame();
+      return frame !== undefined && isReady(frame) ? frame : undefined;
+    };
+    createEffect(readyFrame, (frame) => {
       if (frame) void refreshLayers(frame);
     });
 
-    createEffect(() => {
-      for (const frame of documents.keys()) tell(frame, "keys", { chords: chords() });
+    createEffect(chords, (now) => {
+      for (const frame of documents.keys()) tell(frame, "keys", { chords: now });
     });
   });
 }

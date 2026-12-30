@@ -1,7 +1,9 @@
-import Redo from "lucide-solid/icons/redo-2";
-import Search from "lucide-solid/icons/search";
-import SquareDashed from "lucide-solid/icons/square-dashed-mouse-pointer";
-import Undo from "lucide-solid/icons/undo-2";
+import {
+  Redo2 as Redo,
+  Search,
+  SquareDashedMousePointer as SquareDashed,
+  Undo2 as Undo,
+} from "lucide";
 import { IconButton } from "../parts/IconButton.tsx";
 import { keysOf } from "../state/actions.ts";
 import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
@@ -35,7 +37,7 @@ export function Tools() {
         icon={SquareDashed}
         label="Draw an area"
         title="Draw a box on a page and write what should change in it (A)"
-        aria-pressed={isDrawing()}
+        aria-pressed={isDrawing() ? "true" : "false"}
         onClick={() => (isDrawing() ? stopDrawing() : setIsDrawing(true))}
       />
 

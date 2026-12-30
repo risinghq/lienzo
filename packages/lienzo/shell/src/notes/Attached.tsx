@@ -1,4 +1,5 @@
-import X from "lucide-solid/icons/x";
+import { X } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { For, Show } from "solid-js";
 import { calledOf, isFile } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
@@ -49,7 +50,7 @@ function DraftImage(props: { name: string }) {
         aria-hidden="true"
         class="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-ink text-panel"
       >
-        <X size={10} stroke-width={2.5} />
+        <Icon icon={X} size={10} stroke-width={2.5} />
       </span>
     </>
   );
@@ -59,7 +60,7 @@ function DraftFile(props: { name: string }) {
   return (
     <span class={CHIP}>
       <span class="truncate">{calledOf(props.name)}</span>
-      <X size={12} aria-hidden="true" class="shrink-0 text-muted" />
+      <Icon icon={X} size={12} aria-hidden="true" class="shrink-0 text-muted" />
     </span>
   );
 }

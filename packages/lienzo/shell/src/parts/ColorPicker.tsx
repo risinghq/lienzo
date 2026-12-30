@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, flush, onCleanup, Show } from "solid-js";
 import { clamp } from "./color.ts";
 import { ColorEditor, type ColorEditorProps } from "./ColorEditor.tsx";
 import { ColorSwatch } from "./ColorSwatch.tsx";
@@ -51,6 +51,8 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
       return;
     }
 
+    // What the popover holds gives it its size.
+    flush();
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", scrolled, true);
@@ -65,7 +67,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         class={styles.button}
         aria-label={`Colour of ${props.name}`}
         aria-haspopup="dialog"
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         title="Choose colour"
         onClick={() => popover.togglePopover({ source: button })}
       >
@@ -77,7 +79,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         popover="auto"
         aria-label={`Colour of ${props.name}`}
         class={styles.popover}
-        on:toggle={toggled}
+        onToggle={toggled}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === "Escape" && !event.defaultPrevented) {

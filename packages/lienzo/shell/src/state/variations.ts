@@ -3,14 +3,14 @@ import { baseOf, type Result, type ShownVersion, type VersionData } from "../../
 import { apply } from "./edits.ts";
 import {
   changeFrames,
+  dropFrames,
   followEdit,
   frames,
-  openBeside,
   openedFrom,
-  removeFrames,
   setShows,
   type Frame,
 } from "./frames.ts";
+import { openBeside, place } from "./frame-layout.ts";
 import { offerRestore, setNotice } from "./notice.ts";
 import { selected } from "./selection.ts";
 import { STILL_BELOW_ZOOM } from "./tier.ts";
@@ -31,6 +31,8 @@ const [drawnIn, setDrawn] = perFrame<PageVariation[]>();
 export { setDrawn };
 
 export const variationsOf = (frame: string) => drawnIn(frame) ?? [];
+
+const idsOf = (list: Frame[]) => list.map(({ id }) => id);
 
 const variationIn = (frame: string, name: string) =>
   variationsOf(frame).find((variation) => variation.name === name);
@@ -57,17 +59,15 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
     frame.shows?.variation === name && frame.shows.version === version;
   const unopened = others.filter((version) => !open.some(isOf(version.name)));
 
+  const stale = open.filter((frame) => !others.some((version) => isOf(version.name)(frame)));
+  const opened = unopened.map((version) => ({ variation: name, version: version.name }));
+
   // The opens, removals and the shown version are one step: one undo puts
   // back the canvas as it was.
-  changeFrames(() => {
-    const stale = open.filter((frame) => !others.some((version) => isOf(version.name)(frame)));
-    removeFrames(stale.map(({ id }) => id));
-    setShows(origin.id, { variation: name, version: base });
-
-    openBeside(
-      origin,
-      unopened.map((version) => ({ variation: name, version: version.name })),
-    );
+  changeFrames((list) => {
+    dropFrames(list, idsOf(stale));
+    place(list, [{ id: origin.id, shows: { variation: name, version: base } }]);
+    openBeside(list, origin.id, opened);
   });
 
   const compared = [origin, ...openedFrom(origin.id)];
@@ -75,7 +75,7 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
   // Asked again with nothing to open, it leaves the view where the person put
   // it. A still page would not play what the versions do.
   if (unopened.length > 0) {
-    const ids = compared.map(({ id }) => id);
+    const ids = idsOf(compared);
     queueMicrotask(() => fitFrames(ids, STILL_BELOW_ZOOM));
   }
 
@@ -86,9 +86,10 @@ export function compare(origin: Frame, { name, versions }: PageVariation): Versi
 }
 
 export function closeVersions(origin: string) {
-  changeFrames(() => {
-    removeFrames(openedFrom(origin).map(({ id }) => id));
-    setShows(origin, undefined);
+  const open = idsOf(openedFrom(origin));
+  changeFrames((list) => {
+    dropFrames(list, open);
+    place(list, [{ id: origin, shows: undefined }]);
   });
 }
 
@@ -108,10 +109,11 @@ export async function keep(frame: Frame) {
   offerRestore(`Kept ${kept.name} and removed the other versions.`);
 
   const origin = frames.find(({ id }) => id === frame.of) ?? frame;
-  followEdit(() => {
-    const group = openedFrom(frame.of ?? frame.id).filter(({ id }) => id !== origin.id);
-    removeFrames(group.map(({ id }) => id));
-    setShows(origin.id, shows);
+  const group = openedFrom(frame.of ?? frame.id).filter(({ id }) => id !== origin.id);
+  const others = idsOf(group);
+  followEdit((list) => {
+    dropFrames(list, others);
+    place(list, [{ id: origin.id, shows }]);
   });
 
   // Until the page has the edit, a frame with no version to show would go back

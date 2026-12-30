@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { view } from "./view.ts";
 
 // Below it a page is too small to follow what moves in it.
@@ -17,9 +17,9 @@ export const isLayer = () => isStill() && !redrawing();
 createRoot(() => {
   let drawnAt = STILL_BELOW_ZOOM;
 
-  createEffect(() => {
-    const { zoom } = view();
-    if (!isStill()) return void (drawnAt = STILL_BELOW_ZOOM);
+  const stillZoom = () => (isStill() ? view().zoom : undefined);
+  createEffect(stillZoom, (zoom) => {
+    if (zoom === undefined) return void (drawnAt = STILL_BELOW_ZOOM);
 
     const rest = setTimeout(() => {
       const isBlurred = zoom > drawnAt;
@@ -29,7 +29,8 @@ createRoot(() => {
       setRedrawing(true);
       requestAnimationFrame(() => requestAnimationFrame(() => setRedrawing(false)));
     }, REST_MS);
-    onCleanup(() => clearTimeout(rest));
+
+    return () => clearTimeout(rest);
   });
 });
 

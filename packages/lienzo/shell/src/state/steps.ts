@@ -1,5 +1,13 @@
-import { createEffect, createMemo, createRoot, createSignal, on, onCleanup } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
+import {
+  createEffect,
+  createMemo,
+  createRoot,
+  createSignal,
+  createStore,
+  flush,
+  onCleanup,
+  reconcile,
+} from "solid-js";
 import type { PageView, StepData } from "../../../src/protocol.ts";
 import { read, wantStepPicture } from "../api.ts";
 import { urlOf } from "../server.ts";
@@ -27,7 +35,7 @@ export async function readSteps() {
   const { items, problem } = await listed<StepData>(read("history.list", {}));
 
   setProblem(problem);
-  if (problem === undefined) setSteps(reconcile(items, { key: "id" }));
+  if (problem === undefined) setSteps(reconcile(items, "id"));
   setIsRead(true);
 }
 
@@ -91,6 +99,7 @@ function isOnScreen(frame: string): boolean {
 
 export function showStep(id: number) {
   setShown(id);
+  flush();
 
   const frame = past()?.frame;
   if (frame !== undefined && !isOnScreen(frame)) fitFrames([frame], 0);
@@ -98,13 +107,14 @@ export function showStep(id: number) {
 
 createRoot(() => {
   // Read while the panel is open, and again with each step.
-  createEffect(() => {
-    changes();
-    if (panel() === "history") void readSteps();
+  const reading = () => ({ isOpen: panel() === "history", change: changes() });
+  createEffect(reading, ({ isOpen }) => {
+    if (isOpen) void readSteps();
   });
 
   // To select something is to work on the page as it is.
-  createEffect(on([selection, selectedFrames, panel], backToNow, { defer: true }));
+  const worked = () => [selection(), selectedFrames(), panel()];
+  createEffect(worked, () => void backToNow(), { defer: true });
 
   onCleanup(() => clearTimeout(rest));
 });

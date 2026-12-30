@@ -1,8 +1,8 @@
-import { createMemo, createResource, createRoot } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
+import { createMemo, createRoot, createStore, reconcile, refresh } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
 import { choiceOf, choicesOf, pageTheme } from "../tokens/themes.ts";
 import { read } from "../api.ts";
+import { createAnswer } from "./answer.ts";
 import { revision } from "./edits.ts";
 import { frames, type Frame } from "./frames.ts";
 import { listed } from "./listed.ts";
@@ -28,12 +28,20 @@ const [held, setHeld] = createStore<{ all: Held[] }>({ all: [] });
 // Frames name their themes by the tokens, so a read that fails leaves the last.
 async function declared() {
   const { items, problem } = await listed<TokenData>(read("token.list", {}));
-  if (!problem) setHeld("all", reconcile(identified(items), { key: "id" }));
+  if (!problem) {
+    setHeld((draft) => {
+      reconcile(identified(items), "id")(draft.all);
+    });
+  }
 
   return { problem };
 }
 
-const [list, { refetch }] = createResource(revision, declared);
+const list = createAnswer(() => {
+  revision();
+
+  return declared();
+});
 
 // Every declaration of each name, and the themes each stylesheet holds.
 const byName = createRoot(() => createMemo(() => Map.groupBy(held.all, ({ name }) => name)));
@@ -86,6 +94,6 @@ export const themeChoices = () => choicesOf(themes());
 export const themeOf = ({ theme }: Pick<Frame, "theme">) =>
   theme === undefined ? undefined : pageTheme(theme, themes());
 
-export const readingTokens = () => list.loading;
-export const tokensProblem = () => list.latest?.problem;
-export const readTokensAgain = () => void refetch();
+export const readingTokens = () => list() === undefined;
+export const tokensProblem = () => list()?.problem;
+export const readTokensAgain = () => void refresh(list);

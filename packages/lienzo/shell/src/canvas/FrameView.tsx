@@ -1,5 +1,7 @@
-import X from "lucide-solid/icons/x";
-import { createMemo, createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { X } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
+import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { openForFrame } from "../state/contextMenu.ts";
 import { removeFrames, surfaces, type Frame } from "../state/frames.ts";
 import { dragFrame, isFrameDragging } from "../state/frame-drag.ts";
@@ -36,7 +38,7 @@ function Head(props: { frame: Frame; children: JSX.Element }) {
 
 // The page of a frame while it runs, and otherwise a picture of it.
 function Surface(props: { frame: Frame }) {
-  const { id } = props.frame;
+  const id = untrack(() => props.frame.id);
   const [isLoaded, setIsLoaded] = createSignal(false);
   const [isPictured, setIsPictured] = createSignal(false);
 
@@ -49,10 +51,10 @@ function Surface(props: { frame: Frame }) {
   });
 
   // A page that has drawn goes once its picture can take its place.
-  const hasPage = createMemo<boolean>((had) => {
+  const hasPage = createMemo<boolean>((had = false) => {
     if (runs()) return true;
     return had && isReady(id) && picture() !== null && !isPictured();
-  }, false);
+  });
 
   onCleanup(() => {
     surfaces.delete(id);
@@ -110,7 +112,7 @@ export function FrameView(props: { frame: Frame }) {
             class={styles.name}
             data-frame-name
             title={`Select frame ${props.frame.path} ${props.frame.width} × ${props.frame.height}`}
-            aria-pressed={selectedFrames().includes(props.frame.id)}
+            aria-pressed={selectedFrames().includes(props.frame.id) ? "true" : "false"}
             onPointerDown={(event) => dragFrame(event, props.frame.id)}
             onClick={(event) => {
               if (event.detail === 0 && !selectedFrames().includes(props.frame.id))
@@ -133,7 +135,7 @@ export function FrameView(props: { frame: Frame }) {
             aria-label="Remove frame"
             onClick={() => removeFrames([props.frame.id])}
           >
-            <X size={13} />
+            <Icon icon={X} size={13} />
           </button>
           <Theme frame={props.frame} />
         </div>

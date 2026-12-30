@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { ValueField } from "../parts/ValueField.tsx";
 import { setStyle, tryStyle } from "../state/writing.ts";
 import { tokens } from "../state/tokens.ts";

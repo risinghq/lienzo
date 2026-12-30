@@ -14,6 +14,8 @@
     "@noble/hashes": "^2.5.1",
     "@oxc-parser/binding-wasm32-wasip1": "0.160.0",
     "@risinghq/ui": "^0.0.52",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.6",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.5.0",
     "@types/path-browserify": "^1.0.3",
@@ -23,11 +25,10 @@
     "path-browserify": "^1.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "solid-js": "^1.9",
+    "solid-js": "^2.0.6",
     "sucrase": "^3.35.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.3.8",
-    "vite-plugin-solid": "^2.11.17"
+    "vite": "^8.3.8"
   }
 }

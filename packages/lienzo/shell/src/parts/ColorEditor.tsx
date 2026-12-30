@@ -1,4 +1,13 @@
-import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  flush,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from "solid-js";
 import {
   contrastOn,
   inSrgb,
@@ -40,15 +49,15 @@ export function ColorEditor(props: ColorEditorProps) {
 
   const preferred = () =>
     preferredNotation(props.tokens.flatMap((token) => colorBranches(token.value)));
-  const [draft, setDraft] = createSignal(props.value);
+  const [draft, setDraft] = createSignal(untrack(() => props.value));
   const [branch, setBranch] = createSignal(0);
   const resolved = () => resolveColor(draft(), props.tokens);
   const branchValue = () => colorBranches(resolved())[branch()] ?? "transparent";
   // A branch such as `currentcolor` has no colour of its own to start from.
   const branchColor = () => previewColor(branchValue()) ?? CLEAR;
-  const [color, setColor] = createSignal<Color>(branchColor());
+  const [color, setColor] = createSignal<Color>(untrack(branchColor));
   const [notation, setNotation] = createSignal<Notation>(
-    notationOf(colorBranches(props.value)[0] ?? "") ?? preferred(),
+    untrack(() => notationOf(colorBranches(props.value)[0] ?? "") ?? preferred()),
   );
 
   const [search, setSearch] = createSignal("");
@@ -81,12 +90,13 @@ export function ColorEditor(props: ColorEditorProps) {
   }
 
   onCleanup(() => {
-    cancel();
+    trial?.drop();
     samplingController?.abort();
   });
 
   function begin() {
     cancel();
+    flush();
     setProblem("");
     before = { value: draft(), color: color(), notation: notation() };
     trial = props.attempt?.();
@@ -125,11 +135,14 @@ export function ColorEditor(props: ColorEditorProps) {
     const value = replaceBranch(source, branch(), writeColor(next, notation()));
     setDraft(value);
     trial?.show(value);
+    // One key press begins, changes and ends, and the end reads what changed.
+    flush();
   }
 
   function chooseBranch(index: number) {
     cancel();
     setBranch(index);
+    flush();
     setColor(branchColor());
     setNotation(notationOf(colorBranches(draft())[index] ?? "") ?? preferred());
   }
@@ -137,6 +150,7 @@ export function ColorEditor(props: ColorEditorProps) {
   function chooseNotation(next: Notation) {
     begin();
     setNotation(next);
+    flush();
     change(color());
     void end();
   }
@@ -154,7 +168,8 @@ export function ColorEditor(props: ColorEditorProps) {
     setBranch(0);
     setColor(first);
     setNotation(notationOf(colorBranches(value)[0] ?? "") ?? preferred());
-    trial?.show(draft());
+    trial?.show(value.trim());
+    flush();
     void end();
   }
 
@@ -196,7 +211,7 @@ export function ColorEditor(props: ColorEditorProps) {
               <button
                 type="button"
                 class={styles.scheme}
-                aria-pressed={branch() === index()}
+                aria-pressed={branch() === index() ? "true" : "false"}
                 onClick={() => chooseBranch(index())}
               >
                 {name}
@@ -233,7 +248,7 @@ export function ColorEditor(props: ColorEditorProps) {
             id={valueId}
             class={`field font-mono ${styles.input}`}
             value={draft()}
-            aria-invalid={Boolean(problem())}
+            aria-invalid={problem() ? "true" : "false"}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
@@ -295,7 +310,7 @@ export function ColorEditor(props: ColorEditorProps) {
                   type="button"
                   class={styles.token}
                   title={`${token.name}: ${token.value}`}
-                  aria-pressed={draft() === `var(${token.name})`}
+                  aria-pressed={draft() === `var(${token.name})` ? "true" : "false"}
                   onClick={() => chooseValue(`var(${token.name})`)}
                 >
                   <ColorSwatch value={resolveColor(token.value, props.tokens)} />

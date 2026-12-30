@@ -1,5 +1,5 @@
 import type { Guide } from "../../../src/bridge/protocol.ts";
-import type { FrameBox } from "./frames.ts";
+import type { FrameBox } from "./frame-layout.ts";
 
 type Axis = "x" | "y";
 type Candidate = { offset: number; guides: Guide[] };

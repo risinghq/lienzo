@@ -1,15 +1,15 @@
-import Component from "lucide-solid/icons/component";
-import MessageSquarePlus from "lucide-solid/icons/message-square-plus";
-import { createResource, createSignal, For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Component, MessageSquarePlus } from "lucide";
+import { createSignal, For, refresh, Show } from "solid-js";
 import type { InsertableData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { carryFrom } from "../canvas/carrying.ts";
 import { iconOf } from "../layers/kinds.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Icon } from "../parts/Icon.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import { createAnswer } from "../state/answer.ts";
 import { revision } from "../state/edits.ts";
 import { listed } from "../state/listed.ts";
 import { moving, putBy, type Item } from "../state/moving.ts";
@@ -27,8 +27,6 @@ const ELEMENTS: Item[] = [
   { tag: "input" },
   { tag: "hr" },
 ];
-
-const readComponents = () => listed<InsertableData>(read("component.list", {}));
 
 type New = { item: Item } | { wish: true };
 
@@ -58,13 +56,13 @@ function Row(props: { cargo: New; note?: string; missing?: string[] }) {
       type="button"
       class="-mx-1.5 flex w-[calc(100%+12px)] touch-none items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-raised aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
       style={{ cursor: moving() ? (moving()?.landing ? "grabbing" : "no-drop") : undefined }}
-      aria-disabled={isOff()}
+      aria-disabled={isOff() ? "true" : "false"}
       onPointerDown={press}
       // A pointer places the item when it comes up. A key has no pointer.
       onClick={(event) => event.detail === 0 && !isOff() && place(props.cargo)}
     >
       <span class="grid size-7 shrink-0 place-items-center rounded-md border border-line text-muted">
-        <Dynamic component={icon()} size={15} stroke-width={1.75} />
+        <Icon icon={icon()} size={15} />
       </span>
 
       <span class="min-w-0 flex-1">
@@ -86,12 +84,16 @@ function Row(props: { cargo: New; note?: string; missing?: string[] }) {
 
 export function Insert() {
   const [search, setSearch] = createSignal("");
-  const [components, { refetch }] = createResource(revision, readComponents);
+  const components = createAnswer(() => {
+    revision();
+
+    return listed<InsertableData>(read("component.list", {}));
+  });
 
   const matches = (text: string) => text.toLowerCase().includes(search().trim().toLowerCase());
   const elements = () => ELEMENTS.filter(({ tag, text }) => matches(`${tag} ${text ?? ""}`));
   const found = () =>
-    (components.latest?.items ?? []).filter(({ name, file }) => matches(`${name} ${file}`));
+    (components()?.items ?? []).filter(({ name, file }) => matches(`${name} ${file}`));
 
   return (
     <div data-insert>
@@ -112,8 +114,8 @@ export function Insert() {
       <Field label="Something new">
         <Row cargo={{ wish: true }} note="Say what goes there" />
       </Field>
-      <Show when={components.latest?.problem}>
-        {(why) => <Problem what="The components" why={why()} retry={() => void refetch()} />}
+      <Show when={components()?.problem}>
+        {(why) => <Problem what="The components" why={why()} retry={() => refresh(components)} />}
       </Show>
       <Show when={found().length > 0}>
         <Field label="Components">
@@ -129,7 +131,7 @@ export function Insert() {
           <For each={elements()}>{(item) => <Row cargo={{ item }} />}</For>
         </Field>
       </Show>
-      <Show when={!components.loading && found().length + elements().length === 0}>
+      <Show when={components() && found().length + elements().length === 0}>
         <Hint>Nothing matches “{search().trim()}”.</Hint>
       </Show>
     </div>

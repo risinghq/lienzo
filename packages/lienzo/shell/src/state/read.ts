@@ -1,7 +1,8 @@
-import { createMemo, createResource } from "solid-js";
+import { createMemo } from "solid-js";
 import type { Applied } from "../../../src/bridge/protocol.ts";
 import type { ElementData, RuleData, StyleData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
+import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { revision } from "./edits.ts";
 import { pageChanges } from "./layers.ts";
@@ -60,8 +61,8 @@ function plainStyle(rules: RuleData[]): StyleData | undefined {
   return { source: "rule", file, line, selector, declarations, breakpoints };
 }
 
-function current<T extends { at: string }>(answer: { latest: T | undefined }): T | undefined {
-  const last = answer.latest;
+function current<T extends { at: string }>(answer: () => T | undefined): T | undefined {
+  const last = answer();
 
   return last && last.at === selected()?.at ? last : undefined;
 }
@@ -88,13 +89,12 @@ export async function detailOf(target: Target): Promise<Detail | undefined> {
   return undefined;
 }
 
-const [answer] = createResource(
-  () => {
-    const target = selected();
-    return target?.at ? { at: target.at, revision: revision() } : undefined;
-  },
-  ({ at }) => sourceOf(at),
-);
+const answer = createAnswer(() => {
+  revision();
+  const at = selected()?.at;
+
+  return at ? sourceOf(at) : undefined;
+});
 
 // Why the source of the selected element cannot be read, when it cannot.
 export function unreadReason(): string | undefined {
@@ -103,13 +103,15 @@ export function unreadReason(): string | undefined {
   return read && "reason" in read ? read.reason : undefined;
 }
 
-const [found] = createResource(
-  () => {
-    const target = selected();
-    return target?.at ? { target, revision: revision(), page: pageChanges() } : undefined;
-  },
-  async ({ target }) => ({ at: target.at, rules: await pageRulesOf(target) }),
-);
+const appliedTo = async (target: Target) => ({ at: target.at, rules: await pageRulesOf(target) });
+
+const found = createAnswer(() => {
+  revision();
+  pageChanges();
+  const target = selected();
+
+  return target?.at ? appliedTo(target) : undefined;
+});
 
 export const detail = createMemo((): Detail | undefined => {
   const read = current(answer);

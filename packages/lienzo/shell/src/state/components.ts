@@ -1,7 +1,8 @@
-import { createResource, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Usage } from "../../../src/bridge/protocol.ts";
 import type { ComponentData, PropData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
+import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { answered, apply, revision } from "./edits.ts";
 import { keyOf, pageChanges } from "./layers.ts";
@@ -34,18 +35,18 @@ async function around(target: Target): Promise<Around> {
   return { target, components: components.filter(({ props }) => props.length > 0) };
 }
 
-const [found] = createResource(
-  () => {
-    const target = selected();
-    return target?.at ? { target, revision: revision(), page: pageChanges() } : undefined;
-  },
-  ({ target }) => around(target),
-);
+const found = createAnswer(() => {
+  revision();
+  pageChanges();
+  const target = selected();
+
+  return target?.at ? around(target) : undefined;
+});
 
 // The components around the selected element that have a prop, the nearest
 // first.
 export function componentsAround(): Around | undefined {
-  const last = found.latest;
+  const last = found();
 
   return last && isSame(last.target, selected()) ? last : undefined;
 }

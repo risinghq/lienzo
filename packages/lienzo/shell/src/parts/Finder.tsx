@@ -1,4 +1,5 @@
-import { createSignal, createUniqueId, For, type JSX } from "solid-js";
+import { createSignal, createUniqueId, For } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 type FinderOptions<T> = {
   rows(): T[];
@@ -25,8 +26,9 @@ export function createFinder<T>(options: FinderOptions<T>) {
     const { length } = options.rows();
     if (length === 0) return;
 
-    setCurrent((index) => (index + step + length) % length);
-    document.getElementById(optionId(current()))?.scrollIntoView({ block: "nearest" });
+    const next = (current() + step + length) % length;
+    setCurrent(next);
+    document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" });
   }
 
   function press(event: KeyboardEvent) {
@@ -46,16 +48,14 @@ export function createFinder<T>(options: FinderOptions<T>) {
   const field = {
     role: "combobox",
     autocomplete: "off",
-    spellcheck: false,
+    spellcheck: "false",
     "aria-expanded": "true",
     "aria-autocomplete": "list",
     "aria-controls": id,
     get "aria-activedescendant"() {
       return row() ? optionId(current()) : undefined;
     },
-    // On the field itself: a popover keeps its keys from the window, where Solid
-    // would hear them.
-    "on:keydown": press,
+    onKeyDown: press,
   } as const;
 
   function Rows(props: { label: string; class: string; children(row: T): JSX.Element }) {
@@ -73,7 +73,7 @@ export function createFinder<T>(options: FinderOptions<T>) {
             <li
               id={optionId(index())}
               role="option"
-              aria-selected={index() === current()}
+              aria-selected={index() === current() ? "true" : "false"}
               class="flex h-8 cursor-default items-center gap-3 rounded-md px-2.5 hover:bg-raised/50 aria-selected:bg-raised"
               onPointerMove={() => options.clickTakes && setCurrent(index())}
               onClick={() => (options.clickTakes ? options.take(row) : setCurrent(index()))}

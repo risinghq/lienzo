@@ -1,4 +1,4 @@
-import { batch, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Rect } from "../../../src/bridge/protocol.ts";
 import { ask } from "./bridge.ts";
 import { setNotice } from "./notice.ts";
@@ -55,8 +55,6 @@ export async function endArea() {
   }
 
   const target = { frame: now.frame, ...held.ref };
-  batch(() => {
-    setSelected(target);
-    setArea({ target, box: held.area, isAsked: true });
-  });
+  setSelected(target);
+  setArea({ target, box: held.area, isAsked: true });
 }

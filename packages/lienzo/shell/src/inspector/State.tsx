@@ -1,8 +1,9 @@
-import { createResource, createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, refresh, Show, untrack } from "solid-js";
 import { FORCED_STATES, type ForcedState } from "../../../src/bridge/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { pageChanges } from "../state/layers.ts";
+import { createAnswer } from "../state/answer.ts";
 import { ask } from "../state/bridge.ts";
 import type { Target } from "../state/selection.ts";
 
@@ -10,7 +11,7 @@ const VISIBLE_ANIMATIONS = 8;
 
 function Pseudo(props: { target: Target }) {
   const [states, setStates] = createSignal<ForcedState[]>([]);
-  const frame = props.target.frame;
+  const frame = untrack(() => props.target.frame);
 
   onCleanup(() => void ask(frame, "pseudo", { ref: null, states: [] }).catch(() => null));
 
@@ -29,7 +30,7 @@ function Pseudo(props: { target: Target }) {
         {(state) => (
           <Button
             class="px-2 font-mono text-small aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
-            aria-pressed={states().includes(state)}
+            aria-pressed={states().includes(state) ? "true" : "false"}
             onClick={() => void toggle(state)}
           >
             :{state}
@@ -41,30 +42,30 @@ function Pseudo(props: { target: Target }) {
 }
 
 function Animations(props: { frame: string }) {
-  const [list, { refetch }] = createResource(
-    () => ({ frame: props.frame, page: pageChanges() }),
-    ({ frame }) => ask(frame, "animations", {}).catch(() => []),
-  );
+  const list = createAnswer(() => {
+    pageChanges();
+
+    return ask(props.frame, "animations", {});
+  });
   const [expanded, setExpanded] = createSignal(false);
-  const shown = () => (expanded() ? list.latest : list.latest?.slice(0, VISIBLE_ANIMATIONS));
-  const hidden = () =>
-    expanded() ? 0 : Math.max(0, (list.latest?.length ?? 0) - VISIBLE_ANIMATIONS);
-  const paused = () => (list.latest ?? []).every((animation) => animation.paused);
+  const shown = () => (expanded() ? list() : list()?.slice(0, VISIBLE_ANIMATIONS));
+  const hidden = () => (expanded() ? 0 : Math.max(0, (list()?.length ?? 0) - VISIBLE_ANIMATIONS));
+  const paused = () => (list() ?? []).every((animation) => animation.paused);
 
   async function scrub(index: number, time: number) {
     await ask(props.frame, "scrub", { index, time });
-    void refetch();
+    refresh(list);
   }
 
   async function toggle() {
     await ask(props.frame, "playback", { paused: !paused() });
-    void refetch();
+    refresh(list);
   }
 
   return (
-    <Show when={(list.latest ?? []).length > 0}>
+    <Show when={(list() ?? []).length > 0}>
       <div class="mt-3 flex items-center justify-between">
-        <span class="text-muted">Animations: {list.latest?.length}</span>
+        <span class="text-muted">Animations: {list()?.length}</span>
         <Button onClick={() => void toggle()}>{paused() ? "Resume" : "Pause"}</Button>
       </div>
 

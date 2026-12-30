@@ -1,4 +1,5 @@
-import { onMount, type JSX } from "solid-js";
+import { onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { AddFile, DraftAttached } from "../notes/Attached.tsx";
 import type { Draft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
@@ -18,7 +19,7 @@ export function Ask(props: {
 }) {
   let form!: HTMLFormElement;
 
-  onMount(() => form.querySelector("input")?.focus());
+  onSettled(() => form.querySelector("input")?.focus());
 
   return (
     <Field label={props.label}>

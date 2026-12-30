@@ -1,5 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createEffect, createMemo, createRoot, createSignal, createStore } from "solid-js";
 import type { FramePicture, PageView } from "../../../src/protocol.ts";
 import { wantPictures } from "../api.ts";
 import { urlOf } from "../server.ts";
@@ -50,7 +49,9 @@ export function streamOpened() {
 
 export function pictureDrawn({ key, version }: FramePicture) {
   heard.add(key);
-  setVersions(key, version);
+  setVersions((draft) => {
+    draft[key] = version;
+  });
 }
 
 // What the site's pages keep in this browser, without what the canvas does.
@@ -65,9 +66,11 @@ async function want(views: string[]) {
   );
   if (!Array.isArray(answer)) return setIsRefused(true);
 
-  for (const { key, version } of answer) {
-    if (version !== null && !heard.has(key)) setVersions(key, version);
-  }
+  setVersions((draft) => {
+    for (const { key, version } of answer) {
+      if (version !== null && !heard.has(key)) draft[key] = version;
+    }
+  });
   setKeys(
     (before) => new Map([...before, ...answer.map(({ key }, at) => [views[at]!, key] as const)]),
   );
@@ -86,18 +89,18 @@ function wantedViews(): string[] {
 }
 
 createRoot(() => {
-  const views = createMemo(wantedViews, [], {
+  const views = createMemo(wantedViews, {
     equals: (one, other) => one.join() === other.join(),
   });
   let hasAsked = false;
 
-  createEffect(() => {
-    const now = views();
-    openings();
+  const wanted = () => ({ now: views(), opening: openings() });
+  createEffect(wanted, ({ now }) => {
     if (now.length === 0 && !hasAsked) return;
 
     hasAsked = true;
     const quiet = setTimeout(() => void want(now), QUIET_MS);
-    onCleanup(() => clearTimeout(quiet));
+
+    return () => clearTimeout(quiet);
   });
 });

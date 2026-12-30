@@ -6,6 +6,7 @@
     "dev": "bun server.ts"
   },
   "dependencies": {
-    "solid-js": "^1.9"
+    "@solidjs/web": "^2.0",
+    "solid-js": "^2.0"
   }
 }

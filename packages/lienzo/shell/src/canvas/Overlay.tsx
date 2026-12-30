@@ -413,12 +413,14 @@ export function Overlay() {
             <For each={shown().bands}>
               {(band) => (
                 <div
-                  class="absolute flex items-center justify-center overflow-hidden font-mono text-tag text-black"
-                  classList={{
-                    "bg-orange-400/25": band.kind === "margin",
-                    "bg-green-400/25": band.kind === "padding",
-                    "bg-fuchsia-400/25": band.kind === "gap",
-                  }}
+                  class={[
+                    "absolute flex items-center justify-center overflow-hidden font-mono text-tag text-black",
+                    {
+                      "bg-orange-400/25": band.kind === "margin",
+                      "bg-green-400/25": band.kind === "padding",
+                      "bg-fuchsia-400/25": band.kind === "gap",
+                    },
+                  ]}
                   data-band={propertyOf(band)}
                   style={{
                     left: `${band.x}px`,
@@ -458,11 +460,13 @@ export function Overlay() {
       <Show when={landingShown()}>
         {(mark) => (
           <div
-            class="absolute min-h-0.5 min-w-0.5"
-            classList={{
-              "bg-red-500": !mark().inside,
-              "bg-red-500/15 outline outline-2 outline-red-500": mark().inside,
-            }}
+            class={[
+              "absolute min-h-0.5 min-w-0.5",
+              {
+                "bg-red-500": !mark().inside,
+                "bg-red-500/15 outline outline-2 outline-red-500": mark().inside,
+              },
+            ]}
             data-landing
             style={place(mark())}
           >

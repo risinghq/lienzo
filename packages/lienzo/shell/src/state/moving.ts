@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import type { Landing } from "../../../src/bridge/protocol.ts";
 import type { PlacesData } from "../../../src/protocol.ts";
 import { familyOf } from "../../../src/source/family.ts";
@@ -58,6 +58,7 @@ async function openingsIn(file: string): Promise<PlacesData> {
 async function openingsFor(from: string | undefined, frame: string): Promise<PlacesData> {
   // Only the frame the Layers tab shows has its layers kept up to date.
   setLayers(frame, await ask(frame, "layers", {}));
+  flush();
 
   const files = filesOn(frame).filter(
     (file) => from === undefined || familyOf(file) === familyOf(from),
@@ -105,7 +106,9 @@ async function findLanding() {
   }
 }
 
+// Asks about the drag as it was just set.
 function look() {
+  flush();
   isAsked = false;
   asking ??= findLanding()
     .catch(cancelMoving)

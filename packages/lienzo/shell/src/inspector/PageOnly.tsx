@@ -1,4 +1,5 @@
-import { createResource, For } from "solid-js";
+import { For } from "solid-js";
+import { createAnswer } from "../state/answer.ts";
 import { ask } from "../state/bridge.ts";
 import { layersOf, pageChanges, pathTo } from "../state/layers.ts";
 import type { Target } from "../state/selection.ts";
@@ -6,11 +7,11 @@ import type { Target } from "../state/selection.ts";
 const SEEN = ["display", "width", "height", "color", "background-color", "font-size"];
 
 export function PageOnly(props: { target: Target }) {
-  const [values] = createResource(
-    () => ({ target: props.target, page: pageChanges() }),
-    ({ target }) =>
-      ask(target.frame, "computed", { ref: target, properties: SEEN }).catch(() => null),
-  );
+  const values = createAnswer(() => {
+    pageChanges();
+
+    return ask(props.target.frame, "computed", { ref: props.target, properties: SEEN });
+  });
   const tag = () => pathTo(layersOf(props.target.frame), props.target).at(-1)?.tag ?? "element";
 
   return (
@@ -21,7 +22,7 @@ export function PageOnly(props: { target: Target }) {
         not part of the project), so it is read-only.
       </p>
       <dl class="mt-2 font-mono text-small">
-        <For each={Object.entries(values.latest ?? {})}>
+        <For each={Object.entries(values() ?? {})}>
           {([name, value]) => (
             <div class="flex justify-between gap-2">
               <dt class="text-muted">{name}</dt>

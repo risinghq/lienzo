@@ -1,4 +1,4 @@
-import { createEffect, createRoot, on } from "solid-js";
+import { createEffect, createRoot } from "solid-js";
 import type { NoteData } from "../../../src/protocol.ts";
 import { notes } from "./notes.ts";
 import { offerNote } from "./notice.ts";
@@ -35,19 +35,15 @@ function markTab() {
 // Tells the person when an agent finishes a note or asks something on it.
 export function followAnswers() {
   createRoot(() =>
-    createEffect(
-      on(notes, (now, before = []) => {
-        for (const note of now) {
-          const news = newsOf(
-            before.find(({ id }) => id === note.id),
-            note,
-          );
-          if (!news) continue;
+    createEffect(notes, (now, before = []) => {
+      for (const note of now) {
+        const known = before.find(({ id }) => id === note.id);
+        const news = newsOf(known, note);
+        if (!news) continue;
 
-          offerNote(news, note.id);
-          markTab();
-        }
-      }),
-    ),
+        offerNote(news, note.id);
+        markTab();
+      }
+    }),
   );
 }

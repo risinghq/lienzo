@@ -1,4 +1,4 @@
-import { createSignal, For, Index, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { TextPiece, TextPlace } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { TextArea } from "../parts/TextField.tsx";
@@ -71,7 +71,9 @@ export function Pieces(props: { at: string }) {
     <Show when={pieces().length > 0}>
       <Field label="Element text">
         <div class="flex flex-col gap-2">
-          <Index each={pieces()}>{(piece) => <Piece at={props.at} piece={piece()} />}</Index>
+          <For keyed={false} each={pieces()}>
+            {(piece) => <Piece at={props.at} piece={piece()} />}
+          </For>
         </div>
       </Field>
     </Show>

@@ -1,4 +1,5 @@
-import Plus from "lucide-solid/icons/plus";
+import { Plus } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { For, Show } from "solid-js";
 import { Menu, MenuItem } from "../parts/Menu.tsx";
 import type { Optional, OptionalStyles } from "./optional.ts";
@@ -12,7 +13,7 @@ export function AddProperty(props: { group: string; all: Optional[]; optional: O
       <Menu
         label={`Add to ${props.group}`}
         title="Add a property"
-        sign={<Plus size={15} stroke-width={1.75} />}
+        sign={<Icon icon={Plus} size={15} stroke-width={1.75} />}
         class="icon-button"
       >
         {(close) => (

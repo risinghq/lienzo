@@ -11,8 +11,8 @@ type SearchProps = {
 export function Search(props: SearchProps) {
   let field: HTMLInputElement | undefined;
 
-  createEffect(() => {
-    if (!isSearchingLayers()) return;
+  createEffect(isSearchingLayers, (isAsked) => {
+    if (!isAsked) return;
 
     field?.focus();
     field?.select();
@@ -44,10 +44,10 @@ export function Search(props: SearchProps) {
           class="field text-base lg:text-small"
           placeholder="Tag, text, component or file"
           autocomplete="off"
-          spellcheck={false}
+          spellcheck="false"
           value={props.value}
           onInput={(event) => props.onInput(event.currentTarget.value)}
-          on:keydown={keyDown}
+          onKeyDown={keyDown}
         />
       </label>
       <Show when={props.value.trim()}>
