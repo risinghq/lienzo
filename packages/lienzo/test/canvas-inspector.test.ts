@@ -100,3 +100,60 @@ test("a border in a stylesheet rule states its style, and leaves nothing behind"
   await press("Remove the border");
   await until(async () => (await sheet()) === before);
 }, 30_000);
+
+test("a slider keeps its animation while others start and end", async () => {
+  await phone()
+    .locator("#save")
+    .evaluate((node) => {
+      const opacity = { opacity: [0.9, 1] };
+      node.animate(opacity, { id: "entrance", duration: 1500 });
+      node.animate(opacity, { id: "loop", duration: 1000, iterations: Infinity });
+    });
+  await select("#save", 11);
+
+  const slider = (name: string) => panel().getByRole("slider", { name });
+  await slider("entrance").waitFor();
+  await slider("entrance").waitFor({ state: "detached" });
+
+  // The browser puts a transition before every other animation of a page.
+  await phone()
+    .locator("#save")
+    .evaluate((node: HTMLElement) => {
+      node.style.transition = "color 60s";
+      void getComputedStyle(node).color;
+      node.style.color = "red";
+    });
+  await slider("loop").fill("400");
+
+  const times = () =>
+    phone()
+      .locator("#save")
+      .evaluate((node) =>
+        node.getAnimations().map(({ id, playState }) => `${id || "transition"} ${playState}`),
+      );
+  await until(async () => (await times()).includes("loop paused"));
+  expect(await times()).toEqual(["transition running", "loop paused"]);
+  expect(await panel().getByRole("slider", { name: "color" }).count()).toBe(0);
+
+  await phone()
+    .locator("#save")
+    .evaluate((node: HTMLElement) => {
+      node.removeAttribute("style");
+      node.getAnimations().forEach((animation) => animation.cancel());
+    });
+}, 30_000);
+
+test("the tabs stay in place when the panel widens for a diff", async () => {
+  await select("#save", 11);
+  await press("Italic");
+  await classesBecome(`${REST} italic`);
+
+  const tab = canvas.page.getByRole("tab", { name: "Changes" });
+  const before = await tab.boundingBox();
+  await tab.click();
+  await canvas.page.locator("[data-change]").first().waitFor();
+  expect(await tab.boundingBox()).toEqual(before);
+
+  await press("Italic");
+  await classesBecome(REST);
+}, 30_000);

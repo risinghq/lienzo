@@ -74,7 +74,8 @@ export function Side() {
   };
   const tabs = () => (Object.keys(PANELS) as PanelId[]).filter(isOffered);
 
-  // A line of a diff needs more room than a name in a tree.
+  // A line of a diff needs more room than a name in a tree. The tabs keep their
+  // places when the panel widens, so the pointer stays over the one it pressed.
   return (
     <aside
       aria-label="Project"
@@ -94,7 +95,11 @@ export function Side() {
         />
       </div>
 
-      <div role="tablist" aria-label="Panels" class="flex shrink-0 justify-between px-2 pb-2">
+      <div
+        role="tablist"
+        aria-label="Panels"
+        class="flex max-w-64 shrink-0 justify-between px-2 pb-2"
+      >
         <For each={tabs()}>{(id) => <Tab id={id} />}</For>
       </div>
 
