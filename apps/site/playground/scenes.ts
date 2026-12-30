@@ -2,7 +2,7 @@
 import type { Frame } from "../../../packages/lienzo/shell/src/state/frames.ts";
 import type { PanelId } from "../../../packages/lienzo/shell/src/state/panel.ts";
 import { leaveNotes } from "./notes.ts";
-import { keepWhenAsked, writeVersions, VERSION_NAMES } from "./versions.ts";
+import { writeVersions, VERSION_NAMES } from "./versions.ts";
 
 export type Scene = {
   frames: Frame[];
@@ -49,10 +49,7 @@ const SCENES = {
   versions: {
     frames: versions,
     folded: true,
-    prepare: () => {
-      writeVersions();
-      keepWhenAsked();
-    },
+    prepare: writeVersions,
   },
   notes: {
     frames: [STUDIO],

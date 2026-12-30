@@ -1,11 +1,9 @@
 // The top of the demo's home page in four versions, as an agent leaves them when
-// a note asks for more than one, and what it does once a person keeps one.
+// a note asks for more than one.
 import path from "path-browserify";
 import { readText, write } from "./server/files.ts";
 import { ROOT } from "./server/project.ts";
-import { call, onCall, writeAs } from "./server/server.ts";
 
-const AGENT = "Claude";
 const HOME = "src/pages/Home.tsx";
 const END = "</section>";
 
@@ -80,32 +78,5 @@ export function writeVersions() {
   write(
     path.join(ROOT, HOME),
     before.replace(top, () => all),
-  );
-}
-
-// "Keep" on the canvas leaves a note for the person's agent. None runs here, so
-// this does what the note asks.
-export function keepWhenAsked() {
-  onCall(({ name, params }, data) => {
-    const kept = /^Keep the version "(.+?)"/.exec(params.text ?? "")?.[1];
-    const section = kept && versions.get(kept);
-    if (name !== "note.add" || !section) return;
-
-    void keep(String((data as { id: number }).id), section);
-  });
-}
-
-async function keep(id: string, section: string) {
-  await call({ name: "note.take", params: { id } }, AGENT);
-
-  writeAs(
-    "agent",
-    HOME,
-    before.replace(top, () => section),
-  );
-
-  await call(
-    { name: "note.resolve", params: { id, text: "It is the only one in Home.tsx now." } },
-    AGENT,
   );
 }

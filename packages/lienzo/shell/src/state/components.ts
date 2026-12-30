@@ -10,7 +10,7 @@ import { isSame, selected, type Target } from "./selection.ts";
 import { setWantedValue, shownValue, type Literal } from "./wanted.ts";
 
 // `depth` counts the components from the element out, the ones without a prop
-// to set included. `began` is how many edits were answered when it was read.
+// included. `began` is how many edits were answered when it was read.
 export type Component = Usage & ComponentData & { depth: number; began: number };
 type Around = { target: Target; components: Component[]; outdated: boolean };
 
@@ -42,7 +42,7 @@ async function around(target: Target): Promise<Around> {
 
   return {
     target,
-    components: components.filter(isSettable),
+    components: components.filter(({ props }) => props.length > 0),
     outdated: components.length < usages.length,
   };
 }
@@ -61,8 +61,8 @@ const [found] = createResource(
   },
 );
 
-// The components around the selected element that have a prop to set, the
-// nearest first. `outdated` when the page still shows some of them as an older
+// The components around the selected element that have a prop, the nearest
+// first. `outdated` when the page still shows some of them as an older
 // version of their file, which a memoized component does until it reloads.
 export function componentsAround(): Around | undefined {
   const last = found.latest;
@@ -72,11 +72,13 @@ export function componentsAround(): Around | undefined {
 
 const [chosen, setChosen] = createSignal<{ target: Target; index: number }>();
 
+// The one the person chose, else the nearest with a prop to set.
 export function chosenComponent(): number {
   const held = chosen();
-  const count = componentsAround()?.components.length ?? 0;
+  const components = componentsAround()?.components ?? [];
+  if (held && isSame(held.target, selected()) && held.index < components.length) return held.index;
 
-  return held && isSame(held.target, selected()) && held.index < count ? held.index : 0;
+  return Math.max(0, components.findIndex(isSettable));
 }
 
 export function chooseComponent(index: number) {

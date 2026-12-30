@@ -253,9 +253,9 @@ a list for a prop with fixed values, such as a variant, a checkbox for true or
 false, and a field for text or a number. The first choice of a list takes the
 prop out, and names the default when the component has one. A prop the code
 computes shows as "computed". When several components drew the element, a list
-picks one, the nearest first. The edit reaches everything that tag draws. After
-an edit, a memoized component in the same file may ask you to reload the canvas
-before you edit it.
+picks one, and starts at the nearest with a prop to set. The edit reaches
+everything that tag draws. After an edit, a memoized component in the same file
+may ask you to reload the canvas before you edit it.
 
 Below the style section, the inspector shows each rule of the project's
 stylesheets that applies to the element, in the order the page holds them: its
@@ -583,9 +583,10 @@ For something that is not on the page yet, drag "Ask an agent" from the "Insert"
 tab to where it goes, say what it is, and choose how many versions to see. The
 frame you started from then shows the first one.
 
-- "Keep" leaves a note for the agent to make that version the only one. The
-  other frames close, and the first frame shows your choice until the agent has
-  done it. "Keep" on the original turns the others down.
+- "Keep" makes that version the only one in the source and closes the other
+  frames. "Keep" on the original turns the others down. "Restore" or an undo
+  brings them all back. An import or a style that only a removed version used
+  stays in the source.
 - "Close versions" closes the frames and leaves the source as it is.
 - Above any frame whose page holds versions stand their names. Click one to see
   it in that frame, "Keep" to choose it, or "Compare" to open them all side by

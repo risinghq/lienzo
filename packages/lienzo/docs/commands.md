@@ -374,6 +374,12 @@ bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#f
 bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#ff0000' --theme .dark
 ```
 
+```json
+{ "ok": true, "changed": ["src/style.css"] }
+```
+
+Pass `file` when more than one stylesheet declares the token.
+
 ## The open canvas
 
 These commands read what only the canvas knows, so an agent can act on what the
@@ -424,11 +430,17 @@ place. The canvas waits up to 4 seconds for the page to draw them. Call it again
 after you add or remove a version: it opens the new ones and closes the frames
 of the ones that went.
 
-```json
-{ "ok": true, "changed": ["src/style.css"] }
+`variation.keep` makes one version the only one. It takes `at`, the location of
+any of the versions, and `version`, the one that stays:
+
+```sh
+bun src/cli.ts variation.keep --root ../your-project --at src/App.tsx:11:7 --version short
 ```
 
-Pass `file` when more than one stylesheet declares the token.
+It removes the other versions from the file, and `data-lienzo-variation`,
+`data-lienzo-version` and `hidden` from the one that stays. The original keeps a
+`hidden` of its own. It needs no canvas, and one undo takes it back. As with
+`element.remove`, an import that only a removed version used stays.
 
 ## Flows
 
@@ -951,6 +963,8 @@ A command refuses instead of guessing. The reasons:
 | The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
 | Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
 | No frame draws two versions of the name.                                                                                                 | `variation.open`                                                                        |
+| The element at `at` states no `data-lienzo-variation`, or its file has no such version.                                                  | `variation.keep`                                                                        |
+| A version to remove stands alone in code, as in a condition, not in a list of siblings.                                                  | `variation.keep`                                                                        |
 | There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
 | The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
 | The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |

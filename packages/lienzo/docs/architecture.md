@@ -327,8 +327,9 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax. [structure.ts](../src/source/structure.ts) duplicates, moves
 and removes whole elements from the same reading: each element's end and the
-list of siblings it stands in. [insert.ts](../src/source/insert.ts) wraps an
-element or adds an empty one from the same reading. It writes only the tags
+list of siblings it stands in. [keep.ts](../src/source/keep.ts) makes one
+version of an element the only one. [insert.ts](../src/source/insert.ts) wraps
+an element or adds an empty one from the same reading. It writes only the tags
 `html-tag-names` lists that the page draws.
 
 A move to another parent has to keep the element's code working. Each element

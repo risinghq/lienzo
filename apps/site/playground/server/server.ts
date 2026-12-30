@@ -60,13 +60,6 @@ function answer({ id, result }: { id: string; result: Result }) {
   waiting.delete(id);
 }
 
-type Listener = (called: Called, data: unknown) => void;
-
-const listeners = new Set<Listener>();
-
-// Hears each command that was done.
-export const onCall = (heard: Listener) => listeners.add(heard);
-
 export function call({ name, params }: Called, agent?: string): Promise<Result> {
   const by = agent === undefined ? "human" : "agent";
   const recording: Project = {
@@ -75,12 +68,7 @@ export function call({ name, params }: Called, agent?: string): Promise<Result> 
     agent,
     record: (changes: Change[], moved) => past.record(changes, moved, by),
   };
-  const task = async () => {
-    const result = await run(recording, name, params);
-    if (result.ok) for (const heard of listeners) heard({ name, params }, result.data);
-
-    return result;
-  };
+  const task = () => run(recording, name, params);
 
   return isBeside(name) ? task() : queue(task);
 }
