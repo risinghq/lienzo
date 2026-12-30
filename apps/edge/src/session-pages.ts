@@ -102,7 +102,9 @@ export async function sessionPage(
 
   const { hostname } = new URL(request.url);
   const domain = hostname.split(".").slice(1).join(".");
-  const frame = await grantUrl(env.SESSION_SECRET, session, "editor", domain, canvas);
+  // The name the others at the canvas see, until its owner writes another.
+  const named = `${canvas}?${new URLSearchParams({ name: author })}`;
+  const frame = await grantUrl(env.SESSION_SECRET, session, "editor", domain, named);
 
   return renderSession({ id, login: author, base, frame, project });
 }

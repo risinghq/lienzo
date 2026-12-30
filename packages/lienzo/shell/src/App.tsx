@@ -3,6 +3,7 @@ import { Canvas } from "./canvas/Canvas.tsx";
 import { ContextMenu } from "./canvas/ContextMenu.tsx";
 import { GuideLines } from "./canvas/GuideLines.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
+import { People } from "./canvas/People.tsx";
 import { Rulers } from "./canvas/Rulers.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
@@ -26,6 +27,7 @@ export function App() {
       {/* What it marks is where things are now, not in the past. */}
       <Show when={!isInPast()}>
         <Overlay />
+        <People />
       </Show>
 
       {/* Put away and not taken out, so what is typed in a panel stays. */}

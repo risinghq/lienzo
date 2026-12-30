@@ -1,0 +1,93 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.clipped {
+  overflow: hidden;
+}
+
+/* The places come ten times a second, and the glide fills the time between. */
+.pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 120ms linear;
+}
+
+/* The page of this canvas can lack what the person points at. */
+.pointer[data-lost] {
+  opacity: 0;
+  transition:
+    transform 120ms linear,
+    opacity 150ms ease-out 500ms;
+}
+
+.pointer[data-outside] {
+  visibility: hidden;
+}
+
+/* As large on the screen at every zoom. */
+.glyph {
+  position: absolute;
+  scale: calc(1 / var(--zoom));
+  transform-origin: 0 0;
+}
+
+.glyph path {
+  fill: var(--person);
+  stroke: white;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.name,
+.owner {
+  position: absolute;
+  overflow: hidden;
+  max-width: 160px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--person);
+  color: white;
+  font-size: var(--text-tag);
+  font-weight: 500;
+  line-height: var(--text-tag--line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  top: 15px;
+  left: 12px;
+}
+
+.selection {
+  position: absolute;
+  outline: calc(2px / var(--zoom)) solid var(--person);
+  outline-offset: calc(-2px / var(--zoom));
+}
+
+.owner {
+  border-radius: 0 0 6px 6px;
+  scale: calc(1 / var(--zoom));
+  transform-origin: 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pointer,
+  .pointer[data-lost] {
+    transition: none;
+  }
+}

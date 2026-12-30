@@ -26,10 +26,11 @@ import {
   type Result,
 } from "../protocol.ts";
 import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
-import { canvases } from "./canvases.ts";
+import { canvases, streamTo } from "./canvases.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
 import { framePictures, type Visitor } from "./frame-pictures.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
+import { people, presenceIn } from "./people.ts";
 import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
@@ -189,6 +190,7 @@ export function middleware(
     refused: (canvas) => open.tell(canvas, PICTURES_REFUSED, null),
   });
   const open = canvases(held, pictures.leave);
+  const present = people();
   const files = sources(open.changed);
   const served: Project = {
     ...project,
@@ -301,6 +303,10 @@ export function middleware(
     if (route === "role") return sendJson(response, { role: "editor" });
 
     if (route === "events") {
+      const canvas = queryOf(request).get("canvas") ?? "";
+      // A viewer has no selection to ask for and no files to hear of.
+      if (queryOf(request).has("viewer")) return present.join(canvas, streamTo(response));
+
       const agent = agentOf(request);
       if (agent !== undefined) {
         open.attend(response, agent, siteOf(request));
@@ -309,7 +315,8 @@ export function middleware(
         void snapshot(project.root).catch(() => {});
         return;
       }
-      open.connect(response, queryOf(request).get("canvas") ?? "");
+      open.connect(response, canvas);
+      present.join(canvas, response);
       // A stylesheet that does not load is reported by the edit that needs it.
       if (project.tailwind) void warmDesign(project).catch(() => {});
       return;
@@ -356,6 +363,12 @@ export function middleware(
     }
 
     if (request.method !== "POST") return sendStatus(response, 405);
+
+    if (route === "person") {
+      const { canvas, ...said } = await bodyOf(request);
+      present.say(String(canvas), presenceIn(said));
+      return sendStatus(response, 204);
+    }
 
     if (route === "undo" || route === "redo") {
       const { canvas } = await bodyOf(request);

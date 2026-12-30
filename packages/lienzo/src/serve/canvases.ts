@@ -12,6 +12,18 @@ import {
 // How long a question waits for the canvas, which answers from state it holds.
 const PATIENCE = 5_000;
 
+// Opens a stream of events, which the caller writes and the client ends.
+export function streamTo(response: ServerResponse): ServerResponse {
+  response.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+    connection: "keep-alive",
+  });
+  response.write(": open\n\n");
+
+  return response;
+}
+
 // The canvases open on one dev server, each holding an event stream, and the
 // questions the server has asked them. A command that needs what only the
 // canvas knows, such as the selection, asks through here. `runs` hears when an
@@ -23,15 +35,6 @@ export function canvases(runs: Pick<Holds, "began" | "ended">, left: (id: string
   const listening = new Map<ServerResponse, { agent: string; site: string }>();
   const working = new Map<number, AgentWork>();
   const waiting = new Map<string, (result: Result) => void>();
-
-  function stream(response: ServerResponse) {
-    response.writeHead(200, {
-      "content-type": "text/event-stream",
-      "cache-control": "no-cache",
-      connection: "keep-alive",
-    });
-    response.write(": open\n\n");
-  }
 
   function listeners() {
     const agents = new Set([...listening.values()].map(({ agent }) => agent));
@@ -45,7 +48,7 @@ export function canvases(runs: Pick<Holds, "began" | "ended">, left: (id: string
   const work = () => `event: ${AGENTS_WORKING}\ndata: ${JSON.stringify([...working.values()])}\n\n`;
 
   function connect(response: ServerResponse, id = "") {
-    stream(response);
+    streamTo(response);
     response.write(listeners());
     response.write(work());
     open.add(response);
@@ -72,7 +75,7 @@ export function canvases(runs: Pick<Holds, "began" | "ended">, left: (id: string
   // An agent that waits for notes. It hears of changes as a canvas does, but
   // holds no selection, so no question goes to it.
   function attend(response: ServerResponse, agent: string, site: string) {
-    stream(response);
+    streamTo(response);
     listening.set(response, { agent, site });
     announce(listeners());
     response.on("close", () => {

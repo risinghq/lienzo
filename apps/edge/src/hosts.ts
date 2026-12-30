@@ -1,5 +1,5 @@
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { ACTOR, MCP, ROLE } from "@risinghq/lienzo/protocol";
+import { ACTOR, MCP, ROLE, SAY } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
@@ -167,8 +167,10 @@ export async function serveSession(
     const isOwner = session.owner !== null && owner === session.owner;
     if (!held && !isOwner) return refuse(403, "open this session from its project page");
 
-    // A viewer reads the page and cannot send a command, whatever the path.
-    if (held === "viewer" && !READS.includes(request.method)) {
+    // A viewer reads the page and cannot send a command, whatever the path. They
+    // only say where they point, for the others at the canvas.
+    const says = request.method === "POST" && url.pathname === SAY;
+    if (held === "viewer" && !READS.includes(request.method) && !says) {
       return refuse(403, "a viewer cannot change anything");
     }
     if (held === "viewer" && url.pathname === MCP) return refuse(403, "a viewer has no agent");

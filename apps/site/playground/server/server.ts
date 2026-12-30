@@ -128,6 +128,7 @@ const ROUTES: { [R in keyof RouteBody]: (body: RouteBody[R]) => unknown } = {
   "frame-picture": () => KEEPS_NO_FILES,
   pictures: () => KEEPS_NO_FILES,
   "step-picture": () => KEEPS_NO_FILES,
+  person: () => null,
   agents: () => STARTS_NO_AGENT,
   "agents/start": () => STARTS_NO_AGENT,
   "agents/stop": () => STARTS_NO_AGENT,

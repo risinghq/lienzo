@@ -11,6 +11,7 @@ import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { dragged } from "./pageDrag.ts";
+import { askPointer, followPeople, pointedIn } from "./people.ts";
 import { pointerAt } from "./point.ts";
 import { addStep, recording } from "./recorder.ts";
 import { isReady, setReady } from "./ready.ts";
@@ -84,6 +85,7 @@ function heard(frame: string, notice: Notice) {
     tell(frame, "keys", { chords: chords() });
     for (const at of hiddenIn(frame)) tell(frame, "hide", { at, hidden: true });
     if (isStill()) tell(frame, "still", { on: true });
+    askPointer(frame);
     if (recording() === frame) tell(frame, "record", { on: true });
 
     const { shows, theme } = frames.find(({ id }) => id === frame) ?? {};
@@ -115,6 +117,8 @@ function heard(frame: string, notice: Notice) {
     const ref = data as Events["hover"];
     setHovered(ref ? { frame, ...ref } : undefined);
   }
+
+  if (event === "pointer") pointedIn(frame, data as Events["pointer"]);
 
   if (event === "select") {
     leaveControl();
@@ -171,6 +175,7 @@ export function connect() {
 
   createRoot(() => {
     followSelection();
+    followPeople();
 
     const readyFrame = () => {
       const frame = layerFrame();

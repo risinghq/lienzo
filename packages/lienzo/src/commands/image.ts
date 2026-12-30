@@ -20,7 +20,7 @@ import type { Patch } from "../source/patch.ts";
 import { refuse } from "../source/refusal.ts";
 import { AT, need, type Command } from "./command.ts";
 import { extensionOf, pathIn } from "./copy.ts";
-import { copyIn, editFile, read } from "./file.ts";
+import { copyIn, editFile } from "./file.ts";
 import { addImport, specifierFor } from "./imports.ts";
 import { modulesOf, type Modules } from "./modules.ts";
 import { withStyle } from "./styled.ts";

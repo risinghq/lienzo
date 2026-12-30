@@ -1,6 +1,7 @@
 import type {
   FramePicture,
   NotePage,
+  Presence,
   ProjectInfo,
   Result,
   WantedPictures,
@@ -28,6 +29,7 @@ export type RouteBody = {
   "frame-picture": { frame: string };
   pictures: WantedPictures;
   "step-picture": WantedStepPicture;
+  person: { canvas: string } & Presence;
   agents: object;
   "agents/start": { name: string };
   "agents/stop": object;
@@ -118,6 +120,14 @@ export const wantPictures = (wanted: WantedPictures) => post<FramePicture[]>("pi
 export function wantStepPicture(wanted: WantedStepPicture) {
   void request("step-picture", { method: "POST", body: JSON.stringify(wanted) }).catch(() => {});
 }
+
+// Says what the person at this canvas does. One that is lost is followed by the
+// next.
+export const say = (canvas: string, presence: Presence) =>
+  request("person", { method: "POST", body: JSON.stringify({ canvas, ...presence }) }).then(
+    () => {},
+    () => {},
+  );
 
 export const start = (name: string) => post("agents/start", { name });
 

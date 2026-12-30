@@ -3,6 +3,7 @@ import type { Ref } from "../../../src/bridge/protocol.ts";
 import type { AgentEdit, AgentWork, NoteArea, NoteData, Result } from "../../../src/protocol.ts";
 import { start, stop } from "../api.ts";
 import { notesOn, pins } from "./notes.ts";
+import { peopleOn } from "./people.ts";
 
 const SHOWN_MS = 4_000;
 
@@ -73,11 +74,11 @@ export function agentOn(ref: Ref): { agent: string; doing?: string; area?: NoteA
   };
 }
 
-// The nodes to mark, for a note on them or an agent's edit, each once.
+// The nodes to mark, for a note on them, an agent's edit or a person at them,
+// each once.
 export function marks(): Ref[] {
-  const noted = pins();
-  const edited = new Set(edits().flatMap(({ at }) => at));
-  for (const { at, index } of noted) if (index === 0) edited.delete(at);
+  const edited = edits().flatMap(({ at }) => at.map((one) => ({ at: one, index: 0 })));
+  const all = [...pins(), ...edited, ...peopleOn()];
 
-  return [...noted, ...[...edited].map((at) => ({ at, index: 0 }))];
+  return [...new Map(all.map((ref) => [`${ref.at}#${ref.index}`, ref])).values()];
 }
