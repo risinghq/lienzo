@@ -17,9 +17,11 @@ const PATIENCE = 5_000;
 // The canvases open on one dev server, each holding an event stream, and the
 // questions the server has asked them. A command that needs what only the
 // canvas knows, such as the selection, asks through here. `runs` hears when an
-// agent's work on a note begins and ends.
-export function canvases(runs: Pick<Holds, "began" | "ended">) {
+// agent's work on a note begins and ends, and `left` which canvas closed, by the
+// id it opened its stream with.
+export function canvases(runs: Pick<Holds, "began" | "ended">, left: (id: string) => void) {
   const open = new Set<ServerResponse>();
+  const named = new Map<string, ServerResponse>();
   const listening = new Map<ServerResponse, { agent: string; site: string }>();
   const working = new Map<number, AgentWork>();
   const waiting = new Map<string, (result: Result) => void>();
@@ -44,12 +46,25 @@ export function canvases(runs: Pick<Holds, "began" | "ended">) {
 
   const work = () => `event: ${AGENTS_WORKING}\ndata: ${JSON.stringify([...working.values()])}\n\n`;
 
-  function connect(response: ServerResponse) {
+  function connect(response: ServerResponse, id = "") {
     stream(response);
     response.write(listeners());
     response.write(work());
     open.add(response);
-    response.on("close", () => open.delete(response));
+    if (id) named.set(id, response);
+    response.on("close", () => {
+      open.delete(response);
+      // One that lost its stream may have opened the next already.
+      if (named.get(id) !== response) return;
+      named.delete(id);
+      left(id);
+    });
+  }
+
+  const isOpen = (id: string) => named.has(id);
+
+  function tell(id: string, event: string, data: unknown) {
+    named.get(id)?.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   }
 
   function announce(event: string) {
@@ -128,5 +143,5 @@ export function canvases(runs: Pick<Holds, "began" | "ended">) {
     announce(`event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`);
   }
 
-  return { connect, attend, siteOfAgent, ask, answer, changed, edited, works };
+  return { connect, isOpen, tell, attend, siteOfAgent, ask, answer, changed, edited, works };
 }

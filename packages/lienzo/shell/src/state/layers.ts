@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
 import { fileOf } from "../../../src/source/location.ts";
 import { ask } from "./bridge.ts";
-import { frames, type Frame } from "./frames.ts";
+import { documents, frames, type Frame } from "./frames.ts";
 import { isSame, selected, selectedFrames, type Target } from "./selection.ts";
 import { perFrame } from "./told.ts";
 
@@ -51,10 +51,13 @@ export function layersOf(frame: string): Layer[] {
 export const knowsLayers = (frame: string) => treeOf(frame) !== undefined;
 
 // One frame of each page on the canvas, since frames on one page have the same
-// layers. The page being worked on comes first, in the frame it is worked on.
+// layers. The page being worked on comes first, in the frame it is worked on. A
+// frame that shows a picture has none to search, and asking would start it.
 export function framesToSearch(): Frame[] {
   const current = layerFrame();
-  const ordered = frames.toSorted((a, b) => Number(b.id === current) - Number(a.id === current));
+  const ordered = frames
+    .filter(({ id }) => documents.has(id))
+    .toSorted((a, b) => Number(b.id === current) - Number(a.id === current));
 
   return [...Map.groupBy(ordered, ({ path }) => path).values()].map(([first]) => first!);
 }

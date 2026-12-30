@@ -55,6 +55,10 @@ function saved(): Frame[] {
 }
 
 export const [frames, setFrames] = createStore<Frame[]>(saved());
+
+// Where each frame shows its page or the picture of it, and the page itself
+// while it runs.
+export const surfaces = new Map<string, HTMLElement>();
 export const documents = new Map<string, HTMLIFrameElement>();
 
 function persist() {

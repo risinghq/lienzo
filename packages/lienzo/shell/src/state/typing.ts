@@ -15,6 +15,7 @@ type Writing = Events["writing"] & { frame: string };
 // The text a person types over in a page now.
 const [writing, setWriting] = createSignal<Writing>();
 export const isWriting = () => writing() !== undefined;
+export const writingIn = () => writing()?.frame;
 
 // What was opened, and where the source states it, until it is written.
 type Opened = { event: Events["writing"]; place: Promise<string | undefined> };

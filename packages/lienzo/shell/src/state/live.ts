@@ -1,0 +1,100 @@
+import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
+import { awaited } from "./awaited.ts";
+import { frames, type FrameBox } from "./frames.ts";
+import { hiddenIn } from "./hidden.ts";
+import { layerFrame } from "./layers.ts";
+import { recording } from "./recorder.ts";
+import { selection } from "./selection.ts";
+import { source } from "./source.ts";
+import { STILL_BELOW_ZOOM } from "./tier.ts";
+import { writingIn } from "./typing.ts";
+import { view, type View } from "./view.ts";
+
+// How many frames run their page. Each one costs the memory and the work of a
+// browser tab, so the others show a picture of it.
+const MOST_LIVE = 8;
+
+// How long the view holds still before the pages in it start, so that none
+// loads for a frame that only passes by.
+const REST_MS = 300;
+
+const [rested, setRested] = createSignal<View>();
+
+createRoot(() =>
+  createEffect(() => {
+    const now = view();
+    const rest = setTimeout(() => setRested(now), REST_MS);
+    onCleanup(() => clearTimeout(rest));
+  }),
+);
+
+// How far a frame is from the middle of a view, in the px of the canvas.
+export function farFromMiddle(box: FrameBox): number {
+  const { x, y, zoom } = rested() ?? view();
+  const across = box.x + box.width / 2 - (window.innerWidth / 2 - x) / zoom;
+  const down = box.y + box.height / 2 - (window.innerHeight / 2 - y) / zoom;
+
+  return Math.hypot(across, down);
+}
+
+function isInside(box: FrameBox, { x, y, zoom }: View): boolean {
+  const left = x + box.x * zoom;
+  const top = y + box.y * zoom;
+
+  return (
+    left < window.innerWidth &&
+    top < window.innerHeight &&
+    left + box.width * zoom > 0 &&
+    top + box.height * zoom > 0
+  );
+}
+
+// The frames that can be worked on where they are, the nearest first.
+function inReach(): string[] {
+  const now = rested();
+  if (!now || now.zoom < STILL_BELOW_ZOOM) return [];
+
+  return frames
+    .filter((frame) => isInside(frame, now))
+    .toSorted((one, other) => farFromMiddle(one) - farFromMiddle(other))
+    .map(({ id }) => id);
+}
+
+// The frames whose page holds something that a picture of it would lose.
+function inUse(): string[] {
+  const held = [
+    ...selection().map(({ frame }) => frame),
+    layerFrame(),
+    recording(),
+    writingIn(),
+    ...awaited(),
+    ...frames.map(({ id }) => id).filter((id) => hiddenIn(id).length > 0),
+  ];
+
+  return frames.map(({ id }) => id).filter((id) => held.includes(id));
+}
+
+// Set when nothing can draw pictures. Every frame then runs its page.
+export const [isRefused, setIsRefused] = createSignal(false);
+
+// Whether the canvas has more frames than run at once.
+export const hasSleepers = () => source === "live" && !isRefused() && frames.length > MOST_LIVE;
+
+// The ones that run stay ahead of others in reach, so a small move of the view
+// stops none of them.
+function choose(before: string[]): string[] {
+  const all = frames.map(({ id }) => id);
+  if (!hasSleepers()) return all;
+
+  const used = inUse();
+  const reached = inReach();
+  const running = before.filter((id) => all.includes(id));
+  const kept = running.filter((id) => reached.includes(id));
+  const ranked = [...new Set([...used, ...kept, ...reached, ...running])];
+
+  return ranked.slice(0, Math.max(MOST_LIVE, used.length));
+}
+
+const live = createRoot(() => createMemo(choose, []));
+
+export const isLive = (frame: string) => live().includes(frame);

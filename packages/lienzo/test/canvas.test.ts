@@ -320,7 +320,7 @@ test("an agent reads the canvas's selection and frames through the CLI", async (
   });
 
   const second = await page.context().browser()!.newPage();
-  const listening = second.waitForResponse((reply) => reply.url().endsWith("api/events"));
+  const listening = second.waitForResponse((reply) => reply.url().includes("api/events?"));
   await second.goto(page.url());
   await listening;
   expect(cli("selection.get")).toEqual({

@@ -1,49 +1,21 @@
 import X from "lucide-solid/icons/x";
-import { createEffect, createSignal, on, onCleanup, Show, type JSX } from "solid-js";
-import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
-import { pageAt } from "../server.ts";
-import { tell } from "../state/bridge.ts";
+import { createMemo, createSignal, onCleanup, Show, type JSX } from "solid-js";
 import { openForFrame } from "../state/contextMenu.ts";
-import { documents, removeFrames, type Frame } from "../state/frames.ts";
+import { removeFrames, surfaces, type Frame } from "../state/frames.ts";
 import { dragFrame, isFrameDragging } from "../state/frame-drag.ts";
 import { selectedFrames, selectFrame } from "../state/selection.ts";
 import { forget } from "../state/hearing.ts";
-import { loaded } from "../state/project.ts";
+import { isLive } from "../state/live.ts";
+import { pictureOf } from "../state/pictures.ts";
 import { isReady } from "../state/ready.ts";
-import { source } from "../state/source.ts";
-import { isLayer, isStill, tierOf } from "../state/tier.ts";
-import { themeOf } from "../state/tokens.ts";
 import { view } from "../state/view.ts";
+import { LivePage } from "./LivePage.tsx";
 import { Loading } from "./Loading.tsx";
-import { blankPage, mirrored } from "./mirrored.ts";
+import { Picture } from "./Picture.tsx";
 import { Edges, Size } from "./Size.tsx";
 import { Theme } from "./Theme.tsx";
 import { Versions } from "./Versions.tsx";
 import styles from "./FrameView.module.css";
-
-const MARK = "data-lienzo-bridge";
-
-function addScript(page: Document, source: string, module: boolean, mark?: string) {
-  const script = page.createElement("script");
-  if (module) script.type = "module";
-  if (mark) script.setAttribute(mark, "");
-  script.src = source;
-  page.head.append(script);
-}
-
-function equip(iframe: HTMLIFrameElement, client: string | null) {
-  try {
-    const page = iframe.contentDocument;
-    if (!page?.head) return;
-
-    if (!page.querySelector(`script[${MARK}]`)) addScript(page, BRIDGE, false, MARK);
-    if (client !== null && !page.querySelector(`script[src="${client}"]`)) {
-      addScript(page, client, true);
-    }
-  } catch {
-    return;
-  }
-}
 
 function Head(props: { frame: Frame; children: JSX.Element }) {
   return (
@@ -60,52 +32,55 @@ function Head(props: { frame: Frame; children: JSX.Element }) {
   );
 }
 
-export function FrameView(props: { frame: Frame }) {
-  let iframe!: HTMLIFrameElement;
-  let stopMirror: (() => void) | undefined;
-  let stopWatching: (() => void) | undefined;
-  const tier = tierOf();
+// The page of a frame while it runs, and otherwise a picture of it.
+function Surface(props: { frame: Frame }) {
+  const { id } = props.frame;
   const [isLoaded, setIsLoaded] = createSignal(false);
+  const [isPictured, setIsPictured] = createSignal(false);
 
-  function onFrameLoad() {
-    setIsLoaded(true);
-    if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
-    else void loaded.then(({ client }) => equip(iframe, client));
-  }
+  const runs = createMemo(() => isLive(id));
 
-  // A page that loads while still hears it when its bridge is ready.
-  createEffect(
-    on(isStill, (still) => tell(props.frame.id, "still", { on: still }), { defer: true }),
-  );
-
-  createEffect(
-    on(
-      () => JSON.stringify(themeOf(props.frame) ?? null),
-      (theme) => tell(props.frame.id, "theme", { theme: JSON.parse(theme) }),
-      { defer: true },
-    ),
-  );
-
-  // Which version the page draws follows `shows`, so an undo or a redo that
-  // puts it back reaches the page too.
-  createEffect(
-    on(
-      () => JSON.stringify(props.frame.shows ?? null),
-      (shown) => {
-        const version = JSON.parse(shown) as ShownVersion | null;
-        tell(props.frame.id, "show", { version, reveal: version !== null });
-      },
-      { defer: true },
-    ),
-  );
-
-  onCleanup(() => {
-    stopWatching?.();
-    documents.delete(props.frame.id);
-    forget(props.frame.id);
-    stopMirror?.();
+  // The picture of the frame as it was stands until the next one is drawn.
+  const picture = createMemo<string | null | undefined>((last) => {
+    const now = pictureOf(props.frame);
+    return now === undefined ? last : now;
   });
 
+  // A page that has drawn goes once its picture can take its place.
+  const hasPage = createMemo<boolean>((had) => {
+    if (runs()) return true;
+    return had && isReady(id) && picture() !== null && !isPictured();
+  }, false);
+
+  onCleanup(() => {
+    surfaces.delete(id);
+    forget(id);
+  });
+
+  return (
+    <div
+      ref={(element) => surfaces.set(id, element)}
+      class={styles.surface}
+      style={{ width: `${props.frame.width}px`, height: `${props.frame.height}px` }}
+    >
+      <Show when={hasPage()}>
+        <LivePage frame={props.frame} onLoad={() => setIsLoaded(true)} />
+      </Show>
+
+      <Show when={!(runs() && isReady(id)) && picture()}>
+        {(source) => (
+          <Picture frame={id} source={source()} isWaking={runs()} onShown={setIsPictured} />
+        )}
+      </Show>
+
+      <Show when={!isReady(id) && !isPictured() && !(hasPage() && isLoaded())}>
+        <Loading path={props.frame.path} hasFailed={!runs() && picture() === null} />
+      </Show>
+    </div>
+  );
+}
+
+export function FrameView(props: { frame: Frame }) {
   return (
     <div
       class={`${styles.frame} group`}
@@ -161,31 +136,7 @@ export function FrameView(props: { frame: Frame }) {
       </Head>
 
       <div class="relative">
-        <iframe
-          ref={(element) => {
-            iframe = element;
-            documents.set(props.frame.id, element);
-            stopWatching = tier.watch(element);
-          }}
-          title={`${props.frame.path} ${props.frame.width}`}
-          src={source === "live" ? pageAt(props.frame.path) : undefined}
-          srcdoc={source === "snapshot" ? blankPage() : undefined}
-          onLoad={onFrameLoad}
-          class="block scheme-light dark:scheme-dark bg-white shadow-[0_0_0_1px_var(--color-line),0_12px_40px_-12px_rgb(0_0_0/0.18)]"
-          style={{
-            width: `${props.frame.width}px`,
-            height: `${props.frame.height}px`,
-            border: "0",
-            // A framed page reads it as the system's scheme.
-            "color-scheme": themeOf(props.frame)?.scheme,
-            "content-visibility": tier.isNear() ? "visible" : "hidden",
-            // Its own layer, so moving a still page paints nothing.
-            "will-change": isLayer() ? "transform" : "auto",
-          }}
-        />
-        <Show when={!isLoaded() && !isReady(props.frame.id)}>
-          <Loading path={props.frame.path} />
-        </Show>
+        <Surface frame={props.frame} />
         <Edges frame={props.frame} />
       </div>
     </div>

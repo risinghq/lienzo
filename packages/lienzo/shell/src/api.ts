@@ -1,4 +1,11 @@
-import type { NotePage, ProjectInfo, Result, WhereData } from "../../src/protocol.ts";
+import type {
+  FramePicture,
+  NotePage,
+  ProjectInfo,
+  Result,
+  WantedPictures,
+  WhereData,
+} from "../../src/protocol.ts";
 import { request } from "./server.ts";
 
 type Params = Record<string, string>;
@@ -18,6 +25,7 @@ export type RouteBody = {
   answer: { id: string; result: Result };
   expect: NotePage;
   "frame-picture": { frame: string };
+  pictures: WantedPictures;
   agents: object;
   "agents/start": { name: string };
   "agents/stop": object;
@@ -98,6 +106,10 @@ export async function startable(): Promise<string[] | undefined> {
 
   return result?.ok ? (result.data as string[]) : undefined;
 }
+
+// Says which views the canvas shows, and returns the picture kept of each. The
+// server tells of the others as it draws them.
+export const wantPictures = (wanted: WantedPictures) => post<FramePicture[]>("pictures", wanted);
 
 export const start = (name: string) => post("agents/start", { name });
 

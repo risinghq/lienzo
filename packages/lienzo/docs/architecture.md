@@ -33,15 +33,18 @@ Solid app in the browser that draws the canvas. They share one file,
    `/__lienzo/`. It serves the built shell, an API and the bridge script
    ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
    page's `<head>`.
-4. The shell draws each frame as an iframe
-   ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)). It never reads a page's
-   DOM. It and the bridge talk by `postMessage`, in the messages
+4. The shell draws a frame as an iframe while its page runs, and as a picture
+   otherwise ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)); see
+   [Pictures of pages](#pictures-of-pages). It never reads a page's DOM. It and
+   the bridge talk by `postMessage`, in the messages
    [protocol.ts](../src/bridge/protocol.ts) defines: the shell asks (`count`,
    `layers`, `computed`, `matched`, `components`, `track`, `pseudo`,
    `animations`, `scrub`, `playback`, `still`, `show`) and the bridge tells
-   (`ready`, `changed`, `variations`, `hover`, `select`, `boxes`, `key`,
-   `wheel`). A click in the page reads the nearest `data-lz` and becomes the
-   selection ([hearing.ts](../shell/src/state/hearing.ts),
+   (`ready`, `drawn`, `changed`, `variations`, `hover`, `select`, `boxes`,
+   `key`, `wheel`). `ready` says that the bridge listens, and `drawn` that the
+   page shows something. A question waits for `drawn`, because an app is empty
+   until its scripts ran. A click in the page reads the nearest `data-lz` and
+   becomes the selection ([hearing.ts](../shell/src/state/hearing.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.
@@ -111,6 +114,51 @@ one is refused, not guessed. `frame.screenshot` asks for the frames and draws
 the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
+
+### Pictures of pages
+
+A running page costs the memory and the work of a browser tab, so a large canvas
+runs a few and shows pictures of the rest.
+
+```text
+shell: frames, view, selection ─> live.ts ─> which frames run
+                                      │
+       pictures.ts ── POST api/pictures (canvas id, views) ──> frame-pictures.ts
+            ▲                                                    │        ▲
+            │ api/events: picture-drawn (key, version)           │        │
+            └────────────────────────────────────────────────────┘   changes.ts
+       <img src="api/frame/<key>?<version>">                     files written
+```
+
+[live.ts](../shell/src/state/live.ts) picks the frames that run. A frame in use
+always does: one that is selected, typed in or recorded, or that a question
+waits for. Frames in view fill the other places. So `ask` in
+[bridge.ts](../shell/src/state/bridge.ts) works on any frame: it starts the page
+and gets its answer once the page has drawn.
+
+[frame-pictures.ts](../src/serve/frame-pictures.ts) owns the pictures. These
+hold:
+
+- A key names a view: a path, a size, a theme, a version, and who looks. A
+  version names the bytes of its picture. So the browser keeps an address for
+  good, and a new picture has a new address.
+- A canvas hears of the pictures of the views it last posted, by its id, on its
+  own event stream. When the stream closes, its views are forgotten. With no
+  canvas left, nothing is drawn or watched.
+- A picture is due when the project's files differ from those it was drawn from,
+  as [snapshot.ts](../src/project/snapshot.ts) names them. It keeps the paths
+  its page asked for and the files its elements are written in. A page that uses
+  a changed file is drawn first. When some page is known to use each changed
+  file, the pages that do not use them keep their pictures. Any other file, such
+  as one that only the server reads, may reach every page, so every page is
+  drawn again. A page is missed when the server reads for it a file that only
+  another page is known to use.
+- A guest's pictures are drawn signed out and kept apart from the developer's,
+  so no guest gets a page that only the developer can see.
+
+The pictures are in `frames/` in the project's state folder. Deleting it loses
+only the time to draw them again, and one that nobody asked for in 14 days goes
+by itself.
 
 The versions of an element are all in the source, marked by attributes, and all
 in the DOM of every frame. So no framework needs a switch, a page the server
@@ -609,6 +657,10 @@ State modules and what each owns:
 | `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.      |
 | `source.ts`     | Whether frames are live pages or snapshots.                  |
 | `tier.ts`       | Which frames are near the view, and when pages hold still.   |
+| `live.ts`       | Which frames run their page.                                 |
+| `awaited.ts`    | The frames whose page is wanted until it has drawn.          |
+| `ready.ts`      | Whether the page of a frame has drawn and answers.           |
+| `pictures.ts`   | The picture of each frame, and asking the server for them.   |
 | `selection.ts`  | The selected targets and the hovered one.                    |
 | `places.ts`     | The line people read for an element, and dropping gone ones. |
 | `pick.ts`       | Selecting what a page draws at a point of the canvas.        |

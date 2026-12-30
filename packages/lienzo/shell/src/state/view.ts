@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import type { Rect } from "../../../src/bridge/protocol.ts";
 import { boxesOf } from "./boxes.ts";
-import { documents, frameBounds, frames } from "./frames.ts";
+import { surfaces, frameBounds, frames } from "./frames.ts";
 import { isBare, isOpen, NARROW } from "./panel.ts";
 import { selected, selectedFrames } from "./selection.ts";
 
@@ -127,15 +127,15 @@ export function fitSelection() {
 
 // The part of an element that its frame shows, or else the frame.
 export function fitElement(frame: string, box: Rect) {
-  const iframe = documents.get(frame);
-  if (!iframe) return;
+  const surface = surfaces.get(frame);
+  if (!surface) return;
 
-  const outer = iframe.getBoundingClientRect();
+  const outer = surface.getBoundingClientRect();
   const { x, y, zoom } = view();
   const left = Math.max(0, box.x);
   const top = Math.max(0, box.y);
-  const width = Math.min(iframe.offsetWidth, box.x + box.width) - left;
-  const height = Math.min(iframe.offsetHeight, box.y + box.height) - top;
+  const width = Math.min(surface.offsetWidth, box.x + box.width) - left;
+  const height = Math.min(surface.offsetHeight, box.y + box.height) - top;
   if (width <= 0 || height <= 0) return fitFrames([frame], 0);
 
   const onCanvas = {

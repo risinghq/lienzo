@@ -199,6 +199,30 @@ export type FrameData = {
   theme?: PageTheme;
 };
 
+// What a frame shows, apart from which frame it is. Two frames with one view
+// have one picture.
+export type PageView = Pick<FrameData, "path" | "width" | "height" | "shows" | "theme">;
+
+// The views a canvas shows, the ones to draw first ahead. `canvas` is the id it
+// opened its event stream with, and `storage` what the site's pages keep in the
+// person's browser, so that a page is drawn as that person sees it.
+export type WantedPictures = {
+  canvas: string;
+  views: PageView[];
+  storage: Record<string, string>;
+};
+
+// The picture of a view, served at `frame/<key>`. `version` changes when the
+// picture does, and is null while there is none.
+export type FramePicture = { key: string; version: string | null };
+
+// The event that tells a canvas that one of its views was drawn, with its
+// `FramePicture`, or that the page did not load when `version` is null.
+export const PICTURE_DRAWN = "picture-drawn";
+
+// The event that tells a canvas that this machine draws no pictures.
+export const PICTURES_REFUSED = "pictures-refused";
+
 // One row of what `variation.open` returns: a version, and the id of the frame
 // that shows it.
 export type VersionData = { version: string; frame: string };

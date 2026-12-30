@@ -120,6 +120,7 @@ const ROUTES: { [R in keyof RouteBody]: (body: RouteBody[R]) => unknown } = {
   answer,
   expect: () => null,
   "frame-picture": () => KEEPS_NO_FILES,
+  pictures: () => KEEPS_NO_FILES,
   agents: () => STARTS_NO_AGENT,
   "agents/start": () => STARTS_NO_AGENT,
   "agents/stop": () => STARTS_NO_AGENT,

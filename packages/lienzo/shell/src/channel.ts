@@ -3,9 +3,12 @@ import {
   AGENTS_LISTENING,
   AGENTS_WORKING,
   FILES_CHANGED,
+  PICTURE_DRAWN,
+  PICTURES_REFUSED,
   type AgentEdit,
   type AgentWork,
   type FrameData,
+  type FramePicture,
   type Question,
   type Result,
   type SelectionData,
@@ -15,6 +18,8 @@ import { hearListening, setWorking, showEdit } from "./state/agents.ts";
 import { bumpRevision } from "./state/edits.ts";
 import { frames } from "./state/frames.ts";
 import { ask } from "./state/bridge.ts";
+import { setIsRefused } from "./state/live.ts";
+import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
 import { themeOf } from "./state/tokens.ts";
@@ -60,7 +65,15 @@ export function listen() {
 }
 
 function connect() {
-  const events = serverEvents();
+  const events = serverEvents(canvas);
+
+  events.addEventListener("open", streamOpened);
+
+  events.addEventListener(PICTURE_DRAWN, ({ data }: MessageEvent<string>) =>
+    pictureDrawn(JSON.parse(data) as FramePicture),
+  );
+
+  events.addEventListener(PICTURES_REFUSED, () => setIsRefused(true));
 
   events.addEventListener(FILES_CHANGED, () => void bumpRevision());
 

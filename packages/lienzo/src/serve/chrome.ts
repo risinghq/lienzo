@@ -1,4 +1,4 @@
-import type { Browser, BrowserContextOptions, Page } from "playwright-core";
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
 
 // How long Chrome stays open after a drawing. An agent looks, edits and looks
 // again, and a start costs it more than the drawing does.
@@ -44,16 +44,12 @@ function close() {
   void closing?.then((browser) => browser.close()).catch(() => {});
 }
 
-// A page and how to look at it.
-export type View = { url: string; options: BrowserContextOptions };
-
-// Opens a page in a context of its own, which shares no storage with the one
-// before it. `loaded` rejects when the page does not load.
-function openTab({ url, options }: View) {
+// A context of the open Chrome, which stays open until the last one closes and
+// for a while after.
+function openContext(options: BrowserContextOptions) {
   clearTimeout(idle);
   tabs++;
   const opened = running().then((browser) => browser.newContext(options));
-  let isCurrent = true;
   let closing: Promise<void> | undefined;
 
   async function closeOnce() {
@@ -61,6 +57,64 @@ function openTab({ url, options }: View) {
     tabs--;
     if (tabs === 0) idle = setTimeout(close, IDLE_MS).unref();
   }
+
+  return { opened, close: () => (closing ??= closeOnce()) };
+}
+
+// What makes a site know a person: the cookies as their browser sends them, and
+// what its pages keep in the browser.
+export type SignedIn = { cookies: string; storage: Record<string, string> };
+
+// How long one page of a shared context may take to load and be drawn.
+const SHARED_PAGE_MS = 30_000;
+
+// A context for many pages of one site, which share what the browser cached and
+// load in less time for it. The site knows them as the person.
+export async function sharedContext(site: string, { cookies, storage }: SignedIn) {
+  const localStorage = Object.entries(storage).map(([name, value]) => ({ name, value }));
+  const origins = [{ origin: new URL(site).origin, localStorage }];
+  const { opened, close } = openContext({ storageState: { cookies: [], origins } });
+
+  let context: BrowserContext;
+  try {
+    context = await opened;
+  } catch (error) {
+    await close();
+    throw error;
+  }
+
+  for (const cookie of cookies.split(/;\s*/)) {
+    const at = cookie.indexOf("=");
+    if (at < 1) continue;
+    const named = { name: cookie.slice(0, at), value: cookie.slice(at + 1), url: site };
+    // Chrome refuses some, such as a `__Secure-` one on plain http.
+    await context.addCookies([named]).catch(() => {});
+  }
+
+  async function withPage<Drawn>(draw: (page: Page) => Promise<Drawn>): Promise<Drawn> {
+    const page = await context.newPage();
+    const late = setTimeout(() => void page.close().catch(() => {}), SHARED_PAGE_MS);
+    try {
+      return await draw(page);
+    } finally {
+      clearTimeout(late);
+      await page.close().catch(() => {});
+    }
+  }
+
+  return { withPage, close, isOpen: () => context.browser()?.isConnected() === true };
+}
+
+export type Shared = Awaited<ReturnType<typeof sharedContext>>;
+
+// A page and how to look at it.
+export type View = { url: string; options: BrowserContextOptions };
+
+// Opens a page in a context of its own, which shares no storage with the one
+// before it. `loaded` rejects when the page does not load.
+function openTab({ url, options }: View) {
+  const { opened, close } = openContext(options);
+  let isCurrent = true;
 
   async function load(): Promise<Page> {
     const page = await (await opened).newPage();
@@ -81,7 +135,7 @@ function openTab({ url, options }: View) {
     loaded: load(),
     // Whether the page shows the files as they were when it loaded.
     isCurrent: () => isCurrent,
-    close: () => (closing ??= closeOnce()),
+    close,
   };
 }
 
