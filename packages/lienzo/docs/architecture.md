@@ -750,7 +750,9 @@ State modules and what each owns:
 `include` comment. `src/` holds a stylesheet for each part and `src/pages/` the
 stylesheet and script of each page. The site has its own tokens. It shares the
 fonts and the mark with the shell, and `apps/edge` serves both from
-`public/assets/`. The edge names the site's paths in
+`public/assets/`. `src/app-pages.css` holds the motion of `@risinghq/ui` for the
+pages the edge draws: the build emits it as `assets/app-pages.css`, a name that
+does not change, and `document.tsx` links it. The edge names the site's paths in
 [worker.ts](../../../apps/edge/src/worker.ts), so a new page is added there too.
 
 ### The playground
@@ -771,7 +773,7 @@ demo's sources into an iframe:
   scrolled to. A screen under 900 px wide gets the scene's pages without the
   canvas around them.
 - `playground/api.ts` is what the site may ask of a canvas: run a command, read
-  the changed lines, put the project back.
+  a file or the changed lines, put the project back.
 
 The playground has no repository and no agent. A commit says so, and the run on
 the agents page is a recorded one played back.

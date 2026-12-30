@@ -4,6 +4,8 @@ import { propose } from "./propose.ts";
 import { shareMenu } from "./share-menu.ts";
 import { color } from "./tokens.ts";
 import type { Project } from "./db.ts";
+import { primary, spinner } from "./views/button.css.ts";
+import { Confirm } from "./views/confirm.tsx";
 import { Document, respond } from "./views/document.tsx";
 import { nameOf } from "./views/projects.tsx";
 
@@ -55,14 +57,26 @@ const control = css`
   height: 28px;
   padding: 5px 10px;
   text-decoration: none;
+  transition: scale var(--motion-feedback);
 
-  &:hover {
-    background: ${color.raised};
-    color: ${color.inkStrong};
+  &:active {
+    scale: 0.98;
   }
 
   &:focus-visible {
     outline: 2px solid ${color.accent};
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: ${color.raised};
+      color: ${color.inkStrong};
+    }
+  }
+
+  @media (pointer: coarse) {
+    align-content: center;
+    height: 44px;
   }
 `;
 
@@ -76,9 +90,10 @@ const main = css`
   font-weight: 500;
   height: 28px;
   padding: 5px 10px;
+  transition: scale var(--motion-feedback);
 
-  &:hover {
-    opacity: 0.88;
+  &:active {
+    scale: 0.98;
   }
 
   &:focus-visible {
@@ -86,8 +101,14 @@ const main = css`
     outline-offset: 1px;
   }
 
-  &:disabled {
-    opacity: 0.45;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      opacity: 0.88;
+    }
+  }
+
+  @media (pointer: coarse) {
+    height: 44px;
   }
 `;
 
@@ -101,7 +122,12 @@ const popover = css`
   inset: 60px 12px auto auto;
   margin: 0;
   max-width: calc(100vw - 24px);
+  transform-origin: top right;
   width: 288px;
+
+  @media (pointer: coarse) {
+    top: 76px;
+  }
 `;
 
 const form = css`
@@ -128,6 +154,12 @@ const field = css`
 
   &:focus {
     border-color: ${color.accent};
+  }
+
+  /* iOS zooms into a field whose text is smaller. */
+  @media (pointer: coarse) {
+    font-size: 16px;
+    min-height: 44px;
   }
 `;
 
@@ -162,24 +194,52 @@ const choice = css`
   display: block;
   font: inherit;
   padding: 7px 8px;
+  position: relative;
   text-align: start;
   width: 100%;
-
-  &:hover {
-    background: ${color.raised};
-  }
 
   &:focus-visible {
     outline: 2px solid ${color.accent};
   }
+
+  &[aria-busy="true"]::after {
+    ${spinner}
+    inset: 0 8px 0 auto;
+    margin: auto;
+    position: absolute;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: ${color.raised};
+    }
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
+// Under every button of the menu, so what it says moves none of them.
 const shared = css`
+  border-top: 1px solid ${color.line};
   color: ${color.inkMuted};
-  margin: 0;
-  padding: 7px 8px;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  padding: 10px 8px 6px;
 
   &:empty {
+    display: none;
+  }
+`;
+
+const byHand = css`
+  ${field}
+  display: block;
+  margin: 0 8px 8px;
+  width: calc(100% - 16px);
+
+  &[hidden] {
     display: none;
   }
 `;
@@ -192,7 +252,7 @@ const last = css`
 
 const PROPOSE = `(${propose})(document.getElementById("propose"), document.getElementById("said"), fetch, () => document.createElement("a"))`;
 
-const SHARE = `(${shareMenu})(document.getElementById("share"), document.getElementById("shared"), fetch, (text) => navigator.clipboard.writeText(text), prompt, confirm, () => location.reload())`;
+const SHARE = `(${shareMenu})(document.getElementById("share"), document.getElementById("revoke"), document.getElementById("shared"), document.getElementById("by-hand"), fetch, (text) => navigator.clipboard.writeText(text), () => location.reload())`;
 
 // A press inside a frame does not reach this document, so the browser leaves
 // an open popover over the canvas. The frame taking the focus closes it.
@@ -232,6 +292,7 @@ const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
       `}
       id="propose"
       popover="auto"
+      data-enter="scale"
       data-id={id}
       data-base={base}
     >
@@ -242,7 +303,7 @@ const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
       <p class={about}>
         It opens as @{login}. Changes you do not propose are lost when the session stops.
       </p>
-      <button class={main}>Open pull request</button>
+      <button class={primary}>Open pull request</button>
       <p class={said} id="said" role="status" />
     </form>
 
@@ -252,6 +313,7 @@ const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
       `}
       id="share"
       popover="auto"
+      data-enter="scale"
       data-id={id}
       aria-label="Share"
       role="group"
@@ -265,12 +327,18 @@ const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
       <button class={choice} data-role="agent">
         Copy command for Claude Code
       </button>
-      <p class={shared} id="shared" role="status" />
       <div class={last}>
-        <button class={choice} data-revoke="">
+        <button class={choice} popovertarget="revoke">
           Revoke all links
         </button>
       </div>
+      <p class={shared} id="shared" role="status" />
+      <input class={byHand} id="by-hand" aria-label="Text to copy" readonly hidden />
+
+      {/* Inside the menu, so opening the question leaves the menu open. */}
+      <Confirm id="revoke" question="Revoke all links?" yes="Revoke all links" no="Keep them">
+        Every link and agent token you shared stops working. The canvas on this page opens again.
+      </Confirm>
     </div>
 
     <script dangerouslySetInnerHTML={{ __html: PROPOSE }} />

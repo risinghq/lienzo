@@ -23,8 +23,9 @@ export const color = {
     "0 0 0 1px light-dark(oklch(25% 0.005 70 / 10%), oklch(96% 0.005 85 / 10%)), 0 8px 24px -6px rgb(0 0 0 / 18%)",
 } as const;
 
-// Files of the site (apps/site/public), whose names are not hashed.
+// Files of the site (apps/site), whose names are not hashed.
 export const MARK = "/assets/icon.svg";
+export const UI = "/assets/app-pages.css";
 export const FONT_FACE = `@font-face {
   font-family: "Geist";
   font-weight: 100 900;

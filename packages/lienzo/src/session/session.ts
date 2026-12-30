@@ -10,7 +10,12 @@ import { settingsFile, settingsText } from "../project/settings.ts";
 // canvas on it.
 export type Opened = { site: string; canvas: string; close(): Promise<void> };
 
-export type Open = (dir: string) => Promise<Opened>;
+// What a start is doing, in the order it does it.
+export type Step = "clone" | "install" | "serve";
+
+export type Report = (step: Step) => void;
+
+export type Open = (dir: string, report: Report) => Promise<Opened>;
 
 // What to open. `root` is the folder of the clone the project lives in.
 // `config` is the project's stored settings.
@@ -30,17 +35,18 @@ async function keepSettings(project: string, config: unknown): Promise<void> {
   await Bun.write(settings.file, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-async function start(open: Open, work: string, wanted: Wanted): Promise<Started> {
+async function start(open: Open, work: string, wanted: Wanted, report: Report): Promise<Started> {
   const { token, repo, sha, root = "", config } = wanted;
   const url = token ? repo.replace("https://", `https://x-access-token:${token}@`) : repo;
   let dir: string | undefined;
 
   try {
+    report("clone");
     dir = await cloneAt(work, url, sha);
     const project = path.resolve(dir, root);
     await keepSettings(project, config);
 
-    return { dir, project, repo, sha, opened: await open(project) };
+    return { dir, project, repo, sha, opened: await open(project, report) };
   } catch (error) {
     if (dir) await rm(dir, { recursive: true, force: true });
     const reason = error instanceof Error ? error.message : String(error);
@@ -55,6 +61,7 @@ async function start(open: Open, work: string, wanted: Wanted): Promise<Started>
 //
 //   POST /start    body: {repo, sha, token?, root?, config?}
 //                                             -> {ok: true, canvas} or {ok: false, reason}
+//   GET  /step                                -> {step}, what a start is doing, null before one
 //   GET  /changed                             -> {repo, sha, changed}, the files the edits wrote
 //   GET  /settings                            -> {ok, settings}, null when the repository holds them
 //   GET  /__lz/mirror?frame=KEY               -> a websocket with the frame's mirror, for a viewer
@@ -66,9 +73,10 @@ export function sessionServer(open: Open, work: string, port: number) {
   let starting: { key: string; done: Promise<Started> } | undefined;
   let started: Started | undefined;
   let watchers: Watchers | undefined;
+  let step: Step | null = null;
 
   function begin(key: string, wanted: Wanted): Promise<Started> {
-    const done = start(open, work, wanted);
+    const done = start(open, work, wanted, (now) => (step = now));
     starting = { key, done };
     done.then(
       (made) => {
@@ -120,6 +128,8 @@ export function sessionServer(open: Open, work: string, port: number) {
           return Response.json({ ok: false, reason: (error as Error).message }, { status: 422 });
         }
       }
+
+      if (request.method === "GET" && pathname === "/step") return Response.json({ step });
 
       if (request.method === "GET" && (pathname === "/changed" || pathname === "/settings")) {
         if (!started) return Response.json({ ok: false, reason: "not started" }, { status: 409 });

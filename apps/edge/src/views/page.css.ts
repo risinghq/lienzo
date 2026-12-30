@@ -125,6 +125,7 @@ export const menu = css`
   margin: 0;
   min-width: 180px;
   padding: 4px;
+  transform-origin: top right;
 `;
 
 export const who = css`

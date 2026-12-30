@@ -5,6 +5,13 @@ type Form = {
   elements: { namedItem(name: string): unknown };
   onsubmit: unknown;
 };
+type Submit = {
+  submitter: {
+    setAttribute(name: string, value: string): void;
+    removeAttribute(name: string): void;
+  } | null;
+  preventDefault(): void;
+};
 
 // Runs in the session page's browser, not in the Worker. The page inlines the
 // function's source, so it may use only its arguments.
@@ -16,7 +23,7 @@ export function propose(
 ) {
   let isSending = false;
 
-  form.onsubmit = async (event: { preventDefault(): void }) => {
+  form.onsubmit = async (event: Submit) => {
     event.preventDefault();
     if (isSending) return;
 
@@ -24,7 +31,8 @@ export function propose(
     const { value: title } = form.elements.namedItem("title") as { value: string };
 
     isSending = true;
-    said.textContent = "Opening the pull request.";
+    event.submitter?.setAttribute("aria-busy", "true");
+    said.textContent = "";
     try {
       const response = await send(`/sessions/${id}/proposal`, {
         method: "POST",
@@ -45,6 +53,7 @@ export function propose(
       said.textContent = "The request did not reach lienzo. Try again.";
     } finally {
       isSending = false;
+      event.submitter?.removeAttribute("aria-busy");
     }
   };
 }

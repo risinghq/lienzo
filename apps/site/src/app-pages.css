@@ -1,0 +1,4 @@
+/* What the pages of apps/edge take from the ui package: how a popover enters
+   and leaves, and the curves of the rest. They link it by this name. */
+@import "@risinghq/ui/theme/tokens.css";
+@import "@risinghq/ui/theme/motion.css";

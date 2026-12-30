@@ -1,42 +1,54 @@
-type Asked = { role?: string; revoke?: string };
+type Pressed = {
+  dataset?: { role?: string };
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+};
 
 // Runs in the session page's browser, not in the Worker. The page inlines the
 // function's source, so it may use only its arguments.
 export function shareMenu(
   menu: { dataset: { id?: string }; onclick: unknown },
+  // The question in front of revoking every link.
+  revoke: { onsubmit: unknown; hidePopover(): void },
   said: { textContent: string | null },
+  // Holds a text to copy by hand, where the browser refuses the clipboard.
+  byHand: { hidden: boolean; value: string; select(): void },
   send: typeof fetch,
   copy: (text: string) => Promise<void>,
-  // Shows a text to copy by hand, where the browser refuses the clipboard.
-  show: (message: string, text: string) => unknown,
-  sure: (question: string) => boolean,
   reload: () => void,
 ) {
-  const post = (path: string, body = {}) =>
-    send(`/hosts/${menu.dataset.id}/${path}`, { method: "POST", body: JSON.stringify(body) });
+  let isBusy = false;
 
-  menu.onclick = async (event: { target: { dataset?: Asked } }) => {
-    const { role, revoke } = event.target.dataset ?? {};
-    if (role === undefined && revoke === undefined) return;
+  const post = async (path: string, body: object, pressed: Pressed | null) => {
+    if (isBusy) return;
 
-    if (revoke !== undefined) {
-      if (!sure("Every link and agent token you shared stops working. Revoke them?")) return;
-      const revoked = await post("revoke");
-      if (!revoked.ok) {
-        said.textContent = await revoked.text();
-        return;
-      }
-      // The canvas on this page was opened with one of those links.
-      reload();
-      return;
-    }
-
-    const answer = await post("link", { role });
-    if (!answer.ok) {
+    isBusy = true;
+    pressed?.setAttribute("aria-busy", "true");
+    said.textContent = "";
+    byHand.hidden = true;
+    try {
+      const answer = await send(`/hosts/${menu.dataset.id}/${path}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      if (answer.ok) return (await answer.json()) as Record<string, string>;
       said.textContent = await answer.text();
-      return;
+    } catch {
+      said.textContent = "The request did not reach lienzo. Try again.";
+    } finally {
+      isBusy = false;
+      pressed?.removeAttribute("aria-busy");
     }
-    const { link, mcp, token } = (await answer.json()) as Record<string, string>;
+  };
+
+  menu.onclick = async ({ target }: { target: Pressed }) => {
+    const role = target.dataset?.role;
+    if (role === undefined) return;
+
+    const answer = await post("link", { role }, target);
+    if (!answer) return;
+
+    const { link, mcp, token } = answer;
     const text =
       link ??
       `claude mcp add --transport http lienzo ${mcp} --header "Authorization: Bearer ${token}"`;
@@ -46,7 +58,20 @@ export function shareMenu(
         ? "Link copied. It works for 24 hours."
         : "Command copied. Its token works for 8 hours.";
     } catch {
-      show("Copy this", text);
+      said.textContent = "The browser did not allow copying. Copy this text yourself:";
+      byHand.value = text;
+      byHand.hidden = false;
+      byHand.select();
     }
+  };
+
+  revoke.onsubmit = async (event: { submitter: Pressed | null; preventDefault(): void }) => {
+    event.preventDefault();
+
+    // The canvas on this page was opened with one of those links.
+    if (await post("revoke", {}, event.submitter)) return reload();
+
+    // The question gives way to the menu under it, which says why.
+    if (!isBusy) revoke.hidePopover();
   };
 }

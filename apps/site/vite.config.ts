@@ -16,6 +16,9 @@ const PAGES = [
   "playground/stage",
 ];
 
+// The stylesheet apps/edge links from its own pages, so its name holds no hash.
+const APP_PAGES = "app-pages.css";
+
 const INCLUDED = /<!-- include (\w+\.html) -->/g;
 
 const included = (_: string, name: string) =>
@@ -64,7 +67,16 @@ export default defineConfig(
     plugins: [shared()],
     build: {
       target: "esnext",
-      rolldownOptions: { input: PAGES.map((page) => path.join(HERE, `${page}.html`)) },
+      rolldownOptions: {
+        input: [
+          ...PAGES.map((page) => path.join(HERE, `${page}.html`)),
+          path.join(HERE, `src/${APP_PAGES}`),
+        ],
+        output: {
+          assetFileNames: ({ names }: { names: string[] }) =>
+            names.includes(APP_PAGES) ? "assets/[name][extname]" : "assets/[name]-[hash][extname]",
+        },
+      },
     },
   }),
 );

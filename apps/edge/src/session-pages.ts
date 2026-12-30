@@ -8,8 +8,15 @@ import { isOver } from "./hours.ts";
 import { ownProject } from "./projects.ts";
 import { refuse } from "./refuse.ts";
 import { renderSession } from "./session-view.tsx";
-import { endSession, openSession, placeSession, type SessionEnv } from "./sessions.ts";
-import { showBusy, showEnded, showFailed, showNotice, showStarting } from "./views/opening.tsx";
+import { askSession, endSession, openSession, placeSession, type SessionEnv } from "./sessions.ts";
+import {
+  showBusy,
+  showEnded,
+  showFailed,
+  showNotice,
+  showStarting,
+  STEPS,
+} from "./views/opening.tsx";
 
 type SessionPagesEnv = AccountEnv & SessionEnv;
 
@@ -118,6 +125,23 @@ export async function startOwnSession(
   }
 
   return Response.json({ ok: true });
+}
+
+// GET /session/<id>/step: what the start of the session is doing, for the page
+// that waits for it. The container runs the project's code, so what it says is
+// checked.
+export async function stepOfSession(
+  env: SessionPagesEnv,
+  author: string,
+  id: string,
+): Promise<Response> {
+  const session = await ownSession(env, author, id);
+  if (!session) return refuse(404, "no such session");
+
+  const answer = await askSession(env, id, "/step");
+  const { step } = answer.ok ? ((await answer.json()) as { step?: unknown }) : {};
+
+  return Response.json({ step: STEPS.find((name) => name === step) ?? null });
 }
 
 // POST /session/<id>/end: ends the session and goes back to its project.

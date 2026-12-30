@@ -32,7 +32,7 @@ const Account: FC<{ login: string }> = ({ login }) => (
     <button class={styles.account} popovertarget="account" aria-label={`Account of ${login}`}>
       <Avatar login={login} size={24} />
     </button>
-    <div class={styles.menu} id="account" popover="auto">
+    <div class={styles.menu} id="account" popover="auto" data-enter="scale">
       <p class={styles.who}>@{login}</p>
       <form method="post" action="/_cloud/logout">
         <button class={styles.choice}>Sign out</button>

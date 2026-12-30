@@ -27,7 +27,13 @@ import { createProject, listProjects, showProject } from "./projects.ts";
 import { postEnd, postProposal, postSession, proposeSession } from "./proposals.ts";
 import { refuse } from "./refuse.ts";
 import { startSample } from "./sample.ts";
-import { endOwnSession, openProject, sessionPage, startOwnSession } from "./session-pages.ts";
+import {
+  endOwnSession,
+  openProject,
+  sessionPage,
+  startOwnSession,
+  stepOfSession,
+} from "./session-pages.ts";
 import type { SessionHolder } from "./sessions.ts";
 import { connectShare, hostLink, revoke, startShare } from "./shares.ts";
 
@@ -99,6 +105,7 @@ app.get("/session/:id", page, (c) =>
 app.post("/session/:id/start", page, (c) =>
   startOwnSession(c.env, c.var.author, c.req.param("id")),
 );
+app.get("/session/:id/step", page, (c) => stepOfSession(c.env, c.var.author, c.req.param("id")));
 app.post("/session/:id/end", page, (c) =>
   endOwnSession(c.env, c.var.author, c.req.raw, c.req.param("id")),
 );

@@ -56,16 +56,42 @@ export function filterRows(
   filter();
 }
 
-// Starts the session's container and shows its canvas. A start that failed is
-// shown by the same page.
+// Starts the session's container, marks the step it is on and shows its canvas.
+// A start that failed is shown by the same page.
 export async function startCanvas(
   path: string,
   said: { textContent: string | null },
+  steps: Iterable<Omit<Element, "hidden">>,
   send: typeof fetch,
   reload: () => void,
+  wait: (ms: number) => Promise<unknown>,
 ) {
-  const answer = await send(path, { method: "POST" }).catch(() => undefined);
+  let isWaiting = true;
+
+  const mark = (now: string) => {
+    const all = [...steps];
+    const at = all.findIndex(({ dataset }) => dataset.step === now);
+    all.forEach((step, index) => {
+      if (index < at) step.dataset.done = "";
+      if (index === at) step.setAttribute("aria-current", "step");
+      else step.removeAttribute("aria-current");
+    });
+  };
+
+  const follow = async () => {
+    while (isWaiting) {
+      await wait(700);
+      const answer = await send(`${path}/step`).catch(() => undefined);
+      const { step } = answer?.ok ? ((await answer.json()) as { step: string | null }) : {};
+      if (step && isWaiting) mark(step);
+    }
+  };
+
+  void follow();
+  const answer = await send(`${path}/start`, { method: "POST" }).catch(() => undefined);
+  isWaiting = false;
   if (answer?.ok) return reload();
 
+  for (const step of steps) step.removeAttribute("aria-current");
   said.textContent = "The connection was lost. Reload the page to go on.";
 }
