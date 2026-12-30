@@ -8,8 +8,16 @@ export const [measuring, setMeasuring] = createSignal(false);
 
 type Pressed = Omit<Key, "type"> & { preventDefault?: () => void };
 
-function isTyping(event: KeyboardEvent): boolean {
-  return Boolean((event.target as Element | null)?.closest("input, textarea, select"));
+// A field keeps the plain keys and the chords that edit its text. The view and
+// the panels answer to theirs from anywhere.
+function isOfField(event: KeyboardEvent): boolean {
+  const isInField = (event.target as Element | null)?.closest("input, textarea, select");
+  if (!isInField) return false;
+
+  const group = actionFor(chordOf(event))?.group;
+  const isForCanvas = group === "View" || group === "Panels";
+
+  return !isForCanvas || !(event.ctrlKey || event.metaKey);
 }
 
 const OF_CONTROLS = ["Enter", " ", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
@@ -32,7 +40,7 @@ const copiesWords = (event: KeyboardEvent) =>
   ["Ctrl+C", "Ctrl+X"].includes(chordOf(event)) && Boolean(getSelection()?.toString());
 
 export function onWindowKeyDown(event: KeyboardEvent) {
-  if (!isTyping(event) && !isOfControl(event) && !copiesWords(event)) onKeyDown(event);
+  if (!isOfField(event) && !isOfControl(event) && !copiesWords(event)) onKeyDown(event);
 }
 
 export function onWindowKeyUp(event: KeyboardEvent) {

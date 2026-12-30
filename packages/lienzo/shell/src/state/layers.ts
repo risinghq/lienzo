@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import type { PageLayer } from "../../../src/bridge/protocol.ts";
 import { parseLocation } from "../../../src/source/location.ts";
-import { frames } from "./frames.ts";
+import { ask } from "./bridge.ts";
+import { frames, type Frame } from "./frames.ts";
 import { isSame, selected, type Target } from "./selection.ts";
 import { perFrame } from "./told.ts";
 
@@ -44,6 +45,21 @@ export function layerFrame(): string | undefined {
 
 export function layersOf(frame: string): Layer[] {
   return treeOf(frame) ?? [];
+}
+
+// One frame of each page on the canvas, since frames on one page have the same
+// layers. The page being worked on comes first, in the frame it is worked on.
+export function framesToSearch(): Frame[] {
+  const current = layerFrame();
+  const ordered = frames.toSorted((a, b) => Number(b.id === current) - Number(a.id === current));
+
+  return [...Map.groupBy(ordered, ({ path }) => path).values()].map(([first]) => first!);
+}
+
+export async function readLayers(frame: string): Promise<Layer[]> {
+  const page = await ask(frame, "layers", {});
+
+  return page.map((layer) => layerOf(frame, layer));
 }
 
 // The source files that draw a frame's page.

@@ -211,6 +211,10 @@ export type FrameData = {
 // that shows it.
 export type VersionData = { version: string; frame: string };
 
+// One row of `page.list`: a page the project's router serves and the file that
+// holds it. A part of `path` in brackets is a parameter.
+export type PageData = { path: string; file: string };
+
 // One row of `story.list`: a story in the project's Storybook index. `file`
 // holds its stories file, relative to the project root, and `export` the
 // named export that declares it.

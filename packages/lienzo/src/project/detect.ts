@@ -1,4 +1,5 @@
 import type { Config } from "./config.ts";
+import { isParameterized, routesOf } from "./routes.ts";
 
 // Reads one file of the repository, or returns undefined when it has none.
 // The CLI reads the disk and the edge reads the GitHub contents API, so both
@@ -116,55 +117,8 @@ export async function folders(paths: string[], read: Read): Promise<string[]> {
   return known;
 }
 
-// The pages a file router serves, as URL paths, static ones only: a route with
-// a parameter has no page to draw until a person names one.
-function routesOf(stack: Stack, root: string, paths: string[]): string[] {
-  const patterns: Partial<Record<Stack, RegExp[]>> = {
-    next: [/^(?:src\/)?app\/(.*?)\/?page\.[jt]sx?$/, /^(?:src\/)?pages\/(.+)\.[jt]sx?$/],
-    astro: [/^src\/pages\/(.+)\.(?:astro|md|mdx)$/],
-    nuxt: [/^(?:app\/)?pages\/(.+)\.vue$/],
-    sveltekit: [/^src\/routes\/(.*?)\/?\+page\.svelte$/],
-  };
-  const matchers = patterns[stack];
-  if (!matchers) return ["/"];
-
-  const prefix = root === "" ? "" : `${root}/`;
-  const routes = new Set<string>();
-  for (const file of paths) {
-    if (!file.startsWith(prefix)) continue;
-    for (const matcher of matchers) {
-      const found = matcher.exec(file.slice(prefix.length));
-      if (!found) continue;
-
-      const route = (found[1] ?? "")
-        .split("/")
-        .filter((part) => part !== "index" && !/^\(.*\)$/.test(part))
-        .join("/");
-      if (/[[\]$+_]/.test(route) || /(^|\/)(api|404)(\/|$)/.test(route)) continue;
-      routes.add(`/${route}`);
-    }
-  }
-
-  return [...routes].sort(
-    (a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b),
-  );
-}
-
-const idOf = (route: string) => (route === "/" ? "home" : route.slice(1).replaceAll("/", "-"));
-
-const ASTRO_CONFIG = /^astro\.config\.[cm]?[jt]s$/;
-const ALWAYS_SLASHED = /(?<!\/\/\s*)\btrailingSlash\s*:\s*["'`]always["'`]/;
-
-// Whether the dev server answers `/docs/` and gives a 404 for `/docs`. Next
-// redirects instead, so only Astro's setting matters.
-async function needsSlash(root: string, paths: string[], read: Read): Promise<boolean> {
-  const prefix = root === "" ? "" : `${root}/`;
-  const file = paths.find(
-    (path) => path.startsWith(prefix) && ASTRO_CONFIG.test(path.slice(prefix.length)),
-  );
-
-  return file !== undefined && ALWAYS_SLASHED.test((await read(file)) ?? "");
-}
+const idOf = (address: string) =>
+  address === "/" ? "home" : address.replaceAll(/^\/|\/$/g, "").replaceAll("/", "-");
 
 // The stack, package manager, commands, output folder and first frames of the
 // project in `root` ("" for the repository's top), or undefined when no stack
@@ -189,11 +143,13 @@ export async function detect(
 
   const scripts = manifest.scripts ?? {};
   const build = stack === "nuxt" && "generate" in scripts ? "generate" : "build";
-  const routes = routesOf(stack, root, paths);
-  const slash = stack === "astro" && (await needsSlash(root, paths, read)) ? "/" : "";
-  const frames = (routes.length > 0 ? routes : ["/"]).slice(0, FIRST_FRAMES).map((route) => ({
-    id: idOf(route),
-    path: route === "/" ? route : `${route}${slash}`,
+  // A route with a parameter has no page to draw until a person names one.
+  const routes = (await routesOf(stack, root, paths, read))
+    .map((route) => route.path)
+    .filter((address) => !isParameterized(address));
+  const frames = (routes.length > 0 ? routes : ["/"]).slice(0, FIRST_FRAMES).map((address) => ({
+    id: idOf(address),
+    path: address,
     steps: [],
     width: 1280,
     height: 800,

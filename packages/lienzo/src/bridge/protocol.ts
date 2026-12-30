@@ -131,6 +131,10 @@ export type Methods = {
   // The chords the canvas acts on now, as `chordOf` writes them. The page does
   // nothing of its own on them.
   keys: { params: { chords: string[] }; result: null };
+  // The addresses on the page's own site that it links to.
+  links: { params: Record<string, never>; result: string[] };
+  // Scrolls the page until the node shows, and says where it is then.
+  reveal: { params: { ref: Ref }; result: Box | null };
   // While on, the page acts on clicks and keys as it does for a visitor, and
   // tells each one as a `step` instead of selecting what was clicked.
   record: { params: { on: boolean }; result: null };
