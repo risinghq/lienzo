@@ -224,6 +224,8 @@ export type Events = {
   wrote: { id: number; text: string | null };
   step: Step;
   boxes: Boxes;
+  // How far the page is scrolled, told as it loads and as it scrolls.
+  scroll: { x: number; y: number };
   key: Key;
   wheel: { x: number; y: number; deltaY: number };
   // A file from outside the browser came over the page.

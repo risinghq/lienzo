@@ -1,4 +1,5 @@
 import type { ShownVersion } from "../../../src/protocol.ts";
+import type { Guides } from "./canvas-guides.ts";
 
 export type Frame = {
   id: string;
@@ -12,6 +13,7 @@ export type Frame = {
   theme?: string;
   // The frames its open versions pushed right, which come back once they close.
   aside?: Pushed[];
+  guides?: Guides;
 };
 
 type Pushed = { id: string; from: number; to: number };

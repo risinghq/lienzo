@@ -32,6 +32,8 @@ async function seed(frames: Frame[] = starting) {
   await page.evaluate((frames) => {
     localStorage.setItem("lienzo.frames", JSON.stringify(frames));
     localStorage.removeItem("lienzo.canvas");
+    localStorage.removeItem("lienzo.guides");
+    localStorage.removeItem("lienzo.rulers");
     sessionStorage.removeItem("lienzo.canvas");
   }, frames);
   await canvas.reload();
@@ -455,6 +457,89 @@ test("a Shift press on a selected name drags on one axis, and drops it only unmo
   // A Shift press that did not move leaves the selection on release.
   await name("a").click({ modifiers: ["Shift"] });
   await until(async () => (await page.locator("[data-frame-selected]").count()) === 0);
+}, 30_000);
+
+const guide = (key: string) => page.locator(`[data-guide-line="${key}"]`);
+
+async function guidesAre(expected: string[]) {
+  const shown = () =>
+    page
+      .locator("[data-guide-line]")
+      .evaluateAll((lines) => lines.map((line) => line.getAttribute("data-guide-line")!));
+  await until(async () => Bun.deepEquals((await shown()).toSorted(), expected.toSorted()));
+}
+
+// Control keeps the guide from stopping at an edge near the pointer.
+async function pullGuide(ruler: "left" | "top", to: { x: number; y: number }) {
+  const from = ruler === "left" ? { x: 8, y: to.y } : { x: to.x, y: 8 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.keyboard.down("Control");
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Control");
+}
+
+test("a guide pulled over a page scrolls with it, and one beside it stops the frames", async () => {
+  await page.keyboard.press("Shift+R");
+  const surface = (await frame("a").locator("iframe").boundingBox())!;
+  const scale = surface.width / 180;
+  const beside = (x: number, y: number) => ({
+    x: surface.x + x * scale,
+    y: surface.y + y * scale,
+  });
+
+  await pullGuide("top", beside(90, 120));
+  await guidesAre(["a y 120"]);
+  await pullGuide("left", beside(250, 120));
+  await guidesAre(["a y 120", " x 250"]);
+
+  const before = (await guide("a y 120").boundingBox())!.y;
+  await frame("a")
+    .locator("iframe")
+    .evaluate((node: HTMLIFrameElement) => {
+      node.contentDocument!.body.style.height = "2000px";
+      node.contentWindow!.scrollTo({ top: 50, behavior: "instant" });
+    });
+  await until(async () => {
+    const now = (await guide("a y 120").boundingBox())!.y;
+    return Math.abs(before - now - 50 * scale) < 1.5;
+  });
+
+  // The right edge of the frame stops at the guide of the canvas.
+  await startDrag("a", 67, 500);
+  await drop();
+  await at({ a: { x: 70, y: 500 } });
+
+  await page.keyboard.press("Control+z");
+  await at({ a: { x: 0, y: 0 } });
+  await canvas.reload();
+  await guidesAre(["a y 120", " x 250"]);
+}, 30_000);
+
+test("a guide is undone, moved by key and removed on its ruler", async () => {
+  await page.keyboard.press("Shift+R");
+  const surface = (await frame("a").locator("iframe").boundingBox())!;
+  const scale = surface.width / 180;
+  const to = { x: surface.x + 90 * scale, y: surface.y + 120 * scale };
+
+  await pullGuide("top", to);
+  await guidesAre(["a y 120"]);
+  await page.keyboard.press("Control+z");
+  await guidesAre([]);
+  await page.keyboard.press("Control+Shift+z");
+  await guidesAre(["a y 120"]);
+
+  await guide("a y 120").focus();
+  await page.keyboard.press("Shift+ArrowDown");
+  await guidesAre(["a y 130"]);
+
+  const moved = (await guide("a y 130").boundingBox())!;
+  await page.mouse.move(to.x, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, 6, { steps: 4 });
+  await page.mouse.up();
+  await guidesAre([]);
 }, 30_000);
 
 test("panning does not measure the canvas once per frame", async () => {

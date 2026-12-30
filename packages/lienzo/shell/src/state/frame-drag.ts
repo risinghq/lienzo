@@ -1,8 +1,10 @@
 import { createSignal, flush } from "solid-js";
 import type { Guide } from "../../../src/bridge/protocol.ts";
+import { canvasGuides } from "./canvas-guides.ts";
 import { finishFrameChange, frameSnapshot, frames, moveFrames, restoreFrames } from "./frames.ts";
 import type { FrameBox } from "./frame-layout.ts";
 import { snapFrames } from "./frame-snap.ts";
+import { hasRulers } from "./rulers.ts";
 import { selectFrame, selectedFrames, selectFrames } from "./selection.ts";
 import { view } from "./view.ts";
 
@@ -15,7 +17,7 @@ export function cancelFrameDrag() {
   cancel?.();
 }
 
-function capture(
+export function capture(
   event: PointerEvent,
   move: (event: PointerEvent) => void,
   finish: (cancelled: boolean) => void,
@@ -97,7 +99,7 @@ export function dragFrame(event: PointerEvent & { currentTarget: HTMLButtonEleme
       const snap =
         event.ctrlKey || event.metaKey
           ? { x: 0, y: 0, guides: [] }
-          : snapFrames(placed, others, 6 / zoom, axis);
+          : snapFrames(placed, others, hasRulers() ? canvasGuides() : undefined, 6 / zoom, axis);
 
       setFrameGuides(snap.guides);
       moveFrames(

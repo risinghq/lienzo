@@ -1,4 +1,5 @@
 import type { Guide } from "../../../src/bridge/protocol.ts";
+import type { Guides } from "./canvas-guides.ts";
 import type { FrameBox } from "./frame-layout.ts";
 
 type Axis = "x" | "y";
@@ -15,15 +16,28 @@ function line(axis: Axis, at: number, from: number, to: number): Guide {
     : { x: from, y: at, width: to - from, height: 0 };
 }
 
+const edgesOf = (box: FrameBox, axis: Axis) => [
+  box[axis],
+  box[axis] + box[lengthOf(axis)] / 2,
+  end(box, axis),
+];
+
+function toGuides(own: FrameBox, guides: Guides, axis: Axis): Candidate[] {
+  const cross = across(axis);
+
+  return edgesOf(own, axis).flatMap((at) =>
+    guides[axis].map((there) => ({
+      offset: there - at,
+      guides: [line(axis, there, own[cross], end(own, cross))],
+    })),
+  );
+}
+
 function aligned(own: FrameBox, other: FrameBox, axis: Axis): Candidate[] {
   const cross = across(axis);
-  const points = (box: FrameBox) => [
-    box[axis],
-    box[axis] + box[lengthOf(axis)] / 2,
-    end(box, axis),
-  ];
-  return points(own).flatMap((at) =>
-    points(other).map((there) => ({
+
+  return edgesOf(own, axis).flatMap((at) =>
+    edgesOf(other, axis).map((there) => ({
       offset: there - at,
       guides: [
         line(
@@ -78,7 +92,13 @@ function spaced(own: FrameBox, others: FrameBox[], axis: Axis): Candidate[] {
   return candidates;
 }
 
-export function snapFrames(own: FrameBox[], others: FrameBox[], tolerance: number, only?: Axis) {
+export function snapFrames(
+  own: FrameBox[],
+  others: FrameBox[],
+  lines: Guides | undefined,
+  tolerance: number,
+  only?: Axis,
+) {
   const delta = { x: 0, y: 0 };
   const guides: Guide[] = [];
   for (const axis of ["x", "y"] as const) {
@@ -87,6 +107,7 @@ export function snapFrames(own: FrameBox[], others: FrameBox[], tolerance: numbe
       .flatMap((box) => [
         ...others.flatMap((other) => aligned(box, other, axis)),
         ...spaced(box, others, axis),
+        ...(lines ? toGuides(box, lines, axis) : []),
       ])
       .filter(({ offset }) => Math.abs(offset) <= tolerance);
     const closest = candidates.toSorted((a, b) => Math.abs(a.offset) - Math.abs(b.offset))[0];

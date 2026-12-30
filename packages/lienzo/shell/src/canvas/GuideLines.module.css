@@ -1,0 +1,98 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The line is one px wide, and what the pointer takes is wider. */
+.guide {
+  position: absolute;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.guide[data-axis="x"] {
+  width: 7px;
+  margin-left: -3px;
+  border: solid transparent;
+  border-width: 0 3px;
+  cursor: ew-resize;
+}
+
+.guide[data-axis="y"] {
+  height: 7px;
+  margin-top: -3px;
+  border: solid transparent;
+  border-width: 3px 0;
+  cursor: ns-resize;
+}
+
+.guide,
+.dragged {
+  background: var(--color-removed) content-box;
+}
+
+.guide:focus-visible,
+.guide:hover {
+  background-color: var(--color-accent);
+}
+
+.guide[data-moving] {
+  opacity: 0;
+}
+
+.dragged {
+  position: absolute;
+}
+
+.dragged[data-axis="x"] {
+  width: 1px;
+}
+
+.dragged[data-axis="y"] {
+  height: 1px;
+}
+
+.dragged[data-leaving] {
+  opacity: 0.3;
+}
+
+.place {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  white-space: nowrap;
+}
+
+.guide .place {
+  display: none;
+}
+
+.guide:hover .place,
+.guide:focus-visible .place {
+  display: block;
+}
+
+[data-axis="x"] > .place {
+  top: 28px;
+  left: 6px;
+}
+
+[data-axis="y"] > .place {
+  top: 6px;
+  left: 28px;
+}
+
+/* In a page the line starts at its edge, where no ruler is. */
+[data-in-page][data-axis="x"] > .place {
+  top: 4px;
+}
+
+[data-in-page][data-axis="y"] > .place {
+  left: 4px;
+}

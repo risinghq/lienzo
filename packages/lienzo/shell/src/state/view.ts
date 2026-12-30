@@ -4,6 +4,7 @@ import { boxesOf } from "./boxes.ts";
 import { frameBounds } from "./frame-layout.ts";
 import { frames, surfaces } from "./frames.ts";
 import { isBare, isOpen, NARROW } from "./panel.ts";
+import { hasRulers, RULER } from "./rulers.ts";
 import { selected, selectedFrames } from "./selection.ts";
 
 export type View = { x: number; y: number; zoom: number };
@@ -78,12 +79,17 @@ function openRoom(): Area {
     height: window.innerHeight,
   };
   const isNarrow = width < NARROW;
-  if (isBare()) return { left, top, width, height };
+  const ruler = hasRulers() ? RULER : 0;
+  const side = isOpen() && !isNarrow && !isBare() ? SIDE : 0;
+  const inspector = isNarrow || isBare() ? 0 : INSPECTOR;
+  const tools = isBare() ? 0 : TOOLS;
 
-  const side = isOpen() && !isNarrow ? SIDE : 0;
-  const inspector = isNarrow ? 0 : INSPECTOR;
-
-  return { left: left + side, top, width: width - side - inspector, height: height - TOOLS };
+  return {
+    left: left + ruler + side,
+    top: top + ruler,
+    width: width - ruler - side - inspector,
+    height: height - ruler - tools,
+  };
 }
 
 // Zooms at the middle of what can be seen.

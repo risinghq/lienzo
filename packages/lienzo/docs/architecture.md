@@ -41,10 +41,11 @@ Solid app in the browser that draws the canvas. They share one file,
    `layers`, `computed`, `matched`, `components`, `track`, `pseudo`,
    `animations`, `scrub`, `playback`, `still`, `show`) and the bridge tells
    (`ready`, `drawn`, `changed`, `variations`, `hover`, `select`, `boxes`,
-   `key`, `wheel`). `ready` says that the bridge listens, and `drawn` that the
-   page shows something. A question waits for `drawn`, because an app is empty
-   until its scripts ran. A click in the page reads the nearest `data-lz` and
-   becomes the selection ([hearing.ts](../shell/src/state/hearing.ts),
+   `key`, `wheel`, `scroll`). `ready` says that the bridge listens, and `drawn`
+   that the page shows something. A question waits for `drawn`, because an app
+   is empty until its scripts ran. A click in the page reads the nearest
+   `data-lz` and becomes the selection
+   ([hearing.ts](../shell/src/state/hearing.ts),
    [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
    messages from the other's window and origin. A same-origin page that lacks
    the bridge gets it from the shell.
@@ -716,47 +717,51 @@ A component reads signals from `state/` and never from another component.
 
 State modules and what each owns:
 
-| Module          | Owns                                                         |
-| --------------- | ------------------------------------------------------------ |
-| `bridge.ts`     | The connection to each page's bridge.                        |
-| `told.ts`       | How what a page tells is held: whole, one per frame.         |
-| `boxes.ts`      | The hover and selection boxes of each frame.                 |
-| `tracking.ts`   | Telling each page which element to mark, and following it.   |
-| `hearing.ts`    | What pages say: replies, notices, keys and wheel turns.      |
-| `source.ts`     | Whether frames are live pages or snapshots.                  |
-| `tier.ts`       | Which frames are near the view, and when pages hold still.   |
-| `live.ts`       | Which frames run their page.                                 |
-| `awaited.ts`    | The frames whose page is wanted until it has drawn.          |
-| `ready.ts`      | Whether the page of a frame has drawn and answers.           |
-| `pictures.ts`   | The picture of each frame, and asking the server for them.   |
-| `selection.ts`  | The selected targets and the hovered one.                    |
-| `places.ts`     | The line people read for an element, and dropping gone ones. |
-| `pick.ts`       | Selecting what a page draws at a point of the canvas.        |
-| `read.ts`       | What the source says of the selected element.                |
-| `writing.ts`    | Where a style edit of the selected elements goes.            |
-| `spacing.ts`    | The spacing, size and position of the selected element.      |
-| `drag.ts`       | The values being dragged.                                    |
-| `preview.ts`    | Styles the page shows until the edit that writes them.       |
-| `edits.ts`      | Applying a command, and the undo history.                    |
-| `steps.ts`      | The steps of the history, and the one a person looks at.     |
-| `queue.ts`      | Running work one after another, in the order it was given.   |
-| `wanted.ts`     | The value last set in a control, until a read holds it.      |
-| `notes.ts`      | The notes, and the one the panel shows.                      |
-| `panel.ts`      | Which tab of the side panel is open, and if panels show.     |
-| `notice.ts`     | The status line.                                             |
-| `actions.ts`    | What the canvas does when asked, with its name and keys.     |
-| `keys.ts`       | Running the action of a key, and the keys held down.         |
-| `palette.ts`    | Whether the list of commands is open.                        |
-| `family.ts`     | Selecting the parent, a child or a sibling.                  |
-| `frames.ts`     | The frames on the canvas.                                    |
-| `variations.ts` | The versions each page holds, and comparing them.            |
-| `view.ts`       | Pan and zoom.                                                |
-| `hidden.ts`     | The elements hidden on the canvas.                           |
-| `layers.ts`     | The tree of each page.                                       |
-| `pages.ts`      | The pages a frame can open, and the one asked for.           |
-| `recorder.ts`   | The steps of a recording.                                    |
-| `stories.ts`    | The stories of the project.                                  |
-| `project.ts`    | The project's name and settings.                             |
+| Module             | Owns                                                         |
+| ------------------ | ------------------------------------------------------------ |
+| `bridge.ts`        | The connection to each page's bridge.                        |
+| `told.ts`          | How what a page tells is held: whole, one per frame.         |
+| `boxes.ts`         | The hover and selection boxes of each frame.                 |
+| `tracking.ts`      | Telling each page which element to mark, and following it.   |
+| `hearing.ts`       | What pages say: replies, notices, keys and wheel turns.      |
+| `source.ts`        | Whether frames are live pages or snapshots.                  |
+| `tier.ts`          | Which frames are near the view, and when pages hold still.   |
+| `live.ts`          | Which frames run their page.                                 |
+| `awaited.ts`       | The frames whose page is wanted until it has drawn.          |
+| `ready.ts`         | Whether the page of a frame has drawn and answers.           |
+| `pictures.ts`      | The picture of each frame, and asking the server for them.   |
+| `selection.ts`     | The selected targets and the hovered one.                    |
+| `places.ts`        | The line people read for an element, and dropping gone ones. |
+| `pick.ts`          | Selecting what a page draws at a point of the canvas.        |
+| `read.ts`          | What the source says of the selected element.                |
+| `writing.ts`       | Where a style edit of the selected elements goes.            |
+| `spacing.ts`       | The spacing, size and position of the selected element.      |
+| `drag.ts`          | The values being dragged.                                    |
+| `preview.ts`       | Styles the page shows until the edit that writes them.       |
+| `edits.ts`         | Applying a command, and the undo history.                    |
+| `steps.ts`         | The steps of the history, and the one a person looks at.     |
+| `queue.ts`         | Running work one after another, in the order it was given.   |
+| `wanted.ts`        | The value last set in a control, until a read holds it.      |
+| `notes.ts`         | The notes, and the one the panel shows.                      |
+| `panel.ts`         | Which tab of the side panel is open, and if panels show.     |
+| `notice.ts`        | The status line.                                             |
+| `actions.ts`       | What the canvas does when asked, with its name and keys.     |
+| `keys.ts`          | Running the action of a key, and the keys held down.         |
+| `palette.ts`       | Whether the list of commands is open.                        |
+| `family.ts`        | Selecting the parent, a child or a sibling.                  |
+| `frames.ts`        | The frames on the canvas.                                    |
+| `variations.ts`    | The versions each page holds, and comparing them.            |
+| `view.ts`          | Pan and zoom.                                                |
+| `rulers.ts`        | Whether the rulers show, and where their marks stand.        |
+| `guides.ts`        | Dragging, moving and removing guides, and where they stop.   |
+| `canvas-guides.ts` | The guides that belong to the canvas and to no page.         |
+| `scrolls.ts`       | How far the page of each frame is scrolled.                  |
+| `hidden.ts`        | The elements hidden on the canvas.                           |
+| `layers.ts`        | The tree of each page.                                       |
+| `pages.ts`         | The pages a frame can open, and the one asked for.           |
+| `recorder.ts`      | The steps of a recording.                                    |
+| `stories.ts`       | The stories of the project.                                  |
+| `project.ts`       | The project's name and settings.                             |
 
 ## The site
 

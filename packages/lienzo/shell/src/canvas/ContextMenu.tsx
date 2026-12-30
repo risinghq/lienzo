@@ -17,6 +17,7 @@ const GROUPS: Record<Opened["on"], ActionId[][]> = {
   canvas: [
     ["undo", "redo"],
     ["fit", "actualSize", "zoomIn", "zoomOut"],
+    ["rulers", "guideDown", "guideAcross", "noGuides"],
     ["bare", "find"],
   ],
   frame: [

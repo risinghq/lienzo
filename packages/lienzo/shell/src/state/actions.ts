@@ -20,6 +20,7 @@ import {
   removeSelectedFrames,
   tidyFrames,
 } from "./frames.ts";
+import { addGuide, hasGuides, removeGuides } from "./guides.ts";
 import { setIsSearchingLayers } from "./layers.ts";
 import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
 import { cancelMoving, moving } from "./moving.ts";
@@ -28,6 +29,7 @@ import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
 import { addresses, isGone, selected, selectedFrames, setSelected } from "./selection.ts";
+import { hasRulers, showRulers } from "./rulers.ts";
 import { source } from "./source.ts";
 import { backToNow, shown } from "./steps.ts";
 import { cancelSweep, sweep } from "./sweep.ts";
@@ -260,6 +262,15 @@ export const ACTIONS = {
     keys: ["Ctrl+-"],
     run: () => zoomBy(1 / ZOOM_STEP),
   },
+  rulers: {
+    label: "Show or hide the rulers and guides",
+    group: "View",
+    keys: ["Shift+R"],
+    run: () => showRulers(!hasRulers()),
+  },
+  guideDown: { label: "Add a vertical guide", group: "View", run: () => addGuide("x") },
+  guideAcross: { label: "Add a horizontal guide", group: "View", run: () => addGuide("y") },
+  noGuides: { label: "Remove every guide", group: "View", can: hasGuides, run: removeGuides },
   bare: {
     label: "Show or hide the panels",
     group: "View",
