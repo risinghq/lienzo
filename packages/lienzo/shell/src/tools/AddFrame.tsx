@@ -6,15 +6,10 @@ import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { addFrame } from "../state/frames.ts";
 import { asked, findPages, pages, parameterOf, setAsked, type Page } from "../state/pages.ts";
+import { SCREENS } from "../state/screens.ts";
 import { STILL_BELOW_ZOOM } from "../state/tier.ts";
 import { fitFrames } from "../state/view.ts";
 
-const SCREENS = [
-  { name: "Phone", width: 390 },
-  { name: "Tablet", width: 768 },
-  { name: "Laptop", width: 1280 },
-  { name: "Desktop", width: 1536 },
-];
 const ON_ENTER = 1280;
 
 // The page typed in full comes first, then the ones that start the same. An

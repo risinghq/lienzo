@@ -95,6 +95,7 @@ export function Layout(props: { look: Look }) {
       <Row label="Display">
         <Pick
           name="style-display"
+          label="Display"
           choices={DISPLAYS}
           value={props.look("display")}
           isMixed={props.look.isMixed("display")}
@@ -114,14 +115,14 @@ export function Layout(props: { look: Look }) {
       <Show when={isFlex()}>
         <Row label="Direction">
           <Choices
-            label="flex-direction"
+            label="Flex direction"
             choices={DIRECTIONS}
             value={props.look("flex-direction")}
             set={set("flex-direction")}
           />
           <div class="ml-1.5 flex w-9">
             <Choices
-              label="flex-wrap"
+              label="Flex wrap"
               choices={WRAPS}
               value={props.look("flex-wrap")}
               rest="nowrap"
@@ -134,7 +135,7 @@ export function Layout(props: { look: Look }) {
       <Show when={holdsBoxes(props.look)}>
         <Row label="Align">
           <Choices
-            label="align-items"
+            label="Align items"
             choices={ALIGNS[turned()]}
             value={chosen("align-items", "stretch")}
             set={set("align-items")}
@@ -142,7 +143,7 @@ export function Layout(props: { look: Look }) {
         </Row>
         <Row label="Justify">
           <Choices
-            label="justify-content"
+            label="Justify content"
             choices={JUSTIFIES[turned()]}
             value={chosen("justify-content", "flex-start")}
             set={set("justify-content")}

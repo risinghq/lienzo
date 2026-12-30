@@ -353,6 +353,35 @@ test("a resize drag cancels or undoes as one step, and an empty canvas stays emp
   await until(async () => (await page.locator("[data-frame]").count()) === 3);
 }, 30_000);
 
+test("the card of the selected frames sets their size, each change as one step", async () => {
+  const card = page.locator("[data-frame-card]");
+  const width = card.getByRole("textbox", { name: "Frame width" });
+  const widths = async () => (await saved()).map((frame) => frame.width);
+  // The seed hides the panels, and the card with them.
+  await page.keyboard.press("Control+\\");
+
+  await name("a").click();
+  await width.focus();
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Enter");
+  await until(async () => (await widths())[0] === 200);
+  await page.keyboard.press("Control+z");
+  await until(async () => (await widths())[0] === 180);
+
+  // What is typed belongs to the frame it was typed for.
+  await width.fill("240");
+  await name("b").click();
+  await until(async () => Bun.deepEquals(await widths(), [240, 180, 180]));
+
+  await name("a").click({ modifiers: ["Shift"] });
+  expect(await width.getAttribute("placeholder")).toBe("Mixed");
+  await card.getByRole("button", { name: /^Tablet/ }).click();
+  await until(async () => Bun.deepEquals(await widths(), [768, 768, 180]));
+  await page.keyboard.press("Control+z");
+  await until(async () => Bun.deepEquals(await widths(), [240, 180, 180]));
+}, 30_000);
+
 test("the versions an opening draws are one step, and undo puts back the shown heading", async () => {
   const file = path.join(canvas.root, "src/App.tsx");
   const before = await Bun.file(file).text();

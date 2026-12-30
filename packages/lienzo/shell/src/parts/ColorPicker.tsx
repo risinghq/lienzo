@@ -9,7 +9,7 @@ const EDGE = 8;
 // The height of the notes a colour can add while it changes.
 const NOTES = 56;
 
-export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: string }) {
+export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { label: string }) {
   let button!: HTMLButtonElement;
   let popover!: HTMLDivElement;
   const [open, setOpen] = createSignal(false);
@@ -67,7 +67,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         ref={button}
         type="button"
         class={styles.button}
-        aria-label={`Colour of ${props.name}`}
+        aria-label={`${props.label} picker`}
         aria-haspopup="dialog"
         aria-expanded={open() ? "true" : "false"}
         title="Choose colour"
@@ -81,7 +81,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         role="dialog"
         popover="auto"
         data-enter="scale"
-        aria-label={`Colour of ${props.name}`}
+        aria-label={`${props.label} picker`}
         class={styles.popover}
         onToggle={toggled}
         onKeyDown={(event) => {

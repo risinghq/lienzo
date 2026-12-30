@@ -5,7 +5,7 @@ import { tokens } from "../state/tokens.ts";
 import { fitting } from "../tokens/fits.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";
 import type { Look } from "./look.ts";
-import type { Edited } from "./properties.ts";
+import { labelFor, type Edited } from "./properties.ts";
 
 // One property of the selection, to type over, to step, or to set from a token.
 export function Value(props: { of: Edited; look: Look; sign?: JSX.Element; bare?: boolean }) {
@@ -14,6 +14,7 @@ export function Value(props: { of: Edited; look: Look; sign?: JSX.Element; bare?
   return (
     <ValueField
       name={`style-${props.of}`}
+      label={labelFor(props.of)}
       property={props.of}
       value={props.look(props.of)}
       placeholder={props.look.isMixed(props.of) ? "Mixed" : undefined}

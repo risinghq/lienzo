@@ -17,6 +17,7 @@ export function Position(props: { look: Look }) {
       <Row label="Position">
         <Pick
           name="style-position"
+          label="Position"
           choices={POSITIONS}
           value={props.look("position")}
           isMixed={props.look.isMixed("position")}

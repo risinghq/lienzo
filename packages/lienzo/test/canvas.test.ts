@@ -847,9 +847,9 @@ test("a token picked for a property is written by name, in a class and in a rule
 
   await phone().locator("#module").click();
   await inspector().locator("input[name=color]").waitFor();
-  await inspector().getByRole("button", { name: "Colour of color", exact: true }).click();
+  await inspector().getByRole("button", { name: "color picker", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Colour of color", exact: true })
+    .getByRole("dialog", { name: "color picker", exact: true })
     .getByRole("button", { name: "--color-brand", exact: true })
     .click();
   await colorShows("var(--color-brand)");
@@ -872,9 +872,9 @@ test("a hue key in the colour picker writes OKLCH with the old lightness", async
     await phone().locator("#module").click();
     const field = inspector().locator("input[name=style-color]");
     await until(async () => (await field.inputValue()) === "oklch(62% 0.12 230 / 0.5)");
-    const button = inspector().getByRole("button", { name: "Colour of style-color", exact: true });
+    const button = inspector().getByRole("button", { name: "Text colour picker", exact: true });
     await button.click();
-    const picker = page.getByRole("dialog", { name: "Colour of style-color", exact: true });
+    const picker = page.getByRole("dialog", { name: "Text colour picker", exact: true });
     await picker.getByRole("slider", { name: "Hue", exact: true }).press("ArrowRight");
     await sourceBecomes(
       stated.replace("oklch(62% 0.12 230 / 0.5)", "oklch(0.62 0.12 231 / 0.5)"),
@@ -899,7 +899,7 @@ test("arrow keys in the colour picker lead out of black, a step too small for he
     await phone().locator("#module").click();
     const field = inspector().locator("input[name=style-color]");
     await until(async () => (await field.inputValue()) === "#000000");
-    await inspector().getByRole("button", { name: "Colour of style-color", exact: true }).click();
+    await inspector().getByRole("button", { name: "Text colour picker", exact: true }).click();
 
     const surface = page.getByRole("slider", { name: "Lightness and chroma", exact: true });
     for (let step = 0; step < 10; step++) await surface.press("ArrowUp");
@@ -921,9 +921,9 @@ test("the colour picker shows the colour of a token that names another", async (
       original.replace(/^ {2}--color-brand.*\n/m, (brand) => brand + alias),
     );
     await phone().locator("#module").click();
-    await inspector().getByRole("button", { name: "Colour of color", exact: true }).click();
+    await inspector().getByRole("button", { name: "color picker", exact: true }).click();
     const note = page
-      .getByRole("dialog", { name: "Colour of color", exact: true })
+      .getByRole("dialog", { name: "color picker", exact: true })
       .getByRole("button", { name: "--color-note", exact: true });
     await note.waitFor();
     const shown = await note

@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { TokenData } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
@@ -15,7 +15,8 @@ import {
   tokens,
   tokensProblem,
 } from "../state/tokens.ts";
-import { labelOf, namespaceOf, themeLabel } from "./names.ts";
+import { groupsOf, orderOf } from "./groups.ts";
+import { labelOf, themeLabel } from "./names.ts";
 import { choiceOf } from "./themes.ts";
 import { fitting } from "./fits.ts";
 
@@ -112,8 +113,8 @@ function Row(props: { token: TokenData }) {
 }
 
 export function Tokens() {
-  const groups = () => [...new Set(tokens().map(({ name }) => namespaceOf(name)))];
-  const held = (group: string) => tokens().filter(({ name }) => namespaceOf(name) === group);
+  const groups = createMemo(() => groupsOf(tokens()));
+  const held = (group: string) => tokens().filter(({ name }) => groups().get(name) === group);
 
   return (
     <div data-tokens>
@@ -121,14 +122,14 @@ export function Tokens() {
         {(why) => <Problem what="The tokens" why={why()} retry={readTokensAgain} />}
       </Show>
       <Show
-        when={groups().length > 0}
+        when={groups().size > 0}
         fallback={
           <Show when={!readingTokens() && !tokensProblem()}>
             <Hint>This project declares no variables in @theme or :root.</Hint>
           </Show>
         }
       >
-        <For each={groups()}>
+        <For each={orderOf(groups())}>
           {(group) => (
             <Field label={group}>
               <For each={held(group)}>{(token) => <Row token={token} />}</For>
