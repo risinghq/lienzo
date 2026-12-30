@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, untrack } from "solid-js";
 import { view } from "./view.ts";
 
 // Below it a page is too small to follow what moves in it.
@@ -11,6 +11,22 @@ export const isStill = createRoot(() => createMemo(() => view().zoom < STILL_BEL
 // at the new scale.
 const REST_MS = 150;
 const [redrawing, setRedrawing] = createSignal(false);
+
+// The zoom once it rests. What nobody needs while the canvas zooms takes its
+// size from this one, since each new size of a hundred frames costs a frame of
+// the animation.
+export const [restedZoom, setRestedZoom] = createSignal(untrack(view).zoom);
+
+createRoot(() =>
+  createEffect(
+    () => view().zoom,
+    (zoom) => {
+      const rest = setTimeout(() => setRestedZoom(zoom), REST_MS);
+
+      return () => clearTimeout(rest);
+    },
+  ),
+);
 
 export const isLayer = () => isStill() && !redrawing();
 
