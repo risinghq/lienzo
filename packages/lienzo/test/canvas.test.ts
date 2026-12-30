@@ -2564,7 +2564,7 @@ test("a note half written stays while an agent moves its element", async () => {
 }, 30_000);
 
 // The agent writes the versions by hand, as it would in its own editor.
-test("an agent's versions open side by side,and keeping one leaves a note", async () => {
+test("an agent's versions open side by side, and keeping one makes it the only one", async () => {
   const before = await source();
   const heading = "<h1 className={tone}>Fixture</h1>";
   const version = (name: string, rest = "") =>
@@ -2592,17 +2592,24 @@ test("an agent's versions open side by side,and keeping one leaves a note", asyn
     expect(cli("variation.open", "--name", "title")).toEqual(opened);
 
     const { frame } = opened.data[1]!;
+    const origin = opened.data[0]!.frame;
     await page.locator(`[data-frame="${frame}"]`).getByRole("button", { name: "Keep" }).click();
-    await page.locator("[data-note]").getByText('Keep the version "tighter" of "title"').waitFor();
-    expect(await page.locator("iframe").count()).toBe(2);
-    await shown(opened.data[0]!.frame).getByText("tighter", { exact: true }).waitFor();
+    await sourceBecomes(before.replace(heading, '<h1 className="flex">tighter</h1>'));
+    await until(async () => (await page.locator("iframe").count()) === 2);
+    await shown(origin).getByText("tighter", { exact: true }).waitFor();
+
+    // Taken back, the versions are there to choose from again.
+    await page.getByRole("status").getByRole("button", { name: "Restore" }).click();
+    await sourceBecomes(before.replace(heading, all.join("")));
+    await page
+      .locator(`[data-frame="${origin}"]`)
+      .getByRole("group", { name: "Versions of title" })
+      .waitFor();
   } finally {
     await save(path.join(root, "src/App.tsx"), before);
   }
 
   await phone().locator("h1").getByText("Fixture").waitFor();
-  await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
-  await page.locator("[data-note]").waitFor({ state: "detached" });
 }, 60_000);
 
 test("an agent draws the versions of a note after their opening animation, and resolving it opens them", async () => {
@@ -2709,13 +2716,11 @@ test("a frame goes through its versions in place, and takes any size", async () 
     await row.locator("[aria-pressed=true]").getByText("tighter").waitFor();
 
     await frame.getByRole("button", { name: "Keep" }).click();
-    await page.locator("[data-note]").getByText('Keep the version "tighter" of "title"').waitFor();
+    await sourceBecomes(before.replace("<h1 className={tone}>Fixture</h1>", "<h1>tighter</h1>"));
     await frame.getByRole("button", { name: "Keep" }).waitFor({ state: "detached" });
   } finally {
     await save(path.join(root, "src/App.tsx"), before);
   }
-  await page.locator("[data-note]").getByRole("button", { name: "Done" }).click();
-  await page.locator("[data-note]").waitFor({ state: "detached" });
 
   await frame.getByLabel("Frame width").fill("500*2");
   await page.keyboard.press("Enter");

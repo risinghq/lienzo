@@ -2,10 +2,9 @@ import { batch } from "solid-js";
 import type { PageVariation } from "../../../src/bridge/protocol.ts";
 import { baseOf, type Result, type ShownVersion, type VersionData } from "../../../src/protocol.ts";
 import { tell } from "./bridge.ts";
+import { apply } from "./edits.ts";
 import { frames, openBeside, openedFrom, removeFrames, setShows, type Frame } from "./frames.ts";
-import { addNote, unresolved } from "./notes.ts";
-import { setNotice } from "./notice.ts";
-import { setPanel } from "./panel.ts";
+import { offerRestore, setNotice } from "./notice.ts";
 import { selected } from "./selection.ts";
 import { STILL_BELOW_ZOOM } from "./tier.ts";
 import { perFrame } from "./told.ts";
@@ -16,6 +15,8 @@ import { fitFrames } from "./view.ts";
 const LONGEST_MS = 4_000;
 const STILL_MS = 400;
 const STEP_MS = 50;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The variations each frame's page holds, as its bridge tells them.
 const [drawnIn, setDrawn] = perFrame<PageVariation[]>();
@@ -81,35 +82,35 @@ export function closeVersions(origin: string) {
   show(origin, undefined);
 }
 
-const keepText = ({ variation, version }: ShownVersion) =>
-  `Keep the version "${version}" of "${variation}". Remove the other versions and what only they used, and take the data-lienzo-variation, data-lienzo-version and hidden attributes off the one that stays.`;
-
-// Whether an agent already has a note to keep the version.
-export const isKept = (shows: ShownVersion) =>
-  unresolved().some(({ thread }) => thread[0]?.text === keepText(shows));
-
-// Leaves a note for an agent to make the version the only one. Until it does,
-// the frame the versions were opened from shows the kept one.
+// Makes the version the frame shows the only one in the source. The frame the
+// versions were opened from then shows the page as it is.
 export async function keep(frame: Frame) {
   const shows = frame.shows && { ...frame.shows };
-  const version =
-    shows &&
-    variationIn(frame.id, shows.variation)?.versions.find(({ name }) => name === shows.version);
-  if (!version) {
+  const versions = shows ? (variationIn(frame.id, shows.variation)?.versions ?? []) : [];
+  const kept = versions.find(({ name }) => name === shows?.version);
+  if (!shows || !kept) {
     setNotice("The page no longer draws this version.");
     return;
   }
 
-  const result = await addNote([{ frame: frame.id, ...version.ref }], keepText(shows));
+  const result = await apply("variation.keep", { at: kept.ref.at, version: kept.name });
   if (!result.ok) return;
+  offerRestore(`Kept ${kept.name} and removed the other versions.`);
 
   const origin = frames.find(({ id }) => id === frame.of) ?? frame;
   batch(() => {
     const group = openedFrom(frame.of ?? frame.id).filter(({ id }) => id !== origin.id);
     removeFrames(group.map(({ id }) => id));
     show(origin.id, shows);
-    setPanel("notes");
   });
+
+  // Until the page has the edit, a frame with no version to show would go back
+  // to the original.
+  const isDrawn = () => variationIn(origin.id, shows.variation) !== undefined;
+  for (const end = performance.now() + LONGEST_MS; isDrawn() && performance.now() < end;) {
+    await sleep(STEP_MS);
+  }
+  show(origin.id, undefined);
 }
 
 const drawing = (name: string) =>
@@ -142,7 +143,7 @@ async function settled(name: string): Promise<Frame | undefined> {
     const origin = originOf(name);
     if (origin && performance.now() - since >= STILL_MS) return origin;
 
-    await new Promise((resolve) => setTimeout(resolve, STEP_MS));
+    await sleep(STEP_MS);
   }
 
   return originOf(name);

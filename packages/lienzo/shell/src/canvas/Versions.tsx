@@ -6,7 +6,6 @@ import {
   closeVersions,
   compare,
   drawsShown,
-  isKept,
   keep,
   pick,
   variationsOf,
@@ -57,11 +56,6 @@ export function Versions(props: { frame: Frame }) {
     isOneOf() ? [] : variationsOf(props.frame.id).filter(({ versions }) => versions.length > 1);
   const shown = () => (props.frame.of || drawsShown(props.frame) ? props.frame.shows : undefined);
 
-  const canKeep = () => {
-    const shows = shown();
-    return isOneOf() || (shows !== undefined && !isKept(shows));
-  };
-
   return (
     <div class="flex flex-wrap-reverse items-center gap-2 empty:hidden">
       <Show when={isOneOf() && shown()}>
@@ -74,8 +68,12 @@ export function Versions(props: { frame: Frame }) {
         )}
       </For>
 
-      <Show when={canKeep()}>
-        <Button main onClick={() => void keep(props.frame)}>
+      <Show when={isOneOf() || shown()}>
+        <Button
+          main
+          title="Remove the other versions from the source"
+          onClick={() => void keep(props.frame)}
+        >
           Keep
         </Button>
       </Show>
