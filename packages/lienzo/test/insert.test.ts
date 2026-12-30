@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { insertElement, wrapElement } from "../src/source/insert.ts";
+import { insertElement, wrapElements } from "../src/source/insert.ts";
 import { tagAt } from "../src/source/language.ts";
 import { positionOf, type Location } from "../src/source/location.ts";
 
@@ -41,8 +41,8 @@ const lists = [
 const a = `<li id="a">A</li>`;
 
 // The source after the edit, read at the location the edit selects.
-function selected(file: string, code: string, select: number) {
-  const tag = tagAt(code, { file, ...positionOf(code, select) });
+function selected(file: string, code: string, [select]: number[]) {
+  const tag = tagAt(code, { file, ...positionOf(code, select!) });
   if (!tag.ok) throw new Error(tag.reason);
 
   return tag.name;
@@ -50,12 +50,12 @@ function selected(file: string, code: string, select: number) {
 
 test.each(lists)("wraps an element on its lines one indent in, in $file", (list) => {
   const { file, source, indent } = list;
-  const patch = wrapElement(source, at(file, source, a), "div");
+  const patch = wrapElements(source, [at(file, source, a)], "ul");
   if (!patch.ok) throw new Error(patch.reason);
 
   const unit = indent.slice(list.outer.length);
-  expect(patch.code).toBe(source.replace(a, `<div>\n${indent}${unit}${a}\n${indent}</div>`));
-  expect(selected(file, patch.code, patch.select!)).toBe("div");
+  expect(patch.code).toBe(source.replace(a, `<ul>\n${indent}${unit}${a}\n${indent}</ul>`));
+  expect(selected(file, patch.code, patch.select!)).toBe("ul");
 });
 
 test.each(lists)("inserts an empty element after, before and inside, in $file", (list) => {
@@ -81,11 +81,20 @@ test.each(lists)("inserts an empty element after, before and inside, in $file", 
   }
 });
 
+test("several elements go in one new element, where the first stands", () => {
+  const source = `<div>\n  <h1>A</h1>\n  <hr />\n  <section>\n    <p>B</p>\n  </section>\n</div>\n`;
+  const chosen = ["<p>", "<h1>"].map((tag) => at("Page.svelte", source, tag));
+
+  expect(wrapElements(source, chosen, "header", ` class="row"`)).toMatchObject({
+    code: `<div>\n  <header class="row">\n    <h1>A</h1>\n    <p>B</p>\n  </header>\n  <hr />\n  <section>\n  </section>\n</div>\n`,
+  });
+});
+
 test("an element that shares its line is wrapped and joined on that line", () => {
   const source = `<p>Hi <b id="b">you</b> there</p>\n`;
   const location = at("Note.svelte", source, "<b");
 
-  expect(wrapElement(source, location, "span")).toMatchObject({
+  expect(wrapElements(source, [location], "span")).toMatchObject({
     code: `<p>Hi <span><b id="b">you</b></span> there</p>\n`,
   });
   expect(insertElement(source, location, "i", "after")).toMatchObject({
@@ -106,14 +115,17 @@ test("a void tag is written closed, and an empty one can take text", () => {
 
   const patch = insertElement(source, location, "p", "after");
   if (!patch.ok) throw new Error(patch.reason);
-  const tag = tagAt(patch.code, { file: "Card.svelte", ...positionOf(patch.code, patch.select!) });
+  const tag = tagAt(patch.code, {
+    file: "Card.svelte",
+    ...positionOf(patch.code, patch.select![0]!),
+  });
   expect(tag.ok && tag.text.ok && tag.text.value).toBe("");
 });
 
 test("an element whose text a new indent would change is wrapped on its lines", () => {
   const source = `<div>\n  <section id="s">\n    <pre>a\n  b</pre>\n  </section>\n</div>\n`;
   const section = source.slice(source.indexOf("<section"), source.indexOf("</div>") - 1);
-  const patch = wrapElement(source, at("Code.svelte", source, "<section"), "div");
+  const patch = wrapElements(source, [at("Code.svelte", source, "<section")], "div");
 
   expect(patch).toMatchObject({ code: source.replace(section, `<div>${section}</div>`) });
 });
@@ -123,7 +135,7 @@ test("an SVG is wrapped in HTML, which is outside it", () => {
   const svg = source.slice(source.indexOf("<svg"), source.indexOf("</div>") - 1);
   const shifted = svg.replaceAll("\n", "\n  ");
 
-  expect(wrapElement(source, at("Icon.svelte", source, "<svg"), "span")).toMatchObject({
+  expect(wrapElements(source, [at("Icon.svelte", source, "<svg")], "span")).toMatchObject({
     code: source.replace(svg, `<span>\n    ${shifted}\n  </span>`),
   });
 });
@@ -131,7 +143,7 @@ test("an SVG is wrapped in HTML, which is outside it", () => {
 test("a file with no indent gets the tags on the element's lines", () => {
   const source = `<p id="a">A</p>\n`;
 
-  expect(wrapElement(source, at("Flat.svelte", source, "<p"), "div")).toMatchObject({
+  expect(wrapElements(source, [at("Flat.svelte", source, "<p")], "div")).toMatchObject({
     code: `<div><p id="a">A</p></div>\n`,
   });
 });
@@ -230,9 +242,17 @@ test.each([
   ["into a void tag", "List.tsx", jsx, `<Card`, "hr", "<hr> has no content"],
   ["a value in code", "List.tsx", jsx, `<b id`, "span", "<b> is a value in code"],
   ["a v-if branch", "List.vue", vue, `<li v-if`, "div", "<li> is part of a v-if chain"],
+  [
+    "a list item in a <div>",
+    "List.svelte",
+    `<ul>\n  <li>A</li>\n</ul>\n`,
+    `<li`,
+    "div",
+    "an <li> stands in a <ul>",
+  ],
   ["into a tag that is not HTML", "List.tsx", jsx, `<Card`, "Box", `"Box" is not an HTML tag`],
 ])("wrap refuses %s", (_name, file, source, snippet, tag, reason) => {
-  const patch = wrapElement(source, at(file, source, snippet), tag);
+  const patch = wrapElements(source, [at(file, source, snippet)], tag);
 
   expect(patch.ok).toBe(false);
   if (!patch.ok) expect(patch.reason).toStartWith(reason);

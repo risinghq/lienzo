@@ -1,19 +1,20 @@
 import type { JSX } from "solid-js";
 import { moving } from "../state/moving.ts";
 import { hoverAt, selectAt, stopHover } from "../state/pick.ts";
-import { selected } from "../state/selection.ts";
+import { selected, selection } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
 import { carryFrom } from "./carrying.ts";
 
-// The label of an element in the flow of its page, which drags it to another
-// place in the source.
+// The label of an element in the flow of its page, which drags the selection to
+// another place in the source.
 export function MoveGrip(props: { surface: HTMLElement; children: JSX.Element }) {
   function press(event: PointerEvent) {
     const target = selected();
     if (event.button !== 0 || !target) return;
 
     // The label can lie over another element, and a click there means that one.
-    carryFrom(event, props.surface, { target }, () => void selectAt(target.frame, event));
+    const press = () => void selectAt(target.frame, event);
+    carryFrom(event, props.surface, { targets: selection() }, press);
   }
 
   function point(event: PointerEvent) {
@@ -26,7 +27,7 @@ export function MoveGrip(props: { surface: HTMLElement; children: JSX.Element })
       ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
       class="pointer-events-auto cursor-grab touch-none"
       data-handle="place"
-      title="Drag to move it to another place in the code."
+      title="Drag to move it to another place in the code. Hold Alt to copy it there."
       onPointerDown={press}
       // The label can appear under a pointer that stays still.
       onPointerEnter={point}

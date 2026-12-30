@@ -110,7 +110,8 @@ scrolls its page to it and zooms to it.
 | Click in a frame              | Selects the element. The page hears only the clicks its scripts make.                                         |
 | Double click a text           | Opens it to be [typed over](#text-in-the-page).                                                               |
 | Drag in a frame               | Selects [every element the area touches](#several-elements).                                                  |
-| Drag the selected element     | Moves it, as its label does.                                                                                  |
+| Drag a selected element       | Moves the selected elements, as the label does.                                                               |
+| Alt and drag                  | Moves a copy and leaves the element where it is.                                                              |
 | Right button                  | Selects the element and opens its [menu](#the-right-button); on a frame's bar, its frame menu.                |
 | Wheel in a frame              | Scrolls the page.                                                                                             |
 | Wheel on the background       | Pans the canvas.                                                                                              |
@@ -131,12 +132,13 @@ scrolls its page to it and zooms to it.
 | Ctrl Z, Ctrl Shift Z          | Undo, redo.                                                                                                   |
 | Shift and click               | Adds the element to the selection, or takes it out.                                                           |
 | Ctrl D                        | Duplicates selected frames or elements and selects the copies.                                                |
+| Shift A                       | Wraps the selected elements in a [layout](#a-layout-around-elements).                                         |
 | Arrows, Shift and arrows      | Moves selected frames by 1 or 10 canvas units.                                                                |
 | Ctrl C, Ctrl X                | Copies the selected elements, or cuts them.                                                                   |
 | Ctrl V, Ctrl Shift V          | Pastes after the selected element, or inside it.                                                              |
 | Ctrl Alt C, Ctrl Alt V        | Copies the [style](#copy-and-paste) of the element, or pastes it.                                             |
 | Delete, Backspace             | Removes the selected frames or elements.                                                                      |
-| Alt ↑, Alt ↓                  | Moves the selected element before its previous sibling, or after its next.                                    |
+| Alt ↑, Alt ↓                  | Moves the selected elements before their previous sibling, or after their next.                               |
 | Hold Alt and point            | Measures from the selected element to the one under the pointer.                                              |
 
 The keys work with the focus in a page too, and the page does not hear them. In
@@ -169,20 +171,27 @@ Ctrl or ⌘ for steps of 1 px and no snapping. Escape cancels. A click on a hand
 selects what is under it. A box too small for the handles shows them when you
 zoom in.
 
-To put an element somewhere else in the code, select it and drag it, or drag its
-label. The outermost element of a page has only the label. A red line shows
+To put elements somewhere else in the code, select them and drag one, or drag
+the label. The outermost element of a page has only the label. A red line shows
 where it goes: beside the element nearest to the pointer, or inside an empty
 one, which gets a red outline. Near the edge of an element the line goes beside
 it, and further in, beside what it holds. The line shows only places the code
-can take: in the same source file, and not out of a loop or a condition the
-element uses. Where there is none the pointer says so, and letting go changes
-nothing. Escape cancels.
+can take: in the same source file, and not out of a loop or a condition an
+element uses. Several elements land side by side, in the order they have in the
+code. Where there is none the pointer says so, and letting go changes nothing.
+Escape cancels.
+
+Hold Alt to leave the elements where they are and put copies there. What counts
+is whether Alt is down when you let go, and the copies end up selected.
 
 An absolutely positioned element moves freely instead, and its label shows a
 move icon. The drag snaps and cancels as the handles do, and releasing writes
 both axes as one undo step. Each axis changes the side that already places the
 element, so one held by `right` stays held by `right`. An axis with both sides
-set and no size of its own does not move, because it would stretch.
+set and no size of its own does not move, because it would stretch. With Alt a
+copy goes to the new place. When a stylesheet rule places the element, the copy
+would share the rule and both would move, so the canvas says so and copies
+nothing. Several selected elements move in the code, whatever places them.
 
 Hold Alt and point at another element of the same frame to see how far it is
 from the selected one, in the page's pixels. Red lines show the space between
@@ -224,15 +233,25 @@ A drag in a page does the same by area. It selects the elements the area
 touches, among the children of the element the area lies in, and outlines them
 as you drag. With Shift held as the drag starts, they are added to the
 selection. Escape cancels the drag and keeps the earlier selection. A drag that
-starts on the one selected element moves it instead.
+starts on a selected element moves the selection instead.
 
 The handles and the inspector show the element added last. A field whose value
 differs between them shows "Mixed", and the chips are the classes they all have.
 A style or class edit reaches every selected element, each where its own style
 lives: its class at the frame's breakpoint, or its rule. The whole edit is one
 undo step. If one of the elements has no style lienzo can write, none of them
-changes. A drag shows on all of them and does not snap. Moving, by the label or
-with Alt ↑ and Alt ↓, takes one selected element.
+changes. A drag of a handle shows on all of them and does not snap.
+
+Moving, copying and wrapping take them all as one undo step. A move or a wrapper
+needs them in one file.
+
+### A layout around elements
+
+Shift A puts the selected elements in a new element that lays them out as they
+stand: in a row or a column, with the space between them as its gap and their
+alignment as its own. Elements that stand apart in the code join the first one.
+The new element is selected, so its direction, gap and alignment are one field
+away.
 
 ### Copy and paste
 
@@ -323,19 +342,27 @@ When the code computes the class in any other way, the inspector says so and
 offers no field.
 
 The style section edits CSS properties by group: layout, position, size, space,
-text, fill and corners, border, and shadow. The "+" beside Size adds a minimum,
-a maximum, a ratio or an overflow. A border or a shadow is added and removed in
-its heading, and each layer of a shadow has its own offset, blur, spread and
-colour. Typing `3` in Columns or Rows makes three equal tracks. Pressing a
-chosen italic, underline, case or wrap again removes it. A field shows the value
-the browser computes for the element in the selected frame, so it shows the
-breakpoint that frame reaches. Colour fields keep the declaration where the edit
-writes, when one is known. A new value is written when you leave the field, and
-an empty one removes the property. With Tailwind, the edit writes the class the
-project's theme names for the value. With a CSS module class, it writes the
-rule. Without either, it writes the most specific rule the inspector shows, and
-the last of those as specific. It passes over a rule under a condition and one
-for a state, such as `.cta:hover`.
+text, fill and corners, border, and shadow.
+
+Under the width and the height, three buttons say what decides each. Fixed keeps
+the size the element has now. Hug takes the size of what it holds. Fill takes
+the room its parent gives. Each writes what the parent needs for it: Fill is
+`flex: 1` along a flex row, a stretch across it, and `width: 100%` where nothing
+else fills. A width typed or dragged on an element that fills makes it fixed. No
+button is pressed when the source says something else, such as `50%`.
+
+The "+" beside Size adds a minimum, a maximum, a ratio or an overflow. A border
+or a shadow is added and removed in its heading, and each layer of a shadow has
+its own offset, blur, spread and colour. Typing `3` in Columns or Rows makes
+three equal tracks. Pressing a chosen italic, underline, case or wrap again
+removes it. A field shows the value the browser computes for the element in the
+selected frame, so it shows the breakpoint that frame reaches. Colour fields
+keep the declaration where the edit writes, when one is known. A new value is
+written when you leave the field, and an empty one removes the property. With
+Tailwind, the edit writes the class the project's theme names for the value.
+With a CSS module class, it writes the rule. Without either, it writes the most
+specific rule the inspector shows, and the last of those as specific. It passes
+over a rule under a condition and one for a state, such as `.cta:hover`.
 
 A rule can style other elements too. The row over the style section names the
 one an edit writes, as "Changes every `main > .cta`".
@@ -444,8 +471,8 @@ source line is known for it.
 - Pointing at a row outlines its element in the frame.
 - Dragging a row moves its element in the source. The top of another row means
   before that element, the bottom after it, and the middle inside it, as its
-  last child. A row that cannot take the element shows no line. Only the dragged
-  row moves, however many are selected.
+  last child. A row that cannot take the element shows no line. Dragging a
+  selected row moves every selected element, and Alt puts copies there instead.
 - The arrow before a row folds or unfolds its children.
 - A click in a frame selects the row and unfolds the rows above it.
 - Tab enters or leaves the tree. Up and Down select the previous or next visible

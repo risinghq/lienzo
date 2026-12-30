@@ -33,7 +33,7 @@ export function dragsIn(
 
   function move(event: PointerEvent) {
     if (!pressed) return;
-    if (!(event.buttons & 1)) return stop("cancel");
+    if (!(event.buttons & 1)) return cancel();
 
     if (!isDrag) {
       const { from, screen, add } = pressed;
@@ -42,18 +42,28 @@ export function dragsIn(
       isDrag = true;
       tell({ phase: "start", ...from, path: pathAt(from), add });
     }
-    tell({ phase: "move", ...onPage(event), freely: event.ctrlKey || event.metaKey });
+    tell({
+      phase: "move",
+      ...onPage(event),
+      freely: event.ctrlKey || event.metaKey,
+      copies: event.altKey,
+    });
   }
 
-  function stop(phase: "end" | "cancel") {
-    if (pressed && isDrag) tell({ phase });
+  function end(event: PointerEvent) {
+    if (pressed && isDrag) tell({ phase: "end", copies: event.altKey });
+    pressed = undefined;
+  }
+
+  function cancel() {
+    if (pressed && isDrag) tell({ phase: "cancel" });
     pressed = undefined;
   }
 
   document.addEventListener("pointerdown", press, true);
   document.addEventListener("pointermove", move, true);
-  document.addEventListener("pointerup", () => stop("end"), true);
-  document.addEventListener("pointercancel", () => stop("cancel"), true);
+  document.addEventListener("pointerup", end, true);
+  document.addEventListener("pointercancel", cancel, true);
 
   return {
     // Whether the last press became a drag, whose click means nothing.

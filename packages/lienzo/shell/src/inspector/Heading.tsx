@@ -7,9 +7,9 @@ import { Dynamic } from "solid-js/web";
 import { iconOf } from "../layers/kinds.ts";
 import { IconButton } from "../parts/IconButton.tsx";
 import { Place } from "../parts/Place.tsx";
-import { keysOf } from "../state/actions.ts";
+import { ACTIONS, keysOf } from "../state/actions.ts";
 import { ask } from "../state/bridge.ts";
-import { apply, duplicateSelected, removeSelected } from "../state/edits.ts";
+import { duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
 import { selection, type Target } from "../state/selection.ts";
 
@@ -21,8 +21,6 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
   );
   const repeats = () => count.latest ?? 0;
   const several = () => selection().length > 1;
-  const move = (place: "earlier" | "later") =>
-    void apply("element.move", { at: props.target.at, place });
 
   return (
     <section class="pt-2 pr-2 pl-3">
@@ -38,20 +36,18 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
         </span>
 
         <div class="flex">
-          <Show when={!several()}>
-            <IconButton
-              icon={ArrowUp}
-              label="Move up"
-              keys={keysOf("earlier")}
-              onClick={() => move("earlier")}
-            />
-            <IconButton
-              icon={ArrowDown}
-              label="Move down"
-              keys={keysOf("later")}
-              onClick={() => move("later")}
-            />
-          </Show>
+          <IconButton
+            icon={ArrowUp}
+            label="Move up"
+            keys={keysOf("earlier")}
+            onClick={() => void ACTIONS.earlier.run()}
+          />
+          <IconButton
+            icon={ArrowDown}
+            label="Move down"
+            keys={keysOf("later")}
+            onClick={() => void ACTIONS.later.run()}
+          />
           <IconButton
             icon={Copy}
             label="Duplicate"

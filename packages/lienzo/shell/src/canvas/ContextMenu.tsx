@@ -10,7 +10,7 @@ const GROUPS: Record<Opened["on"], ActionId[][]> = {
   element: [
     ["copy", "cut", "paste", "pasteInside", "duplicate"],
     ["copyStyle", "pasteStyle"],
-    ["parent", "earlier", "later", "fitSelection"],
+    ["parent", "earlier", "later", "wrap", "fitSelection"],
     ["draw"],
     ["remove"],
   ],

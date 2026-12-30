@@ -83,6 +83,7 @@ export function Row(props: RowProps) {
       draggable={target.at !== ""}
       onDragStart={(event) => {
         event.dataTransfer?.setData("text/plain", target.at);
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = "copyMove";
         void startDrag(props.row);
       }}
       onDragOver={(event) => dragOver(props.row, event)}

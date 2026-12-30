@@ -2,7 +2,9 @@ import { createSignal, For } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { apply } from "../state/edits.ts";
+import { apply, naming } from "../state/edits.ts";
+import { addresses } from "../state/selection.ts";
+import { wrapSelected } from "../state/wrapping.ts";
 
 const COMMON = ["div", "section", "p", "span", "a", "button", "ul", "li", "h2", "h3", "img"];
 
@@ -24,9 +26,10 @@ export function Structure(props: { at: string }) {
       </datalist>
 
       <div class="mt-2 flex flex-wrap gap-2">
-        <Button onClick={() => void apply("element.wrap", { at: props.at, tag: tag() })}>
+        <Button onClick={() => void apply("element.wrap", { ...naming(addresses()), tag: tag() })}>
           Wrap
         </Button>
+        <Button onClick={() => void wrapSelected()}>Wrap in a layout</Button>
         <Button
           onClick={() =>
             void apply("element.insert", { at: props.at, tag: tag(), place: "inside" })

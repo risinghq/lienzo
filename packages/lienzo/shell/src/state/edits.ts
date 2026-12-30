@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
+import { fileOf } from "../../../src/source/location.ts";
 import { run, whereIs } from "../api.ts";
 import { restoreFrames } from "./frames.ts";
 import { inOrder, step } from "./history.ts";
@@ -57,35 +58,35 @@ export function send(name: string, params: Record<string, string>) {
   return settle(() => run(name, params));
 }
 
+// Elements of one file, as a command that takes several of them wants them.
+export function naming([at = "", ...others]: string[]): Record<string, string> {
+  return others.length === 0 ? { at } : { at, with: JSON.stringify(others) };
+}
+
+// One edit of the elements, however many files they are in.
+function applyTo(name: string, elements: string[]) {
+  const [only, ...others] = [...Map.groupBy(elements, fileOf).values()].map((ofFile) => ({
+    name,
+    params: naming(ofFile),
+  }));
+  if (!only) return undefined;
+
+  return others.length === 0 ? apply(name, only.params) : applyTogether([only, ...others]);
+}
+
 // Several calls as one undo step.
 export function applyTogether(calls: Edit[]) {
   return apply("transaction", { calls: JSON.stringify(calls) });
 }
 
-export function duplicateSelected() {
-  const [only, ...others] = addresses();
-  if (only === undefined) return undefined;
-  if (others.length === 0) return apply("element.duplicate", { at: only });
-
-  return applyTogether(
-    [only, ...others].map((at) => ({ name: "element.duplicate", params: { at } })),
-  );
-}
+export const duplicateSelected = () => applyTo("element.duplicate", addresses());
 
 export async function removeSelected(elements = addresses()) {
-  const [only, ...others] = elements;
-  if (only === undefined) return;
-  if (others.length === 0) {
-    await apply("element.remove", { at: only });
-    return;
-  }
-
-  const calls = [only, ...others].map((at) => ({ name: "element.remove", params: { at } }));
-  const result = await applyTogether(calls);
-  if (!result.ok) return;
+  const result = await applyTo("element.remove", elements);
+  if (!result?.ok || elements.length === 1) return;
 
   setSelected(undefined);
-  offerRestore(`${calls.length} elements deleted.`);
+  offerRestore(`${elements.length} elements deleted.`);
 }
 
 export function stepBack() {

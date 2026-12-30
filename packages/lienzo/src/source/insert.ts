@@ -3,14 +3,19 @@ import { elementAt, languageOf, type Element } from "./language.ts";
 import type { Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { rowOf, splice } from "./splice.ts";
 import {
   childAt,
+  childrenAt,
   closed,
+  cutsOf,
   fixedIn,
   foreignAt,
+  gapOf,
   linesOf,
-  reindent,
+  misplaced,
   slotInside,
+  textsAt,
   unitOf,
   type Places,
 } from "./structure.ts";
@@ -61,35 +66,77 @@ function tagOf(name: string, text: string): string | Refusal {
   return text ? refuse(`<${name}> has no content, so it takes no text`) : `<${name} />`;
 }
 
-// Puts the element in a new `name` element, which is selected. An element on
-// lines of its own gets the tags on lines of their own and moves in one
-// indent. Where its text cannot take a new indent, the tags go on its lines.
-export function wrapElement(source: string, at: Location, name: string): Patch {
-  const found = childAt(source, at);
+// The tags whose children these are. The page would not draw them right, or not
+// at all, in any other.
+const OWNERS: Record<string, string[]> = {
+  li: ["ul", "ol", "menu"],
+  option: ["select", "optgroup", "datalist"],
+  tr: ["table", "thead", "tbody", "tfoot"],
+  td: ["tr"],
+  th: ["tr"],
+  thead: ["table"],
+  tbody: ["table"],
+  tfoot: ["table"],
+};
+
+function disowned(chosen: Element[], name: string): Refusal | undefined {
+  const lost = chosen.find((element) => OWNERS[element.name]?.includes(name) === false);
+
+  return (
+    lost && refuse(`an <${lost.name}> stands in a <${OWNERS[lost.name]![0]}>, not a <${name}>`)
+  );
+}
+
+// Puts the elements in a new `name` element where the first of them stands, and
+// selects it. `attributes` is the code after its name. Elements on lines of
+// their own get the tags on lines of their own and move in one indent. Where
+// their text cannot take a new indent, the tags go on its lines.
+export function wrapElements(
+  source: string,
+  places: Location[],
+  name: string,
+  attributes = "",
+): Patch {
+  const found = childrenAt(source, places);
   if (!found.ok) return found;
 
-  const { element, elements } = found;
-  const wrong = unwritable(name) ?? undrawnAt(element, elements, false);
+  const { chosen, elements } = found;
+  const [first, ...others] = chosen as [Element, ...Element[]];
+  const wrong =
+    unwritable(name) ??
+    undrawnAt(first, elements, false) ??
+    disowned(chosen, name) ??
+    others.map((one) => misplaced(one, elements, first, false)).find((one) => one !== undefined);
   if (wrong) return wrong;
   if (VOID.has(name)) return refuse(`<${name}> has no content, so it wraps nothing`);
 
-  const text = source.slice(element.start, element.end);
-  const wrap = (inner: string) => ({
-    ok: true as const,
-    code: source.slice(0, element.start) + inner + source.slice(element.end),
-    select: element.start,
-  });
-  const inline = wrap(`<${name}>${text}</${name}>`);
-
-  const lines = linesOf(source, element);
+  const lines = linesOf(source, first);
   const unit = unitOf(source);
-  if (!lines || !unit) return inline;
+  const inner = lines && unit ? lines.indent + unit : undefined;
+  const shifted = textsAt(source, found, inner);
 
-  const inner = lines.indent + unit;
-  const shifted = reindent(text, lines.indent, inner, element, elements);
-  if (!shifted.ok) return inline;
+  const isInside = inner !== undefined && shifted.ok;
+  const texts = isInside ? shifted.texts : chosen.map(({ start, end }) => source.slice(start, end));
+  const row = rowOf(texts, gapOf(source, first, isInside ? inner : lines?.indent));
 
-  return wrap(`<${name}>\n${inner}${shifted.text}\n${lines.indent}</${name}>`);
+  const opening = `<${name}${attributes}>${isInside ? `\n${inner}` : ""}`;
+  const closing = `${isInside ? `\n${lines!.indent}` : ""}</${name}>`;
+  const put = { start: first.start, end: first.end, text: opening + row.text + closing };
+  const { code, starts } = splice(source, cutsOf(source, others), [put]);
+  const wrapper = starts[0]!;
+
+  return {
+    ok: true,
+    code,
+    select: [wrapper],
+    traces: [
+      { to: wrapper },
+      ...chosen.map(({ start }, index) => ({
+        from: start,
+        to: wrapper + opening.length + row.starts[index]!,
+      })),
+    ],
+  };
 }
 
 export type Spot = "before" | "after" | "inside";
@@ -126,14 +173,14 @@ export function insertTag(source: string, at: Location, tag: string, spot: Spot)
     return {
       ok: true,
       code: source.slice(0, element.start) + tag + gap + source.slice(element.start),
-      select: element.start,
+      select: [element.start],
     };
   }
 
   return {
     ok: true,
     code: source.slice(0, element.end) + gap + tag + source.slice(element.end),
-    select: element.end + gap.length,
+    select: [element.end + gap.length],
   };
 }
 
@@ -151,7 +198,7 @@ function insertInside(source: string, at: Location, tag: string): Patch {
   return {
     ok: true,
     code: source.slice(0, slot.at) + slot.before + tag + slot.after + source.slice(slot.at),
-    select: slot.at + slot.before.length,
+    select: [slot.at + slot.before.length],
   };
 }
 

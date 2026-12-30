@@ -107,7 +107,7 @@ export async function placeComponent(
 
       return addImport(target, { code: patch.code, select: patch.select! }, wanted, module);
     },
-    at,
+    [at],
   );
 }
 

@@ -1,6 +1,6 @@
 import { For, Show, type JSX } from "solid-js";
 import type { Insets } from "../../../src/bridge/protocol.ts";
-import { cancelDrag, drag, drop, letGo, startDrag } from "../state/drag.ts";
+import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
 import { selectAt } from "../state/pick.ts";
 import { selected } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
@@ -12,7 +12,8 @@ const BAR = 3;
 const SIZE_BAR = 5;
 const SLACK = 3;
 
-function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled) {
+// `copy` ends a drag that Alt was held for when the pointer came up.
+function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled, copy = drop) {
   const target = selected();
   if (event.button !== 0 || !target) return;
   if (!startDrag({ target, values: pulled.values })) return;
@@ -26,13 +27,13 @@ function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled) {
     moving ||= far >= SLACK;
     if (moving) pullTo(event, moved, moved.ctrlKey || moved.metaKey, pulled);
   };
-  const end = (finish: () => Promise<void>) => () => {
+  const end = (finish: (ended: PointerEvent) => Promise<void>) => (ended: PointerEvent) => {
     listening.abort();
-    void finish();
+    void finish(ended);
   };
   // A handle can lie over another element, and a click there means that one.
-  const release = async () => {
-    if (moving) return drop();
+  const release = async (released: PointerEvent) => {
+    if (moving) return released.altKey ? copy() : drop();
 
     letGo();
     await selectAt(target.frame, event);
@@ -59,8 +60,10 @@ export function Grip(props: {
       ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
       class="pointer-events-auto flex cursor-move touch-none items-center gap-1"
       data-handle="position"
-      title={`Drag to move. ${FREELY}`}
-      onPointerDown={(event) => press(event, props.surface, byInsets(props.insets, props.scale))}
+      title={`Drag to move. Hold Alt to move a copy. ${FREELY}`}
+      onPointerDown={(event) =>
+        press(event, props.surface, byInsets(props.insets, props.scale), dropCopy)
+      }
     >
       <svg
         width="8"

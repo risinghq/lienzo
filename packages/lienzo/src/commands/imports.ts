@@ -132,8 +132,8 @@ export async function specifierFor(
   return relative + endingFor(file, style);
 }
 
-// Code and the offset of the element it leaves selected.
-type Selected = { code: string; select: number };
+// Code and the offsets of the elements it leaves selected.
+type Selected = { code: string; select: number[] };
 
 const FENCE = "---";
 
@@ -167,7 +167,7 @@ export function addImport(
     const { text } = importEdit("", { ...program, body: [] }, wanted, { like: like.source });
     const block = blockOf(file, text.trim(), lang);
 
-    return { ok: true, code: block + code, select: select + block.length };
+    return { ok: true, code: block + code, select: select.map((offset) => offset + block.length) };
   }
 
   const { at, text } = importEdit(code, program, wanted, { like: like.source, script });
@@ -176,6 +176,6 @@ export function addImport(
     ok: true,
     code: code.slice(0, at) + text + code.slice(at),
     // A script can stand after the template, and then the element stays.
-    select: at > select ? select : select + text.length,
+    select: select.map((offset) => (at > offset ? offset : offset + text.length)),
   };
 }

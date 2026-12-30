@@ -16,8 +16,8 @@ export type Identity = {
   keys(file: string, source: string): string[];
 
   // Says that an edit turned one text into another, before anything reads the
-  // new one. `trace` is what the texts alone do not tell.
-  edited(file: string, before: string, after: string, trace?: Trace): void;
+  // new one. `traces` is what the texts alone do not tell.
+  edited(file: string, before: string, after: string, traces?: Trace[]): void;
 };
 
 // Where the keys are kept between runs, a record for each file.
@@ -104,7 +104,7 @@ export function identity(shelf: Shelf, languageOf: LanguageOf): Identity {
     return see(file, source, keysAfter(before, { source, elements: elements(file, source) }));
   }
 
-  function edited(file: string, before: string, after: string, trace?: Trace): void {
+  function edited(file: string, before: string, after: string, traces?: Trace[]): void {
     if (!languageOf(file).ok) return;
 
     const old = { source: before, elements: elements(file, before), keys: keys(file, before) };
@@ -113,7 +113,7 @@ export function identity(shelf: Shelf, languageOf: LanguageOf): Identity {
     see(
       file,
       after,
-      known ?? keysAfter(old, { source: after, elements: elements(file, after) }, trace),
+      known ?? keysAfter(old, { source: after, elements: elements(file, after) }, traces),
     );
   }
 

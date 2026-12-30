@@ -1,21 +1,24 @@
-import { addressesIn, find, locate } from "../project/address.ts";
+import { addressesIn, find, idOf, locate } from "../project/address.ts";
 import type { Project } from "../project/project.ts";
-import type { ElementData, PlacesData, WhereData } from "../protocol.ts";
-import { insertElement, openingsOf, wrapElement, type Spot } from "../source/insert.ts";
+import type { ElementData, PlacesData, Result, WhereData } from "../protocol.ts";
+import { insertElement, openingsOf, wrapElements, type Spot } from "../source/insert.ts";
 import { tagAt } from "../source/language.ts";
-import { fileOf, formatLocation } from "../source/location.ts";
+import { fileOf, formatLocation, type Location } from "../source/location.ts";
+import type { Patch } from "../source/patch.ts";
 import { refuse } from "../source/refusal.ts";
 import {
-  duplicateElement,
-  moveElement,
+  copyElements,
+  duplicateElements,
+  moveElements,
   placesOf,
-  removeElement,
+  removeElements,
   type Place,
   type Places,
 } from "../source/structure.ts";
-import { AT, need, type Command } from "./command.ts";
-import { edit, exists, open, read } from "./file.ts";
+import { AT, elementsIn, need, WITH, type Command, type Params } from "./command.ts";
+import { edit, editTogether, exists, open, openTogether, read } from "./file.ts";
 import { placeComponent } from "./place.ts";
+import { propertiesIn, withStyle } from "./styled.ts";
 
 export const elementWhere: Command = {
   name: "element.where",
@@ -38,14 +41,22 @@ export const elementWhere: Command = {
   },
 };
 
+// What a title calls the elements a command takes.
+function nounOf(params: Params): string {
+  const { length } = elementsIn(params);
+
+  return length === 1 ? "element" : `${length} elements`;
+}
+
 export const elementRemove: Command = {
   name: "element.remove",
-  title: () => "Remove element",
-  does: "Removes an element from source, with its lines when it stands alone on them.",
+  title: (params) => `Remove ${nounOf(params)}`,
+  does: "Removes elements from source, with their lines when they stand alone on them.",
   params: { at: AT },
+  optional: { with: WITH },
 
-  run(project, params) {
-    return edit(project, need(params, "at"), removeElement);
+  async run(project, params) {
+    return editTogether(project, elementsIn(params), removeElements);
   },
 };
 
@@ -65,27 +76,41 @@ function aimOf(side: string, to: string | undefined): Aim {
   throw new Error(`place "${side}" is not one of ${SIDES.join(", ")}`);
 }
 
-const placeIn = (project: Project, source: string, aim: Aim): Place =>
-  "to" in aim ? { side: aim.side, to: locate(project, aim.to, source) } : aim;
+// Runs an edit that puts elements at the place `side` and `to` name.
+async function putAt(
+  project: Project,
+  params: Params,
+  side: string,
+  put: (source: string, places: Location[], place: Place) => Patch,
+): Promise<Result> {
+  const elements = elementsIn(params);
+  const aim = aimOf(side, params.to);
+  if (!("to" in aim)) {
+    return editTogether(project, elements, (source, places) => put(source, places, aim));
+  }
+
+  // The text of one file cannot place an id of another.
+  if (fileOf(aim.to) !== fileOf(elements[0]!)) {
+    return refuse(`an element moves within its file; ${fileOf(aim.to)} is another`);
+  }
+
+  return editTogether(project, elements, (source, places) =>
+    put(source, places, { side: aim.side, to: locate(project, aim.to, source) }),
+  );
+}
 
 export const elementMove: Command = {
   name: "element.move",
-  title: ({ place }) => `Move element ${place}`,
-  does: "Moves an element past a sibling, or anywhere else in its file, and returns its new address as `at`.",
+  title: (params) => `Move ${nounOf(params)} ${params.place}`,
+  does: "Moves elements past a sibling, or anywhere else in their file, where they stand next to each other in source order. Returns the new address of the first as `at` and of the others as `with`.",
   params: { at: AT, place: SIDES.join(", ") },
-  optional: { to: "address of the element to move before, after or inside, as its last child" },
+  optional: {
+    with: WITH,
+    to: "address of the element to move before, after or inside, as its last children",
+  },
 
   async run(project, params) {
-    const at = need(params, "at");
-    const aim = aimOf(need(params, "place"), params.to);
-    // The text of one file cannot place an id of another.
-    if ("to" in aim && fileOf(aim.to) !== fileOf(at)) {
-      return refuse(`an element moves within its file; ${fileOf(aim.to)} is another`);
-    }
-
-    return edit(project, at, (source, location) =>
-      moveElement(source, location, placeIn(project, source, aim)),
-    );
+    return putAt(project, params, need(params, "place"), moveElements);
   },
 };
 
@@ -97,20 +122,22 @@ function placesData(project: Project, file: string, source: string, places: Plac
 
 export const elementPlaces: Command = {
   name: "element.places",
-  does: "Lists the elements that element.move can put an element beside, and those it can put it inside.",
+  does: "Lists the elements that element.move can put elements beside, and those it can put them inside.",
   params: { at: AT },
+  optional: { with: WITH },
   reads: true,
 
   async run(project, params) {
-    const { location, source } = await open(project, need(params, "at"));
+    const elements = elementsIn(params);
+    const { locations, source } = await openTogether(project, elements);
 
-    const places = placesOf(source, location);
+    const places = placesOf(source, locations);
     if (!places.ok) return places;
 
     return {
       ok: true,
       changed: [],
-      data: placesData(project, location.file, source, places),
+      data: placesData(project, fileOf(elements[0]!), source, places),
     };
   },
 };
@@ -119,16 +146,28 @@ const TAG = "an HTML tag the page draws, such as div or section";
 
 export const elementWrap: Command = {
   name: "element.wrap",
-  title: ({ tag }) => `Wrap element in ${tag}`,
-  does: "Puts an element inside a new element and returns the new one's location as `at`.",
+  title: (params) => `Wrap ${nounOf(params)} in ${params.tag}`,
+  does: "Puts elements inside a new element, which takes the place of the first of them, and returns the address of the new one as `at`.",
   params: { at: AT, tag: TAG },
+  optional: {
+    with: WITH,
+    style:
+      'the CSS the new element starts with, as a JSON object such as {"display":"flex","gap":"8px"}. It is written as Tailwind classes, or as a rule in the own style block of the file or the CSS module it imports',
+  },
 
-  run(project, params) {
+  async run(project, params) {
     const tag = need(params, "tag");
+    const { file, locations } = await openTogether(project, elementsIn(params));
+    const { source } = await read(project, file);
+    // A rule written above the elements changes their lines, and an id stays.
+    const elements = locations.map((at) => idOf(project, formatLocation(at), source));
 
-    return edit(project, need(params, "at"), (source, location) =>
-      wrapElement(source, location, tag),
-    );
+    const wrapIn = (into: Project, attributes: string) =>
+      editTogether(into, elements, (text, places) => wrapElements(text, places, tag, attributes));
+
+    return params.style === undefined
+      ? wrapIn(project, "")
+      : withStyle(project, fileOf(elements[0]!), propertiesIn(params.style), wrapIn);
   },
 };
 
@@ -180,12 +219,21 @@ export const elementOpenings: Command = {
 
 export const elementDuplicate: Command = {
   name: "element.duplicate",
-  title: () => "Duplicate element",
-  does: "Copies an element right after itself and returns the copy's location as `at`.",
+  title: (params) => `Duplicate ${nounOf(params)}`,
+  does: "Copies elements, by default right after the last of those that are siblings, and returns the address of the first copy as `at` and of the others as `with`.",
   params: { at: AT },
+  optional: {
+    with: WITH,
+    place: `where the copies go instead: ${SPOTS.join(", ")}`,
+    to: "address of the element the copies go before, after or inside, with place",
+  },
 
-  run(project, params) {
-    return edit(project, need(params, "at"), duplicateElement);
+  async run(project, params) {
+    if (params.place === undefined) {
+      return editTogether(project, elementsIn(params), duplicateElements);
+    }
+
+    return putAt(project, params, spotOf(params.place), copyElements);
   },
 };
 

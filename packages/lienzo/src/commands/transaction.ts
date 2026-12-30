@@ -35,7 +35,8 @@ const filesOf = (changes: Change[]) =>
     after: digest(after),
   }));
 
-const CALLS = "a JSON array of { name, params }, run in order";
+const CALLS =
+  "a JSON array of { name, params }, run in order. As `at` or `to`, $1 is the element the first call answers with, such as the one element.insert added, and $2 that of the second";
 
 export function touchesOf(dispatch: Dispatch): Command {
   return {
@@ -62,13 +63,16 @@ export function transactionOf(dispatch: Dispatch, titleOf: TitleOf): Command {
   return {
     name: "transaction",
     title: ({ calls = "[]" }) => titleOfCalls(callsOf(calls), titleOf),
-    does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written, and one undo takes the whole edit back.",
+    does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written, and one undo takes the whole edit back. When calls name an element as $1, it returns the last of those as `at`.",
     params: { calls: CALLS },
     async run(project, params): Promise<Result> {
       const staged = await stage(project, callsOf(need(params, "calls")), dispatch);
       if (!staged.ok) return staged;
 
-      return await commitStaged(project, staged.changes);
+      const written = await commitStaged(project, staged.changes);
+      if (!written.ok || staged.named === undefined) return written;
+
+      return { ...written, data: { at: staged.named } };
     },
   };
 }

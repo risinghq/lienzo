@@ -3,6 +3,7 @@ import { elementAt, type Attribute, type Element } from "./language.ts";
 import type { Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse } from "./refusal.ts";
+import { splice } from "./splice.ts";
 import { fixedIn, linesOf } from "./structure.ts";
 
 type Cut = { start: number; end: number };
@@ -14,19 +15,6 @@ function cutOf(source: string, { start, end }: Attribute): Cut {
   const space = /\s*$/.exec(source.slice(0, start))![0].length;
 
   return { start: start - space, end };
-}
-
-// The source without the cuts, which stand apart from each other.
-function without(source: string, cuts: Cut[]): string {
-  let code = "";
-  let from = 0;
-
-  for (const { start, end } of cuts.toSorted((a, b) => a.start - b.start)) {
-    code += source.slice(from, start);
-    from = end;
-  }
-
-  return code + source.slice(from);
 }
 
 // Makes one version of the variation at the location the only one, and selects
@@ -58,8 +46,9 @@ export function keepVersion(source: string, at: Location, version: string): Patc
     ...others.map((element) => linesOf(source, element) ?? element),
     ...marked.map((attribute) => cutOf(source, attribute)),
   ];
-  const before = cuts.filter(({ start }) => start < kept[0]!.start);
-  const select = kept[0]!.start - before.reduce((sum, { start, end }) => sum + end - start, 0);
+  const { code, at: place } = splice(source, cuts);
+  const from = kept[0]!.start;
+  const to = place(from);
 
-  return { ok: true, code: without(source, cuts), select, from: kept[0]!.start };
+  return { ok: true, code, select: [to], traces: [{ from, to }] };
 }

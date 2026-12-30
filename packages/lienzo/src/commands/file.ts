@@ -1,5 +1,6 @@
 import path from "node:path";
 import { addressesIn, idOf, idsIn, locate } from "../project/address.ts";
+import { placing } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Placed, Result } from "../protocol.ts";
 import { fileOf, offsetOf, type Location } from "../source/location.ts";
@@ -26,6 +27,14 @@ export async function open(project: Project, at: string) {
   return { location: locate(project, at, source), file, source };
 }
 
+// Reads the file that holds all the elements, and where in it each starts.
+export async function openTogether(project: Project, elements: string[]) {
+  const file = fileOf(elements[0]!);
+  const { source } = await read(project, file);
+
+  return { file, source, locations: elements.map((at) => locate(project, at, source)) };
+}
+
 // An element's address, however it was given, as the command's caller reads it.
 export async function addressed(project: Project, at: string): Promise<string> {
   const { location, source } = await open(project, at);
@@ -33,14 +42,14 @@ export async function addressed(project: Project, at: string): Promise<string> {
   return addressesIn(project, location.file, source)(offsetOf(source, location));
 }
 
-// Applies a patch to a file of the project and records it for undo. `at` is
-// the element selected before the edit, which undo selects again when the
+// Applies a patch to a file of the project and records it for undo. `elements`
+// are the ones selected before the edit, which undo selects again when the
 // patch moves the selection.
 export async function editFile(
   project: Project,
   relative: string,
   patch: (source: string) => Patch,
-  at?: string,
+  elements: string[] = [],
 ): Promise<Result> {
   const { file, source } = await read(project, relative);
 
@@ -48,30 +57,25 @@ export async function editFile(
   if (!patched.ok) return patched;
   if (patched.code === source) return { ok: true, changed: [] };
 
-  const { code, select, from } = patched;
+  const { code, select, traces = select?.map((to) => ({ to })) } = patched;
   if (!project.staged) project.claim?.([relative]);
-  const selected = select === undefined || at === undefined ? undefined : idOf(project, at, source);
+  const before = select && elements.map((at) => idOf(project, at, source));
 
   // Before the write: a dev server reads the new text as soon as it is there.
-  const trace = select === undefined ? undefined : { from, to: select };
-  project.identity.edited(relative, source, code, trace);
+  project.identity.edited(relative, source, code, traces);
 
   const change: Change = { file: relative, before: source, after: code };
-  let placed: Placed | undefined;
-  if (selected !== undefined && select !== undefined) {
-    const gone = select === null;
-    change.at = {
-      before: selected,
-      after: gone ? null : idsIn(project, relative, code)(select),
-    };
-    placed = { at: gone ? null : addressesIn(project, relative, code)(select) };
+  let data: Placed | undefined;
+  if (before?.length && select) {
+    change.at = { before, after: select.map(idsIn(project, relative, code)) };
+    data = placing(select.map(addressesIn(project, relative, code)));
   }
 
   if (project.staged) project.staged.set(file, code);
   else await Bun.write(file, code);
   project.record?.([change]);
 
-  return { ok: true, changed: [relative], data: placed, rung: patched.rung };
+  return { ok: true, changed: [relative], data, rung: patched.rung };
 }
 
 export async function exists(project: Project, relative: string): Promise<boolean> {
@@ -119,5 +123,23 @@ export function edit(
   at: string,
   patch: (source: string, location: Location) => Patch,
 ): Promise<Result> {
-  return editFile(project, fileOf(at), (source) => patch(source, locate(project, at, source)), at);
+  return editTogether(project, [at], (source, [location]) => patch(source, location!));
+}
+
+// Applies a patch to the file that holds all the elements.
+export function editTogether(
+  project: Project,
+  elements: string[],
+  patch: (source: string, places: Location[]) => Patch,
+): Promise<Result> {
+  return editFile(
+    project,
+    fileOf(elements[0]!),
+    (source) =>
+      patch(
+        source,
+        elements.map((at) => locate(project, at, source)),
+      ),
+    elements,
+  );
 }

@@ -1,10 +1,13 @@
 import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
 import { ask } from "./bridge.ts";
+import { applyTogether } from "./edits.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { addresses, selection, type Target } from "./selection.ts";
+import { setNotice } from "./notice.ts";
+import { besideSize } from "./sizing.ts";
 import { readSpacing } from "./spacing.ts";
-import { setStyles } from "./writing.ts";
+import { editsOnCopy, setStyles } from "./writing.ts";
 
 // By property, in px.
 export type Values = Record<string, number>;
@@ -18,6 +21,9 @@ type Held = Drag & { preview: number };
 // before that, and takes the place of the one that is landing.
 const [drag, setDrag] = createSignal<Held>();
 export { drag };
+
+// The element that the first of several calls made.
+const COPY = "$1";
 
 let from: Values | undefined;
 
@@ -54,11 +60,11 @@ const changed = (values: Values, since: Values) =>
 const inPixels = (values: [string, number][]) =>
   Object.fromEntries(values.map(([property, value]) => [property, `${value}px`]));
 
-const previewOf = ({ preview, target, values }: Held): Preview => ({
-  id: preview,
-  target,
-  styles: inPixels(Object.entries(values)),
-});
+function previewOf({ preview, target, values }: Held): Preview {
+  const styles = inPixels(Object.entries(values));
+
+  return { id: preview, target, styles: { ...besideSize(target.at, styles), ...styles } };
+}
 
 export function dragTo(values: Values) {
   const now = drag();
@@ -92,6 +98,25 @@ export async function drop() {
     moved.length > 0 ? await setStyles(inPixels(moved)).catch(() => undefined) : undefined;
 
   await finish(now, result);
+}
+
+// Leaves the element where it was and puts a copy of it where the drag ended.
+export async function dropCopy() {
+  const now = drag();
+  if (!now || !from) return;
+
+  const moved = changed(now.values, from);
+  await cancelDrag();
+  if (moved.length === 0) return;
+
+  const styles = editsOnCopy(COPY, inPixels(moved));
+  if (styles) {
+    const copy = { name: "element.duplicate", params: { at: now.target.at } };
+    await applyTogether([copy, ...styles]);
+    return;
+  }
+
+  setNotice("A copy would share the rule that places this element, so both would move.");
 }
 
 export async function cancelDrag() {

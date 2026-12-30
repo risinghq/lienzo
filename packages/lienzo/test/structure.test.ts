@@ -1,18 +1,19 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { edit } from "../src/commands/file.ts";
+import { editTogether } from "../src/commands/file.ts";
 import { history } from "../src/project/history.ts";
 import { idOf } from "../src/project/address.ts";
 import { loadProject } from "../src/project/project.ts";
 import { languageOf } from "../src/source/language.ts";
 import { offsetOf, positionOf, type Location } from "../src/source/location.ts";
 import {
-  duplicateElement,
-  moveElement,
+  copyElements,
+  duplicateElements,
+  moveElements,
   placesOf,
-  removeElement,
+  removeElements,
   type Place,
 } from "../src/source/structure.ts";
 
@@ -74,37 +75,40 @@ const a = `<li id="a">A</li>`;
 test.each(files)(
   "removes an element that fills its lines with them, in $file",
   ({ file, source }) => {
-    const patch = removeElement(source, at(file, source, a));
+    const patch = removeElements(source, [at(file, source, a)]);
 
     expect(patch).toMatchObject({
       ok: true,
       code: source.replace(new RegExp(`[ \\t]*${a}\\n`), ""),
-      select: null,
+      select: [],
     });
   },
 );
 
 test.each(files)("puts a copy on its own line and selects it, in $file", ({ file, source }) => {
-  const patch = duplicateElement(source, at(file, source, a));
+  const patch = duplicateElements(source, [at(file, source, a)]);
   if (!patch.ok) throw new Error(patch.reason);
 
   const indent = /([ \t]*)<li id="a">/.exec(source)![1];
   expect(patch.code).toBe(source.replace(a, `${a}\n${indent}${a}`));
-  expect(patch.code.slice(patch.select!, patch.select! + a.length)).toBe(a);
-  expect(patch.select).toBeGreaterThan(source.indexOf(a));
+  const [copy] = patch.select!;
+  expect(patch.code.slice(copy, copy! + a.length)).toBe(a);
+  expect(copy).toBeGreaterThan(source.indexOf(a));
 });
 
 test("an element that shares its line is removed and copied alone", () => {
   const c = `<li id="c">C</li>`;
   const location = at("List.tsx", jsx, c);
 
-  expect(removeElement(jsx, location)).toMatchObject({ code: jsx.replace(c, "") });
-  expect(duplicateElement(jsx, location)).toMatchObject({ code: jsx.replace(c, c + c) });
+  expect(removeElements(jsx, [location])).toMatchObject({ code: jsx.replace(c, "") });
+  expect(duplicateElements(jsx, [location])).toMatchObject({
+    code: jsx.replace(c, `${c} ${c}`),
+  });
 });
 
 test("a copy in a Svelte block stays in the block", () => {
   const b = `<li id="b">B</li>`;
-  const patch = duplicateElement(svelte, at("List.svelte", svelte, b));
+  const patch = duplicateElements(svelte, [at("List.svelte", svelte, b)]);
 
   expect(patch).toMatchObject({ code: svelte.replace(b, b + b) });
 });
@@ -118,7 +122,7 @@ test.each([
 ])("refuses %s", (_name, file, source, snippet, reason) => {
   const location = at(file, source, snippet);
 
-  for (const patch of [removeElement(source, location), duplicateElement(source, location)]) {
+  for (const patch of [removeElements(source, [location]), duplicateElements(source, [location])]) {
     expect(patch.ok).toBe(false);
     if (!patch.ok) expect(patch.reason).toStartWith(reason);
   }
@@ -133,7 +137,7 @@ test("undo selects the removed element again, and redo clears the selection", as
   const recording = { ...project, record: past.record };
   const removed = idOf(project, "List.tsx:3:5", jsx);
 
-  expect(await edit(recording, "List.tsx:3:5", removeElement)).toEqual({
+  expect(await editTogether(recording, ["List.tsx:3:5"], removeElements)).toEqual({
     ok: true,
     changed: ["List.tsx"],
     data: { at: null },
@@ -152,7 +156,7 @@ test("duplicate gives the copy's address, and undo and redo select what they lea
   const recording = { ...project, record: past.record };
   const original = idOf(project, "List.tsx:3:5", jsx);
 
-  expect(await edit(recording, "List.tsx:3:5", duplicateElement)).toEqual({
+  expect(await editTogether(recording, ["List.tsx:3:5"], duplicateElements)).toEqual({
     ok: true,
     changed: ["List.tsx"],
     data: { at: "List.tsx:4:5" },
@@ -194,12 +198,64 @@ test.each(lists)("moves an item among its siblings and selects it, in $file", (l
   ];
 
   for (const [location, place, order, moved] of moves) {
-    const patch = moveElement(source, location, place);
+    const patch = moveElements(source, [location], place);
     if (!patch.ok) throw new Error(patch.reason);
 
     expect(patch.code).toBe(menu(list, order));
-    expect(patch.code.slice(patch.select!)).toStartWith(`<li id="${moved}"`);
+    expect(patch.code.slice(patch.select![0])).toStartWith(`<li id="${moved}"`);
   }
+});
+
+describe("several elements", () => {
+  const list = lists[0]!;
+  const source = menu(list, "abcde");
+  const items = (ids: string) => [...ids].map((id) => at(list.file, source, `<li id="${id}"`));
+  const [c] = items("c") as [Location];
+
+  test.each([
+    ["apart, before another", "eb", { side: "before", to: items("a")[0]! }, "beacd"],
+    ["on both sides of the target", "ad", { side: "after", to: c }, "bcade"],
+    ["beside one of them", "bc", { side: "after", to: c }, "abcde"],
+    ["apart, one step later", "ac", { side: "later" }, "bdace"],
+    ["together, one step earlier", "cd", { side: "earlier" }, "acdbe"],
+  ] as [string, string, Place, string][])(
+    "move together in source order: %s",
+    (_, ids, place, order) => {
+      const patch = moveElements(source, items(ids), place);
+      if (!patch.ok) throw new Error(patch.reason);
+
+      expect(patch.code).toBe(menu(list, order));
+      const moved = patch.select!.map((start) => /id="(.)"/.exec(patch.code.slice(start))![1]);
+      expect(moved.join("")).toBe([...ids].toSorted().join(""));
+    },
+  );
+
+  test("go, and are copied after the last of them", () => {
+    expect(removeElements(source, items("bd"))).toMatchObject({
+      code: menu(list, "ace"),
+      select: [],
+    });
+    expect(duplicateElements(source, items("bd"))).toMatchObject({
+      code: menu(list, "abcdbde"),
+    });
+  });
+
+  test("copies go where a place says, beside one of the originals too", () => {
+    const place: Place = { side: "before", to: c };
+
+    expect(copyElements(source, items("ce"), place)).toMatchObject({
+      code: menu(list, "abcecde"),
+    });
+  });
+
+  test("an element inside another chosen one goes with it", () => {
+    const page = `<main>\n  <p><b>A</b></p>\n  <i>B</i>\n</main>\n`;
+    const chosen = ["<b>", "<p>"].map((tag) => at("Page.svelte", page, tag));
+
+    expect(moveElements(page, chosen, { side: "later" })).toMatchObject({
+      code: `<main>\n  <i>B</i>\n  <p><b>A</b></p>\n</main>\n`,
+    });
+  });
 });
 
 test("an inline element keeps the blank that parts it from its neighbour", () => {
@@ -210,12 +266,12 @@ test("an inline element keeps the blank that parts it from its neighbour", () =>
     `<li id="c">C</li> <li id="b">B</li>`,
   );
 
-  expect(moveElement(jsx, b, { side: "later" })).toMatchObject({ code: swapped });
-  expect(moveElement(jsx, c, { side: "earlier" })).toMatchObject({ code: swapped });
+  expect(moveElements(jsx, [b], { side: "later" })).toMatchObject({ code: swapped });
+  expect(moveElements(jsx, [c], { side: "earlier" })).toMatchObject({ code: swapped });
 });
 
 test("an inline element moved next to an item on its own lines gets a line too", () => {
-  const patch = moveElement(jsx, at("List.tsx", jsx, `<li id="b"`), { side: "earlier" });
+  const patch = moveElements(jsx, [at("List.tsx", jsx, `<li id="b"`)], { side: "earlier" });
 
   expect(patch).toMatchObject({
     code: jsx.replace(
@@ -235,7 +291,7 @@ ${inner}
 
 test("a moved element takes the indent of the lines it moves to", () => {
   const source = uneven("    A");
-  const patch = moveElement(source, at("Card.svelte", source, `<section id="a"`), {
+  const patch = moveElements(source, [at("Card.svelte", source, `<section id="a"`)], {
     side: "later",
   });
 
@@ -249,7 +305,7 @@ test.each([
   ["a template literal inside", uneven("    {`A`}"), "<section> holds a template literal"],
   ["a line indented less than its tag", uneven("A"), "<section> has a line indented less"],
 ])("a move to a new indent refuses %s", (_name, source, reason) => {
-  const patch = moveElement(source, at("Card.svelte", source, `<section id="a"`), {
+  const patch = moveElements(source, [at("Card.svelte", source, `<section id="a"`)], {
     side: "later",
   });
 
@@ -260,12 +316,12 @@ test.each([
 test("a move to the place the element holds changes nothing", () => {
   const source = menu(lists[1]!, "abc");
   const b = at("Menu.svelte", source, `<li id="b"`);
-  const patch = moveElement(source, at("Menu.svelte", source, `<li id="a"`), {
+  const patch = moveElements(source, [at("Menu.svelte", source, `<li id="a"`)], {
     side: "before",
     to: b,
   });
 
-  expect(patch).toMatchObject({ ok: true, code: source, select: source.indexOf(`<li id="a"`) });
+  expect(patch).toMatchObject({ ok: true, code: source, select: [source.indexOf(`<li id="a"`)] });
 });
 
 const pages = [
@@ -302,16 +358,16 @@ test.each(pages)(
     const source = page.of(heading, "");
     const end = at(page.file, source, `<footer id="end"`);
     const title = at(page.file, source, `<h1 id="t"`);
-    const moved = moveElement(source, title, { side: "inside", to: end });
+    const moved = moveElements(source, [title], { side: "inside", to: end });
 
     expect(moved).toMatchObject({ ok: true, code: page.of("", heading) });
-    if (moved.ok) expect(moved.code.slice(moved.select!)).toStartWith(heading);
+    if (moved.ok) expect(moved.code.slice(moved.select![0])).toStartWith(heading);
 
     // Into the loop, which binds nothing the title uses, and back out.
     const row = at(page.file, source, `<b id="row"`);
-    const looped = moveElement(source, title, { side: "after", to: row });
+    const looped = moveElements(source, [title], { side: "after", to: row });
     if (!looped.ok) throw new Error(looped.reason);
-    const back = moveElement(looped.code, at(page.file, looped.code, `<h1 id="t"`), {
+    const back = moveElements(looped.code, [at(page.file, looped.code, `<h1 id="t"`)], {
       side: "inside",
       to: at(page.file, looped.code, "<header"),
     });
@@ -330,7 +386,7 @@ test.each(pages)(
       [`<b id="row"`, "item"],
       [`<i id="guarded"`, "user"],
     ] as const) {
-      const patch = moveElement(source, at(page.file, source, snippet), { side: "inside", to });
+      const patch = moveElements(source, [at(page.file, source, snippet)], { side: "inside", to });
 
       expect(patch.ok).toBe(false);
       if (!patch.ok) expect(patch.reason).toContain(`uses \`${name}\``);
@@ -350,10 +406,10 @@ test.each(pages)("lists exactly the places a move takes, in $file", (page) => {
       starts.filter((start) => {
         const to = { file: page.file, ...positionOf(source, start) };
 
-        return start !== offsetOf(source, from) && moveElement(source, from, { side, to }).ok;
+        return start !== offsetOf(source, from) && moveElements(source, [from], { side, to }).ok;
       });
 
-    expect(placesOf(source, from)).toEqual({
+    expect(placesOf(source, [from])).toEqual({
       ok: true,
       beside: takes("before"),
       inside: takes("inside"),
@@ -363,7 +419,7 @@ test.each(pages)("lists exactly the places a move takes, in $file", (page) => {
 
 test("an element that moves into an empty one gets lines of its own", () => {
   const source = `<div>\n  <p>A</p>\n  <section></section>\n</div>\n`;
-  const patch = moveElement(source, at("Card.svelte", source, "<p>"), {
+  const patch = moveElements(source, [at("Card.svelte", source, "<p>")], {
     side: "inside",
     to: at("Card.svelte", source, "<section>"),
   });
@@ -382,7 +438,7 @@ test.each([
   ["into a component", "<p>", "<Card>", "is a component"],
   ["into a void element", "<p>", "<hr", "has no closing tag"],
 ])("refuses to move an element %s", (_name, from, to, reason) => {
-  const patch = moveElement(drawing, at("Card.svelte", drawing, from), {
+  const patch = moveElements(drawing, [at("Card.svelte", drawing, from)], {
     side: "inside",
     to: at("Card.svelte", drawing, to),
   });
@@ -412,7 +468,7 @@ test.each([
 ] as [string, string, string, string, Place, string][])(
   "refuses to move %s",
   (_name, file, source, snippet, place, reason) => {
-    const patch = moveElement(source, at(file, source, snippet), place);
+    const patch = moveElements(source, [at(file, source, snippet)], place);
 
     expect(patch.ok).toBe(false);
     if (!patch.ok) expect(patch.reason).toContain(reason);

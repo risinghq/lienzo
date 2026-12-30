@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { chordOf } from "../../../src/bridge/chord.ts";
 import type { Key } from "../../../src/bridge/protocol.ts";
 import { actionFor } from "./actions.ts";
+import { setCopies } from "./moving.ts";
 
 export const [holding, setHolding] = createSignal(false);
 export const [measuring, setMeasuring] = createSignal(false);
@@ -61,6 +62,7 @@ export function onKeyDown(event: Pressed) {
   if (event.key === "Alt") {
     stop();
     setMeasuring(true);
+    setCopies(true);
   }
 
   const action = actionFor(event.key === "Escape" ? "Escape" : chordOf(event));
@@ -72,11 +74,15 @@ export function onKeyDown(event: Pressed) {
 
 export function onKeyUp(event: Pick<Key, "key">) {
   if (event.key === " ") setHolding(false);
-  if (event.key === "Alt") setMeasuring(false);
+  if (event.key === "Alt") {
+    setMeasuring(false);
+    setCopies(false);
+  }
 }
 
 // A window that loses the focus, as to Alt+Tab, never hears the key come up.
 export function releaseKeys() {
   setHolding(false);
   setMeasuring(false);
+  setCopies(false);
 }

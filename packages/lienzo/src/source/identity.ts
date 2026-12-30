@@ -1,9 +1,9 @@
 import type { Element } from "./language.ts";
 
-// What a structure edit says of the element it moved, removed or made. `from`
-// is where the element started in the old text, absent for a new one. `to` is
-// where it starts in the new text, null for one the edit removed.
-export type Trace = { from?: number; to: number | null };
+// What a structure edit says of an element it moved, removed or made. `from` is
+// where the element started in the old text, absent for a new one. `to` is where
+// it starts in the new text, absent for one the edit removed.
+export type Trace = { from?: number; to?: number };
 
 // A text of a file and its elements, in source order.
 export type Reading = { source: string; elements: Element[] };
@@ -93,8 +93,8 @@ function commonSuffix(a: string, b: string, most: number): number {
 // The text an edit left alone, at the start and at the end of the file. An edit
 // that says what it did bounds both: the text alone does not tell which of two
 // equal siblings was copied, moved or removed.
-function untouched(old: Tree, now: Tree, moved: Node | undefined, made: Node | undefined) {
-  const starts = [moved?.start, made?.start].filter((at) => at !== undefined);
+function untouched(old: Tree, now: Tree, moved: Node[], made: Node[]) {
+  const starts = [...moved, ...made].map(({ start }) => start);
   const prefix = commonPrefix(
     old.source,
     now.source,
@@ -105,8 +105,8 @@ function untouched(old: Tree, now: Tree, moved: Node | undefined, made: Node | u
     old.source,
     now.source,
     Math.min(
-      old.source.length - Math.max(prefix, moved?.end ?? 0),
-      now.source.length - Math.max(prefix, made?.end ?? 0),
+      old.source.length - Math.max(prefix, ...moved.map(({ end }) => end)),
+      now.source.length - Math.max(prefix, ...made.map(({ end }) => end)),
     ),
   );
 
@@ -207,17 +207,27 @@ function pairByOpening(old: Tree, now: Tree): void {
 
 // For each element of the new text, the index of the same element in the old
 // one, or undefined for a new element.
-export function matched(before: Reading, after: Reading, trace?: Trace): (number | undefined)[] {
+export function matched(
+  before: Reading,
+  after: Reading,
+  traces: Trace[] = [],
+): (number | undefined)[] {
   const old = treeOf(before);
   const now = treeOf(after);
 
-  const from = old.all.find((node) => node.start === trace?.from);
-  const to = now.all.find((node) => node.start === trace?.to);
-  if (from && to) pairWhole(from, to);
-  else if (from) from.settled = true;
-  else if (to) to.settled = true;
+  const traced = traces.map((trace) => ({
+    from: old.all.find((node) => node.start === trace.from),
+    to: now.all.find((node) => node.start === trace.to),
+  }));
+  for (const { from, to } of traced) {
+    if (from && to) pairWhole(from, to);
+    else if (from) from.settled = true;
+    else if (to) to.settled = true;
+  }
 
-  const { prefix, suffix } = untouched(old, now, from, to);
+  const moved = traced.flatMap(({ from }) => from ?? []);
+  const made = traced.flatMap(({ to }) => to ?? []);
+  const { prefix, suffix } = untouched(old, now, moved, made);
   pairUntouched(old, now, prefix, suffix);
 
   if (now.all.some(isFree)) {
@@ -255,9 +265,9 @@ const KEY_LENGTH = 6;
 export function keysAfter(
   before: (Reading & { keys: string[] }) | undefined,
   after: Reading,
-  trace?: Trace,
+  traces?: Trace[],
 ): string[] {
-  const kept = before ? matched(before, after, trace) : [];
+  const kept = before ? matched(before, after, traces) : [];
   const taken = new Set(before?.keys);
   const text = digest(after.source);
 

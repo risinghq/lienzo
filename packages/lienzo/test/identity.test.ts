@@ -13,9 +13,9 @@ function readingOf(source: string): Reading {
 
 // The elements of each text by the names a case gives them: `keys` names those
 // of the old text in source order, and a new element shows as `+`.
-function follow(before: string, names: string, after: string, trace?: Trace): string {
+function follow(before: string, names: string, after: string, traces?: Trace[]): string {
   const keys = names.split(" ");
-  const next = keysAfter({ ...readingOf(before), keys }, readingOf(after), trace);
+  const next = keysAfter({ ...readingOf(before), keys }, readingOf(after), traces);
 
   return next.map((key) => (keys.includes(key) ? key : "+")).join(" ");
 }
@@ -75,26 +75,42 @@ describe("an edit says which of equal siblings it acted on", () => {
     before: string,
     names: string,
     after: string,
-    trace: Trace,
+    traces: Trace[],
     keys: string,
   ][] = [
-    ["the copy of the first", three, "1 2 3", four, { to: 8 }, "1 + 2 3"],
-    ["the copy of the last", three, "1 2 3", four, { to: 24 }, "1 2 3 +"],
-    ["the first one removed", three, "1 2 3", two, { from: 0, to: null }, "2 3"],
-    ["the last one removed", three, "1 2 3", two, { from: 16, to: null }, "1 2"],
+    ["the copy of the first", three, "1 2 3", four, [{ to: 8 }], "1 + 2 3"],
+    ["the copy of the last", three, "1 2 3", four, [{ to: 24 }], "1 2 3 +"],
+    ["the first one removed", three, "1 2 3", two, [{ from: 0 }], "2 3"],
+    ["the last one removed", three, "1 2 3", two, [{ from: 16 }], "1 2"],
+    ["two of them removed", three, "1 2 3", "<i>x</i>", [{ from: 0 }, { from: 16 }], "2"],
+    [
+      "two of them put in a new element",
+      three,
+      "1 2 3",
+      "<i>x</i><p><i>x</i><i>x</i></p>",
+      [{ to: 8 }, { from: 0, to: 11 }, { from: 16, to: 19 }],
+      "2 + 1 3",
+    ],
     [
       "the first one moved to the end",
       mixed,
       "1 y 2 3",
       "<b>y</b><i>x</i><i>x</i><i>x</i>",
-      { from: 0, to: 24 },
+      [{ from: 0, to: 24 }],
       "y 2 3 1",
     ],
-    ["a copy, with text added at the top", two, "1 2", `<!-- a --> ${three}`, { to: 19 }, "1 + 2"],
+    [
+      "a copy, with text added at the top",
+      two,
+      "1 2",
+      `<!-- a --> ${three}`,
+      [{ to: 19 }],
+      "1 + 2",
+    ],
   ];
 
-  test.each(cases)("%s", (_, before, names, after, trace, keys) => {
-    expect(follow(before, names, after, trace)).toBe(keys);
+  test.each(cases)("%s", (_, before, names, after, traces, keys) => {
+    expect(follow(before, names, after, traces)).toBe(keys);
   });
 });
 

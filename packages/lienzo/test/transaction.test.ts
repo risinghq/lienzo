@@ -96,6 +96,29 @@ test("an id names its element after an earlier call moved it, and after undo", a
   expect(await placeOf()).toEqual({ place: second });
 });
 
+test("a call names the element that an earlier one made", async () => {
+  const { project, file } = await projectWith();
+  const copyAnd = (at: string) =>
+    run(project, "transaction", {
+      calls: JSON.stringify([
+        { name: "element.duplicate", params: { at: first } },
+        { name: "text.set", params: { at, text: "copy" } },
+      ]),
+    });
+
+  expect(await copyAnd("$2")).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining("$2 names no earlier call"),
+  });
+  expect(await Bun.file(file).text()).toBe(source);
+
+  const result = await copyAnd("$1");
+  const line = `    <p id="a">one</p>\n`;
+  const copied = source.replace(line, line + line.replace("one", "copy"));
+  expect(await Bun.file(file).text()).toBe(copied);
+  expect(result).toMatchObject({ ok: true, data: { at: second } });
+});
+
 test("undo of a transaction writes no file when one of them changed since", async () => {
   const { past, file, texts } = await editBoth();
   const other = path.join(path.dirname(file), "B.tsx");

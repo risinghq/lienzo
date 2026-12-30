@@ -5,36 +5,41 @@ import { familyOf } from "../../../src/source/family.ts";
 import { fileOf } from "../../../src/source/location.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
-import { apply } from "./edits.ts";
+import { apply, naming } from "./edits.ts";
 import { filesOn, setLayers } from "./layers.ts";
 import { setNotice } from "./notice.ts";
 import { frameUnder, pointIn, type Pointer } from "./point.ts";
-import { setGap, setSelected, type Target } from "./selection.ts";
+import { addressesOf, setGap, setSelected, type Target } from "./selection.ts";
 
 // A new element or component to put on a page. `from` is the file that exports
 // the component.
 export type Item = { tag: string; text?: string; from?: string };
 
-// What a drag carries to another place on a page: an element of the page, a new
-// one, or a wish for an agent to write something there.
-export type Cargo = { target: Target } | { item: Item } | { wish: true };
+// What a drag carries to another place on a page: elements of the page, all in
+// one frame, a new one, or a wish for an agent to write something there.
+export type Cargo = { targets: Target[] } | { item: Item } | { wish: true };
 
 // `landing` is where the cargo would go now in `frame`, and is missing where
-// the code cannot take it.
-export type Moving = { cargo: Cargo; frame?: string; landing?: Landing };
+// the code cannot take it. `copies` when the elements stay and copies go there.
+export type Moving = { cargo: Cargo; copies: boolean; frame?: string; landing?: Landing };
 
 const [moving, setMoving] = createSignal<Moving>();
 export { moving };
 
+// Where the pointer was last, and whether that was asked about already.
 let latest: Pointer | undefined;
+let isAsked = true;
+
+// A key that comes up after the drop says nothing about it.
+let isLetGo = false;
 let asking: Promise<void> | undefined;
 
 // The frame whose page knows the places for the cargo of this drag.
 let carriedIn: string | undefined;
 
-// Where the code lets the element go. An element that cannot move says why.
-export async function placesFor(at: string): Promise<PlacesData | undefined> {
-  const result = await read("element.places", { at });
+// Where the code lets the elements go. Elements that cannot move say why.
+export async function placesFor(elements: string[]): Promise<PlacesData | undefined> {
+  const result = await read("element.places", naming(elements));
   if (result.ok) return result.data as PlacesData;
 
   setNotice(result.reason);
@@ -66,12 +71,12 @@ async function openingsFor(from: string | undefined, frame: string): Promise<Pla
 }
 
 async function carry(cargo: Cargo, frame: string): Promise<boolean> {
-  const target = "target" in cargo ? cargo.target : null;
+  const at = "targets" in cargo ? addressesOf(cargo.targets) : [];
   const from = "item" in cargo ? cargo.item.from : undefined;
-  const places = await (target ? placesFor(target.at) : openingsFor(from, frame));
+  const places = await (at.length > 0 ? placesFor(at) : openingsFor(from, frame));
   if (!places) return false;
 
-  await ask(frame, "carry", { ref: target, places });
+  await ask(frame, "carry", { at, places });
   carriedIn = frame;
 
   return true;
@@ -79,38 +84,65 @@ async function carry(cargo: Cargo, frame: string): Promise<boolean> {
 
 // The page answers one question at a time, and only the last place counts.
 async function findLanding() {
-  for (let now = moving(); latest && now; now = moving()) {
-    const { cargo } = now;
+  for (let now = moving(); latest && !isAsked && now; now = moving()) {
+    const { cargo, copies } = now;
     const pointer = latest;
-    latest = undefined;
+    isAsked = true;
 
-    const frame = "target" in cargo ? cargo.target.frame : frameUnder(pointer);
+    const frame = "targets" in cargo ? cargo.targets[0]?.frame : frameUnder(pointer);
     if (frame === undefined) {
-      setMoving({ cargo });
+      setMoving({ cargo, copies });
       continue;
     }
     if (carriedIn !== frame && !(await carry(cargo, frame))) return cancelMoving();
 
     const point = pointIn(frame, pointer);
-    const landing = point && (await ask(frame, "landing", point));
-    if (moving()?.cargo === cargo) setMoving({ cargo, frame, landing: landing ?? undefined });
+    const landing = point && (await ask(frame, "landing", { ...point, copies }));
+    const { copies: isCopying } = moving() ?? now;
+    if (moving()?.cargo === cargo) {
+      setMoving({ cargo, copies: isCopying, frame, landing: landing ?? undefined });
+    }
   }
 }
 
-export function startMoving(cargo: Cargo) {
-  carriedIn = undefined;
-  setMoving({ cargo });
-}
-
-export function moveOver(pointer: Pointer) {
-  latest = pointer;
+function look() {
+  isAsked = false;
   asking ??= findLanding()
     .catch(cancelMoving)
     .finally(() => (asking = undefined));
 }
 
-export function moveTo(at: string, { to, place }: Pick<Landing, "to" | "place">) {
-  return apply("element.move", { at, to, place });
+export function startMoving(cargo: Cargo) {
+  carriedIn = undefined;
+  latest = undefined;
+  isLetGo = false;
+  setMoving({ cargo, copies: false });
+}
+
+export function moveOver(pointer: Pointer, copies: boolean) {
+  latest = pointer;
+  setMoving((now) => now && { ...now, copies });
+  look();
+}
+
+// Alt can go down or up while the pointer stays still.
+export function setCopies(copies: boolean) {
+  const now = moving();
+  if (!now || isLetGo || now.copies === copies) return;
+
+  setMoving({ ...now, copies });
+  look();
+}
+
+// Puts the elements at the place, or copies of them.
+export function putAt(
+  elements: string[],
+  { to, place }: Pick<Landing, "to" | "place">,
+  copies: boolean,
+) {
+  const name = copies ? "element.duplicate" : "element.move";
+
+  return apply(name, { ...naming(elements), to, place });
 }
 
 function insert({ tag, text, from }: Item, at: string, place: Landing["place"]) {
@@ -123,15 +155,18 @@ function insert({ tag, text, from }: Item, at: string, place: Landing["place"]) 
   });
 }
 
-export async function letGoThere() {
+// `copies` as the keys were when the pointer came up.
+export async function letGoThere(copying: boolean) {
+  setCopies(copying);
+  isLetGo = true;
   await asking;
   const now = moving();
   setMoving(undefined);
   if (!now?.landing || now.frame === undefined) return;
 
-  const { cargo, frame, landing } = now;
-  if ("target" in cargo) {
-    await moveTo(cargo.target.at, landing);
+  const { cargo, copies, frame, landing } = now;
+  if ("targets" in cargo) {
+    await putAt(addressesOf(cargo.targets), landing, copies);
     return;
   }
 
