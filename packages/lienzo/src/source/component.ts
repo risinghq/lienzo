@@ -15,8 +15,9 @@ export type Declared = { name: string; kind: Kind; fallback: Literal | null };
 // `code` is an empty value of its type, for a kind of null that has one.
 type Typed = Omit<Declared, "kind"> & { kind: Kind | null; required: boolean; code?: string };
 
-// A parsed file, and how to reach the ones it imports. `open` gives nothing for
-// a module outside the project.
+// A parsed file, and how to reach the ones it imports. `file` is relative to the
+// project, or absolute for one of an installed package. `open` gives nothing for
+// a module whose source or types cannot be read.
 export type Module = {
   file: string;
   source: string;
@@ -160,9 +161,22 @@ function lastName(node: unknown): string | undefined {
   return nameOf(node) ?? nameOf(node.property) ?? nameOf(node.right);
 }
 
-const FUNCTIONS = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
+const FUNCTIONS = [
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  // As the types of a package declare one.
+  "TSDeclareFunction",
+  "TSFunctionType",
+];
 const WRAPPERS = ["memo", "forwardRef"];
-const COMPONENT_TYPES = ["FC", "FunctionComponent"];
+const COMPONENT_TYPES = [
+  "FC",
+  "FunctionComponent",
+  "ForwardRefExoticComponent",
+  "MemoExoticComponent",
+  "Component",
+];
 
 // `stated` are props the code declares by value, and `defaults` the object that
 // gives some of them a value when a tag does not.
@@ -186,9 +200,10 @@ function signatureOf(node: Node): Signature {
     return { ...inner, type: stated ?? inner.type };
   }
 
-  if (value.type === "VariableDeclarator" && isNode(value.init)) {
-    const inner = signatureOf(value.init);
+  if (value.type === "VariableDeclarator") {
     const type = innerType(typeOf(value.id));
+    const holder = isNode(value.init) ? value.init : type;
+    const inner = holder ? signatureOf(holder) : {};
     const stated = COMPONENT_TYPES.includes(lastName(type?.typeName) ?? "")
       ? type && typeArguments(type)[0]
       : undefined;
@@ -489,6 +504,10 @@ async function wrapsText(module: Module, type: Node | undefined, hops = 0): Prom
     return ![name, String(tag ?? ""), element ?? ""].some((one) => HOLDS_NOTHING.test(one));
   }
 
+  // A package names the props of one element so, as in `PartProps<"input">`.
+  const part = isNode(first?.literal) ? literalOf(first.literal) : null;
+  if (HOLDS_NOTHING.test(String(part))) return false;
+
   const found = nameOf(named) === undefined ? undefined : await find(module, name);
   return found ? wrapsText(found.module, found.node, hops + 1) : false;
 }
@@ -568,8 +587,32 @@ const drawsJsx = (node: Node) => {
   return found;
 };
 
-// A function, a class or a `memo` or `forwardRef` call, with JSX in it.
-function isComponent(node: Node): boolean {
+// Whether a type is what a component returns. A compiler writes the one it
+// inferred as `import("react").JSX.Element`.
+function isDrawn(type: Node | undefined): boolean {
+  if (type?.type === "TSUnionType") return listOf(type.types).some(isDrawn);
+
+  return DRAWN.includes(lastName(type?.typeName ?? type?.qualifier) ?? "");
+}
+
+// Whether the types of a package declare a component: a function that returns
+// what a page draws, or a constant of a type such as `FC`.
+function declaresComponent(node: Node): boolean {
+  const type = node.type === "VariableDeclarator" ? innerType(typeOf(node.id)) : node;
+  if (!type) return false;
+  if (COMPONENT_TYPES.includes(lastName(type.typeName) ?? "")) return true;
+
+  return (
+    ["TSDeclareFunction", "TSFunctionType"].includes(type.type) &&
+    isDrawn(innerType(isNode(type.returnType) ? type.returnType : undefined))
+  );
+}
+
+// A function, a class or a `memo` or `forwardRef` call, with JSX in it, or the
+// declaration of one.
+export function isComponent(node: Node): boolean {
+  if (declaresComponent(node)) return true;
+
   const value = unwrapped(
     node.type === "VariableDeclarator" && isNode(node.init) ? node.init : node,
   );
@@ -583,7 +626,7 @@ function isComponent(node: Node): boolean {
 // under, or "default".
 export type Exported = { name: string; exported: string; node: Node };
 
-const PASCAL = /^[A-Z][\w$]*$/;
+export const PASCAL = /^[A-Z][\w$]*$/;
 
 // A file named `index` goes by its folder.
 export function pascal(file: string): string {

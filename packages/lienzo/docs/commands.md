@@ -103,24 +103,25 @@ id.
 
 ## The commands
 
-| Command             | Parameters                             | Does                                                         |
-| ------------------- | -------------------------------------- | ------------------------------------------------------------ |
-| `element.get`       | `at`                                   | Reads the tag, the class list and the text.                  |
-| `element.where`     | `at`                                   | Tells the element's location, or `null` when it is gone.     |
-| `element.duplicate` | `at`, `with?`, `place?`, `to?`         | Copies the element right after itself, or to another place.  |
-| `element.move`      | `at`, `with?`, `place`, `to`           | Moves the element to another place in its file.              |
-| `element.places`    | `at`, `with?`                          | Lists where `element.move` can put the element.              |
-| `element.wrap`      | `at`, `with?`, `tag`, `style?`         | Wraps the element in a new tag.                              |
-| `element.insert`    | `at`, `tag`, `place`, `from?`, `text?` | Adds an element or a component before, after or inside it.   |
-| `element.openings`  | `file`                                 | Lists where `element.insert` can put a new element.          |
-| `element.code`      | `at`, `with?`                          | Reads the code of an element, or of several of one file.     |
-| `element.paste`     | `at`, `code`, `place`, `from?`         | Puts code before, after or inside the element.               |
-| `element.remove`    | `at`, `with?`                          | Removes the element.                                         |
-| `class.set`         | `at`, `class`                          | Adds a class, replacing the classes it overrides.            |
-| `class.remove`      | `at`, `class`                          | Removes a class.                                             |
-| `text.get`          | `at`, `shown?`                         | Lists the pieces of an element's text and where each is.     |
-| `text.set`          | `at`, `text`, `from?`, `place?`        | Replaces an element's text, or the piece `from` names.       |
-| `prop.set`          | `at`, `name`, `value`                  | Sets an attribute to a plain string; refuses a computed one. |
+| Command             | Parameters                             | Does                                                        |
+| ------------------- | -------------------------------------- | ----------------------------------------------------------- |
+| `element.get`       | `at`                                   | Reads the tag, the class list and the text.                 |
+| `element.where`     | `at`                                   | Tells the element's location, or `null` when it is gone.    |
+| `element.duplicate` | `at`, `with?`, `place?`, `to?`         | Copies the element right after itself, or to another place. |
+| `element.move`      | `at`, `with?`, `place`, `to`           | Moves the element to another place in its file.             |
+| `element.places`    | `at`, `with?`                          | Lists where `element.move` can put the element.             |
+| `element.wrap`      | `at`, `with?`, `tag`, `style?`         | Wraps the element in a new tag.                             |
+| `element.insert`    | `at`, `tag`, `place`, `from?`, `text?` | Adds an element or a component before, after or inside it.  |
+| `element.openings`  | `file`                                 | Lists where `element.insert` can put a new element.         |
+| `element.code`      | `at`, `with?`                          | Reads the code of an element, or of several of one file.    |
+| `element.paste`     | `at`, `code`, `place`, `from?`         | Puts code before, after or inside the element.              |
+| `element.remove`    | `at`, `with?`                          | Removes the element.                                        |
+| `class.set`         | `at`, `class`                          | Adds a class, replacing the classes it overrides.           |
+| `class.remove`      | `at`, `class`                          | Removes a class.                                            |
+| `text.get`          | `at`, `shown?`                         | Lists the pieces of an element's text and where each is.    |
+| `text.set`          | `at`, `text`, `from?`, `place?`        | Replaces an element's text, or the piece `from` names.      |
+| `prop.set`          | `at`, `name`, `value?`                 | Sets an attribute to a plain string, or takes it out.       |
+| `prop.list`         | `at`                                   | Lists the attributes the installed packages add to it.      |
 
 | Command             | Parameters               | Does                                                      |
 | ------------------- | ------------------------ | --------------------------------------------------------- |
@@ -130,11 +131,12 @@ id.
 | `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
 | `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |
 
-| Command          | Parameters             | Does                                                               |
-| ---------------- | ---------------------- | ------------------------------------------------------------------ |
-| `component.list` |                        | Lists the components `element.insert` can place.                   |
-| `component.get`  | `at`                   | Reads the props a component's tag states and the ones it takes.    |
-| `component.set`  | `at`, `name`, `value?` | Sets a prop of a component's tag, or takes it out without `value`. |
+| Command               | Parameters             | Does                                                               |
+| --------------------- | ---------------------- | ------------------------------------------------------------------ |
+| `component.list`      |                        | Lists the project's components `element.insert` can place.         |
+| `component.installed` |                        | Lists the components of the packages the project depends on.       |
+| `component.get`       | `at`                   | Reads the props a component's tag states and the ones it takes.    |
+| `component.set`       | `at`, `name`, `value?` | Sets a prop of a component's tag, or takes it out without `value`. |
 
 ## Text
 
@@ -330,6 +332,26 @@ starts with its own name. `component.list` gives each component's `name` and
 tests, the files Next draws by their name, such as `page.tsx`, and the pages,
 layouts, `App.vue` and `error.vue` of a Vue app. It also leaves out `App.svelte`
 and SvelteKit's route files, such as `+page.svelte`.
+
+`component.installed` lists the components of the packages in the project's
+`package.json`, each with the `from` that `element.insert` takes, such as
+`@acme/ui/button`:
+
+```sh
+bun src/cli.ts element.insert --root DIR --at src/Page.tsx:12:7 --place after --tag Button --from @acme/ui/button
+```
+
+It reads what a package exports: its types when it has them, else its source. A
+component exported twice is listed once, from its own module rather than one
+that gathers many. It leaves out what is written for a framework the project
+does not depend on, and packages that name no framework. `absent` names the
+packages a component imports that are not installed: install them before you
+place it, since the page cannot draw it without them.
+
+`prop.list` gives the attributes the installed packages add to any element, from
+the file each names as `web-types` in its `package.json`: `does`, the values as
+`kind`, and what the element states. `prop.set` writes one, and takes it out
+without `value`.
 
 The import is written once. A file that already imports the component keeps the
 name it gave it. Otherwise the import comes from where most other files of the

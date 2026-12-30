@@ -33,7 +33,10 @@ export function declaredBy(statement: Node): string[] {
 
   const variables = listOf(statement.declarations).flatMap((one) => boundBy(one.id));
 
-  return [...variables, ...(statement.type.endsWith("Declaration") ? boundBy(statement.id) : [])];
+  // `TSDeclareFunction` is one with no body, as in the types of a package.
+  const isNamed = /Declaration$|^TSDeclareFunction$/.test(statement.type);
+
+  return [...variables, ...(isNamed ? boundBy(statement.id) : [])];
 }
 
 // The names a program or a block declares in its own statements.

@@ -449,6 +449,17 @@ The page stamps no node with the id of a component's tag, so the bridge finds
 what the tag drew by the mark React keeps in its fibers. That is how the new
 component is selected.
 
+The components of a package are read the same way
+([installed.ts](../src/commands/installed.ts)). The `exports` of its
+`package.json` say which modules a project can import
+([installed.ts](../src/project/installed.ts)), and
+[offered.ts](../src/source/offered.ts) finds the components each one hands on.
+Types say what a component takes even when its code is compiled, so they are
+read first. What a package adds to every element, such as the entrance an
+attribute plays, comes from its web-types file
+([web-types.ts](../src/project/web-types.ts)). lienzo holds no list of any
+package's own words.
+
 Copied code can use names its new file does not have.
 [scope.ts](../src/source/scope.ts) finds the names the code reads and what each
 one means in the file it came from. [imports.ts](../src/commands/imports.ts)
@@ -532,6 +543,8 @@ id, so it still names the tag.
 
 The gaps:
 
+- Solid keeps no mark, so the inspector shows no component there and what a tag
+  drew has no outline.
 - React 18 with the classic JSX transform, or with another library's JSX
   runtime, copies the props without the mark, so the inspector shows no
   component there.

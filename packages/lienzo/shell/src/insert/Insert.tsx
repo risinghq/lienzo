@@ -1,20 +1,18 @@
-import { Component, MessageSquarePlus } from "lucide";
 import { createSignal, For, refresh, Show } from "solid-js";
-import type { InsertableData } from "../../../src/protocol.ts";
+import type { InsertableData, InstalledData } from "../../../src/protocol.ts";
+import { familyOf } from "../../../src/source/family.ts";
 import { read } from "../api.ts";
-import { carryFrom } from "../canvas/carrying.ts";
-import { iconOf } from "../layers/kinds.ts";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
-import { Icon } from "../parts/Icon.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { createAnswer } from "../state/answer.ts";
 import { revision } from "../state/edits.ts";
 import { listed } from "../state/listed.ts";
-import { moving, putBy, type Item } from "../state/moving.ts";
-import { setNotice } from "../state/notice.ts";
-import { selected } from "../state/selection.ts";
+import type { Item } from "../state/moving.ts";
+import { needsFromCode } from "./needs.ts";
+import { Package } from "./Package.tsx";
+import { Row } from "./Row.tsx";
 
 // The text makes a new element show on the page before it has a style.
 const ELEMENTS: Item[] = [
@@ -28,59 +26,9 @@ const ELEMENTS: Item[] = [
   { tag: "hr" },
 ];
 
-type New = { item: Item } | { wish: true };
-
-function place(cargo: New) {
-  const target = selected();
-  if (target && target.at !== "") void putBy(cargo, target);
-  else setNotice("Select an element to put it after, or drag it onto a page.");
-}
-
-function Row(props: { cargo: New; note?: string; missing?: string[] }) {
-  const missing = () => props.missing ?? [];
-  const isOff = () => missing().length > 0;
-  const icon = () => {
-    if (!("item" in props.cargo)) return MessageSquarePlus;
-
-    return props.cargo.item.from ? Component : iconOf(props.cargo.item.tag);
-  };
-
-  function press(event: PointerEvent) {
-    if (event.button !== 0 || isOff()) return;
-    const row = event.currentTarget as HTMLElement;
-    carryFrom(event, row, props.cargo, () => place(props.cargo));
-  }
-
-  return (
-    <button
-      type="button"
-      class="-mx-1.5 flex w-[calc(100%+12px)] touch-none items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-raised aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
-      style={{ cursor: moving() ? (moving()?.landing ? "grabbing" : "no-drop") : undefined }}
-      aria-disabled={isOff() ? "true" : "false"}
-      onPointerDown={press}
-      // A pointer places the item when it comes up. A key has no pointer.
-      onClick={(event) => event.detail === 0 && !isOff() && place(props.cargo)}
-    >
-      <span class="grid size-7 shrink-0 place-items-center rounded-md border border-line text-muted">
-        <Icon icon={icon()} size={15} />
-      </span>
-
-      <span class="min-w-0 flex-1">
-        <Show
-          when={"item" in props.cargo && props.cargo.item}
-          fallback={<span class="block">Ask an agent</span>}
-        >
-          {(item) => <span class="block truncate font-mono text-small">{item().tag}</span>}
-        </Show>
-        <Show when={props.note}>
-          <span class="block truncate text-small text-muted" title={props.note}>
-            {isOff() ? `Needs ${missing().join(", ")} from code` : props.note}
-          </span>
-        </Show>
-      </span>
-    </button>
-  );
-}
+const cargoOf = ({ name, file }: InsertableData) => ({
+  item: { tag: name, source: { from: file, family: familyOf(file) } },
+});
 
 export function Insert() {
   const [search, setSearch] = createSignal("");
@@ -89,11 +37,20 @@ export function Insert() {
 
     return listed<InsertableData>(read("component.list", {}));
   });
+  // An edit changes no package, so this is read once each time the tab opens.
+  const installed = createAnswer(() => listed<InstalledData>(read("component.installed", {})));
 
-  const matches = (text: string) => text.toLowerCase().includes(search().trim().toLowerCase());
+  const wanted = () => search().trim().toLowerCase();
+  const matches = (text: string) => text.toLowerCase().includes(wanted());
   const elements = () => ELEMENTS.filter(({ tag, text }) => matches(`${tag} ${text ?? ""}`));
   const found = () =>
     (components()?.items ?? []).filter(({ name, file }) => matches(`${name} ${file}`));
+  const packaged = () =>
+    (installed()?.items ?? []).filter(({ name, from }) => matches(`${name} ${from}`));
+
+  const packages = () => [...new Set(packaged().map((one) => one.package))];
+  const isAnswered = () => components() !== undefined && installed() !== undefined;
+  const count = () => found().length + elements().length + packaged().length;
 
   return (
     <div data-insert>
@@ -120,9 +77,7 @@ export function Insert() {
       <Show when={found().length > 0}>
         <Field label="Components">
           <For each={found()}>
-            {({ name, file, missing }) => (
-              <Row cargo={{ item: { tag: name, from: file } }} note={file} missing={missing} />
-            )}
+            {(one) => <Row cargo={cargoOf(one)} note={one.file} off={needsFromCode(one.missing)} />}
           </For>
         </Field>
       </Show>
@@ -131,7 +86,22 @@ export function Insert() {
           <For each={elements()}>{(item) => <Row cargo={{ item }} />}</For>
         </Field>
       </Show>
-      <Show when={components() && found().length + elements().length === 0}>
+
+      <Show when={installed()?.problem}>
+        {(why) => (
+          <Problem what="The installed packages" why={why()} retry={() => refresh(installed)} />
+        )}
+      </Show>
+      <For each={packages()}>
+        {(name) => (
+          <Package
+            name={name}
+            components={packaged().filter((one) => one.package === name)}
+            isSearch={wanted() !== ""}
+          />
+        )}
+      </For>
+      <Show when={isAnswered() && count() === 0}>
         <Hint>Nothing matches “{search().trim()}”.</Hint>
       </Show>
     </div>

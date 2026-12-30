@@ -2,7 +2,7 @@ import { locate } from "../project/address.ts";
 import { sourceFiles } from "../project/files.ts";
 import type { Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
-import { componentsIn, find, startOf, type Module, type Start } from "../source/component.ts";
+import { find, startOf, type Module, type Start } from "../source/component.ts";
 import type { Node } from "../source/estree.ts";
 import { familyOf } from "../source/family.ts";
 import { insertTag, type Spot } from "../source/insert.ts";
@@ -11,8 +11,9 @@ import { attributeOf } from "../source/jsx/usage.ts";
 import type { Literal } from "../source/literal.ts";
 import { fileOf } from "../source/location.ts";
 import { namesIn } from "../source/names.ts";
+import { offeredBy } from "../source/offered.ts";
 import { refuse } from "../source/refusal.ts";
-import { editFile } from "./file.ts";
+import { editFile, exists } from "./file.ts";
 import { addImport, isPart, isRelative, reaches, specifierFor, type Part } from "./imports.ts";
 import { modulesOf, type Modules } from "./modules.ts";
 import { registeredIn } from "./registered.ts";
@@ -61,28 +62,36 @@ function tagOf(family: string, name: string, component: string, { props, text }:
   return text ? `<${open}>${component}</${name}>` : `<${open} />`;
 }
 
+// The types of a package say what a JSX file draws, in a file of no such ending.
+export const componentFamily = (module: Module) => (module.single ? familyOf(module.file) : "jsx");
+
 const isUsed = (program: Node, name: string) => namesIn([program]).has(name);
 
 // Writes a component's tag next to the element or inside it, with a value for
-// each prop it requires, and its import where the file lacks one.
+// each prop it requires, and its import where the file lacks one. `from` is a
+// file of the project, or a module an installed package exports.
 export async function placeComponent(
   project: Project,
   at: string,
   spot: Spot,
   name: string,
-  file: string,
+  from: string,
 ): Promise<Result> {
+  const modules = modulesOf(project);
+  const isOurs = await exists(project, from);
+  const opened = await (isOurs ? modules.open(from) : modules.installed(from));
+  if (!opened) return refuse(`${from} is no file of the project, and no package has it`);
+  const component = (await offeredBy(opened)).find((one) => one.name === name);
+  if (!component) return refuse(`${from} exports no component ${name}`);
+
+  const { module } = component;
   const target = fileOf(at);
-  const family = familyOf(file);
+  const family = componentFamily(module);
   if (familyOf(target) !== family) {
-    return refuse(`${target} cannot draw ${name}, which ${file} holds`);
+    return refuse(`${target} cannot draw ${name}, which ${from} holds`);
   }
 
-  const modules = modulesOf(project);
   const registered = family === "vue" ? await registeredIn(project) : new Map<string, string>();
-  const module = await modules.open(file);
-  const component = componentsIn(module).find((one) => one.name === name);
-  if (!component) return refuse(`${file} exports no component ${name}`);
   if (await reaches(modules, module, target, registered)) {
     return refuse(`${name} draws what ${target} holds, so it would draw itself without end`);
   }
@@ -92,9 +101,11 @@ export async function placeComponent(
     return refuse(`${name} needs ${start.missing.join(", ")}, which only its code can give it`);
   }
 
-  const part = { ...component, module };
   const into = await modules.open(target);
-  const wanted = await importOf(project, modules, into, part, registered.get(file));
+  const wanted = await importOf(project, modules, into, component, {
+    registered: registered.get(from),
+    installed: isOurs ? undefined : from,
+  });
   if ("reason" in wanted) return wanted;
 
   return editFile(
@@ -112,13 +123,14 @@ export async function placeComponent(
 }
 
 // How the file names the component: by an import it has, by the name the
-// framework registers it under, or by an import to add.
+// framework registers it under, or by an import to add. `installed` is the
+// module of a package that exports it.
 async function importOf(
   project: Project,
   modules: Modules,
   into: Module,
   part: Part,
-  registered?: string,
+  { registered, installed }: { registered?: string; installed?: string },
 ) {
   for (const one of importedNames(into.program)) {
     if (await isPart(into, one, part)) return { ...one, present: true };
@@ -132,9 +144,9 @@ async function importOf(
 
   const files = await sourceFiles(project.root, ".tsx", ".jsx", ".ts", ".vue", ".svelte", ".astro");
   const used = await usedElsewhere(modules, files, part);
-  if (used && (await modules.resolve(into.file, used.from))) return { ...used, present: false };
+  if (used && (await into.open(used.from))) return { ...used, present: false };
 
-  const from = await specifierFor(modules, files, into, part.module.file);
+  const from = installed ?? (await specifierFor(modules, files, into, part.module.file));
 
   return { from, exported: part.exported, name, present: false };
 }

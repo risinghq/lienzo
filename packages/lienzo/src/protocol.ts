@@ -266,6 +266,22 @@ export type CodeData = { code: string; from: string };
 // that exports it, and the required props that keep it from being placed.
 export type InsertableData = { name: string; file: string; missing: string[] };
 
+// One row of `component.installed`: a component of an installed package. `from`
+// is the module to import it from, `family` the kind of file that can draw it,
+// and `absent` the packages it needs that are not installed.
+export type InstalledData = {
+  name: string;
+  package: string;
+  from: string;
+  family: string;
+  missing: string[];
+  absent: string[];
+};
+
+// One row of `prop.list`: an attribute that an installed package gives a meaning
+// on any element, such as an entrance it plays.
+export type AddedPropData = PropData & { package: string; does: string };
+
 // One row of `change.list`: a file lienzo wrote that differs from the last
 // commit, and its diff. `foreign` says why the file holds changes lienzo did
 // not make, which `change.commit` leaves to a person.

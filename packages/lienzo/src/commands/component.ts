@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { addressesIn } from "../project/address.ts";
 import { sourceFiles } from "../project/files.ts";
 import type { ComponentData, InsertableData, PropData, Result } from "../protocol.ts";
@@ -54,10 +55,12 @@ export const componentGet: Command = {
 
     const found = await propsOf(await modulesOf(project).open(location.file), usage.name);
     const address = addressesIn(project, location.file, source);
+    // A component of a package has no file of the project.
+    const file = found && !isAbsolute(found.file) ? found.file : null;
     const data: ComponentData = {
       at: address(offsetOf(source, location)),
       name: usage.name,
-      file: found?.file ?? null,
+      file,
       props: propsData(usage.props, found?.props ?? []),
     };
 

@@ -27,6 +27,8 @@ export async function reaches(
   seen = new Set<string>(),
 ): Promise<boolean> {
   if (module.file === file) return true;
+  // An installed package draws nothing of the project.
+  if (path.isAbsolute(module.file)) return false;
   if (seen.has(module.file)) return false;
   seen.add(module.file);
 

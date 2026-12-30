@@ -7,11 +7,21 @@ import { refuse } from "./refusal.ts";
 const NAME = /^[A-Za-z_][\w:.-]*$/;
 const UNSAFE = /["{}\\`<>]/;
 
+const isComputed = (name: string, tag: string) =>
+  refuse(`${name} of <${tag}> is computed, not a literal`);
+
 // Sets an attribute to a string the source states outright. An attribute whose
 // value is an expression, or that a spread may also set, is not overwritten.
-export function patchProp(source: string, at: Location, name: string, value: string): Patch {
+// With no value the attribute goes.
+export function patchProp(
+  source: string,
+  at: Location,
+  name: string,
+  value: string | undefined,
+): Patch {
   if (!NAME.test(name)) return refuse(`"${name}" is not an attribute name`);
-  if (UNSAFE.test(value)) return refuse(`"${value}" needs an expression, not a quoted value`);
+  if (value !== undefined && UNSAFE.test(value))
+    return refuse(`"${value}" needs an expression, not a quoted value`);
 
   const found = elementAt(source, at);
   if (!found.ok) return found;
@@ -21,11 +31,17 @@ export function patchProp(source: string, at: Location, name: string, value: str
   const stated = held.find((attribute) => attribute.value?.literal !== undefined) ?? held[0];
   const out = new MagicString(source);
 
-  if (!stated) {
+  if (value === undefined) {
+    if (!stated) return { ok: true, code: source };
+    if (stated.value && stated.value.literal === undefined) return isComputed(name, element.name);
+    out.remove(source.slice(0, stated.start).trimEnd().length, stated.end);
+  } else if (!stated) {
     if (element.spread) return refuse(`<${element.name}> spreads props that may set ${name}`);
     out.appendLeft(element.nameEnd, ` ${name}="${value}"`);
-  } else if (stated.value?.literal === undefined) {
-    return refuse(`${name} of <${element.name}> is computed, not a literal`);
+  } else if (!stated.value) {
+    out.appendLeft(stated.end, `="${value}"`);
+  } else if (stated.value.literal === undefined) {
+    return isComputed(name, element.name);
   } else {
     out.overwrite(stated.value.start, stated.value.end, `"${value}"`);
   }
