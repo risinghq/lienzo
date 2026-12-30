@@ -24,7 +24,7 @@ type Card = {
   children?: Child;
 };
 
-const showCard = ({ title, login, project, site, children }: Card, status = 200) =>
+export const showCard = ({ title, login, project, site, children }: Card, status = 200) =>
   showPage(
     {
       title,

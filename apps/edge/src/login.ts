@@ -1,5 +1,6 @@
-import { api } from "./github.ts";
+import { enroll, type MemberEnv } from "./members.ts";
 import { cookieOf, localPath, open, seal } from "./session.ts";
+import { showNoAnswer, showNotOpen, showUnfinished } from "./views/signing-in.tsx";
 
 export type LoginEnv = {
   GITHUB_CLIENT_ID?: string;
@@ -30,6 +31,25 @@ export async function githubToken(request: Request, env: LoginEnv): Promise<stri
   const sealed = cookieOf(request, TOKEN_COOKIE);
 
   return env.SESSION_SECRET && sealed ? open(env.SESSION_SECRET, sealed) : undefined;
+}
+
+// Where the sign-in returns to. A form's address answers no GET, so a form sent
+// after the login expired returns to the page that held it.
+function returnPath(request: Request): string {
+  const here = new URL(request.url);
+  if (request.method === "GET" || request.method === "HEAD") return here.pathname + here.search;
+
+  const referer = request.headers.get("referer") ?? "";
+  if (!referer.startsWith(`${here.origin}/`)) return "/app";
+
+  return localPath(new URL(referer).pathname);
+}
+
+export function toLogin(request: Request): Response {
+  const login = new URL("/_cloud/login", request.url);
+  login.searchParams.set("next", returnPath(request));
+
+  return Response.redirect(login.toString(), request.method === "POST" ? 303 : 302);
 }
 
 // Sends the browser to GitHub, and back to `next` once it has signed in.
@@ -64,12 +84,8 @@ export function logout(request: Request): Response {
   return new Response(null, { status: 303, headers });
 }
 
-// The user's login and GitHub token when the App is installed where they can
-// see it, so they may read a review; undefined otherwise.
-async function reviewer(
-  code: string,
-  env: Required<LoginEnv>,
-): Promise<{ login: string; token: string } | undefined> {
+// The GitHub token of the person GitHub sent back with `code`.
+async function redeem(code: string, env: LoginEnv): Promise<string | undefined> {
   const exchanged = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
@@ -80,21 +96,13 @@ async function reviewer(
     }),
   });
   const { access_token } = (await exchanged.json().catch(() => ({}))) as { access_token?: string };
-  if (!access_token) return undefined;
 
-  const installations = await api("/user/installations", access_token);
-  if (!installations.ok) return undefined;
-  const { total_count } = (await installations.json()) as { total_count: number };
-  if (total_count === 0) return undefined;
-
-  const user = await api("/user", access_token);
-
-  return user.ok
-    ? { login: ((await user.json()) as { login: string }).login, token: access_token }
-    : undefined;
+  return access_token;
 }
 
-export async function finishLogin(request: Request, env: LoginEnv): Promise<Response> {
+// GET /_cloud/callback: where GitHub sends the browser back. Only a member is
+// signed in here.
+export async function finishLogin(request: Request, env: LoginEnv & MemberEnv): Promise<Response> {
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSION_SECRET) {
     return new Response("no login", { status: 501 });
   }
@@ -102,14 +110,17 @@ export async function finishLogin(request: Request, env: LoginEnv): Promise<Resp
   const params = new URL(request.url).searchParams;
   const next = await open(env.SESSION_SECRET, params.get("state") ?? "");
   const code = params.get("code");
-  if (next === undefined || !code) return new Response("login expired", { status: 400 });
-  const who = await reviewer(code, env as Required<LoginEnv>);
-  if (!who) return new Response("this GitHub account cannot see the App", { status: 403 });
+  if (next === undefined || !code) return showUnfinished();
+
+  const token = await redeem(code, env);
+  const person = token && (await enroll(env, token));
+  if (!person) return showNoAnswer();
+  if (!person.isMember) return showNotOpen(person.login);
 
   const headers = new Headers({ location: localPath(next) });
   for (const [name, value] of [
-    [COOKIE, who.login],
-    [TOKEN_COOKIE, who.token],
+    [COOKIE, person.login],
+    [TOKEN_COOKIE, token],
   ] as const) {
     const sealed = await seal(env.SESSION_SECRET, value, SESSION_SECONDS);
     headers.append("set-cookie", cookieFor(name, sealed, SESSION_SECONDS));

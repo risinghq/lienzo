@@ -3,6 +3,7 @@ import { getPlatformProxy } from "wrangler";
 import { handle, type Env } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";
+import { answerAbout, TEAM } from "./people.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -17,6 +18,7 @@ const env = {
   CAPTURES: platform.env.CAPTURES,
   DB: platform.env.DB,
   TOKEN: "secret",
+  TEAM,
   GITHUB_CLIENT_ID: "cid",
   GITHUB_CLIENT_SECRET: "csecret",
   SESSION_SECRET: "session-secret",
@@ -34,6 +36,8 @@ function github(readable: Record<string, string> = { ana: "admin" }) {
         ? Response.json({ user: { login: "ana", id: 1 } })
         : new Response("{}", { status: 404 });
     }
+    const about = answerAbout(url, init);
+    if (about) return about;
     if (url.endsWith("/acme/site/installation")) return Response.json({ id: 7 });
     if (url.endsWith("/access_tokens")) return Response.json({ token: "ghs_read" });
     if (url.endsWith("/installation")) return new Response("{}", { status: 404 });

@@ -1,14 +1,10 @@
 import type { FC } from "hono/jsx";
 import type { Listed } from "../db.ts";
-import type { Repo } from "../repos.ts";
 import { primary } from "./button.css.ts";
 import { Icon } from "./icons.tsx";
 import { Avatar, Head, showPage } from "./page.tsx";
-import { foot, link, wrong } from "./page.css.ts";
 import { ago, FilteredSheet, RowText } from "./rows.tsx";
 import * as rows from "./rows.css.ts";
-
-const INSTALL_URL = "https://github.com/apps/lienzo-rising/installations/new";
 
 // From here on, a list is long enough to search.
 const MANY = 8;
@@ -66,94 +62,6 @@ export const showProjects = ({ login, projects, running }: Projects) => {
       </>
     ),
   });
-};
-
-const RepoRow: FC<{ repo: Repo; isAdded: boolean }> = ({ repo, isAdded }) => (
-  <li class={rows.item} data-name={repo.name}>
-    <button class={rows.row} name="repo" value={repo.name}>
-      <Avatar login={ownerOf(repo.name)} size={28} />
-      <RowText
-        name={nameOf(repo.name)}
-        detail={isAdded ? `${ownerOf(repo.name)} · Already a project` : ownerOf(repo.name)}
-      >
-        {repo.isPrivate ? (
-          <span class={rows.glyph} title="Private">
-            <Icon name="lock" />
-          </span>
-        ) : null}
-      </RowText>
-      {repo.pushed ? <span class={rows.side}>{ago(repo.pushed)}</span> : null}
-    </button>
-  </li>
-);
-
-type Repositories = {
-  login: string;
-  repos: Repo[];
-
-  // The repositories that are projects already.
-  added: Set<string>;
-
-  // No project yet, so this list is the first thing a person sees.
-  isFirst: boolean;
-  problem?: string;
-};
-
-export const showRepositories = (
-  { login, repos, added, isFirst, problem }: Repositories,
-  status = 200,
-) => {
-  const title = isFirst ? "Open your first project" : "Add a project";
-
-  return showPage(
-    {
-      title,
-      crumbs: isFirst ? [] : [PROJECTS, { name: "Add" }],
-      login,
-      children: (
-        <>
-          <Head
-            title={title}
-            about="Choose a repository. Nothing is added to it: Lienzo keeps its settings here."
-          />
-          {problem ? (
-            <p class={wrong} role="alert">
-              {problem}
-            </p>
-          ) : null}
-          {repos.length === 0 ? (
-            <div class={rows.sheet}>
-              <div class={rows.empty}>
-                <p>The Lienzo App cannot read any of your repositories yet.</p>
-                <a class={primary} href={INSTALL_URL}>
-                  Give it a repository
-                </a>
-              </div>
-            </div>
-          ) : (
-            <>
-              <FilteredSheet of="repository">
-                <form method="post" action="/app/new">
-                  <ul class={rows.list}>
-                    {repos.map((repo) => (
-                      <RepoRow repo={repo} isAdded={added.has(repo.name)} />
-                    ))}
-                  </ul>
-                </form>
-              </FilteredSheet>
-              <p class={foot}>
-                Missing a repository?{" "}
-                <a class={link} href={INSTALL_URL}>
-                  Choose which repositories the App can read
-                </a>
-              </p>
-            </>
-          )}
-        </>
-      ),
-    },
-    status,
-  );
 };
 
 type Apps = { login: string; repo: string; apps: string[] };

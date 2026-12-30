@@ -1,8 +1,9 @@
-import { issueToken, loginOfToken, signUp } from "./db.ts";
+import { issueToken, loginOfToken } from "./db.ts";
 import { api, credentialsOf, github, readToken, type AppEnv } from "./github.ts";
 import { signedIn, type LoginEnv } from "./login.ts";
+import { enroll, type MemberEnv } from "./members.ts";
 
-export type AccountEnv = LoginEnv & AppEnv & { DB: D1Database };
+export type AccountEnv = LoginEnv & AppEnv & MemberEnv;
 
 const bearer = (request: Request) =>
   /^Bearer (lz_[0-9a-f]{64})$/.exec(request.headers.get("authorization") ?? "")?.[1];
@@ -35,7 +36,8 @@ export function cliConfig(env: LoginEnv): Response {
 // The CLI runs the device flow against GitHub itself and hands over the user
 // token it got. GitHub vouches that the token was issued to this App, so a
 // token from any other application is refused. The Worker keeps no part of the
-// GitHub token: it issues its own and stores that token's hash.
+// GitHub token: it issues its own and stores that token's hash. Anyone gets
+// one, since anyone may share their own dev server.
 export async function exchange(
   request: Request,
   env: AccountEnv,
@@ -59,14 +61,13 @@ export async function exchange(
   });
   if (!issued.ok) return new Response("GitHub does not know this token", { status: 401 });
 
-  const { user } = (await issued.json()) as { user?: { login: string; id: number } };
-  if (!user) return new Response("GitHub does not know this token", { status: 401 });
+  const person = await enroll(env, body.accessToken, now);
+  if (!person) return new Response("GitHub did not answer. Try again.", { status: 502 });
 
-  await signUp(env.DB, user.login, user.id, now);
   const label = typeof body.label === "string" ? body.label.slice(0, 80) : "lienzo cli";
-  const token = await issueToken(env.DB, user.login, label, now);
+  const token = await issueToken(env.DB, person.login, label, now);
 
-  return Response.json({ token, login: user.login });
+  return Response.json({ token, login: person.login });
 }
 
 // Whether `login` may read `repo`, which the App's installation there can see.

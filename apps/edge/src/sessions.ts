@@ -3,6 +3,7 @@ import { randomHex } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { credentialsOf, readToken, type AppEnv } from "./github.ts";
 import { admit, recordCanvas, recordEnd, recordFailure, type Open } from "./hours.ts";
+import { isMember } from "./members.ts";
 
 // The object of a hosted session: a host with a container that can be ended.
 export type SessionHolder = EpochHolder & { end(): Promise<void> };
@@ -46,8 +47,13 @@ export type Place = {
   project?: string;
 };
 
+// Not a GitHub login, so no signed-in person owns a sample session.
+export const SAMPLE_OWNER = "~sample";
+
 const NO_HOURS =
   "Hosted sessions have used their hours for this month. They open again on the 1st. Until then, run lienzo on your own machine.";
+const NOT_OPEN =
+  "Hosted sessions are only for our own team for now. On your own machine, lienzo dev opens the same canvas.";
 const ONE_OPEN = "You already have a session open. End it to open another.";
 
 // Calls the control server of a session's container.
@@ -73,6 +79,10 @@ export function askSession(
 // is no secret: the edge opens it only for the owner (see hosts.ts).
 export async function placeSession(env: SessionEnv, place: Place): Promise<Placed> {
   if (!credentialsOf(env)) return { ok: false, status: 501, reason: "no GitHub App" };
+
+  const { owner } = place;
+  const isOpen = owner === undefined || owner === SAMPLE_OWNER || (await isMember(env.DB, owner));
+  if (!isOpen) return { ok: false, status: 403, reason: NOT_OPEN };
 
   const id = randomHex(16);
   const { repo, ...asked } = place;

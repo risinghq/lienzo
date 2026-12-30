@@ -99,7 +99,7 @@ let label = "";
 
 beforeAll(async () => {
   await migrate(db);
-  await signUp(db, "ana", 1, Date.now());
+  await signUp(db, { login: "ana", id: 1, isMember: false }, Date.now());
   token = await issueToken(db, "ana", "laptop", Date.now());
   label = await recordSession(db, "site", "abc", "ana", Date.now());
 });

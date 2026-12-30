@@ -320,8 +320,8 @@ test("a session's host reaches its dev server as localhost, and its control stay
 
   // The owner's CLI token opens the host, as an agent's does; another login's does not.
   const issue = (login: string) => issueToken(env.DB, login, "test", Date.now());
-  await signUp(env.DB, "ana", 1, Date.now());
-  await signUp(env.DB, "bob", 2, Date.now());
+  await signUp(env.DB, { login: "ana", id: 1, isMember: true }, Date.now());
+  await signUp(env.DB, { login: "bob", id: 2, isMember: true }, Date.now());
   const [ana, bob] = [await issue("ana"), await issue("bob")];
   expect((await get("/", { authorization: `Bearer ${ana}` })).status).toBe(200);
   expect((await get("/", { authorization: `Bearer ${bob}` })).status).toBe(403);
