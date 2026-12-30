@@ -11,6 +11,7 @@ import { isLive } from "../state/live.ts";
 import { pictureOf } from "../state/pictures.ts";
 import { isReady } from "../state/ready.ts";
 import { pastOn } from "../state/steps.ts";
+import { restedZoom } from "../state/tier.ts";
 import { view } from "../state/view.ts";
 import { LivePage } from "./LivePage.tsx";
 import { Loading } from "./Loading.tsx";
@@ -21,12 +22,18 @@ import { Theme } from "./Theme.tsx";
 import { Versions } from "./Versions.tsx";
 import styles from "./FrameView.module.css";
 
+// As wide on the screen as its frame. A new width lays the text out again, so
+// while the canvas zooms out the head is cut to size instead.
 function Head(props: { frame: Frame; children: JSX.Element }) {
+  const width = () => props.frame.width * restedZoom();
+  const excess = () => width() - props.frame.width * view().zoom;
+
   return (
     <div
       class={`${styles.head} text-small`}
       style={{
-        width: `${props.frame.width * view().zoom}px`,
+        width: `${width()}px`,
+        "clip-path": excess() > 0 ? `inset(-100vh ${excess()}px 0 0)` : undefined,
         transform: `scale(${1 / view().zoom})`,
         "transform-origin": "0 100%",
       }}
@@ -87,15 +94,17 @@ function Surface(props: { frame: Frame }) {
 }
 
 export function FrameView(props: { frame: Frame }) {
+  const isSelected = () => selectedFrames().includes(props.frame.id);
+
   return (
     <div
       class={`${styles.frame} group`}
       data-frame={props.frame.id}
-      data-frame-selected={selectedFrames().includes(props.frame.id) ? "" : undefined}
+      data-frame-selected={isSelected() ? "" : undefined}
       style={{
         left: `${props.frame.x}px`,
         top: `${props.frame.y}px`,
-        "--outline-width": `${2 / view().zoom}px`,
+        "outline-width": isSelected() ? `${2 / view().zoom}px` : undefined,
       }}
     >
       <Head frame={props.frame}>
@@ -112,11 +121,10 @@ export function FrameView(props: { frame: Frame }) {
             class={styles.name}
             data-frame-name
             title={`Select frame ${props.frame.path} ${props.frame.width} × ${props.frame.height}`}
-            aria-pressed={selectedFrames().includes(props.frame.id) ? "true" : "false"}
+            aria-pressed={isSelected() ? "true" : "false"}
             onPointerDown={(event) => dragFrame(event, props.frame.id)}
             onClick={(event) => {
-              if (event.detail === 0 && !selectedFrames().includes(props.frame.id))
-                selectFrame(props.frame.id, event.shiftKey);
+              if (event.detail === 0 && !isSelected()) selectFrame(props.frame.id, event.shiftKey);
             }}
           >
             <span class={styles.path}>{props.frame.path}</span>{" "}

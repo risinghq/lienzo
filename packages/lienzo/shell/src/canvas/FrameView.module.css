@@ -3,7 +3,7 @@
 }
 
 .frame[data-frame-selected] {
-  outline: var(--outline-width) solid var(--color-accent);
+  outline: solid var(--color-accent);
 }
 
 .surface {
