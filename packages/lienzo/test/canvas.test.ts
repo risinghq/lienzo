@@ -2043,7 +2043,7 @@ test("a row takes copies, several elements at once, a wrapper and other sizes, e
     `<i id="free" className="absolute left-2 top-2">Free</i>`,
   ] as const;
   const withRow = (...inside: string[]) => {
-    const row = `<section id="row" className="relative flex h-40 w-80 gap-4 p-6">${inside.join("")}</section>`;
+    const row = `<section id="row" className="relative flex h-40 w-80 items-start gap-4 p-6">${inside.join("")}</section>`;
     return original.replace(`<p id="plain">`, `${row}<p id="plain">`);
   };
   const start = withRow(uno, dos, tres, free);
@@ -2119,8 +2119,11 @@ test("a row takes copies, several elements at once, a wrapper and other sizes, e
       act: async () => {
         await select("#uno", "#dos");
         await page.keyboard.press("Shift+A");
+        await inspector()
+          .getByRole("button", { name: "Align to the top", pressed: true })
+          .waitFor();
       },
-      row: [`<div className="flex gap-4">${uno}${dos}</div>`, tres, free],
+      row: [`<div className="flex items-start gap-4">${uno}${dos}</div>`, tres, free],
     },
     "a width that hugs is not written": {
       act: async () => {

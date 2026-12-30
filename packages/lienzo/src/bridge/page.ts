@@ -3,6 +3,7 @@ import { arrangedAs } from "./arranged.ts";
 import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
+import { computedOf } from "./computed.ts";
 import { dragsIn } from "./drag.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
@@ -201,9 +202,7 @@ function computed(ref: Ref, properties: string[]): Record<string, string> | null
   const node = nodeOf(ref);
   if (!node) return null;
 
-  const style = getComputedStyle(node);
-
-  return Object.fromEntries(properties.map((name) => [name, style.getPropertyValue(name)]));
+  return Object.fromEntries(properties.map((name) => [name, computedOf(node, name)]));
 }
 
 async function matched(ref: Ref): Promise<Matched[] | null> {
