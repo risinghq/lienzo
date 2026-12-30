@@ -25,7 +25,9 @@ export type Happened =
   | { kind: "canvas"; canvas: string; before: string; after: string }
   | { kind: "undo" | "redo"; of: number }
   // A file changed outside lienzo, so undo stops there.
-  | { kind: "cleared" };
+  | { kind: "cleared" }
+  // A person named the point after a step, or took its name out with an empty one.
+  | { kind: "name"; of: number; name: string };
 
 export type Entry = Happened & { id: number; time: number };
 

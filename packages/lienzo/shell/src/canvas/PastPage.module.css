@@ -1,9 +1,15 @@
+/* `--px` is one pixel of the screen, however far the canvas is zoomed. */
 .past {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  outline: calc(2 * var(--px)) solid var(--color-ink);
+}
+
+.then {
+  position: absolute;
+  inset: 0;
   background: var(--color-panel);
-  outline: var(--outline-width) solid var(--color-ink);
 }
 
 /* Drawn at the size it was taken, which the frame may no longer have. */
@@ -13,13 +19,23 @@
 
 .label {
   position: absolute;
-  right: 0;
   bottom: 0;
   padding: 2px 8px;
-  border-top-left-radius: 6px;
   background: var(--color-ink);
   color: var(--color-panel);
   font-weight: 500;
   white-space: nowrap;
+  scale: var(--label-scale);
+}
+
+.left {
+  left: 0;
+  border-top-right-radius: 6px;
+  transform-origin: 0 100%;
+}
+
+.right {
+  right: 0;
+  border-top-left-radius: 6px;
   transform-origin: 100% 100%;
 }

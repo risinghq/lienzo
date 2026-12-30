@@ -60,7 +60,24 @@ export const pictureOfStep = ({ id, time, picture }: StepData) =>
 // The step a person looks at, by its id.
 const [shown, setShown] = createSignal<number>();
 export { shown };
-export const backToNow = () => setShown(undefined);
+
+// Whether they look at the step beside the page as it is now, and how much of
+// the page, from its left, shows as it was.
+const [isComparing, setIsComparing] = createSignal(false);
+const [split, setSplitTo] = createSignal(0.5);
+export { isComparing, split };
+
+export const setSplit = (share: number) => setSplitTo(Math.min(Math.max(share, 0), 1));
+
+export function compare(is: boolean) {
+  setIsComparing(is);
+  setSplitTo(0.5);
+}
+
+export function backToNow() {
+  setShown(undefined);
+  compare(false);
+}
 
 // The frame that shows the past of a page: the one most like the picture.
 function frameFor(view: PageView): Frame | undefined {

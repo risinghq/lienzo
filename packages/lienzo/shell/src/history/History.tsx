@@ -1,14 +1,12 @@
 import { MotionList } from "@risinghq/ui/solid/feedback";
-import { For, Match, refresh, Show, Switch } from "solid-js";
-import type { StepChanges, StepData } from "../../../src/protocol.ts";
-import { read } from "../api.ts";
+import { Bookmark } from "lucide";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import type { StepData } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { clockOf } from "../parts/clock.ts";
-import { Diff } from "../parts/Diff.tsx";
 import { Hint } from "../parts/Hint.tsx";
+import { Icon } from "../parts/Icon.tsx";
 import { Problem } from "../parts/Problem.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { apply } from "../state/edits.ts";
 import {
   backToNow,
   isRead,
@@ -20,6 +18,7 @@ import {
   showStep,
   steps,
 } from "../state/steps.ts";
+import { Details, returnTo } from "./Details.tsx";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -35,62 +34,6 @@ const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 
 function filesOf([first, ...others]: string[]): string {
   return others.length === 0 ? nameOf(first!) : `${nameOf(first!)} and ${others.length} more`;
-}
-
-async function returnTo(step: number) {
-  const result = await apply("history.return", { step: String(step) });
-
-  return result.ok;
-}
-
-function File(props: { file: string; diff: string | null }) {
-  return (
-    <section class="pt-2">
-      <h3 class="px-3 pb-1 font-mono text-small font-medium break-all">{props.file}</h3>
-      <Show
-        when={props.diff}
-        fallback={<p class="px-3 text-muted">It is not text, or too much changed to compare.</p>}
-      >
-        {(diff) => <Diff diff={diff()} />}
-      </Show>
-    </section>
-  );
-}
-
-const UNANSWERED = { ok: false, reason: "The dev server did not answer." } as const;
-
-function Details(props: { step: StepData; isNow: boolean; close: () => void }) {
-  const told = createAnswer(() =>
-    read("history.show", { step: String(props.step.id) }).catch(() => UNANSWERED),
-  );
-  const refusal = () => {
-    const result = told();
-
-    return result && !result.ok ? result.reason : undefined;
-  };
-  const changes = () => {
-    const result = told();
-
-    return result?.ok ? (result.data as StepChanges).changes : [];
-  };
-
-  return (
-    <div class="pb-3" data-step-details>
-      <Show when={!props.isNow}>
-        <div class="flex gap-2 px-3 pt-1 pb-1">
-          <Button main onClick={async () => (await returnTo(props.step.id)) && props.close()}>
-            Return here
-          </Button>
-          <Button onClick={props.close}>Back to now</Button>
-        </div>
-      </Show>
-
-      <Show when={refusal()}>
-        {(why) => <Problem what="This step" why={why()} retry={() => refresh(told)} />}
-      </Show>
-      <For each={changes()}>{({ file, diff }) => <File file={file} diff={diff} />}</For>
-    </div>
-  );
 }
 
 function Thumbnail(props: { step: StepData }) {
@@ -128,8 +71,15 @@ function Step(props: { step: StepData }) {
         <Thumbnail step={props.step} />
 
         <span class={["min-w-0 flex-1", { "text-muted": props.step.undone }]}>
-          <span class="block truncate font-medium" title={props.step.title}>
-            {props.step.title}
+          <span class="flex items-center gap-1 font-medium">
+            <Show when={props.step.name}>
+              <span class="shrink-0 text-accent-ink">
+                <Icon icon={Bookmark} size={12} />
+              </span>
+            </Show>
+            <span class="truncate" title={props.step.title}>
+              {props.step.name ?? props.step.title}
+            </span>
           </span>
           <span class="block truncate text-small text-muted" title={props.step.files.join("\n")}>
             {clockOf(props.step.time)}
@@ -138,7 +88,7 @@ function Step(props: { step: StepData }) {
               <span class="text-agent-ink">{props.step.agent ?? "Agent"}</span>
             </Show>
             {" · "}
-            {filesOf(props.step.files)}
+            {props.step.name ? props.step.title : filesOf(props.step.files)}
           </span>
         </span>
 
@@ -159,7 +109,8 @@ function Step(props: { step: StepData }) {
 function walk(event: KeyboardEvent & { currentTarget: HTMLElement }) {
   const by = { ArrowUp: -1, ArrowDown: 1, Escape: 0 }[event.key];
   const row = (event.target as Element).closest("[data-step]");
-  if (by === undefined || !row || (by === 0 && shown() === undefined)) return;
+  const isTyping = event.target instanceof HTMLInputElement && by !== 0;
+  if (by === undefined || !row || isTyping || (by === 0 && shown() === undefined)) return;
 
   event.preventDefault();
   // The canvas would move the selected element.
@@ -175,8 +126,13 @@ function walk(event: KeyboardEvent & { currentTarget: HTMLElement }) {
 }
 
 export function History() {
+  const [wantsNamed, setWantsNamed] = createSignal(false);
+  const named = createMemo(() => steps.filter(({ name }) => name));
+  // The last name can be taken out while only the named ones show.
+  const isNamedOnly = () => wantsNamed() && named().length > 0;
+  const listed = () => (isNamedOnly() ? named() : steps);
   const isFirstOfDay = (at: number) =>
-    at === 0 || dayOf(steps[at]!.time) !== dayOf(steps[at - 1]!.time);
+    at === 0 || dayOf(listed()[at]!.time) !== dayOf(listed()[at - 1]!.time);
 
   return (
     <div data-history onKeyDown={walk}>
@@ -186,8 +142,19 @@ export function History() {
         </Match>
 
         <Match when={steps.length > 0}>
+          <Show when={named().length > 0}>
+            <label class="flex items-center gap-2 px-3 pt-2">
+              <input
+                type="checkbox"
+                checked={isNamedOnly()}
+                onChange={(event) => setWantsNamed(event.currentTarget.checked)}
+              />
+              Only named points
+            </label>
+          </Show>
+
           <MotionList as="ol">
-            <For each={steps}>
+            <For each={listed()}>
               {(step, at) => (
                 <>
                   <Show when={isFirstOfDay(at())}>

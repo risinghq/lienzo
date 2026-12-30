@@ -6,7 +6,7 @@ import { run, titleOf } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { logFile } from "../src/project/log-file.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
-import type { Result, StepChanges, StepData } from "../src/protocol.ts";
+import type { Result, SinceChanges, StepChanges, StepData } from "../src/protocol.ts";
 
 const A = '<a className="a">one</a>;\n';
 const B = '<b className="b">two</b>;\n';
@@ -123,6 +123,34 @@ test("a return puts back what later steps did, however they were made, and is a 
 
   await later.call("history.return", { step: "0" });
   expect([await textOf("A.tsx"), await textOf("B.tsx")]).toEqual([A, B]);
+});
+
+test("a named point keeps its name after a restart, and compares with now", async () => {
+  const first = await started();
+  await first.call("class.set", addClass("A.tsx", "p-4"));
+  const [{ id }] = (await first.list()) as [StepData];
+  const step = String(id);
+  await first.call("history.name", { step, name: "  Before the\n header " });
+  await first.call("class.set", addClass("B.tsx", "m-2"));
+  await writeFile(inRoot("B.tsx"), "by hand;\n");
+
+  const second = await started();
+  expect((await second.list()).map(({ name }) => name)).toEqual([undefined, "Before the header"]);
+
+  const compare = await second.call("history.compare", { step });
+  const [change, ...others] = dataOf<SinceChanges>(compare).changes;
+  expect(others).toEqual([]);
+  expect(change!.file).toBe("B.tsx");
+  expect(change!.diff).toContain(`-${B}+by hand;`);
+
+  // A name is no step, so undo passes it by.
+  await second.call("history.name", { step, name: "" });
+  expect((await second.list()).map(({ name }) => name)).toEqual([undefined, undefined]);
+  expect(await second.call("history.name", { step: "99", name: "None" })).toMatchObject({
+    ok: false,
+  });
+  await second.call("history.return", { step });
+  expect(await second.undo()).toMatchObject({ ok: true, changed: ["B.tsx"] });
 });
 
 test("a list of calls is one step, named after what it did", async () => {

@@ -3,7 +3,7 @@ import { clipped } from "../project/title.ts";
 import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
 import { frameAdd, frameRemove } from "./frame.ts";
-import { historyList, historyReturn, historyShow } from "./history.ts";
+import { historyCompare, historyList, historyName, historyReturn, historyShow } from "./history.ts";
 import { changeCommit, changeList, changePropose } from "./change.ts";
 import { classRemove, classSet, variantSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
@@ -109,6 +109,8 @@ export const commands: Command[] = [
   changePropose,
   historyList,
   historyShow,
+  historyCompare,
+  historyName,
   historyReturn,
   storyList,
   argsGet,

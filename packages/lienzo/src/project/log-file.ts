@@ -63,8 +63,14 @@ function dropOld(db: Database) {
   db.query(
     "DELETE FROM entry WHERE id <= (SELECT id FROM entry ORDER BY id DESC LIMIT 1 OFFSET ?)",
   ).run(MOST_ENTRIES);
+  // A point someone named is one they mean to look at again.
   db.query(
-    "DELETE FROM picture WHERE entry <= (SELECT entry FROM picture ORDER BY entry DESC LIMIT 1 OFFSET ?)",
+    `DELETE FROM picture
+      WHERE entry <= (SELECT entry FROM picture ORDER BY entry DESC LIMIT 1 OFFSET ?)
+        AND entry NOT IN (
+          SELECT json_extract(happened, '$.of') FROM entry
+          WHERE json_extract(happened, '$.kind') = 'name'
+        )`,
   ).run(MOST_PICTURES);
 }
 

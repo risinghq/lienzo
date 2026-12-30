@@ -692,25 +692,27 @@ A file lienzo wrote and then undid back to the last commit is not listed.
 The history commands list the steps that changed files and return to one of
 them. They need `lienzo dev` serving the root. The steps outlast it, in
 `history.db` in the [state folder](configuration.md#where-the-settings-are). It
-keeps the last 5,000 steps and 200 pictures.
+keeps the last 5,000 steps, the last 200 pictures and those of the named steps.
 
-| Command          | Parameters | Does                                                                                                        |
-| ---------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `history.list`   | `[limit]`  | Lists the steps, newest first, 200 unless `limit` says otherwise.                                           |
-| `history.show`   | `step`     | Gives one step and its `changes`: each `file` and its `diff`, `null` for a file that is not text.           |
-| `history.return` | `step`     | Puts the files that later steps changed back as they were after the step, or before the first one with `0`. |
+| Command           | Parameters     | Does                                                                                                          |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `history.list`    | `[limit]`      | Lists the steps, newest first, 200 unless `limit` says otherwise.                                             |
+| `history.show`    | `step`         | Gives one step and its `changes`: each `file` and its `diff`, `null` for a file that is not text.             |
+| `history.compare` | `step`         | Gives the `changes` between the step, or the start with `0`, and now, for each file that later steps changed. |
+| `history.name`    | `step`, `name` | Names the point after the step, in up to 80 characters. An empty `name` takes it out.                         |
+| `history.return`  | `step`         | Puts the files that later steps changed back as they were after the step, or before the first one with `0`.   |
 
 A step has an `id`, its `time`, `by` (`human` or `agent`), the `agent`'s name
-when it gave one, a `title`, its `files`, and `undone`. `picture` is the view of
-the page it was drawn in, when there is one. A return is a step too, so undo
-takes it back. `foreign` is `null` when the file holds only lienzo's edits, and
-otherwise says why it does not: the file held uncommitted changes before
-lienzo's first edit, or it changed outside lienzo since lienzo last wrote it. A
-file lienzo created is listed and committed like the others. So is what changed
-in the source between `note.take` and `note.resolve`, whichever tool the agent
-used. `change.commit` refuses while any listed file has a `foreign` reason, so a
-commit never carries work lienzo did not make. Commit those files by hand. The
-list lasts as long as the dev server.
+when it gave one, a `title`, its `files`, `undone`, and the `name` a person gave
+it. `picture` is the view of the page it was drawn in, when there is one. A
+return is a step too, so undo takes it back. `foreign` is `null` when the file
+holds only lienzo's edits, and otherwise says why it does not: the file held
+uncommitted changes before lienzo's first edit, or it changed outside lienzo
+since lienzo last wrote it. A file lienzo created is listed and committed like
+the others. So is what changed in the source between `note.take` and
+`note.resolve`, whichever tool the agent used. `change.commit` refuses while any
+listed file has a `foreign` reason, so a commit never carries work lienzo did
+not make. Commit those files by hand. The list lasts as long as the dev server.
 
 `change.propose` opens a pull request as the person logged in to gh. On the
 repository's default branch, or with no branch checked out, it first starts a

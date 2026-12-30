@@ -612,6 +612,15 @@ last one, and a step made with no canvas open has none.
 Press a step to see its diff, and its picture over the frame where the page is
 now. ↑ and ↓ walk the steps. Escape, or selecting anything, goes back to now.
 
+Write a name in "Name this point", such as "Before the new header", to find a
+step again. "Only named points" hides the other steps. The picture of a named
+step is kept while the step is.
+
+"Since then" shows what changed between the step and now: the diff of each file,
+and the frame with the page as it was left of a line and as it is right of it.
+Drag the line, or move it with ← and →. Only files that a step changed are
+compared, so a file you edited only by hand is not in the diff.
+
 "Return here" puts the files back as they were after that step, and "Return to
 the start" as they were before the first one. Only files that later steps
 changed are written. A change made to them outside lienzo goes too. A return is
