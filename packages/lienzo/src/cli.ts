@@ -43,7 +43,7 @@ function usage(): string {
     "      [--agent]  claude, codex or the command of another ACP agent, started on each note left on the canvas",
     "  bench  Opens frames of a page on the canvas, pans and zooms, and prints the frame rate and the work the browser did.",
     "      [--frames]  frames to open, 12 by default",
-    "      [--path]  page to open, / by default",
+    "      [--path]  pages to open, separated by commas, / by default",
     "  build  Builds the project as it ships, with each element stamped with its source.",
     "  snap  Builds the project, captures each frame twice, and writes a manifest of PNG hashes.",
     "  review  Compares this commit's capture with its merge-base's and writes a page of the differences.",
@@ -298,7 +298,8 @@ async function main(): Promise<number> {
   if (name === "bench") {
     const running = await dev(project);
     try {
-      const result = await bench(running.canvas, params.path ?? "/", Number(params.frames ?? 12));
+      const paths = (params.path ?? "/").split(",");
+      const result = await bench(running.canvas, paths, Number(params.frames ?? 12));
       console.log(JSON.stringify(result, null, 2));
     } finally {
       await running.close();
