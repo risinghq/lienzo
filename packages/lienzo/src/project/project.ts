@@ -1,9 +1,9 @@
 import path from "node:path";
-import type { Question, Result } from "../protocol.ts";
+import type { PageView, Question, Result, StepData } from "../protocol.ts";
 import { languageOf, type ClassAttribute } from "../source/language.ts";
 import type { Holds } from "./holds.ts";
 import { identity, type Identity } from "./identity.ts";
-import type { Ledger, Step } from "./ledger.ts";
+import type { Ledger } from "./ledger.ts";
 import { shelfIn, shelfOf } from "./shelf.ts";
 
 // An edit a command made, kept so it can be undone. A structure edit keeps the
@@ -11,12 +11,12 @@ import { shelfIn, shelfOf } from "./shelf.ts";
 // and redo select them again.
 export type Change = {
   file: string;
-  before: string;
-  after: string;
-  at?: { before: string; after: string | null };
 
-  // Whether the edit created the file. `before` is then empty.
-  created?: boolean;
+  // Its text, or undefined where the file is not there.
+  before?: string;
+  after?: string;
+
+  at?: { before: string; after: string | null };
 
   // Whether the texts hold one character per byte, for a file that was copied
   // in and may not be text.
@@ -26,20 +26,34 @@ export type Change = {
 // Who made an edit: a person at the canvas, or an agent through MCP.
 export type Actor = "human" | "agent";
 
-// One edit still in effect, oldest first.
-export type Edit = { file: string; by: Actor };
+// What some work did to a file as bytes, none where the file is not there.
+export type Worked = { file: string; before?: Uint8Array; after?: Uint8Array };
 
-// What one dev server did, which only it knows.
+// What a step was, for the person who reads the history.
+export type About = { title: string; agent?: string };
+
+// What lienzo did to the project, which the dev server knows.
 export type Session = {
   // Every step of the files' texts, by commands or by the agents on notes.
   ledger: Ledger;
 
-  // The edits not undone, and who made each.
-  edits(): Edit[];
+  // Every step kept, oldest first, undone or not.
+  steps(): StepData[];
+
+  // What a step did to each file, or undefined when it is not kept.
+  textsOf(id: number): Change[] | undefined;
+
+  // Puts every file that later steps touched back as a step left it, as a step
+  // of its own. Step 0 is the start.
+  returnTo(id: number, who: Pick<Project, "by" | "agent" | "claim">): Promise<Result>;
+
+  // An agent ended its work, some of it perhaps without a command. `sinceOf` is
+  // when its work on a file began.
+  worked(changes: Worked[], sinceOf: (file: string) => number, about: About): void;
 
   // An agent's work since a time was taken out of these files, or put back,
   // without a command.
-  restored(steps: Step[], since: number): void;
+  restored(changes: Worked[], since: number, about: About): void;
 };
 
 export type Project = {
@@ -91,6 +105,10 @@ export type Project = {
 
   // Absent outside a dev server.
   session?: Session;
+
+  // The view that was drawn after a step, by the step, of the pictures this
+  // caller may see. Absent outside a dev server.
+  pictured?: () => Map<number, PageView>;
 
   // The origin that served the request, ending in "/". Absent outside a dev
   // server.

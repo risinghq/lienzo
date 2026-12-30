@@ -1,14 +1,20 @@
 // lienzo's server for one canvas, in the canvas's own page. It takes the place
 // of `shell/src/server.ts` and answers the same routes.
-import { isBeside, isRead, run } from "../../../../packages/lienzo/src/commands/registry.ts";
+import {
+  isBeside,
+  isRead,
+  run,
+  titleOf,
+} from "../../../../packages/lienzo/src/commands/registry.ts";
 import { idOf } from "../../../../packages/lienzo/src/project/address.ts";
 import { warmDesign } from "../../../../packages/lienzo/src/project/design.ts";
 import { history } from "../../../../packages/lienzo/src/project/history.ts";
 import { holds } from "../../../../packages/lienzo/src/project/holds.ts";
-import type { Actor, Project } from "../../../../packages/lienzo/src/project/project.ts";
+import type { Project } from "../../../../packages/lienzo/src/project/project.ts";
 import { serial } from "../../../../packages/lienzo/src/project/serial.ts";
 import {
   FILES_CHANGED,
+  HISTORY_CHANGED,
   type ProjectInfo,
   type Result,
 } from "../../../../packages/lienzo/src/protocol.ts";
@@ -27,8 +33,8 @@ class Channel extends EventTarget {
 
 type Called = { name: string; params: Record<string, string> };
 
-const past = history(opened);
 const channel = new Channel();
+const past = history(opened, undefined, { grew: () => tell(HISTORY_CHANGED) });
 const project: Project = { ...opened, holds: holds(), session: past.session, ask };
 const queue = serial();
 
@@ -60,7 +66,7 @@ export function call({ name, params }: Called, agent?: string): Promise<Result> 
     by,
     agent,
     ids: agent === undefined,
-    record: (changes) => past.record(changes, by),
+    record: (changes) => past.record(changes, by, { title: titleOf(name, params), agent }),
   };
   const task = () => run(recording, name, params);
 
@@ -68,12 +74,12 @@ export function call({ name, params }: Called, agent?: string): Promise<Result> 
 }
 
 // An edit made with no command, as an agent's own tools make one.
-export function writeAs(by: Actor, file: string, after: string) {
+export function writeAs(agent: string, title: string, file: string, after: string) {
   const whole = path.join(ROOT, file);
   const before = readText(whole);
 
   write(whole, after);
-  past.record([{ file, before, after }], by);
+  past.record([{ file, before, after }], "agent", { title, agent });
 }
 
 // The id of the element whose first line holds the text.
@@ -121,6 +127,7 @@ const ROUTES: { [R in keyof RouteBody]: (body: RouteBody[R]) => unknown } = {
   expect: () => null,
   "frame-picture": () => KEEPS_NO_FILES,
   pictures: () => KEEPS_NO_FILES,
+  "step-picture": () => KEEPS_NO_FILES,
   agents: () => STARTS_NO_AGENT,
   "agents/start": () => STARTS_NO_AGENT,
   "agents/stop": () => STARTS_NO_AGENT,

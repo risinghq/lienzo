@@ -1,11 +1,9 @@
 import type { ServerResponse } from "node:http";
 import type { Holds } from "../project/holds.ts";
 import {
-  AGENT_EDITED,
   AGENTS_LISTENING,
   AGENTS_WORKING,
   FILES_CHANGED,
-  type AgentEdit,
   type AgentWork,
   type Question,
   type Result,
@@ -139,9 +137,9 @@ export function canvases(runs: Pick<Holds, "began" | "ended">, left: (id: string
       one.write(`event: ${FILES_CHANGED}\ndata:\n\n`);
   }
 
-  function edited(edit: AgentEdit) {
-    announce(`event: ${AGENT_EDITED}\ndata: ${JSON.stringify(edit)}\n\n`);
+  function tellAll(event: string, data: unknown = null) {
+    announce(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   }
 
-  return { connect, isOpen, tell, attend, siteOfAgent, ask, answer, changed, edited, works };
+  return { connect, isOpen, tell, tellAll, attend, siteOfAgent, ask, answer, changed, works };
 }

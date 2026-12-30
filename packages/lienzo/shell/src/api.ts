@@ -4,6 +4,7 @@ import type {
   ProjectInfo,
   Result,
   WantedPictures,
+  WantedStepPicture,
   WhereData,
 } from "../../src/protocol.ts";
 import { request } from "./server.ts";
@@ -26,6 +27,7 @@ export type RouteBody = {
   expect: NotePage;
   "frame-picture": { frame: string };
   pictures: WantedPictures;
+  "step-picture": WantedStepPicture;
   agents: object;
   "agents/start": { name: string };
   "agents/stop": object;
@@ -110,6 +112,12 @@ export async function startable(): Promise<string[] | undefined> {
 // Says which views the canvas shows, and returns the picture kept of each. The
 // server tells of the others as it draws them.
 export const wantPictures = (wanted: WantedPictures) => post<FramePicture[]>("pictures", wanted);
+
+// Says which view the canvas was worked in, for the picture of the last step.
+// The history does without it.
+export function wantStepPicture(wanted: WantedStepPicture) {
+  void request("step-picture", { method: "POST", body: JSON.stringify(wanted) }).catch(() => {});
+}
 
 export const start = (name: string) => post("agents/start", { name });
 

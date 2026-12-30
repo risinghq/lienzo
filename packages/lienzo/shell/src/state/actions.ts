@@ -22,6 +22,7 @@ import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
 import { isGone, selected, selectedFrames, selection, setSelected } from "./selection.ts";
 import { source } from "./source.ts";
+import { backToNow, shown } from "./steps.ts";
 import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
 
@@ -49,7 +50,8 @@ const hasSelection = () => selected() !== undefined || hasFrames();
 const canDraw = () => recording() === undefined;
 
 function leave() {
-  if (sweep()) cancelSweep();
+  if (shown() !== undefined) backToNow();
+  else if (sweep()) cancelSweep();
   else if (isFrameDragging()) cancelFrameDrag();
   else if (isDrawing()) stopDrawing();
   else if (moving()) cancelMoving();
@@ -125,6 +127,7 @@ export const ACTIONS = {
     group: "Selection",
     keys: ["Escape"],
     can: () =>
+      shown() !== undefined ||
       sweep() !== undefined ||
       isDrawing() ||
       moving() !== undefined ||
@@ -271,6 +274,7 @@ export const ACTIONS = {
   tokens: opens("tokens", "Open Tokens"),
   notes: opens("notes", "Open Notes"),
   changes: opens("changes", "Open Changes"),
+  history: { ...opens("history", "Open History"), can: () => source === "live" },
   side: {
     label: "Fold or unfold the side panel",
     group: "Panels",

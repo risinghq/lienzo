@@ -425,14 +425,14 @@ Neither changes the source, so nothing reaches Changes.
 
 ## Layers
 
-The panel on the left has seven tabs: "Layers", "Insert", "Tokens", "Stories",
-"Flow", "Notes" and "Changes". "Layers" shows the page of the selected element's
-frame, the last selected frame, or the first frame, as a tree. A row is one
-element that a source tag drew, with its tag and its first words. The outermost
-element of a component carries the component's name, and the tooltip of a row
-its `file:line:column`. Nodes that no tag of the project drew, such as a library
-component's own markup, are left out, and their children move up to the nearest
-drawn element.
+The panel on the left has eight tabs: "Layers", "Insert", "Tokens", "Stories",
+"Flow", "Notes", "Changes" and "History". "Layers" shows the page of the
+selected element's frame, the last selected frame, or the first frame, as a
+tree. A row is one element that a source tag drew, with its tag and its first
+words. The outermost element of a component carries the component's name, and
+the tooltip of a row its `file:line:column`. Nodes that no tag of the project
+drew, such as a library component's own markup, are left out, and their children
+move up to the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -525,6 +525,28 @@ or stopped. Type a message and press "Create commit" to commit those files and
 no others. A file that also holds changes made outside lienzo shows why, and the
 button stays off until you commit that file by hand. The commands are in
 [commands.md](commands.md#changes).
+
+## History
+
+The "History" tab lists every step that changed a file, newest first: what it
+did, when, in which files, and the name of the agent that did it. The work of an
+agent on a note is one step, unless it edits with lienzo's commands, which are a
+step each. The steps are kept when the dev server stops. A step you undid stays
+in the list, marked "Undone".
+
+A small picture shows the page after the step. Lienzo draws it about two seconds
+after the edits rest, so steps made in quick succession share the picture of the
+last one, and a step made with no canvas open has none.
+
+Press a step to see its diff, and its picture over the frame where the page is
+now. ↑ and ↓ walk the steps. Escape, or selecting anything, goes back to now.
+
+"Return here" puts the files back as they were after that step, and "Return to
+the start" as they were before the first one. Only files that later steps
+changed are written. A change made to them outside lienzo goes too. A return is
+a step of its own, so undo takes it back, with that change.
+
+A visitor who can only view the canvas has no "History" tab.
 
 ## Notes
 
@@ -669,14 +691,15 @@ For a hosted session, point the agent at the session with `--canvas`
 Undo steps back through source edits and frame changes in the order they were
 made. Adding, moving, resizing, duplicating, tidying and removing frames can be
 undone. A drag or a move of several frames is one step. A frame step changes no
-source file, including files an agent edited. Redo puts the step back. The
-history lasts until the dev server stops; a frame's place survives a reload.
+source file, including files an agent edited. Redo puts the step back. Both go
+on where they were after the dev server restarts.
 
-If a file changed outside lienzo since a source edit, undo refuses and clears
-the source history, so it never overwrites that change. Frame steps remain. Undo
-and redo of an element duplicate or removal select the element that edit started
-from or left. After an edit of several elements they stay selected, except the
-ones it removed.
+If a file changed outside lienzo since a source edit, undo refuses, so it never
+overwrites that change, and the edits before it are out of its reach. Return to
+one of them in ["History"](#history) instead. Frame steps remain. Undo and redo
+of an element duplicate or removal select the element that edit started from or
+left. After an edit of several elements they stay selected, except the ones it
+removed.
 
 An edit made outside the canvas, by an agent or in your editor, does not lose
 the selection either. It moves to where the element is now. When the element is

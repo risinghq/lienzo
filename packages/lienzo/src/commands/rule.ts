@@ -5,7 +5,7 @@ import { holdsCss } from "../source/blocks.ts";
 import { moduleClass } from "../source/modules.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { originOf, patchRule, patchRuleFrom, ruleOf, selectorAt } from "../source/rules.ts";
-import { AT, need, type Command, type Params } from "./command.ts";
+import { AT, need, setTitle, type Command, type Params } from "./command.ts";
 import { editFile, open, read } from "./file.ts";
 import { BREAKPOINT, queryFrom, ruleBreakpoints, widthIn } from "./widths.ts";
 
@@ -102,6 +102,7 @@ export const ruleGet: Command = {
 
 export const ruleSet: Command = {
   name: "rule.set",
+  title: ({ property, value }) => setTitle(property, value),
   does: "Sets a property in a CSS rule, named by an element's CSS module class or by stylesheet and selector, adding it when the rule lacks it. An empty value removes it.",
   params: { property: "the property, for example padding", value: "the new value" },
   optional: { ...ADDRESS, breakpoint: BREAKPOINT },

@@ -4,7 +4,8 @@ import type { NoteData, NoteElement, NoteMessage } from "../protocol.ts";
 import type { Region } from "../serve/screenshot.ts";
 import { fileOf, offsetOf } from "../source/location.ts";
 import { addressesIn, idOf, locate } from "./address.ts";
-import type { Project } from "./project.ts";
+import type { About, Project } from "./project.ts";
+import { clipped } from "./title.ts";
 import { stateFolder } from "./state.ts";
 import {
   endTurn,
@@ -239,8 +240,8 @@ export function resolveNote(project: Project, id: number, text?: string): Promis
   return changeNote(project, id, async (note, book) => {
     if (text) note.thread.push(messageOf(project, { text }));
     note.state = "resolved";
-    delete note.agent;
     await settle(project, book, note);
+    delete note.agent;
     if (note.turn) note.turn.closed = true;
     project.holds?.resolved(id);
   });
@@ -252,10 +253,20 @@ export function endRun(project: Project, id: number): Promise<NoteData> {
   return changeNote(project, id, (note, book) => settle(project, book, note));
 }
 
+// The words that asked for the work, in one line of a list.
+const askedIn = ({ id, thread }: Stored) =>
+  clipped(thread.findLast(({ by, text }) => by === "human" && text)?.text ?? `Note ${id}`);
+
+const aboutWork = (project: Project, note: Stored): About => ({
+  title: askedIn(note),
+  agent: project.agent ?? note.agent,
+});
+
 async function settle(project: Project, book: Book, note: Stored) {
   if (!isRunning(note.turn)) return;
 
-  note.turn = await endTurn(project, note.turn, project.holds?.filesOfOthers(note.id) ?? []);
+  const others = project.holds?.filesOfOthers(note.id) ?? [];
+  note.turn = await endTurn(project, note.turn, others, aboutWork(project, note));
   // An agent that took several notes at once does them one after another, so
   // the work on the next one starts here.
   if (note.turn.after !== undefined) await restartOthers(project, book, note.turn.after);
@@ -279,13 +290,15 @@ export async function flipNote(
 ): Promise<{ note: NoteData; changed: string[]; left: string[] }> {
   let flipped = { changed: [] as string[], left: [] as string[] };
 
-  const note = await changeNote(project, id, async ({ turn }, { notes }) => {
+  const note = await changeNote(project, id, async (noted, { notes }) => {
+    const { turn } = noted;
     if (!turn?.files.length) throw new Error(`note ${id} has no changes to undo`);
     if (turn.undone === undone) {
       throw new Error(`the changes of note ${id} are ${undone ? "already undone" : "in place"}`);
     }
 
-    flipped = await flipTurn(project, turn);
+    const title = `${undone ? "Undo" : "Redo"} “${askedIn(noted)}”`;
+    flipped = await flipTurn(project, turn, { title });
     turn.undone = undone;
 
     const now = undone ? turn.before : turn.after!;

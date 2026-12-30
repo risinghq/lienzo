@@ -48,6 +48,7 @@ async function attached(
 
 export const noteCopy: Command = {
   name: "note.copy",
+  title: ({ file }) => `Add ${file}`,
   does: "Copies an image or a file from a note's thread into the project as a new file, byte for byte, so that a page can show it or link to it. The extension stays the same.",
   params: {
     id: ID,

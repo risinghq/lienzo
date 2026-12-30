@@ -60,7 +60,8 @@ export async function playRun(heard: (doing: string) => void = () => {}) {
   works("Editing Studio.tsx");
   await pause();
   const source = readText(path.join(ROOT, STUDIO));
-  writeAs("agent", STUDIO, source.replace(BAR, COUNTED_BAR).replace("flex h-48", "flex h-56"));
+  const counted = source.replace(BAR, COUNTED_BAR).replace("flex h-48", "flex h-56");
+  writeAs(AGENT, "Add a count above each bar", STUDIO, counted);
 
   works("Looking at the page");
   await pause();

@@ -10,6 +10,10 @@ export type Command = {
   does: string;
   params: Params;
 
+  // The step it leaves in the history, as a person reads it. Present on every
+  // command that edits the source.
+  title?: (params: Params) => string;
+
   // Parameters a caller may leave out.
   optional?: Params;
 
@@ -22,6 +26,10 @@ export type Command = {
 
   run(project: Project, params: Params): Promise<Result>;
 };
+
+// The title of an edit that sets a value, or takes it out when there is none.
+export const setTitle = (name = "", value?: string): string =>
+  value ? `Set ${name} to ${value}` : `Remove ${name}`;
 
 export const AT =
   "address of the element: the file:line:column of its tag, or the id its data-lz attribute gives";

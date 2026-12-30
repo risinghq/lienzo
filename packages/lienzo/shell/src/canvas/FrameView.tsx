@@ -8,9 +8,11 @@ import { forget } from "../state/hearing.ts";
 import { isLive } from "../state/live.ts";
 import { pictureOf } from "../state/pictures.ts";
 import { isReady } from "../state/ready.ts";
+import { pastOn } from "../state/steps.ts";
 import { view } from "../state/view.ts";
 import { LivePage } from "./LivePage.tsx";
 import { Loading } from "./Loading.tsx";
+import { PastPage } from "./PastPage.tsx";
 import { Picture } from "./Picture.tsx";
 import { Edges, Size } from "./Size.tsx";
 import { Theme } from "./Theme.tsx";
@@ -76,6 +78,8 @@ function Surface(props: { frame: Frame }) {
       <Show when={!isReady(id) && !isPictured() && !(hasPage() && isLoaded())}>
         <Loading path={props.frame.path} hasFailed={!runs() && picture() === null} />
       </Show>
+
+      <Show when={pastOn(id)}>{(past) => <PastPage past={past()} />}</Show>
     </div>
   );
 }

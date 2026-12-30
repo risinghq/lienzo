@@ -591,7 +591,6 @@ repository, as in a monorepo.
 | Command          | Parameters | Does                                                                                                          |
 | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
 | `change.list`    | none       | Lists each file lienzo and its agents changed since the last commit: its `file`, its `diff` and `foreign`.    |
-| `edits.list`     | none       | Lists the edits not undone, oldest first: each `file` and `by`, `human` or `agent`.                           |
 | `change.commit`  | `message`  | Commits the files `change.list` lists, and no other file, even one already staged. `data.commit` is its hash. |
 | `change.propose` | `message`  | Commits like `change.commit`, pushes the branch to `origin` and opens its pull request with gh.               |
 
@@ -608,12 +607,29 @@ bun src/cli.ts change.commit --root ../your-project --message 'site: pad the sav
 ```
 
 A file lienzo wrote and then undid back to the last commit is not listed.
-`foreign` is `null` when the file holds only lienzo's edits, and otherwise says
-why it does not: the file held uncommitted changes before lienzo's first edit,
-or it changed outside lienzo since lienzo last wrote it. A file lienzo created
-is listed and committed like the others. So is what changed in the source
-between `note.take` and `note.resolve`, whichever tool the agent used.
-`change.commit` refuses while any listed file has a `foreign` reason, so a
+
+## History
+
+The history commands list the steps that changed files and return to one of
+them. They need `lienzo dev` serving the root. The steps outlast it, in
+`history.db` in the [state folder](configuration.md#where-the-settings-are). It
+keeps the last 5,000 steps and 200 pictures.
+
+| Command          | Parameters | Does                                                                                                        |
+| ---------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `history.list`   | `[limit]`  | Lists the steps, newest first, 200 unless `limit` says otherwise.                                           |
+| `history.show`   | `step`     | Gives one step and its `changes`: each `file` and its `diff`, `null` for a file that is not text.           |
+| `history.return` | `step`     | Puts the files that later steps changed back as they were after the step, or before the first one with `0`. |
+
+A step has an `id`, its `time`, `by` (`human` or `agent`), the `agent`'s name
+when it gave one, a `title`, its `files`, and `undone`. `picture` is the view of
+the page it was drawn in, when there is one. A return is a step too, so undo
+takes it back. `foreign` is `null` when the file holds only lienzo's edits, and
+otherwise says why it does not: the file held uncommitted changes before
+lienzo's first edit, or it changed outside lienzo since lienzo last wrote it. A
+file lienzo created is listed and committed like the others. So is what changed
+in the source between `note.take` and `note.resolve`, whichever tool the agent
+used. `change.commit` refuses while any listed file has a `foreign` reason, so a
 commit never carries work lienzo did not make. Commit those files by hand. The
 list lasts as long as the dev server.
 

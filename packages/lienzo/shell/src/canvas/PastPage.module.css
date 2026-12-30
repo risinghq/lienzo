@@ -1,0 +1,25 @@
+.past {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-panel);
+  outline: var(--outline-width) solid var(--color-ink);
+}
+
+/* Drawn at the size it was taken, which the frame may no longer have. */
+.picture {
+  max-width: none;
+}
+
+.label {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  border-top-left-radius: 6px;
+  background: var(--color-ink);
+  color: var(--color-panel);
+  font-weight: 500;
+  white-space: nowrap;
+  transform-origin: 100% 100%;
+}

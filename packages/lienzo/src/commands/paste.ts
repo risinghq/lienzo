@@ -202,6 +202,7 @@ const SPOTS: Spot[] = ["before", "after", "inside"];
 
 export const elementPaste: Command = {
   name: "element.paste",
+  title: () => "Paste elements",
   does: "Puts the code of one or more elements next to an element or in it as its last children, and returns the first one's location as `at`. The file gets the imports the code needs.",
   params: { at: AT, code: "whole elements, as element.code gives them", place: SPOTS.join(", ") },
   optional: { from: "the file the code is from, when it is not the one of `at`" },

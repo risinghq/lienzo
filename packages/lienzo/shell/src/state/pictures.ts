@@ -26,17 +26,18 @@ const heard = new Set<string>();
 // stream closes.
 const [openings, setOpenings] = createSignal(0);
 
-function viewOf(frame: Frame): string {
+export function viewOf(frame: Frame): PageView {
   const { path, width, height, shows } = frame;
-  const wanted: PageView = { path, width, height, shows, theme: themeOf(frame) };
 
-  return JSON.stringify(wanted);
+  return { path, width, height, shows, theme: themeOf(frame) };
 }
+
+const nameOf = (frame: Frame) => JSON.stringify(viewOf(frame));
 
 // The address of the picture of a frame's page: null when the page did not
 // load, and undefined until the server has said.
 export function pictureOf(frame: Frame): string | null | undefined {
-  const key = keys().get(viewOf(frame));
+  const key = keys().get(nameOf(frame));
   const version = key === undefined ? undefined : versions[key];
 
   return version ? urlOf(`frame/${key}?${version}`) : version;
@@ -53,7 +54,7 @@ export function pictureDrawn({ key, version }: FramePicture) {
 }
 
 // What the site's pages keep in this browser, without what the canvas does.
-const siteStorage = () =>
+export const siteStorage = () =>
   Object.fromEntries(Object.entries(localStorage).filter(([name]) => !name.startsWith("lienzo.")));
 
 async function want(views: string[]) {
@@ -81,7 +82,7 @@ function wantedViews(): string[] {
   const rank = (frame: Frame) => (isLive(frame.id) ? 1e9 : 0) + farFromMiddle(frame);
   const ordered = frames.toSorted((one, other) => rank(one) - rank(other));
 
-  return [...new Set(ordered.map(viewOf))];
+  return [...new Set(ordered.map(nameOf))];
 }
 
 createRoot(() => {

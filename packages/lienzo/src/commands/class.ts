@@ -16,6 +16,7 @@ export function editClasses(project: Project, at: string, change: (list: string)
 
 export const classSet: Command = {
   name: "class.set",
+  title: (params) => `Set class ${params.class}`,
   does: "Adds a class to an element. A Tailwind class replaces the classes it overrides.",
   params: { at: AT, class: "the class, for example p-8 or md:gap-4" },
 
@@ -37,6 +38,7 @@ const VARIANT = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)*$/;
 
 export const variantSet: Command = {
   name: "variant.set",
+  title: (params) => `Set class ${params.variant}:${params.class}`,
   does: "Sets a class of an element under a Tailwind variant, such as hover or md, replacing the class of that variant it overrides.",
   params: {
     at: AT,
@@ -57,6 +59,7 @@ export const variantSet: Command = {
 
 export const classRemove: Command = {
   name: "class.remove",
+  title: (params) => `Remove class ${params.class}`,
   does: "Removes a class from an element.",
   params: { at: AT, class: "the class to remove" },
 

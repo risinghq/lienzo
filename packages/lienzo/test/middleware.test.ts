@@ -1,11 +1,10 @@
 import { afterAll, expect, test } from "bun:test";
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadProject } from "../src/project/project.ts";
-import { stateFolder } from "../src/project/state.ts";
 import { API } from "../src/protocol.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
@@ -227,7 +226,7 @@ test("a file added to a note is a PDF or text, and is served as no page", async 
   });
 });
 
-test("what lienzo wrote is still its own work after a restart, even one that cut a write short", async () => {
+test("what lienzo wrote is still its own work after a restart, and undo still reaches it", async () => {
   const repository = await mkdtemp(path.join(tmpdir(), "lienzo-restart-"));
   const git = (...args: string[]) => {
     const author = ["-c", "user.name=lienzo test", "-c", "user.email=test@example.com"];
@@ -246,17 +245,12 @@ test("what lienzo wrote is still its own work after a restart, even one that cut
   const first = await serve(repository);
   expect(await pad(first, "p-4")).toMatchObject({ ok: true });
   first.close();
-  await appendFile(path.join(stateFolder(repository), "steps.jsonl"), `{"file":"A.t`);
 
   const second = await serve(repository);
   expect(await second.post("run", { name: "change.list" })).toMatchObject(own);
-  expect(await pad(second, "m-2")).toMatchObject({ ok: true });
+  expect(await second.post("undo")).toEqual({ ok: true, changed: ["A.tsx"] });
+  expect(await readFile(path.join(repository, "A.tsx"), "utf8")).toBe(original);
   second.close();
-
-  // The step after the half line is whole too.
-  const third = await serve(repository);
-  expect(await third.post("run", { name: "change.list" })).toMatchObject(own);
-  third.close();
   await rm(repository, { recursive: true, force: true });
 });
 

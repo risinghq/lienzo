@@ -46,6 +46,7 @@ function withAddresses(project: Project, steps: Step[], ids: boolean): Promise<S
 
 export const frameAdd: Command = {
   name: "frame.add",
+  title: ({ id }) => `Add frame ${id}`,
   does: "Adds a frame to the project's settings: the repository's lienzo.json when it has one, else lienzo's own file outside the repository. A frame is a page path at a size, with the steps that act on it first.",
   params: {
     id: "the frame's name, unique in the project",
@@ -102,6 +103,7 @@ export const frameAdd: Command = {
 
 export const frameRemove: Command = {
   name: "frame.remove",
+  title: ({ id }) => `Remove frame ${id}`,
   does: "Removes a frame that frame.add saved.",
   params: { id: "the frame's name" },
   run: async (project, params) => {
