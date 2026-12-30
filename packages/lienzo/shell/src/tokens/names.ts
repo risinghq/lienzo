@@ -1,12 +1,37 @@
-const NAMESPACED = /^--([^-]+)-(.+)$/;
+// What a Tailwind theme calls its namespaces. The rest of a name in one says
+// what the token is; any other name is only clear whole.
+const NAMESPACES = new Set([
+  "animate",
+  "aspect",
+  "blur",
+  "breakpoint",
+  "color",
+  "container",
+  "drop",
+  "ease",
+  "font",
+  "inset",
+  "leading",
+  "perspective",
+  "radius",
+  "shadow",
+  "spacing",
+  "text",
+  "tracking",
+]);
 
-export function labelOf(name: string): string {
-  return NAMESPACED.exec(name)?.[2] ?? name.slice(2);
+const PARTS = /^--([^-]+)(?:-(.+))?$/;
+
+export const prefixOf = (name: string) => PARTS.exec(name)?.[1];
+
+export function namespaceOf(name: string): string | undefined {
+  const prefix = prefixOf(name);
+
+  return prefix && NAMESPACES.has(prefix) ? prefix : undefined;
 }
 
-export function namespaceOf(name: string): string {
-  return NAMESPACED.exec(name)?.[1] ?? "other";
-}
+export const labelOf = (name: string): string =>
+  (namespaceOf(name) && PARTS.exec(name)?.[2]) || name;
 
 const ATTRIBUTE = /\[(?:data-)?([\w-]+)(?:=["']?([^"'\]]+)["']?)?\]/;
 

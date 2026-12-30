@@ -51,6 +51,21 @@ export const edited = [
 
 export type Edited = (typeof edited)[number];
 
+const NAMED: Partial<Record<Edited, string>> = {
+  color: "Text colour",
+  "background-color": "Fill",
+  "border-color": "Border colour",
+  "border-radius": "Corner radius",
+  "box-shadow": "Shadow",
+  "grid-template-columns": "Columns",
+  "grid-template-rows": "Rows",
+  "z-index": "Layer order",
+};
+
+// The property as a person says it, for those who hear the panel.
+export const labelFor = (property: Edited) =>
+  NAMED[property] ?? property.charAt(0).toUpperCase() + property.slice(1).replaceAll("-", " ");
+
 const hex = (part: string) => Number(part).toString(16).padStart(2, "0");
 
 const LONG_PIXELS = /(\d+\.\d{3,})px/g;

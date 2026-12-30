@@ -18,6 +18,8 @@ export type Trial = {
 
 export type ValueFieldProps = {
   name: string;
+  // What it is called, when its name is not that.
+  label?: string;
   value: string;
   title?: string;
   placeholder?: string;
@@ -51,8 +53,11 @@ export function ValueField(props: ValueFieldProps) {
   let trial: Trial | undefined;
   // The value being written, until `props.value` can hold it.
   let kept: string | undefined;
+  // The value before the trial, which can change `props.value` as it shows.
+  let untried: string | undefined;
 
-  const current = () => kept ?? props.value;
+  const label = () => props.label ?? props.name;
+  const current = () => kept ?? untried ?? props.value;
   onCleanup(() => trial?.drop());
 
   const inPicture = () =>
@@ -72,9 +77,11 @@ export function ValueField(props: ValueFieldProps) {
 
     trial?.drop();
     trial = undefined;
+    untried = undefined;
   }
 
   function attempt(value: string) {
+    untried ??= props.value;
     trial ??= props.attempt?.();
     trial?.show(value);
   }
@@ -82,6 +89,7 @@ export function ValueField(props: ValueFieldProps) {
   async function write(value: string) {
     const held = trial;
     trial = undefined;
+    untried = undefined;
     kept = value;
 
     const writing = held ? held.keep(value) : props.set(value);
@@ -190,7 +198,7 @@ export function ValueField(props: ValueFieldProps) {
         )}
       >
         <ColorPicker
-          name={props.name}
+          label={label()}
           value={props.value || props.placeholder || "transparent"}
           tokens={props.colorTokens ?? []}
           background={props.background}
@@ -202,7 +210,7 @@ export function ValueField(props: ValueFieldProps) {
       <TextField
         ref={field}
         name={props.name}
-        aria-label={`Value of ${props.name}`}
+        aria-label={label()}
         title={props.value}
         placeholder={props.placeholder}
         class={`h-full min-w-0 flex-1 border-0 bg-transparent py-0 text-small tabular-nums max-sm:text-base ${props.bare ? inPicture() : "px-1.5"}`}

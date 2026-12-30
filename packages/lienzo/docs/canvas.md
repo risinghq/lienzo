@@ -37,6 +37,11 @@ selected frames, or all frames when none are selected, in one row per page path,
 from narrow to wide. "Save a picture of the frame (PNG)" downloads the selected
 frame's page at its width and height. Select one frame to use it.
 
+The card on the right shows what the selected frames share: a screen to size
+them for, their width and height, and their theme. It shows the place of one
+frame too. A change there reaches every selected frame and is one step of the
+history. A field without a value says "Mixed".
+
 A page scrolls inside its frame. To change the size of a frame, type over the
 width or the height above it, or drag its right edge, its bottom edge or the
 corner. A field takes a sum too, as `390*2`.
@@ -512,8 +517,10 @@ leaves the field. Clearing the search restores the branches you had closed.
 ## Tokens
 
 The "Tokens" tab lists the project's design tokens: the variables its
-stylesheets declare in `@theme` and on `:root`, grouped by the first word of
-their name. `--color-brand` shows as `brand` under `color`.
+stylesheets declare in `@theme` and on `:root`. A name in a Tailwind namespace
+goes under it: `--color-brand` shows as `brand` under `color`. Any other name
+shows whole. A colour, such as `--paper`, is under `color` too, and the rest go
+under a prefix they share or under `other`.
 
 - The field holds the value as the stylesheet states it. A new value is written
   when you leave the field.

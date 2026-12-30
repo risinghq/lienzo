@@ -44,6 +44,7 @@ export function Size(props: { look: Look; optional: OptionalStyles }) {
         <Row label="Overflow">
           <Pick
             name="style-overflow"
+            label="Overflow"
             choices={OVERFLOWS}
             value={props.look("overflow")}
             isMixed={props.look.isMixed("overflow")}

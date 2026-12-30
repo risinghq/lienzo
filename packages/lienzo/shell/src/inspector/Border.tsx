@@ -63,6 +63,7 @@ export function Border(props: { look: Look }) {
         <Value of="border-width" look={props.look} sign={<Icon icon={Width} size={13} />} />
         <Pick
           name="style-border-style"
+          label="Border style"
           choices={STYLES}
           value={props.look("border-style")}
           isMixed={props.look.isMixed("border-style")}

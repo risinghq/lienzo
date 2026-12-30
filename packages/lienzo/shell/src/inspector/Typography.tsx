@@ -59,14 +59,14 @@ export function Typography(props: { look: Look }) {
       <Value of="letter-spacing" look={props.look} sign={<Icon icon={LetterSpacing} size={13} />} />
       <Value of="color" look={props.look} sign={<Icon icon={Baseline} size={13} />} />
       <Choices
-        label="text-align"
+        label="Text align"
         choices={ALIGNS}
         value={align()}
         set={(value) => void setStyle("text-align", value)}
       />
       <div class="flex gap-1.5">
         <Choices
-          label="font-style"
+          label="Font style"
           choices={SLANTS}
           value={props.look("font-style")}
           rest="normal"
@@ -74,7 +74,7 @@ export function Typography(props: { look: Look }) {
         />
         <div class="flex flex-2">
           <Choices
-            label="text-decoration-line"
+            label="Text decoration"
             choices={LINES}
             value={props.look("text-decoration-line")}
             rest="none"
@@ -83,7 +83,7 @@ export function Typography(props: { look: Look }) {
         </div>
       </div>
       <Choices
-        label="text-transform"
+        label="Text case"
         choices={CASES}
         value={props.look("text-transform")}
         rest="none"

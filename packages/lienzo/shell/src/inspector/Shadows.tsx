@@ -46,6 +46,7 @@ function Layer(props: {
 
   const edits = (part: Part) => ({
     name: `shadow-${props.number}-${part}`,
+    label: `Shadow ${props.number} ${part}`,
     value: props.shadow[part],
     set: (value: string) => setStyle("box-shadow", written(part, value)),
     attempt() {

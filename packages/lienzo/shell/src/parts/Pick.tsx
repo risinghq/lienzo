@@ -4,6 +4,7 @@ import { For, Show } from "solid-js";
 // same, is listed too.
 export function Pick(props: {
   name: string;
+  label: string;
   choices: string[];
   value: string;
   isMixed: boolean;
@@ -14,7 +15,7 @@ export function Pick(props: {
   return (
     <select
       name={props.name}
-      aria-label={`Value of ${props.name}`}
+      aria-label={props.label}
       class="select h-7 min-w-0 flex-1 py-0"
       onChange={(event) => props.set(event.currentTarget.value)}
     >

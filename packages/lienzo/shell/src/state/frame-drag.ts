@@ -65,12 +65,13 @@ export function dragFrame(event: PointerEvent & { currentTarget: HTMLButtonEleme
   // holding Shift first could never drag on one axis. The name leaves the
   // selection on release instead, only when the press did not move it.
   const dropsOnRelease = event.shiftKey && selectedFrames().includes(id);
+  // What is typed in a field belongs to the frames selected until now.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (!dropsOnRelease && (event.shiftKey || !selectedFrames().includes(id))) {
     selectFrame(id, event.shiftKey);
     flush();
   }
   if (!selectedFrames().includes(id)) return;
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
   const chosen = frames
     .filter(({ id }) => selectedFrames().includes(id))

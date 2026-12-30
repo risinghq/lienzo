@@ -154,6 +154,53 @@ export function openInTheme(origin: Frame, theme: string): string {
 export const resize = (id: string, size: FrameSize) =>
   changeFrames((list) => resizeIn(list, id, size));
 
+export type Side = "x" | "y" | "width" | "height";
+
+const PIXELS = /^(-?[\d.]+)px$/;
+
+function setSide(list: Frame[], ids: string[], side: Side, value: string) {
+  const length = Number(PIXELS.exec(value)?.[1] ?? NaN);
+  if (Number.isNaN(length)) return;
+
+  for (const id of ids) {
+    if (side === "width" || side === "height") resizeIn(list, id, { [side]: length });
+    else place(list, [{ id, [side]: Math.round(length) }]);
+  }
+}
+
+// A side of frames that shows on the canvas while its length is still being
+// chosen. Each length starts from the frames as they were, and the one kept is
+// one step.
+export function trySides(chosen: string[], side: Side) {
+  const ids = [...chosen];
+  const before = frameSnapshot();
+  const start = frames.map((frame) => ({ aside: undefined, ...frame }));
+
+  const change = (then: Change) =>
+    edit((list) => {
+      place(list, start);
+      then(list);
+    });
+  const show = (value: string) => change((list) => setSide(list, ids, side, value));
+
+  return {
+    show,
+    // Whether the frames took the length as it is: a frame has a least size.
+    async keep(value: string) {
+      show(value);
+      finishFrameChange(before);
+
+      return {
+        ok: frames.every((frame) => !ids.includes(frame.id) || `${frame[side]}px` === value),
+      };
+    },
+    drop: () => change(() => {}),
+  };
+}
+
+export const writeSide = (ids: string[], side: Side, value: string) =>
+  trySides(ids, side).keep(value);
+
 export const moveFrames = (places: FramePlace[]) => edit((list) => place(list, places));
 
 // A resize by drag, which starts from the same frames on every move: one that
@@ -198,9 +245,15 @@ export function tidyFrames() {
   changeFrames((list) => tidy(list, chosen));
 }
 
-export function setTheme(id: string, theme: string | undefined) {
-  followEdit((list) => place(list, [{ id, theme }]));
-}
+export const setThemes = (ids: string[], theme: string | undefined) =>
+  followEdit((list) =>
+    place(
+      list,
+      ids.map((id) => ({ id, theme })),
+    ),
+  );
+
+export const setTheme = (id: string, theme: string | undefined) => setThemes([id], theme);
 
 export function setShows(id: string, shows: ShownVersion | undefined) {
   followEdit((list) => place(list, [{ id, shows }]));

@@ -1,10 +1,12 @@
 import { Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { detail, unreadReason } from "../state/read.ts";
-import { area, gap, isGone, selected, type Target } from "../state/selection.ts";
+import { marquee } from "../state/frame-drag.ts";
+import { area, gap, isGone, selected, selectedFrames, type Target } from "../state/selection.ts";
 import { inSession } from "../state/source.ts";
 import { AreaNote } from "./AreaNote.tsx";
 import { Details } from "./Details.tsx";
+import { FrameCard } from "./FrameCard.tsx";
 import { Heading } from "./Heading.tsx";
 import { Leave } from "./Leave.tsx";
 import { PageOnly } from "./PageOnly.tsx";
@@ -31,10 +33,28 @@ const Gone = () => (
   <Hint>The selected element is no longer in its file. Select another one to edit it.</Hint>
 );
 
+function ElementCard() {
+  return (
+    <Show when={selected()} fallback={<Gone />}>
+      {(target) => (
+        <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
+          <Switch fallback={<Selected target={target()} />}>
+            <Match when={gap()}>{(gap) => <Wish gap={gap()} />}</Match>
+            <Match when={area()?.isAsked && area()}>{(area) => <AreaNote area={area()} />}</Match>
+          </Switch>
+        </Show>
+      )}
+    </Show>
+  );
+}
+
 // What the selection is and what can change in it. Nothing selected, no card.
 export function Inspector() {
+  // A box being drawn selects frames as it grows.
+  const hasFrames = () => selectedFrames().length > 0 && !marquee();
+
   return (
-    <Show when={selected() || isGone()}>
+    <Show when={selected() || isGone() || hasFrames()}>
       <aside
         aria-label="Selection"
         class={[
@@ -47,17 +67,8 @@ export function Inspector() {
         ]}
         data-inspector
       >
-        <Show when={selected()} fallback={<Gone />}>
-          {(target) => (
-            <Show when={target().at !== ""} fallback={<PageOnly target={target()} />}>
-              <Switch fallback={<Selected target={target()} />}>
-                <Match when={gap()}>{(gap) => <Wish gap={gap()} />}</Match>
-                <Match when={area()?.isAsked && area()}>
-                  {(area) => <AreaNote area={area()} />}
-                </Match>
-              </Switch>
-            </Show>
-          )}
+        <Show when={hasFrames()} fallback={<ElementCard />}>
+          <FrameCard />
         </Show>
       </aside>
     </Show>
