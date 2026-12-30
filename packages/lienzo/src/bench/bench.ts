@@ -37,12 +37,6 @@ const NEXT_FRAME = "new Promise((done) => requestAnimationFrame(() => done()))";
 
 const ALL_SHOWN = `document.querySelectorAll("[data-frame-loading]").length === 0`;
 
-const RENDERER = `(() => {
-  const context = document.createElement("canvas").getContext("webgl");
-  const info = context?.getExtension("WEBGL_debug_renderer_info");
-  return info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : "none";
-})()`;
-
 function seedFrames(paths: string[], count: number) {
   const frames = Array.from({ length: count }, (_, index) => {
     const phone = index % 2 === 0;
@@ -88,6 +82,16 @@ async function usageOf(browser: Browser): Promise<Usage> {
     memoryMB: Math.round((pages.reduce((sum, own) => sum + own, 0) * PAGE_BYTES) / 1e6),
     cpuSeconds: processInfo.reduce((sum, { cpuTime }) => sum + cpuTime, 0),
   };
+}
+
+// What draws the canvas, and whether it is a GPU: "SwiftShader" is the CPU.
+async function rendererOf(browser: Browser): Promise<string> {
+  const cdp = await browser.newBrowserCDPSession();
+  const { gpu } = await cdp.send("SystemInfo.getInfo");
+  await cdp.detach();
+  const { glRenderer } = (gpu.auxAttributes ?? {}) as { glRenderer?: string };
+
+  return `${glRenderer ?? "unknown"}, ${gpu.featureStatus?.rasterization ?? "unknown"}`;
 }
 
 type Counters = () => Promise<{ layouts: number; nodes: number }>;
@@ -184,7 +188,7 @@ export async function bench(canvas: string, paths: string[], count: number): Pro
 
     return {
       frames: count,
-      renderer: String(await page.evaluate(RENDERER)),
+      renderer: await rendererOf(browser),
       load: { ms: loadMs, pan: panWhileLoading },
       rest,
       working,
