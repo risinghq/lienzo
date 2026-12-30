@@ -165,11 +165,15 @@ A run that ends with the dev server is never reported, so its turn still runs
 when the note is next taken. An agent that a person runs reports no end either,
 and its turn ends when it resolves the note.
 
-`lienzo dev --agent` starts an agent on each note
-([attend.ts](../src/attend/attend.ts)). It listens on the event stream as a
-canvas does, takes the note, and runs the agent once with the note in the prompt
-([session.ts](../src/attend/session.ts)). It talks to every agent over the Agent
-Client Protocol, so one rule answers what an agent may do
+The "Notes" tab or `lienzo dev --agent` starts an agent on each note
+([attend.ts](../src/attend/attend.ts)). One agent runs at a time, in the `dev`
+process ([runner.ts](../src/attend/runner.ts)), so it goes on when the project's
+server restarts and ends when `dev` does. A Vite server runs in a child process,
+and asks `dev` for the agents over its IPC channel
+([agents-channel.ts](../src/serve/agents-channel.ts)). The agent listens on the
+event stream as a canvas does, takes the note, and runs the agent once with the
+note in the prompt ([session.ts](../src/attend/session.ts)). It talks to every
+agent over the Agent Client Protocol, so one rule answers what an agent may do
 ([permission.ts](../src/attend/permission.ts)). Claude and Codex speak it
 through adapters, which lienzo installs in its cache
 ([adapter.ts](../src/attend/adapter.ts)). They are not dependencies, because
@@ -216,12 +220,13 @@ byte ([content.ts](../src/project/content.ts)), so undo and redo give back the
 same file. A guest may not copy one: a config file runs on the developer's
 machine once it is in the project.
 
-Starting an agent turns a note into work on the developer's machine, so two
-checks stand before it. A share marks each request it relays
-([exchange.ts](../src/share/exchange.ts)), and a note whose last message is a
-guest's starts nothing. The API refuses a request from another site's page
-([middleware.ts](../src/serve/middleware.ts)), which a browser would otherwise
-send to a dev server on localhost.
+Starting an agent turns a note into work on the developer's machine, so three
+checks stand before it. The API starts and stops one only for the developer, not
+for a guest or an agent, and takes the name of a known agent, never a command. A
+share marks each request it relays ([exchange.ts](../src/share/exchange.ts)),
+and a note whose last message is a guest's starts nothing. The API refuses a
+request from another site's page ([middleware.ts](../src/serve/middleware.ts)),
+which a browser would otherwise send to a dev server on localhost.
 
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's

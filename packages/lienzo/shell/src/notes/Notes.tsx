@@ -17,6 +17,7 @@ import {
   stop,
   unresolved,
 } from "../state/notes.ts";
+import { Agent } from "./Agent.tsx";
 import { AddFile, Attached, DraftAttached } from "./Attached.tsx";
 import { createDraft } from "./draft.ts";
 
@@ -198,14 +199,15 @@ export function Notes() {
 
   return (
     <div data-notes>
+      <Agent />
+
       <Show
         when={ids().length > 0}
         fallback={
           <Hint>
             No open notes. Select an element, or press "Draw an area", and write what should change.{" "}
-            {listening().length > 0
-              ? `It goes to ${listeners()}.`
-              : "Then tell your agent to do the notes."}
+            {listening().length === 0 &&
+              "An agent you already have open can do them too: tell it to do the notes."}
           </Hint>
         }
       >

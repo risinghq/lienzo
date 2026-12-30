@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
+import type { Agents } from "../attend/runner.ts";
 import type { Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import { familyOf } from "../source/family.ts";
@@ -10,8 +11,11 @@ import { resend } from "./resend.ts";
 
 // Stamps source locations on the elements of every file a language reads,
 // while the dev server runs. A build is left alone unless `build` is set. With
-// a project, it also serves the canvas.
-export default function lienzo(project?: Project, { build = false } = {}): Plugin {
+// a project, it also serves the canvas, which can start one of the `agents`.
+export default function lienzo(
+  project?: Project,
+  { build = false, agents }: { build?: boolean; agents?: Agents } = {},
+): Plugin {
   let root = "";
   let server: ViteDevServer | undefined;
 
@@ -44,7 +48,8 @@ export default function lienzo(project?: Project, { build = false } = {}): Plugi
       server = dev;
       if (!project) return;
       const client = `${dev.config.base}@vite/client`;
-      dev.middlewares.use(middleware(project, client, resend(dev.watcher)));
+      const written = resend(dev.watcher);
+      dev.middlewares.use(middleware(project, client, { written, agents }));
     },
 
     // The page carries the script that answers the canvas, inline, so a build

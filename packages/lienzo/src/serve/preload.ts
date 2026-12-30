@@ -3,6 +3,7 @@ import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import type { Project } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
+import { agentsOfDev } from "./agents-channel.ts";
 import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
 import { linkedStyles } from "./linked-styles.ts";
 import lienzo from "./plugin.ts";
@@ -17,6 +18,7 @@ import { react18 } from "./react18.ts";
 type Vite = typeof import("vite");
 
 const servers = new Set<ViteDevServer>();
+const agents = process.env[BUILD] ? undefined : agentsOfDev();
 
 // How long the servers get to close before the process exits anyway. One of
 // the two Vite servers Nuxt creates never resolves `close()`.
@@ -79,7 +81,7 @@ export async function createServer(vite: Vite, config: InlineConfig = {}) {
 
   const server = await vite.createServer({
     ...config,
-    plugins: [...(config.plugins ?? []), lienzo(project), linkedStyles(), react18()],
+    plugins: [...(config.plugins ?? []), lienzo(project, { agents }), linkedStyles(), react18()],
     server:
       port === undefined
         ? config.server

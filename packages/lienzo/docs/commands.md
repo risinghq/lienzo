@@ -1004,10 +1004,10 @@ parameters. A tool call returns the same JSON as text, and marks a refusal as an
 error. A screenshot also comes back as an image.
 
 The server tells the agent how to work through the [notes](#notes), so "do the
-notes" is enough to start it. `lienzo dev --agent claude` starts one without
-being told ([canvas.md](canvas.md#start-an-agent-on-each-note)). `--as NAME`
-sets the name the canvas shows for the agent. `--commits no` leaves out
-`change.commit` and `change.propose`.
+notes" is enough to start it. The canvas can also start one itself
+([canvas.md](canvas.md#start-an-agent-on-each-note)). `--as NAME` sets the name
+the canvas shows for the agent. `--commits no` leaves out `change.commit` and
+`change.propose`.
 
 To drive a canvas that is not this project's, such as a hosted session, pass its
 address:

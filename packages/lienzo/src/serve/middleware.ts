@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import type { Agents } from "../attend/runner.ts";
 import { isBeside, isRead, run } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
@@ -135,11 +136,12 @@ async function sendOverrides(project: Project, response: ServerResponse) {
 
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
-// `written` hears each file lienzo writes, by absolute path.
+// `written` hears each file lienzo writes, by absolute path. `agents` are the
+// ones a person can start from the canvas.
 export function middleware(
   project: Project,
   client: string | null,
-  written?: (file: string) => void,
+  { written, agents }: { written?: (file: string) => void; agents?: Agents } = {},
 ) {
   const past = history(project, written, stepsOf(project.root));
   const held = holds();
@@ -224,6 +226,24 @@ export function middleware(
     );
   }
 
+  // An agent runs on the developer's machine and account, so only the developer
+  // starts one, not a guest and not another agent.
+  async function askAgents(route: string, request: IncomingMessage): Promise<Result> {
+    if (!agents || isGuest(request) || agentOf(request) !== undefined) {
+      return { ok: false, reason: "only the person who runs lienzo can start an agent" };
+    }
+
+    try {
+      if (route === "agents/start") await agents.start(String((await bodyOf(request)).name));
+      if (route === "agents/stop") await agents.stop();
+
+      return { ok: true, changed: [], data: await agents.list() };
+    } catch (error) {
+      if (error instanceof BadBody) throw error;
+      return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (route === "project") {
       const { name, classAttribute, tailwind } = project;
@@ -266,6 +286,10 @@ export function middleware(
 
     if (route === "undo") return sendJson(response, await queue(past.undo));
     if (route === "redo") return sendJson(response, await queue(past.redo));
+
+    if (route === "agents" || route === "agents/start" || route === "agents/stop") {
+      return sendJson(response, await askAgents(route, request));
+    }
 
     if (route === "image") {
       const bytes = await bytesOf(request, LARGEST_MB * 1024 * 1024);

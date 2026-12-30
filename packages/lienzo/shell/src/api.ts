@@ -70,6 +70,18 @@ export async function places(asked: SeenPlace[]): Promise<FoundPlace[] | undefin
   return Array.isArray(found) ? found : undefined;
 }
 
+// The agents that can start on the developer's machine, by name, or undefined
+// for someone who may not start one.
+export async function startable(): Promise<string[] | undefined> {
+  const result = await post("agents", {}).catch(() => undefined);
+
+  return result?.ok ? (result.data as string[]) : undefined;
+}
+
+export const start = (name: string) => post("agents/start", { name });
+
+export const stop = () => post("agents/stop", {});
+
 export function undo() {
   return post("undo", {});
 }

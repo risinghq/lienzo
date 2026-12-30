@@ -492,9 +492,10 @@ Leave a note where you want an agent to change something:
 
 1. Select one or more elements.
 2. Write what should change in "Note for an agent" and press Enter.
-3. Tell your agent to do the notes. It needs lienzo's MCP server
-   ([commands.md](commands.md#mcp)). Or have one
-   [start by itself](#start-an-agent-on-each-note).
+3. Press "Show note" in the message that appears, then "Start Claude Code" or
+   "Start Codex" ([below](#start-an-agent-on-each-note)). Or tell an agent you
+   already have open to do the notes. That one needs lienzo's MCP server
+   ([commands.md](commands.md#mcp)).
 
 For an empty space, or for a part of the page that is no one element, press A or
 "Draw an area" and drag a box on a page. Write what should change there and
@@ -529,15 +530,23 @@ to do the notes.
 
 ### Start an agent on each note
 
+Open the "Notes" tab and press "Start Claude Code" or "Start Codex". The agent
+does the notes that wait, then each new one as you leave it, on your own
+account. The tab offers the agents installed on the machine that runs
+`lienzo dev`, and you have to be signed in to the one you start. The first start
+downloads a small adapter for it into `~/.cache/lienzo`. The tab says which
+agent is ready, which note it has and what it answered.
+
+One agent runs at a time. Press "Stop the agent" before you start another. A
+note it had not finished waits for your reply. The agent also stops when
+`lienzo dev` does. Only the person who runs `lienzo dev` can start or stop it,
+not a guest on a shared canvas.
+
+To start one with the canvas, name it in the command:
+
 ```sh
 bunx @risinghq/lienzo dev --agent claude
 ```
-
-Claude Code then starts on each note as you leave it, on your own account.
-`--agent codex` starts Codex. The agent has to be installed and signed in on the
-machine that runs `lienzo dev`. The first start downloads a small adapter for it
-into `~/.cache/lienzo`. The "Notes" tab says which agent is ready, which note it
-has and what it answered.
 
 Claude does two notes at once when their elements are in different files. Notes
 on the same file go one after another. If both need another file, the second

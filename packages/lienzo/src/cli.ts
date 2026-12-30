@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
 import os from "node:os";
 import path from "node:path";
-import { agentCalled, type Launch } from "./attend/agents.ts";
-import { attend } from "./attend/attend.ts";
+import { agentCalled } from "./attend/agents.ts";
 import { bench } from "./bench/bench.ts";
 import { askOnTerminal } from "./share/ask.ts";
 import { share } from "./share/client.ts";
@@ -114,27 +113,12 @@ async function untilQuiet(server: { pendingRequests: number }): Promise<void> {
   }
 }
 
-// Serves until the dev server stops, with an agent on its notes. A signal stops
-// the server first, so that the agent never outlives it.
-async function withAgent(running: Running, root: string, launch: Launch): Promise<number> {
+// A signal stops the server, and an agent never outlives it. The next signal
+// ends this process at once.
+function closeOnSignal(running: Running) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-    process.on(signal, () => void running.close());
+    process.once(signal, () => void running.close());
   }
-
-  const stop = new AbortController();
-  console.log(`agent   ${launch.name} does the notes you leave on the canvas`);
-  const attending = attend({
-    canvas: running.canvas,
-    root,
-    launch,
-    tell: console.log,
-    signal: stop.signal,
-  });
-  const code = await running.exited;
-  stop.abort();
-  await attending;
-
-  return code;
 }
 
 async function main(): Promise<number> {
@@ -275,6 +259,7 @@ async function main(): Promise<number> {
   if (name === "dev") {
     const agent = params.agent === undefined ? undefined : await agentCalled(params.agent);
     const running = await dev(project, params.port ? Number(params.port) : undefined);
+    closeOnSignal(running);
     console.log(`site    ${running.site}\ncanvas  ${running.canvas}`);
 
     if (params.share === "1") {
@@ -306,7 +291,7 @@ async function main(): Promise<number> {
       }
       void running.exited.then(shared.close);
     }
-    if (agent !== undefined) return await withAgent(running, project.root, agent);
+    if (agent !== undefined) await running.agents.call(agent);
     return await running.exited;
   }
 

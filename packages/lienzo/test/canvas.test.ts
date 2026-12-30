@@ -2773,7 +2773,8 @@ test("a wish dropped in a gap leaves a note, and its versions need no original",
   try {
     const both = version("card") + version("row", " hidden");
     await save(path.join(root, "src/App.tsx"), before.replace(heading, `${heading}\n${both}`));
-    expect(await page.locator("[role=status]").allInnerTexts()).toEqual([]);
+    // The new source raised no error in place of what the note said.
+    expect(await page.locator("[data-notice]").innerText()).toMatch(/^Note \d+ waits for an agent/);
     const opened = cli("variation.open", "--name", "price") as {
       data: { version: string; frame: string }[];
     };
