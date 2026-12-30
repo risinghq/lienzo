@@ -34,8 +34,10 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export type Landing = { to: string; place: "before" | "after" | "inside"; mark: Rect };
 
 // `others` are the boxes of the other selected nodes. `marks` are those of the
-// nodes with a note or an agent at work, of the ones this page draws.
+// nodes with a note or an agent at work, of the ones this page draws. `scroll`
+// is how far the page was scrolled then.
 export type Boxes = {
+  scroll: { x: number; y: number };
   hover: Box | null;
   selected: Box | null;
   others: Box[];
@@ -179,7 +181,10 @@ export type Methods = {
 
 // What the page tells the canvas without being asked.
 export type Events = {
+  // The page hears the canvas, and may be empty still.
   ready: null;
+  // It shows something, so a question about what it holds has an answer.
+  drawn: null;
   changed: null;
   // Told once the page is ready, and each time they change.
   variations: PageVariation[];

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { EMPTY_MS, holdsSomething } from "../bridge/drawn.ts";
 import { markRoot } from "../bridge/theme.ts";
 import { revealVariation, showVersion, showing } from "../bridge/version.ts";
 import {
@@ -10,8 +11,10 @@ import {
   type FrameData,
   type NoteArea,
   type NoteElement,
+  type PageView,
   type ShownVersion,
 } from "../protocol.ts";
+import { fileOf } from "../source/location.ts";
 import type { Page } from "playwright-core";
 import { withPage, type View } from "./chrome.ts";
 
@@ -240,6 +243,46 @@ export async function screenshot(frame: Framed, marked: Marked = { refs: [] }): 
   });
 
   return file!;
+}
+
+// How long what a page asks for after it loaded may take to arrive.
+const ASKING_MS = 3_000;
+
+// Runs in the page. The addresses of its elements.
+const addressesIn = (attribute: string) => [
+  ...new Set(
+    [...document.querySelectorAll(`[${attribute}]`)].map((one) => one.getAttribute(attribute)!),
+  ),
+];
+
+// Draws a page for a frame that does not run it. Returns what the page used:
+// the paths it asked its server for, and the files its elements are written in.
+// An app draws nothing until its scripts ran, and often asks for data after
+// that, so the load alone does not say that the page is there.
+export async function drawView(page: Page, url: string, view: PageView) {
+  const { width, height, theme, shows } = view;
+  const { origin } = new URL(url);
+  const asked = new Set<string>();
+  page.on("request", (request) => {
+    const to = new URL(request.url());
+    if (to.origin === origin && !to.pathname.includes("/node_modules/")) asked.add(to.pathname);
+  });
+
+  await page.setViewportSize({ width, height });
+  if (theme?.scheme) await page.emulateMedia({ colorScheme: theme.scheme });
+  await page.goto(url, { waitUntil: "load" });
+  // A page that stays empty, or asks without end, is drawn as it is.
+  await page.waitForFunction(holdsSomething, undefined, { timeout: EMPTY_MS }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: ASKING_MS }).catch(() => {});
+
+  if (theme) await page.evaluate(markRoot, theme);
+  if (shows) await show(page, shows);
+  await page.evaluate(settle);
+
+  const png = await page.screenshot();
+  const files = (await page.evaluate(addressesIn, ATTRIBUTE)).map(fileOf);
+
+  return { png, uses: [...asked, ...new Set(files.map((file) => `/${file}`))] };
 }
 
 // Draws a page once around each version, in order, from a single load.

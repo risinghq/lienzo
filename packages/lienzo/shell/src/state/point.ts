@@ -1,5 +1,5 @@
 import type { Rect } from "../../../src/bridge/protocol.ts";
-import { documents } from "./frames.ts";
+import { surfaces } from "./frames.ts";
 
 export type Pointer = Pick<MouseEvent, "clientX" | "clientY">;
 
@@ -7,22 +7,22 @@ export type Pointer = Pick<MouseEvent, "clientX" | "clientY">;
 export function frameUnder({ clientX, clientY }: Pointer): string | undefined {
   const under = document.elementFromPoint(clientX, clientY);
 
-  return [...documents].find(([, iframe]) => iframe === under)?.[0];
+  return [...surfaces].find(([, surface]) => surface.contains(under))?.[0];
 }
 
 // The same, for a layer of the canvas that covers the frames.
 export function frameBeneath({ clientX, clientY }: Pointer): string | undefined {
   const beneath = document.elementsFromPoint(clientX, clientY);
 
-  return [...documents].find(([, iframe]) => beneath.includes(iframe))?.[0];
+  return [...surfaces].find(([, surface]) => beneath.includes(surface))?.[0];
 }
 
 // The pointer in the page of a frame, in the page's own px.
 export function pointIn(frame: string, { clientX, clientY }: Pointer) {
-  const iframe = documents.get(frame);
-  if (!iframe) return undefined;
+  const surface = surfaces.get(frame);
+  if (!surface) return undefined;
 
-  const outer = iframe.getBoundingClientRect();
+  const outer = surface.getBoundingClientRect();
   const scale = scaleOf(frame);
 
   return { x: (clientX - outer.x) / scale, y: (clientY - outer.y) / scale };
@@ -30,16 +30,16 @@ export function pointIn(frame: string, { clientX, clientY }: Pointer) {
 
 // How large the canvas draws a page.
 export function scaleOf(frame: string): number {
-  const iframe = documents.get(frame);
+  const surface = surfaces.get(frame);
 
-  return iframe ? iframe.getBoundingClientRect().width / iframe.offsetWidth : 1;
+  return surface ? surface.getBoundingClientRect().width / surface.offsetWidth : 1;
 }
 
 type Point = { x: number; y: number };
 
 // Where the canvas shows a point of a page, which is what `pointIn` takes.
 export function pointerAt(frame: string, { x, y }: Point): Pointer {
-  const outer = documents.get(frame)?.getBoundingClientRect();
+  const outer = surfaces.get(frame)?.getBoundingClientRect();
   const scale = scaleOf(frame);
 
   return { clientX: (outer?.x ?? 0) + x * scale, clientY: (outer?.y ?? 0) + y * scale };
@@ -48,7 +48,7 @@ export function pointerAt(frame: string, { x, y }: Point): Pointer {
 // The pointer in a frame's page, or at the page's nearest edge.
 export function pointWithin(frame: string, pointer: Pointer): Point | undefined {
   const point = pointIn(frame, pointer);
-  const { offsetWidth, offsetHeight } = documents.get(frame) ?? {};
+  const { offsetWidth, offsetHeight } = surfaces.get(frame) ?? {};
   if (!point || !offsetWidth || !offsetHeight) return undefined;
 
   return {

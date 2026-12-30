@@ -1,6 +1,7 @@
 import { createEffect, createRoot } from "solid-js";
 import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge/protocol.ts";
 import { chords } from "./actions.ts";
+import { awoke } from "./awaited.ts";
 import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
 import { setBoxes } from "./boxes.ts";
 import { openInPage } from "./contextMenu.ts";
@@ -11,7 +12,7 @@ import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { dragged } from "./pageDrag.ts";
 import { pointerAt } from "./point.ts";
 import { addStep, recording } from "./recorder.ts";
-import { setReady } from "./ready.ts";
+import { isReady, setReady } from "./ready.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
@@ -20,17 +21,24 @@ import { began, ended, forgetWriting } from "./typing.ts";
 import { setDrawn } from "./variations.ts";
 import { pan, zoomByWheel } from "./view.ts";
 
-export function forget(frame: string) {
+// The page of a frame stopped. What it told of its versions and its layers
+// still holds, for the page that starts in its place.
+export function sleep(frame: string) {
   abandon(frame);
   untrackFrame(frame);
   forgetWriting(frame);
-  setDrawn(frame, undefined);
-  forgetLayers(frame);
   setReady(frame, false);
 }
 
+export function forget(frame: string) {
+  sleep(frame);
+  setBoxes(frame, undefined);
+  setDrawn(frame, undefined);
+  forgetLayers(frame);
+}
+
 async function refreshLayers(frame: string) {
-  if (frame !== layerFrame()) return;
+  if (frame !== layerFrame() || !isReady(frame)) return;
 
   try {
     setLayers(frame, await ask(frame, "layers", {}));
@@ -67,18 +75,23 @@ function heard(frame: string, notice: Notice) {
   const data = notice.data as Events[typeof event];
 
   if (event === "ready") {
-    setReady(frame, true);
+    setReady(frame, false);
     forgetWriting(frame);
-    askAgain(frame);
     track(frame, true);
     tell(frame, "keys", { chords: chords() });
-    for (const at of hiddenIn(frame)) void ask(frame, "hide", { at, hidden: true });
+    for (const at of hiddenIn(frame)) tell(frame, "hide", { at, hidden: true });
     if (isStill()) tell(frame, "still", { on: true });
-    if (recording() === frame) void ask(frame, "record", { on: true });
+    if (recording() === frame) tell(frame, "record", { on: true });
 
     const { shows, theme } = frames.find(({ id }) => id === frame) ?? {};
     if (theme) tell(frame, "theme", { theme: themeOf({ theme })! });
     if (shows) tell(frame, "show", { version: { ...shows }, reveal: true });
+  }
+
+  if (event === "drawn") {
+    setReady(frame, true);
+    awoke(frame);
+    askAgain(frame);
   }
 
   if (event === "variations") setDrawn(frame, data as Events["variations"]);
@@ -89,10 +102,11 @@ function heard(frame: string, notice: Notice) {
 
   if (event === "wrote") void ended(frame, data as Events["wrote"]);
 
-  if (event === "ready" || event === "changed") {
+  if (event === "drawn" || event === "changed") {
     pageChanged();
-    void refreshLayers(frame);
   }
+
+  if (event === "changed") void refreshLayers(frame);
 
   if (event === "hover") {
     const ref = data as Events["hover"];

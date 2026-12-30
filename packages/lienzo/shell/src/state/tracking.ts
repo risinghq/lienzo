@@ -28,9 +28,28 @@ export function track(frame: string, again = false) {
   tell(frame, "track", marked);
 }
 
+// The picture that stands for a page shows it from its top, so its pins go
+// where they are on a page that is not scrolled.
 export function untrackFrame(frame: string) {
   told.delete(frame);
-  setBoxes(frame, undefined);
+
+  const last = untrack(() => boxesOf(frame));
+  if (!last) return;
+
+  const { scroll } = last;
+  const marks = last.marks.map(({ ref, box }) => ({
+    ref,
+    box: { ...box, x: box.x + scroll.x, y: box.y + scroll.y },
+  }));
+  setBoxes(frame, {
+    hover: null,
+    selected: null,
+    others: [],
+    marks,
+    gaps: [],
+    guides: [],
+    scroll: { x: 0, y: 0 },
+  });
 }
 
 export function followSelection() {

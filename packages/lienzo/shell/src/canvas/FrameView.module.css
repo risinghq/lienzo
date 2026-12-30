@@ -6,6 +6,14 @@
   outline: var(--outline-width) solid var(--color-accent);
 }
 
+.surface {
+  position: relative;
+  background: white;
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    0 12px 40px -12px rgb(0 0 0 / 0.18);
+}
+
 .head {
   position: absolute;
   bottom: 100%;

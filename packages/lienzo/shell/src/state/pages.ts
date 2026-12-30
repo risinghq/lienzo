@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import type { PageData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
-import { frames } from "./frames.ts";
+import { documents, frames } from "./frames.ts";
 import { stories, storyPath } from "./stories.ts";
 
 // A page of the project that a frame can open. `label` is what a person knows
@@ -41,7 +41,7 @@ export function findPages() {
     if (result.ok) setRoutes((result.data as PageData[]).map(({ path }) => path));
   });
 
-  for (const { id } of frames) {
+  for (const id of documents.keys()) {
     ask(id, "links", {}).then(
       (found) => setLinks((before) => [...new Set([...before, ...found])]),
       () => {},

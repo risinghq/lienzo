@@ -49,6 +49,23 @@ gets the class or attribute the stylesheets look for, such as `.dark`. Nothing
 is written to the source, and a theme the page chose itself comes back when the
 menu returns to "system theme".
 
+On a canvas of more than eight frames, up to eight run their page and the others
+show a picture of it. The ones that run are those you work in, then those in
+view nearest the middle. Click a picture, or rest the pointer on it, and its
+page starts. When a file changes, the pages that use it are drawn again. If no
+page is known to use the file, every page is, once the project has been quiet
+for five seconds. A picture older than an hour is drawn again when you next open
+the canvas.
+
+- A page that stops loses what only it held: how far it was scrolled, an open
+  menu, text typed in a form.
+- A picture shows the top of the page. It is drawn with your cookies and the
+  site's local storage, so a page behind a sign-in shows as you see it. A
+  picture drawn before you signed in stays until a file changes.
+- A change in a package outside the project's folder draws no picture again.
+- Without a Chrome on the machine that runs the dev server, every frame runs its
+  page.
+
 A frame more than half a screen outside the canvas is hidden: the browser stops
 painting it and recalculating its styles until it comes near.
 

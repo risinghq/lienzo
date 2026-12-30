@@ -6,7 +6,7 @@ import { drawn } from "../state/area.ts";
 import { boxesOf } from "../state/boxes.ts";
 import { openInPage, openOnLabel } from "../state/contextMenu.ts";
 import { drag, isDragging } from "../state/drag.ts";
-import { documents } from "../state/frames.ts";
+import { surfaces } from "../state/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
 import { moving } from "../state/moving.ts";
 import { notesOn } from "../state/notes.ts";
@@ -58,11 +58,11 @@ function clipped(
   frame: string,
   inner: (Rect & Partial<Pick<Measured, "tag">>) | null | undefined,
 ): Box | undefined {
-  const iframe = documents.get(frame);
-  if (!iframe || !inner) return undefined;
+  const surface = surfaces.get(frame);
+  if (!surface || !inner) return undefined;
 
-  const outer = iframe.getBoundingClientRect();
-  const scale = outer.width / iframe.offsetWidth;
+  const outer = surface.getBoundingClientRect();
+  const scale = outer.width / surface.offsetWidth;
 
   const left = Math.max(outer.left, outer.left + inner.x * scale);
   const top = Math.max(outer.top, outer.top + inner.y * scale);
@@ -78,7 +78,7 @@ function clipped(
 
 // A frame that records takes every click.
 function pinsShown(): Pin[] {
-  return [...documents.keys()].flatMap((frame) => {
+  return [...surfaces.keys()].flatMap((frame) => {
     if (recording() === frame) return [];
 
     return (boxesOf(frame)?.marks ?? []).flatMap(({ ref, box }) => {
@@ -130,7 +130,7 @@ function touchedBoxes(): Box[] {
 type AtWork = { agent: string; doing?: string; box: Box };
 
 function agentsShown(): AtWork[] {
-  return [...documents.keys()].flatMap((frame) =>
+  return [...surfaces.keys()].flatMap((frame) =>
     (boxesOf(frame)?.marks ?? []).flatMap(({ ref, box }) => {
       const work = agentOn(ref);
       if (!work) return [];
@@ -174,12 +174,12 @@ function bandsOf(target: Target | undefined): Bands | undefined {
   const sizes = target && shownSizes(target);
   if (!target || !sizes) return undefined;
 
-  const iframe = documents.get(target.frame);
+  const surface = surfaces.get(target.frame);
   const { selected: inner, gaps = [], guides = [] } = boxesOf(target.frame) ?? {};
-  if (!iframe || !inner) return undefined;
+  if (!surface || !inner) return undefined;
 
-  const outer = iframe.getBoundingClientRect();
-  const scale = outer.width / iframe.offsetWidth;
+  const outer = surface.getBoundingClientRect();
+  const scale = outer.width / surface.offsetWidth;
   const bands = [
     ...spacingBands(inner, sizes.margin, sizes.border, sizes.padding),
     ...gapBands(gaps, sizes.gap),
@@ -206,11 +206,11 @@ function bandsOf(target: Target | undefined): Bands | undefined {
 // The line or the box where a dragged element would go.
 function landingShown(): (Rect & { inside: boolean; file?: string }) | undefined {
   const { cargo, frame, landing } = moving() ?? {};
-  const iframe = frame === undefined ? undefined : documents.get(frame);
-  if (!cargo || !iframe || !landing) return undefined;
+  const surface = frame === undefined ? undefined : surfaces.get(frame);
+  if (!cargo || !surface || !landing) return undefined;
 
-  const outer = iframe.getBoundingClientRect();
-  const mark = scaled(landing.mark, outer.width / iframe.offsetWidth);
+  const outer = surface.getBoundingClientRect();
+  const mark = scaled(landing.mark, outer.width / surface.offsetWidth);
 
   return {
     ...mark,
@@ -231,14 +231,14 @@ function measurement(): Measurement | undefined {
   if (!measuring() || isDragging() || !target || !pointed) return undefined;
   if (target.frame !== pointed.frame || isSame(target, pointed)) return undefined;
 
-  const iframe = documents.get(target.frame);
+  const surface = surfaces.get(target.frame);
   const { selected: from, hover: to } = boxesOf(target.frame) ?? {};
-  if (!iframe || !from || !to) return undefined;
+  if (!surface || !from || !to) return undefined;
 
-  const { x, y, width, height } = iframe.getBoundingClientRect();
+  const { x, y, width, height } = surface.getBoundingClientRect();
   return {
     frame: { x, y, width, height },
-    scale: width / iframe.offsetWidth,
+    scale: width / surface.offsetWidth,
     found: distancesBetween(from, to),
   };
 }

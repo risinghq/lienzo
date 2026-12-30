@@ -1,0 +1,106 @@
+import { createEffect, on, onCleanup } from "solid-js";
+import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
+import { pageAt } from "../server.ts";
+import { tell } from "../state/bridge.ts";
+import { documents, type Frame } from "../state/frames.ts";
+import { sleep } from "../state/hearing.ts";
+import { loaded } from "../state/project.ts";
+import { source } from "../state/source.ts";
+import { isLayer, isStill, tierOf } from "../state/tier.ts";
+import { themeOf } from "../state/tokens.ts";
+import { blankPage, mirrored } from "./mirrored.ts";
+
+const MARK = "data-lienzo-bridge";
+
+function addScript(page: Document, source: string, module: boolean, mark?: string) {
+  const script = page.createElement("script");
+  if (module) script.type = "module";
+  if (mark) script.setAttribute(mark, "");
+  script.src = source;
+  page.head.append(script);
+}
+
+function equip(iframe: HTMLIFrameElement, client: string | null) {
+  try {
+    const page = iframe.contentDocument;
+    if (!page?.head) return;
+
+    if (!page.querySelector(`script[${MARK}]`)) addScript(page, BRIDGE, false, MARK);
+    if (client !== null && !page.querySelector(`script[src="${client}"]`)) {
+      addScript(page, client, true);
+    }
+  } catch {
+    return;
+  }
+}
+
+// The page of a frame while it runs.
+export function LivePage(props: { frame: Frame; onLoad(): void }) {
+  const { id } = props.frame;
+  const tier = tierOf();
+  let iframe!: HTMLIFrameElement;
+  let stopMirror: (() => void) | undefined;
+  let stopWatching: (() => void) | undefined;
+
+  function onLoad() {
+    props.onLoad();
+    if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
+    else void loaded.then(({ client }) => equip(iframe, client));
+  }
+
+  // A page that loads while still hears it when its bridge is ready.
+  createEffect(on(isStill, (still) => tell(id, "still", { on: still }), { defer: true }));
+
+  createEffect(
+    on(
+      () => JSON.stringify(themeOf(props.frame) ?? null),
+      (theme) => tell(id, "theme", { theme: JSON.parse(theme) }),
+      { defer: true },
+    ),
+  );
+
+  // Which version the page draws follows `shows`, so an undo or a redo that
+  // puts it back reaches the page too.
+  createEffect(
+    on(
+      () => JSON.stringify(props.frame.shows ?? null),
+      (shown) => {
+        const version = JSON.parse(shown) as ShownVersion | null;
+        tell(id, "show", { version, reveal: version !== null });
+      },
+      { defer: true },
+    ),
+  );
+
+  onCleanup(() => {
+    stopWatching?.();
+    documents.delete(id);
+    sleep(id);
+    stopMirror?.();
+  });
+
+  return (
+    <iframe
+      ref={(element) => {
+        iframe = element;
+        documents.set(id, element);
+        stopWatching = tier.watch(element);
+      }}
+      title={`${props.frame.path} ${props.frame.width}`}
+      src={source === "live" ? pageAt(props.frame.path) : undefined}
+      srcdoc={source === "snapshot" ? blankPage() : undefined}
+      onLoad={onLoad}
+      class="block scheme-light dark:scheme-dark bg-white"
+      style={{
+        width: `${props.frame.width}px`,
+        height: `${props.frame.height}px`,
+        border: "0",
+        // A framed page reads it as the system's scheme.
+        "color-scheme": themeOf(props.frame)?.scheme,
+        "content-visibility": tier.isNear() ? "visible" : "hidden",
+        // Its own layer, so moving a still page paints nothing.
+        "will-change": isLayer() ? "transform" : "auto",
+      }}
+    />
+  );
+}

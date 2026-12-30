@@ -11,10 +11,21 @@ import { serial } from "../project/serial.ts";
 import { snapshot } from "../project/snapshot.ts";
 import { stepsOf } from "../project/steps.ts";
 import { bridgeScript } from "../bridge/script.ts";
-import { API, BASE, BRIDGE, MCP, type ProjectInfo, type Result } from "../protocol.ts";
+import {
+  API,
+  BASE,
+  BRIDGE,
+  MCP,
+  PICTURE_DRAWN,
+  PICTURES_REFUSED,
+  type PageView,
+  type ProjectInfo,
+  type Result,
+} from "../protocol.ts";
 import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
 import { canvases } from "./canvases.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
+import { framePictures, type Visitor } from "./frame-pictures.ts";
 import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
@@ -75,6 +86,38 @@ function siteOf(request: IncomingMessage) {
   return `${encrypted ? "https" : "http"}://${request.headers.host}/`;
 }
 
+const queryOf = (request: IncomingMessage) =>
+  new URL(request.url!, "http://localhost").searchParams;
+
+// A guest's pages are drawn signed out: the browser that draws them runs on the
+// developer's machine.
+function visitorOf(request: IncomingMessage, storage: unknown): Visitor {
+  const site = siteOf(request);
+  const who = whoOf(request);
+  if (who === "guest") return { who, site, signedIn: { cookies: "", storage: {} } };
+
+  const kept = Object.entries(storage ?? {}).filter(([, value]) => typeof value === "string");
+  const signedIn = { cookies: request.headers.cookie ?? "", storage: Object.fromEntries(kept) };
+
+  return { who, site, signedIn };
+}
+
+const whoOf = (request: IncomingMessage) => (isGuest(request) ? "guest" : "developer");
+
+// The largest side a frame can have.
+const LARGEST_SIDE = 8_000;
+
+const isSide = (side: unknown) => Number.isInteger(side) && Number(side) > 0;
+
+// Whether it is a page of the site, at a size a frame can have.
+function isViewOf(site: string, view: unknown): view is PageView {
+  const { path, width, height } = (view ?? {}) as Partial<PageView>;
+  if (typeof path !== "string" || !isSide(width) || !isSide(height)) return false;
+  if (width! > LARGEST_SIDE || height! > LARGEST_SIDE) return false;
+
+  return URL.parse(path, site)?.origin === new URL(site).origin;
+}
+
 // Whether a page of another site sent the request. A browser lets any page post
 // to a dev server on localhost, and a command writes source or starts an agent.
 // It leaves out `sec-fetch-site` on plain http away from localhost, and a proxy
@@ -130,7 +173,11 @@ export function middleware(
 ) {
   const past = history(project, written, stepsOf(project.root));
   const held = holds();
-  const open = canvases(held);
+  const pictures = framePictures(project.root, {
+    drawn: (canvas, picture) => open.tell(canvas, PICTURE_DRAWN, picture),
+    refused: (canvas) => open.tell(canvas, PICTURES_REFUSED, null),
+  });
+  const open = canvases(held, pictures.leave);
   const files = sources(open.changed);
   const served: Project = {
     ...project,
@@ -250,7 +297,7 @@ export function middleware(
         void snapshot(project.root).catch(() => {});
         return;
       }
-      open.connect(response);
+      open.connect(response, queryOf(request).get("canvas") ?? "");
       // A stylesheet that does not load is reported by the edit that needs it.
       if (project.tailwind) void warmDesign(project).catch(() => {});
       return;
@@ -259,6 +306,15 @@ export function middleware(
     if (route.startsWith("picture/")) {
       const file = await pictureFile(project, route.slice("picture/".length));
       if (!file) return sendStatus(response, 404);
+
+      return sendContent(response, Bun.file(file));
+    }
+
+    if (route.startsWith("frame/")) {
+      const file = pictures.fileOf(whoOf(request), route.slice("frame/".length));
+      if (!file || !(await Bun.file(file).exists())) return sendStatus(response, 404);
+      // The canvas adds the picture's version to its address.
+      response.setHeader("cache-control", "private, max-age=31536000, immutable");
 
       return sendContent(response, Bun.file(file));
     }
@@ -297,6 +353,20 @@ export function middleware(
       return sendContent(response, Bun.file(file));
     }
 
+    if (route === "pictures") {
+      const { canvas, views, storage } = await bodyOf(request);
+      const visitor = visitorOf(request, storage);
+      const isWanted = (view: unknown) => isViewOf(visitor.site, view);
+      if (typeof canvas !== "string" || !Array.isArray(views) || !views.every(isWanted)) {
+        return sendStatus(response, 400, "canvas is a string and views a list of pages at a size");
+      }
+      // Its stream is not open, so it would not hear of a picture, and nothing
+      // would end the drawing.
+      if (!open.isOpen(canvas)) return sendJson(response, []);
+
+      return sendJson(response, await pictures.show(canvas, visitor, views));
+    }
+
     if (route === "agents" || route === "agents/start" || route === "agents/stop") {
       return sendJson(response, await askAgents(route, request));
     }
@@ -311,7 +381,7 @@ export function middleware(
     }
 
     if (route === "file") {
-      const called = new URL(request.url!, "http://localhost").searchParams.get("name") ?? "";
+      const called = queryOf(request).get("name") ?? "";
       const bytes = await bytesOf(request, LARGEST_FILE_MB * 1024 * 1024);
       if (!bytes) return sendStatus(response, 413, `it is larger than ${LARGEST_FILE_MB} MB`);
       const name = await queue(() => keepFile(project, called, bytes));

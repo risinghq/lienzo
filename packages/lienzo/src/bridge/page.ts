@@ -10,6 +10,7 @@ import { carry, landingAt } from "./landing.ts";
 import { linksOf } from "./links.ts";
 import { matchedBy } from "./matched.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
+import { whenDrawn } from "./drawn.ts";
 import { record } from "./record.ts";
 import { reveal } from "./reveal.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
@@ -229,6 +230,7 @@ let measuring = false;
 function measure() {
   const selected = tracked.selected && nodeOf(tracked.selected);
   const now: Boxes = {
+    scroll: { x: window.scrollX, y: window.scrollY },
     hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
     selected: boxOf(selected),
     others: tracked.others.flatMap((ref) => boxOf(nodeOf(ref)) ?? []),
@@ -625,6 +627,7 @@ if (parent !== window) {
   wire();
   hideScrollbars();
   tell("ready", null);
+  whenDrawn(() => tell("drawn", null));
   variations.refresh();
   notify();
 }

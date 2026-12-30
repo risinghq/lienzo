@@ -82,22 +82,24 @@ async function treeOf(root: string, files: string[]): Promise<string> {
   return (await git(root, ["write-tree"])).trim();
 }
 
-// The project's files that git does not ignore, or undefined outside a
-// repository.
-async function filesOf(root: string): Promise<string[] | undefined> {
+// The project's files that git does not ignore, or undefined when it has none:
+// outside a repository, or in a folder that one ignores.
+export async function filesOf(root: string): Promise<string[] | undefined> {
   const [tracked, others] = await Promise.all([
     spawnIn(root, ["git", "ls-files", "-z", "--stage"]),
     spawnIn(root, ["git", "ls-files", "-z", "--others", "--exclude-standard"]),
   ]);
   if (!tracked.ok || !others.ok) return undefined;
 
-  return [
+  const files = [
     ...split(tracked.out)
       .filter((row) => !row.startsWith(GITLINK))
       .map((row) => row.slice(row.indexOf("\t") + 1)),
     // A repository inside the project is listed as a folder.
     ...split(others.out).filter((file) => !file.endsWith("/")),
   ];
+
+  return files.length > 0 ? files : undefined;
 }
 
 async function take(root: string): Promise<string | undefined> {

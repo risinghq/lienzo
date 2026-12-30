@@ -1,5 +1,8 @@
+import { untrack } from "solid-js";
 import { CHANNEL, type Call, type Methods, type Reply } from "../../../src/bridge/protocol.ts";
+import { wake } from "./awaited.ts";
 import { documents } from "./frames.ts";
+import { isReady } from "./ready.ts";
 
 type Waiting = {
   frame: string;
@@ -30,7 +33,9 @@ export function ask<K extends keyof Methods>(
   params: Methods[K]["params"],
 ): Promise<Methods[K]["result"]> {
   const id = ++counter;
-  post(frame, { channel: CHANNEL, id, method, params });
+  // A page that has drawn nothing yet is asked once it has.
+  if (untrack(() => isReady(frame))) post(frame, { channel: CHANNEL, id, method, params });
+  else wake(frame);
 
   return new Promise((resolve, reject) => {
     waiting.set(id, { frame, method, params, resolve, reject });

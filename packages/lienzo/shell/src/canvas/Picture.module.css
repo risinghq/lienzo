@@ -1,0 +1,14 @@
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  /* One of another size stands until the next is drawn, and is not stretched. */
+  object-fit: none;
+  object-position: 0 0;
+}
+
+.waking {
+  cursor: progress;
+}
