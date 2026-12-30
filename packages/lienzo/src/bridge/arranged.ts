@@ -1,3 +1,4 @@
+import { computedOf } from "./computed.ts";
 import type { Arranged } from "./protocol.ts";
 import { across, EDGES, flowOf, type Direction } from "./span.ts";
 
@@ -53,11 +54,11 @@ export function arrangedAs(nodes: Element[]): Arranged | null {
   const [first] = nodes;
   if (!first?.parentElement) return null;
 
-  const { display, flexDirection, alignItems } = getComputedStyle(first.parentElement);
+  const { display, flexDirection } = getComputedStyle(first.parentElement);
   const isFlex = display.endsWith("flex");
   const { along } = flowOf(first, nodes);
   const direction = isFlex ? flexDirection : along === "x" ? "row" : "column";
-  const align = isFlex ? alignItems : alignmentOf(nodes, along);
+  const align = isFlex ? computedOf(first.parentElement, "align-items") : alignmentOf(nodes, along);
   const gap = gapOf(nodes, along);
   const isPhrasing = PHRASING.test(first.parentElement.localName);
 
