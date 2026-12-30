@@ -36,8 +36,9 @@ server and opens no session.
 GitHub account and every other one the lienzo App is installed on. Choose an
 account to see its repositories that you and the App can both read, the one
 pushed to last first. An account without the App offers to install it, and
-"Another account" installs it on an organization. The App's Setup URL is
-`/app/new`, so GitHub returns there with the new account chosen.
+"Another account" installs it on an organization. While the App is private on
+GitHub, only its owner can install it, so the page says that instead. The App's
+Setup URL is `/app/new`, so GitHub returns there with the new account chosen.
 
 Choose a repository to add it. Nothing is written to it: the service keeps the
 project's settings and frames.

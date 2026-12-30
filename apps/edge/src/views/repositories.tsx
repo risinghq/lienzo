@@ -1,5 +1,11 @@
 import type { FC } from "hono/jsx";
-import { installUrl, type Installation, type Repo } from "../installations.ts";
+import {
+  APP_OWNER,
+  installUrl,
+  VISIBILITY_URL,
+  type Installation,
+  type Repo,
+} from "../installations.ts";
 import type { Account, Reach } from "../reach.ts";
 import { primary } from "./button.css.ts";
 import { Icon } from "./icons.tsx";
@@ -12,7 +18,11 @@ import * as rows from "./rows.css.ts";
 
 const addressOf = (login: string) => `/app/new?account=${encodeURIComponent(login)}`;
 
-const Accounts: FC<{ accounts: Account[]; chosen: Account }> = ({ accounts, chosen }) => (
+const Accounts: FC<{ accounts: Account[]; chosen: Account; isPublic: boolean }> = ({
+  accounts,
+  chosen,
+  isPublic,
+}) => (
   <nav aria-label="GitHub account">
     <ul class={styles.accounts}>
       {accounts.map((account) => (
@@ -28,12 +38,14 @@ const Accounts: FC<{ accounts: Account[]; chosen: Account }> = ({ accounts, chos
           </a>
         </li>
       ))}
-      <li>
-        <a class={styles.account} href={installUrl()}>
-          <Icon name="plus" />
-          Another account
-        </a>
-      </li>
+      {isPublic ? (
+        <li>
+          <a class={styles.account} href={installUrl()}>
+            <Icon name="plus" />
+            Another account
+          </a>
+        </li>
+      ) : null}
     </ul>
   </nav>
 );
@@ -63,6 +75,25 @@ const NotInstalled: FC<{ account: Account }> = ({ account }) => (
       <a class={primary} href={installUrl(account.id)}>
         Install on {account.login}
       </a>
+    </div>
+  </div>
+);
+
+// GitHub shows a page that does not exist to anyone who follows the
+// installation address of a private App.
+const NotPublic: FC<{ account: Account; isWithOwner: boolean }> = ({ account, isWithOwner }) => (
+  <div class={rows.sheet}>
+    <div class={rows.empty}>
+      <p>
+        {isWithOwner
+          ? `lienzo cannot be installed on ${account.login} yet. Its GitHub App is private, so GitHub offers it to ${APP_OWNER} only. An owner of ${APP_OWNER} can make it public, and then you install it here.`
+          : `lienzo cannot be installed on ${account.login} yet. It is not open to every GitHub account.`}
+      </p>
+      {isWithOwner ? (
+        <a class={primary} href={VISIBILITY_URL}>
+          Make the App public on GitHub
+        </a>
+      ) : null}
     </div>
   </div>
 );
@@ -123,7 +154,7 @@ export const showRepositories = (
   { login, reach, added, isFirst, problem }: Shown,
   status = 200,
 ) => {
-  const { accounts, chosen, repos, isAsked } = reach;
+  const { accounts, chosen, repos, isAsked, isPublic, isWithOwner } = reach;
   const title = isFirst ? "Open your first project" : "Add a project";
 
   return showPage(
@@ -148,8 +179,10 @@ export const showRepositories = (
               once one of them approves it.
             </p>
           ) : null}
-          <Accounts accounts={accounts} chosen={chosen} />
-          {!chosen.installation ? (
+          <Accounts accounts={accounts} chosen={chosen} isPublic={isPublic} />
+          {!chosen.installation && !isPublic ? (
+            <NotPublic account={chosen} isWithOwner={isWithOwner} />
+          ) : !chosen.installation ? (
             <NotInstalled account={chosen} />
           ) : repos.length === 0 ? (
             <NoRepository login={chosen.login} installation={chosen.installation} />

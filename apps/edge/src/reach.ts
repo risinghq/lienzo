@@ -1,4 +1,11 @@
-import { installationsOf, reposOf, type Installation, type Repo } from "./installations.ts";
+import {
+  APP_OWNER,
+  installationsOf,
+  isAppPublic,
+  reposOf,
+  type Installation,
+  type Repo,
+} from "./installations.ts";
 import { accountOf } from "./members.ts";
 
 // A GitHub account a person can take repositories from: their own, whether the
@@ -12,6 +19,12 @@ export type Reach = {
 
   // They asked the owners of an account to install the App there.
   isAsked: boolean;
+
+  // Whether GitHub lets an account other than the App's owner install it.
+  isPublic: boolean;
+
+  // They belong to the organization that can make it public.
+  isWithOwner: boolean;
 };
 
 const isNamed = (login: string) => (account: Account) =>
@@ -33,7 +46,11 @@ function choose(accounts: Account[], asked: URLSearchParams): Account {
 // What the owner of `token` can reach, by the query of the page that shows it.
 // Undefined when GitHub does not answer for the token.
 export async function reachOf(token: string, asked: URLSearchParams): Promise<Reach | undefined> {
-  const [person, installations] = await Promise.all([accountOf(token), installationsOf(token)]);
+  const [person, installations, isPublic] = await Promise.all([
+    accountOf(token),
+    installationsOf(token),
+    isAppPublic(),
+  ]);
   if (!person || !installations) return undefined;
 
   const installed = installations.map((one) => ({ login: one.account.login, installation: one }));
@@ -44,5 +61,12 @@ export async function reachOf(token: string, asked: URLSearchParams): Promise<Re
   const chosen = choose(accounts, asked);
   const repos = chosen.installation ? await reposOf(chosen.installation.id, token) : [];
 
-  return { accounts, chosen, repos, isAsked: asked.get("setup_action") === "request" };
+  return {
+    accounts,
+    chosen,
+    repos,
+    isAsked: asked.get("setup_action") === "request",
+    isPublic,
+    isWithOwner: accounts.some(isNamed(APP_OWNER)),
+  };
 }

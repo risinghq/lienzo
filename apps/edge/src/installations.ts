@@ -1,7 +1,12 @@
 import { api } from "./github.ts";
 
 // The App on GitHub. Its slug is part of each address a person installs it at.
-const APP_URL = "https://github.com/apps/lienzo-rising/installations/new";
+const SLUG = "lienzo-rising";
+const APP_URL = `https://github.com/apps/${SLUG}/installations/new`;
+
+// The organization the App belongs to, and where its owners make it public.
+export const APP_OWNER = "risinghq";
+export const VISIBILITY_URL = `https://github.com/organizations/${APP_OWNER}/settings/apps/${SLUG}/advanced`;
 
 const PAGE = 100;
 
@@ -28,6 +33,19 @@ type Listed = {
 // choose there.
 export const installUrl = (target?: number) =>
   target === undefined ? APP_URL : `${APP_URL}/permissions?target_id=${target}`;
+
+// Whether an account other than the owner can install the App. GitHub answers 404
+// at the installation address of a private one, and to anyone who asks for the
+// App without a login. Any other failure says nothing of the App.
+export async function isAppPublic(): Promise<boolean> {
+  const answer = await fetch(`https://api.github.com/apps/${SLUG}`, {
+    headers: { "user-agent": "lienzo-edge" },
+    // GitHub allows few calls without a login.
+    cf: { cacheTtlByStatus: { "200-299": 3600, "404": 60 }, cacheEverything: true },
+  });
+
+  return answer.status !== 404;
+}
 
 async function ask<T>(path: string, token: string): Promise<T | undefined> {
   const response = await api(path, token);
