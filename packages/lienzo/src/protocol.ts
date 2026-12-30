@@ -274,6 +274,12 @@ export type CodeData = { code: string; from: string };
 // that exports it, and the required props that keep it from being placed.
 export type InsertableData = { name: string; file: string; missing: string[] };
 
+// An image file of the project.
+export type ProjectImage = { file: string; bytes: number };
+
+// What `image.list` returns. `folder` is where a new image goes.
+export type ImagesData = { images: ProjectImage[]; folder: string };
+
 // One row of `component.installed`: a component of an installed package. `from`
 // is the module to import it from, `family` the kind of file that can draw it,
 // and `absent` the packages it needs that are not installed.

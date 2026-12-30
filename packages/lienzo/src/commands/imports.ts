@@ -99,7 +99,7 @@ async function aliased(modules: Modules, target: Module, file: string, known: Na
     if (!file.startsWith(folder)) continue;
 
     const specifier = alias + bare(file.slice(folder.length)) + endingFor(file, known);
-    if ((await modules.resolve(target.file, specifier)) === file) return specifier;
+    if ((await modules.locate(target.file, specifier)) === file) return specifier;
   }
 
   return undefined;

@@ -1,4 +1,3 @@
-import path from "node:path";
 import { readNote } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import { calledOf, type NoteMessage } from "../protocol.ts";
@@ -6,26 +5,9 @@ import { fileIn } from "../serve/files.ts";
 import { pictureFile } from "../serve/pictures.ts";
 import { refuse } from "../source/refusal.ts";
 import { need, type Command } from "./command.ts";
+import { extensionOf, pathIn } from "./copy.ts";
 import { copyIn } from "./file.ts";
 import { ID, idOf } from "./note.ts";
-
-// Git and the package manager own what is in these.
-const NOT_SOURCE = new Set([".git", "node_modules"]);
-
-// The path from the root, or undefined when it is not one a copy may take.
-function pathIn(root: string, file: string): string | undefined {
-  const relative = path.relative(root, path.resolve(root, file)).split(path.sep).join("/");
-  const names = relative.split("/");
-  const isInside = relative !== "" && names[0] !== ".." && !path.isAbsolute(relative);
-
-  return isInside && !names.some((name) => NOT_SOURCE.has(name)) ? relative : undefined;
-}
-
-function extensionOf(name: string): string {
-  const extension = path.extname(name).toLowerCase();
-
-  return extension === ".jpeg" ? ".jpg" : extension;
-}
 
 type Attached = { content: Blob; called: string };
 
