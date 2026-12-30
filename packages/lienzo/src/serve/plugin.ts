@@ -8,7 +8,7 @@ import { familyOf } from "../source/family.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
-import { resend } from "./resend.ts";
+import { hearing, resend } from "./resend.ts";
 import { tagPlaces } from "./tags.ts";
 
 // Marks the elements of every file a language reads with their addresses,
@@ -86,6 +86,9 @@ export default function lienzo(
     transform: {
       order: "pre",
       handler(code, id) {
+        const client = project && server && hearing(id, code);
+        if (client) return client;
+
         // A query asks for a part of the file, as Svelte asks for a
         // component's style, or for another form of it, as `?raw` does.
         if (id.includes("?") || id.includes("/node_modules/")) return undefined;

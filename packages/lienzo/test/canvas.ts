@@ -29,8 +29,8 @@ async function framesListen(page: Page) {
   });
 }
 
-// Vite sends an update only to the pages connected by then, so one that loads
-// during a write keeps the old source.
+// A page that connects after a write it did not get loads again, which would
+// take away what a test had started in it.
 async function framesHearVite(page: Page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("iframe")].every(
