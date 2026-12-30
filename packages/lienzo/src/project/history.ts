@@ -1,195 +1,328 @@
-import { rm } from "node:fs/promises";
 import path from "node:path";
-import type { Placed, Result } from "../protocol.ts";
-import { contentAt, textIn, writeContent } from "./content.ts";
-import { ledger, type Step, type Steps } from "./ledger.ts";
-import type { Actor, Change, Project, Session } from "./project.ts";
+import type { Placed, Result, StepData } from "../protocol.ts";
+import { bytesAt, bytesOf, isText, putBytes, textOf } from "./content.ts";
+import { digest, ledger } from "./ledger.ts";
+import { memoryLog, type Edited, type Entry, type Happened, type Log, type Touch } from "./log.ts";
+import type { About, Actor, Change, Project, Session, Worked } from "./project.ts";
+import { isEdit, reach, reversed, type Undoable } from "./reach.ts";
+import { clipped } from "./title.ts";
 
-type Edit = { changes: Change[]; by: Actor; time: number };
-type CanvasEdit = { canvas: string; before: string; after: string };
-type Entry = Edit | CanvasEdit;
+type Heard = {
+  // The absolute path of each file, once lienzo wrote it.
+  written?(file: string): void;
+  // The history has a new step.
+  grew?(): void;
+};
 
-// A canvas step belongs to one browser, and what happens to the source leaves
-// it where it is.
-const dropSource = (entries: Entry[]) =>
-  entries.splice(0, entries.length, ...entries.filter((entry) => "canvas" in entry));
-
-// A step to write, its texts held as `bytes` says.
-type Rewrite = Step & { bytes?: boolean };
+// Where the selection was before an edit and after it, for one that moves it.
+type Selected = { before: Placed; after: Placed };
 
 // What a run of changes comes to: one change per file, from its text before
 // the first to its text after the last.
 export function perFile(changes: Change[]): Change[] {
   const files = new Map<string, Change>();
 
-  for (const { file, before, after, created, bytes } of changes) {
-    const first = files.get(file) ?? { before, created, bytes };
-    files.set(file, {
-      file,
-      before: first.before,
-      after,
-      ...(first.created && { created: true }),
-      ...(first.bytes && { bytes: true }),
+  for (const change of changes) {
+    const { before, bytes } = files.get(change.file) ?? change;
+    files.set(change.file, {
+      file: change.file,
+      before,
+      after: change.after,
+      ...(bytes && { bytes }),
     });
   }
 
   return [...files.values()];
 }
 
-const forward = ({ file, before, after, created, bytes }: Change): Rewrite => ({
-  file,
-  before: created ? undefined : before,
-  after,
-  bytes,
-});
+function selectedIn(changes: Change[]): Selected | undefined {
+  const placed = changes.flatMap(({ at }) => at ?? []);
+  if (placed.length === 0) return undefined;
 
-const back = (change: Change): Rewrite => {
-  const { before, after, ...rest } = forward(change);
-
-  return { ...rest, before: after, after: before };
-};
-
-// The step with its texts as a plain read of the file gives them.
-function read({ file, before, after, bytes }: Rewrite): Step {
-  const plain = (text?: string) => (text === undefined ? undefined : textIn(text, bytes));
-
-  return { file, before: plain(before), after: plain(after) };
+  return { before: { at: placed[0]!.before }, after: { at: placed.at(-1)!.after } };
 }
 
-function selectedBefore({ changes }: Edit): Placed | undefined {
-  const at = changes.find((change) => change.at)?.at;
-  return at && { at: at.before };
-}
+// A return to a return names the step they both lead to.
+const returnTitle = (title: string) => clipped(`Return: ${title.replace(/^Return: /, "")}`);
 
-function selectedAfter({ changes }: Edit): Placed | undefined {
-  const at = changes.findLast((change) => change.at)?.at;
-  return at && { at: at.after };
-}
+// The steps of one project: what was done, how to undo it and how to return to
+// any of them. A step is refused over a file that changed since, because
+// someone else's edit would be lost. Without a log file, the history ends with
+// the process.
+export function history(project: Project, log: Log = memoryLog(), heard: Heard = {}) {
+  const entries: Entry[] = [];
+  const reached = reach();
+  const steps = ledger();
 
-// Undo and redo for one dev server. It refuses to step over a file that
-// changed since, because someone else's edit would be lost. Every write goes
-// into the ledger, an undo's too. `written` hears the absolute path of each file
-// once it is on disk. Without `kept`, the ledger ends with the process.
-export function history(
-  project: Project,
-  written: (file: string) => void = () => {},
-  kept?: Steps,
-) {
-  const done: Entry[] = [];
-  const undone: Entry[] = [];
-  const steps = ledger(kept);
+  // The ids of a selection may not outlast the process.
+  const selections = new Map<number, Selected>();
 
-  function wrote(step: Step, by: Actor) {
-    steps.add(step, by);
-    if (step.after !== undefined) written(path.join(project.root, step.file));
+  const at = (file: string) => path.join(project.root, file);
+
+  // The ledger compares texts as a plain read of a file gives them.
+  function plainDigest(key: string | null, bytes?: true): string | null {
+    const raw = bytes && key !== null ? log.textOf(key) : undefined;
+
+    return raw ? digest(textOf(raw)) : key;
+  }
+
+  function follow(entry: Entry) {
+    entries.push(entry);
+    reached.follow(entry);
+
+    const by = isEdit(entry) ? entry.by : "human";
+    const passed = (isEdit(entry) && entry.passed) || [];
+    for (const { file, from, to, bytes } of [...reached.touchedBy(entry), ...passed]) {
+      const digests = { from: plainDigest(from, bytes), to: plainDigest(to, bytes) };
+      steps.add({ file, ...digests, by, time: entry.time });
+    }
+  }
+
+  log.known.forEach(follow);
+
+  // Names texts by their digests, and holds them until the step is kept.
+  function texts() {
+    const held = new Map<string, Uint8Array>();
+
+    function keyOf(content: Uint8Array | undefined): string | null {
+      if (content === undefined) return null;
+      const key = digest(content);
+      held.set(key, content);
+
+      return key;
+    }
+
+    function touch({ file, before, after }: Worked): Touch {
+      const isPlain = [before, after].every((content) => !content || isText(content));
+
+      return {
+        file,
+        from: keyOf(before),
+        to: keyOf(after),
+        ...(!isPlain && { bytes: true as const }),
+      };
+    }
+
+    return { held, keyOf, touch };
+  }
+
+  function happened(what: Happened, held = new Map<string, Uint8Array>()): Entry {
+    const time = Date.now();
+    const entry = { ...what, id: log.keep(what, time, held), time };
+
+    follow(entry);
+    heard.grew?.();
+
+    return entry;
+  }
+
+  function announce(touched: Touch[]) {
+    for (const { file, to } of touched) if (to !== null) heard.written?.(at(file));
+  }
+
+  async function put({ file, to }: Touch) {
+    const content = to === null ? undefined : log.textOf(to);
+    if (to !== null && !content) throw new Error(`the history no longer holds ${file} as it was`);
+
+    await putBytes(at(file), content);
   }
 
   // Every file is checked before any is written, so a refusal leaves the whole
   // edit in place.
-  async function write(rewrites: Rewrite[], select: Placed | undefined): Promise<Result> {
-    for (const { file, before, bytes } of rewrites) {
-      if ((await contentAt(path.join(project.root, file), bytes)) === before) continue;
+  async function write(touched: Touch[]): Promise<Result> {
+    for (const { file, from } of touched) {
+      const now = await bytesAt(at(file));
+      if ((now ? digest(now) : null) === from) continue;
 
-      dropSource(done);
-      dropSource(undone);
-      return { ok: false, reason: `${file} changed outside lienzo; source history cleared` };
+      happened({ kind: "cleared" });
+      const reason = `${file} changed outside lienzo, so undo stops here. Return to a step in History instead.`;
+      return { ok: false, reason };
     }
 
-    for (const rewrite of rewrites) {
-      const { file, after, bytes } = rewrite;
-      const whole = path.join(project.root, file);
-      if (after === undefined) await rm(whole);
-      else await writeContent(whole, after, bytes);
+    for (const touch of touched) await put(touch);
 
-      wrote(read(rewrite), "human");
+    return { ok: true, changed: touched.map(({ file }) => file) };
+  }
+
+  async function step(
+    kind: "undo" | "redo",
+    entry: Undoable | undefined,
+    select: keyof Selected,
+  ): Promise<Result> {
+    if (!entry) return { ok: false, reason: `nothing to ${kind}` };
+
+    if (entry.kind === "canvas") {
+      const [to, from] = [entry.before, entry.after].map((key) => textOf(log.textOf(key)!));
+      const data =
+        kind === "undo"
+          ? { canvasState: to, canvasFrom: from }
+          : { canvasState: from, canvasFrom: to };
+      happened({ kind, of: entry.id });
+
+      return { ok: true, changed: [], data };
     }
 
-    return { ok: true, changed: rewrites.map(({ file }) => file), data: select };
+    const touched = kind === "undo" ? reversed(entry.touched) : entry.touched;
+    const result = await write(touched);
+    if (!result.ok) return result;
+    happened({ kind, of: entry.id });
+    announce(touched);
+
+    return { ...result, data: selections.get(entry.id)?.[select] };
   }
 
-  // Forgets an agent's edits to these files, whose texts are no longer theirs.
-  function forget(files: string[], since: number) {
-    const kept = done.filter(
-      (entry) =>
-        "canvas" in entry ||
-        entry.by === "human" ||
-        entry.time < since ||
-        !entry.changes.some(({ file }) => files.includes(file)),
-    );
-    done.splice(0, done.length, ...kept);
-    dropSource(undone);
+  function edited(edit: Omit<Edited, "touched">, changes: Worked[]): Entry | undefined {
+    const { held, touch } = texts();
+    const touched = changes.map(touch).filter(({ from, to }) => from !== to);
+    if (touched.length === 0) return undefined;
+
+    const entry = happened({ kind: "edit", ...edit, touched }, held);
+    announce(touched);
+
+    return entry;
   }
+
+  // The text the last step since a time left a file with.
+  function lastText(file: string, since: number): Touch | undefined {
+    const later = entries.slice(entries.findLastIndex(({ time }) => time < since) + 1);
+
+    return later
+      .flatMap((entry) => reached.touchedBy(entry))
+      .findLast((touch) => touch.file === file);
+  }
+
+  // The files as they were right after a step, for those that a step after it
+  // touched. Step 0 is before the first.
+  function textsAfter(id: number): Map<string, Touch> {
+    const first = new Map<string, Touch>();
+    for (const entry of entries) {
+      if (entry.id <= id) continue;
+      for (const touch of reached.touchedBy(entry)) {
+        if (!first.has(touch.file)) first.set(touch.file, touch);
+      }
+    }
+
+    return first;
+  }
+
+  const editAt = (id: number) =>
+    entries.find((entry) => entry.id === id && isEdit(entry) && entry.touched.length > 0);
 
   const session: Session = {
     ledger: steps,
 
-    edits: () =>
-      done.flatMap((entry) =>
-        "canvas" in entry ? [] : perFile(entry.changes).map(({ file }) => ({ file, by: entry.by })),
-      ),
+    steps: () =>
+      entries.flatMap((entry): StepData[] => {
+        if (!isEdit(entry) || entry.touched.length === 0) return [];
+        const { id, time, by, agent, title, touched } = entry;
 
-    restored(restored, since) {
-      forget(
-        restored.map(({ file }) => file),
-        since,
-      );
-      for (const step of restored) wrote(step, "agent");
+        return [
+          {
+            id,
+            time,
+            by,
+            ...(agent !== undefined && { agent }),
+            title,
+            files: touched.map(({ file }) => file),
+            undone: reached.isUndone(id),
+          },
+        ];
+      }),
+
+    textsOf(id) {
+      const entry = editAt(id);
+      if (!entry || !isEdit(entry)) return undefined;
+      const read = (key: string | null) => {
+        const content = key === null ? undefined : log.textOf(key);
+        return content && textOf(content);
+      };
+
+      return entry.touched.map(({ file, from, to, bytes }) => ({
+        file,
+        before: read(from),
+        after: read(to),
+        ...(bytes && { bytes }),
+      }));
+    },
+
+    async returnTo(id, { by = "human", agent, claim }) {
+      const past = editAt(id);
+      if (!past && id !== 0) return { ok: false, reason: `there is no step ${id}` };
+
+      const changes: Worked[] = [];
+      for (const [file, { from }] of textsAfter(id)) {
+        const before = await bytesAt(at(file));
+        const after = from === null ? undefined : log.textOf(from);
+        if (from !== null && !after)
+          return { ok: false, reason: `the history no longer holds ${file} as it was` };
+        if ((before && digest(before)) === (after && digest(after))) continue;
+        changes.push({ file, before, after });
+      }
+
+      claim?.(changes.map(({ file }) => file));
+      for (const { file, after } of changes) await putBytes(at(file), after);
+      const title = past && isEdit(past) ? returnTitle(past.title) : "Return to the start";
+      edited({ by, agent, title }, changes);
+
+      return { ok: true, changed: changes.map(({ file }) => file) };
+    },
+
+    // Every file is in the ledger from its text at the start of the work to its
+    // text now. The step holds only what no step before it did.
+    worked(changes, sinceOf, { title, agent }) {
+      const { held, touch } = texts();
+      const passed = changes.map(touch);
+      const touched = passed
+        .map((one) => ({ ...one, from: lastText(one.file, sinceOf(one.file))?.to ?? one.from }))
+        .filter(({ from, to }) => from !== to);
+      if (passed.length === 0) return;
+
+      happened({ kind: "edit", by: "agent", agent, title, touched, passed }, held);
+    },
+
+    restored(changes, since, { title, agent }) {
+      const { held, touch } = texts();
+      const touched = changes.map(touch);
+
+      happened({ kind: "flip", since, by: "agent", agent, title, touched }, held);
+      announce(touched);
     },
   };
 
   return {
     session,
 
+    // The last step, when it is one a person reads in the history.
+    newest(): number | undefined {
+      const last = entries.findLast(({ kind }) => kind !== "canvas" && kind !== "cleared");
+
+      return last && editAt(last.id)?.id;
+    },
+
     recordCanvas(canvas: string, before: string, after: string): Result {
       if (before !== after) {
-        done.push({ canvas, before, after });
-        // Only this canvas's redo dies: a source step's or another canvas's
-        // stays reachable.
-        undone.splice(
-          0,
-          undone.length,
-          ...undone.filter((entry) => !("canvas" in entry) || entry.canvas !== canvas),
-        );
+        const { held, keyOf } = texts();
+        const keys = { before: keyOf(bytesOf(before))!, after: keyOf(bytesOf(after))! };
+        happened({ kind: "canvas", canvas, ...keys }, held);
       }
       return { ok: true, changed: [] };
     },
 
-    record(changes: Change[], by: Actor = "human") {
-      if (changes.length === 0) return;
+    record(changes: Change[], by: Actor = "human", { title, agent }: About = { title: "Edit" }) {
+      const files = perFile(changes).map(({ file, before, after, bytes }) => ({
+        file,
+        before: before === undefined ? undefined : bytesOf(before, bytes),
+        after: after === undefined ? undefined : bytesOf(after, bytes),
+      }));
+      const entry = edited({ by, agent, title }, files);
 
-      done.push({ changes, by, time: Date.now() });
-      dropSource(undone);
-      for (const change of perFile(changes)) wrote(read(forward(change)), by);
+      const selected = selectedIn(changes);
+      if (entry && selected) selections.set(entry.id, selected);
     },
 
-    async undo(canvas?: string): Promise<Result> {
-      const index = done.findLastIndex((entry) => !("canvas" in entry) || entry.canvas === canvas);
-      const edit = done[index];
-      if (!edit) return { ok: false, reason: "nothing to undo" };
-
-      const result: Result =
-        "canvas" in edit
-          ? { ok: true, changed: [], data: { canvasState: edit.before, canvasFrom: edit.after } }
-          : await write(perFile(edit.changes).map(back), selectedBefore(edit));
-      if (result.ok) undone.push(...done.splice(index, 1));
-
-      return result;
-    },
-
-    async redo(canvas?: string): Promise<Result> {
-      const index = undone.findLastIndex(
-        (entry) => !("canvas" in entry) || entry.canvas === canvas,
-      );
-      const edit = undone[index];
-      if (!edit) return { ok: false, reason: "nothing to redo" };
-
-      const result: Result =
-        "canvas" in edit
-          ? { ok: true, changed: [], data: { canvasState: edit.after, canvasFrom: edit.before } }
-          : await write(perFile(edit.changes).map(forward), selectedAfter(edit));
-      if (result.ok) done.push(...undone.splice(index, 1));
-
-      return result;
-    },
+    undo: (canvas?: string) => step("undo", reached.toUndo(canvas), "before"),
+    redo: (canvas?: string) => step("redo", reached.toRedo(canvas), "after"),
   };
 }
+
+export type History = ReturnType<typeof history>;

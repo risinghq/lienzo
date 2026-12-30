@@ -16,7 +16,7 @@ import {
 } from "../source/style.ts";
 import { withClass } from "../source/tailwind.ts";
 import { editClasses } from "./class.ts";
-import { AT, need, type Command } from "./command.ts";
+import { AT, need, setTitle, type Command } from "./command.ts";
 import { open, read } from "./file.ts";
 import { setRule } from "./rule.ts";
 import { BREAKPOINT, ruleBreakpoints, widthIn } from "./widths.ts";
@@ -105,6 +105,7 @@ export const styleGet: Command = {
 
 export const styleSet: Command = {
   name: "style.set",
+  title: ({ property, value }) => setTitle(property, value),
   does: "Sets a CSS property of an element. With Tailwind it writes the utility the theme names for the value, replacing the classes it overrides; otherwise it writes the element's CSS module rule. An empty value removes the Tailwind classes that set the property, or its declaration in the rule.",
   params: { at: AT, property: "the property, for example padding-top", value: "the new value" },
   optional: { variant: VARIANT, breakpoint: BREAKPOINT },

@@ -6,7 +6,7 @@ import { patchUsage, usageAt, type Usage } from "../source/jsx/usage.ts";
 import { TEMPLATES } from "../source/language.ts";
 import { parseLiteral } from "../source/literal.ts";
 import { offsetOf } from "../source/location.ts";
-import { AT, need, type Command } from "./command.ts";
+import { AT, need, setTitle, type Command } from "./command.ts";
 import { edit, open } from "./file.ts";
 import { modulesOf } from "./modules.ts";
 
@@ -67,6 +67,7 @@ export const componentGet: Command = {
 
 export const componentSet: Command = {
   name: "component.set",
+  title: ({ name, value }) => setTitle(name, value),
   does: "Sets one prop of a component where it is used, or takes the prop out when value is left out. Refuses a computed prop. JSX only.",
   params: { at: AT, name: "the prop's name" },
   optional: { value: "the new value, as JSON: a string, number or boolean" },

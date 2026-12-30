@@ -74,26 +74,6 @@ to that canvas's API instead, so the edit joins its undo history. `--canvas URL`
 names a canvas on another machine, such as a hosted session, and skips the local
 project.
 
-Every write is also a step in the ledger
-([ledger.ts](../src/project/ledger.ts)), from the digest of the file's text
-before it to that of its text after it. An undo and a redo are steps, and so is
-the work of an agent on a note, which edits with its own tools too: when its run
-ends, [turn.ts](../src/project/turn.ts) reads the texts it began and ended with
-from the snapshots. The ledger is part of the project's `session`, which only
-the middleware sets. Each step is also a line of `steps.jsonl` in lienzo's state
-folder ([steps.ts](../src/project/steps.ts)), which the next dev server of the
-project reads when it starts. The undo history ends with the server. An agent's
-run that the server's end cut short is not in the ledger.
-
-A file holds only lienzo's work when steps lead from its text in `HEAD`
-([git.ts](../src/project/git.ts)) to its text now. Otherwise someone else
-changed it, before lienzo did or after, and `change.commit` refuses it
-([change.ts](../src/commands/change.ts)). A commit, a pull or a switch of
-branches only moves where the steps must lead from, so the ledger does not hear
-of them. The commit runs `git commit --only` on the listed files from the root,
-which leaves the index's other staged files out and works in a folder of a
-larger repository.
-
 The middleware also sets the project's `site`, the origin of each request it
 runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
 it, so `story.list` reads the stories the running `storybook dev` serves, not a
@@ -114,6 +94,60 @@ one is refused, not guessed. `frame.screenshot` asks for the frames and draws
 the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
+
+### The history
+
+One log holds what was done to a project ([log.ts](../src/project/log.ts)). An
+entry is an edit, a canvas step, an undo, a redo, or the point where undo stops.
+Entries are only added, and everything else follows from reading them in order:
+
+```text
+                      ┌─> reach.ts    what undo and redo reach
+log.ts ─ follow(entry)┼─> ledger.ts   which texts of a file are lienzo's work
+                      └─> steps()     the list a person reads
+```
+
+[history.ts](../src/project/history.ts) adds the entries and follows each one. A
+server that starts follows the entries of the log and stands where the last one
+stopped, so undo, redo and `change.commit` need no state of their own on disk.
+
+These hold:
+
+- An entry names the texts of a file before and after it by their digests. A
+  text is kept once, whichever entries name it.
+- An undo is refused over a file that is not as the edit left it. All files are
+  checked before any is written.
+- `returnTo` compares each file that a later step touched with its text after
+  the step, and records the difference as an edit. So it needs no chain of undos
+  and works over a file changed by hand.
+- The work of an agent on a note is one entry, though it edits with its own
+  tools too: when its run ends, [turn.ts](../src/project/turn.ts) reads the
+  texts it began and ended with from the snapshots. A run that the server's end
+  cut short is not in the log.
+- A title is made from the command's parameters when the edit is recorded, since
+  the ids in them may name nothing later.
+
+[log-file.ts](../src/project/log-file.ts) keeps the log in `history.db`, a
+SQLite file in the project's state folder that only its user can read. It drops
+what is over its limits when the server starts. Two dev servers on one project
+write to one file, and each hears of the other's entries when it starts again.
+
+[step-pictures.ts](../src/serve/step-pictures.ts) draws the page after a step.
+The canvas asks once its edits rest, with the view it was worked in
+([steps.ts](../shell/src/state/steps.ts)), because only the last step can be
+drawn: the files have moved on from the others. A picture that another step
+overtook is dropped. A guest's pictures are kept apart, as those of frames are.
+
+The history is part of the project's `session`, which only the middleware sets.
+
+A file holds only lienzo's work when steps lead from its text in `HEAD`
+([git.ts](../src/project/git.ts)) to its text now. Otherwise someone else
+changed it, before lienzo did or after, and `change.commit` refuses it
+([change.ts](../src/commands/change.ts)). A commit, a pull or a switch of
+branches only moves where the steps must lead from, so the ledger does not hear
+of them. The commit runs `git commit --only` on the listed files from the root,
+which leaves the index's other staged files out and works in a folder of a
+larger repository.
 
 ### Pictures of pages
 
@@ -192,7 +226,7 @@ agent uses. Only the picture for the prompt is drawn in it, and only while the
 dev server has told it of no change: an agent that looks at its own work gets a
 page loaded after it.
 
-An agent often edits files itself, which the undo history never sees. So the
+An agent often edits files itself, with no command to record the edit. So the
 start and the end of its work each write a tree of the project's files
 ([snapshot.ts](../src/project/snapshot.ts)), and undoing the note restores the
 files that differ between the two. The trees are in a git store in lienzo's
@@ -262,10 +296,10 @@ adds never runs on the canvas's origin.
 
 An agent has no shell, so [note-copy.ts](../src/commands/note-copy.ts) puts an
 image or a file of the thread in the project. It works where the notes are kept,
-not on the agent's machine. The edit log holds its content as one character per
-byte ([content.ts](../src/project/content.ts)), so undo and redo give back the
-same file. A guest may not copy one: a config file runs on the developer's
-machine once it is in the project.
+not on the agent's machine. The change holds its content as one character per
+byte ([content.ts](../src/project/content.ts)), and the history its bytes, so
+undo and redo give back the same file. A guest may not copy one: a config file
+runs on the developer's machine once it is in the project.
 
 Starting an agent turns a note into work on the developer's machine, so three
 checks stand before it. The API starts and stops one only for the developer, not
@@ -593,7 +627,7 @@ src/
     vue/        the Vue language's reader
     astro/      the Astro language's reader
   commands/     one file per command group, and the registry
-  project/      the project being edited, its config, files, undo history and git
+  project/      the project being edited, its config, files, history and git
   sandbox/      the install, the forward and the `sandbox` verb, for a container
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
                 and the preload for the process that serves the pages
@@ -610,6 +644,7 @@ shell/src/
   flow/         the panel that records a flow and saves it as a frame
   notes/        the panel for the notes left for an agent
   changes/      the panel for the changes to commit
+  history/      the panel for the steps, and the return to one
   side/         the card whose tabs hold the panels above
   notice/       the status toast and the hand-off to an agent
   tools/        the tools under the canvas: add a frame, undo, zoom, keys
@@ -635,14 +670,14 @@ the attribute name. The shell imports only `protocol.ts` from `src`.
 
 A layer imports only the layers below it.
 
-| Layer      | Folders                                                                                            | Owns                                            |
-| ---------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Entry      | `App.tsx`, `main.tsx`                                                                              | The page layout. No state, no logic.            |
-| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `notes/`, `changes/`, `tools/`, `canvas/` | One view each. They draw and call commands.     |
-| Containers | `side/`, `notice/`                                                                                 | Which panel shows, and the toast.               |
-| Parts      | `parts/`                                                                                           | Look and input behavior. No project knowledge.  |
-| State      | `state/`                                                                                           | One module per fact, below.                     |
-| Wire       | `server.ts`, `api.ts`, `channel.ts`                                                                | Calls to the middleware and to the page bridge. |
+| Layer      | Folders                                                                                                        | Owns                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Entry      | `App.tsx`, `main.tsx`                                                                                          | The page layout. No state, no logic.            |
+| Panels     | `inspector/`, `layers/`, `tokens/`, `stories/`, `flow/`, `notes/`, `changes/`, `history/`, `tools/`, `canvas/` | One view each. They draw and call commands.     |
+| Containers | `side/`, `notice/`                                                                                             | Which panel shows, and the toast.               |
+| Parts      | `parts/`                                                                                                       | Look and input behavior. No project knowledge.  |
+| State      | `state/`                                                                                                       | One module per fact, below.                     |
+| Wire       | `server.ts`, `api.ts`, `channel.ts`                                                                            | Calls to the middleware and to the page bridge. |
 
 A component reads signals from `state/` and never from another component.
 
@@ -670,6 +705,7 @@ State modules and what each owns:
 | `drag.ts`       | The values being dragged.                                    |
 | `preview.ts`    | Styles the page shows until the edit that writes them.       |
 | `edits.ts`      | Applying a command, and the undo history.                    |
+| `steps.ts`      | The steps of the history, and the one a person looks at.     |
 | `queue.ts`      | Running work one after another, in the order it was given.   |
 | `wanted.ts`     | The value last set in a control, until a read holds it.      |
 | `notes.ts`      | The notes, and the one the panel shows.                      |

@@ -1,4 +1,4 @@
-import type { Project } from "./project.ts";
+import type { About, Project } from "./project.ts";
 import { between, differing, overlaid, restore, snapshot } from "./snapshot.ts";
 
 // What agents did for one note: the project's tree before and after, and the
@@ -7,6 +7,9 @@ import { between, differing, overlaid, restore, snapshot } from "./snapshot.ts";
 // is resolved, which closes it.
 export type Turn = {
   since: number;
+  // A later run on the note: when it began, and the files whose work it goes on
+  // with. The other files begin with it.
+  run?: { since: number; kept: string[] };
   before: string;
   after?: string;
   files: string[];
@@ -44,25 +47,31 @@ export async function nextTurn(
   if (kept.length === 0) return next;
 
   const before = await overlaid(root, next.before, turn.before, kept);
-  return { ...next, since: turn.since, before };
+  return { ...next, since: turn.since, run: { since: next.since, kept }, before };
 }
 
 // A file a person edited on the canvas meanwhile holds their work too, so it
 // is not the agent's to take back. Nor are the files that `others` hold.
-export async function endTurn(project: Project, turn: Turn, others: string[]): Promise<Turn> {
+export async function endTurn(
+  project: Project,
+  turn: Turn,
+  others: string[],
+  about: About,
+): Promise<Turn> {
   const after = await snapshot(project.root);
   if (after === undefined) return turn;
 
-  const changed = (await differing(project.root, turn.before, after))
-    .map(({ file }) => file)
-    .filter((file) => !others.includes(file));
-  const ledger = project.session?.ledger;
-  const byPeople = new Set(ledger?.byPeople(turn.since));
-  for (const step of await between(project.root, turn.before, after, changed)) {
-    ledger?.add(step, "agent");
-  }
+  const changed = (await differing(project.root, turn.before, after)).filter(
+    ({ file }) => !others.includes(file),
+  );
+  const { session } = project;
+  const byPeople = new Set(session?.ledger.byPeople(turn.since));
+  const sinceOf = (file: string) =>
+    !turn.run || turn.run.kept.includes(file) ? turn.since : turn.run.since;
+  session?.worked(await between(project.root, turn.before, after, changed), sinceOf, about);
+  const files = changed.map(({ file }) => file).filter((file) => !byPeople.has(file));
 
-  return { ...turn, after, files: changed.filter((file) => !byPeople.has(file)) };
+  return { ...turn, after, files };
 }
 
 // Starts an open turn over from a tree, except for the files its agent holds,
@@ -74,7 +83,10 @@ export async function restartTurn(
   held: string[],
 ): Promise<void> {
   turn.before = await overlaid(project.root, from, turn.before, held);
-  if (held.length === 0) turn.since = Date.now();
+  if (held.length > 0) return;
+
+  turn.since = Date.now();
+  delete turn.run;
 }
 
 // Leaves a change that someone else made to these files, up to a tree, out of an
@@ -93,6 +105,7 @@ export async function passTurn(
 export async function flipTurn(
   project: Project,
   turn: Turn,
+  about: About,
 ): Promise<{ changed: string[]; left: string[] }> {
   const { root } = project;
   if (turn.after === undefined) throw new Error("the turn has not ended");
@@ -111,7 +124,7 @@ export async function flipTurn(
 
   await restore(root, to, free);
   const changed = free.map(({ file }) => file);
-  project.session?.restored(await between(root, from, to, changed), turn.since);
+  project.session?.restored(await between(root, from, to, free), turn.since, about);
 
   return { changed, left: turn.files.filter((file) => since.has(file)) };
 }

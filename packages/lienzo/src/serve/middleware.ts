@@ -1,20 +1,22 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Agents } from "../attend/runner.ts";
-import { isBeside, isRead, run } from "../commands/registry.ts";
+import { isBeside, isRead, run, titleOf } from "../commands/registry.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
+import { logFile } from "../project/log-file.ts";
 import { endRun } from "../project/notes.ts";
 import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { serial } from "../project/serial.ts";
 import { snapshot } from "../project/snapshot.ts";
-import { stepsOf } from "../project/steps.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import {
+  AGENT_EDITED,
   API,
   BASE,
   BRIDGE,
+  HISTORY_CHANGED,
   MCP,
   PICTURE_DRAWN,
   PICTURES_REFUSED,
@@ -30,6 +32,7 @@ import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
+import { stepPictures } from "./step-pictures.ts";
 
 const SHELL = path.resolve(import.meta.dir, "../../dist/shell");
 
@@ -171,7 +174,12 @@ export function middleware(
   client: string | null,
   { written, agents }: { written?: (file: string) => void; agents?: Agents } = {},
 ) {
-  const past = history(project, written, stepsOf(project.root));
+  const log = logFile<PageView>(project.root);
+  const past = history(project, log, { written, grew: () => open.tellAll(HISTORY_CHANGED) });
+  const looks = stepPictures(log, {
+    newest: past.newest,
+    drawn: () => open.tellAll(HISTORY_CHANGED),
+  });
   const held = holds();
   const pictures = framePictures(project.root, {
     drawn: (canvas, picture) => open.tell(canvas, PICTURE_DRAWN, picture),
@@ -223,16 +231,17 @@ export function middleware(
       agent,
       ids,
       guest: isGuest(request),
+      pictured: () => looks.viewsFor(whoOf(request)),
       claim,
       record(changes) {
         made.push(...changes);
-        past.record(changes, by);
+        past.record(changes, by, { title: titleOf(name, given), agent });
       },
     };
     const task = async () => {
       const result = await run(recording, name, given);
       if (agent !== undefined && made.length > 0) {
-        open.edited(editOf(project, agent, given, made));
+        open.tellAll(AGENT_EDITED, editOf(project, agent, given, made));
       }
 
       return result;
@@ -319,6 +328,14 @@ export function middleware(
       return sendContent(response, Bun.file(file));
     }
 
+    if (route.startsWith("step/")) {
+      const png = looks.pngOf(Number(route.slice("step/".length)), whoOf(request));
+      if (!png) return sendStatus(response, 404);
+      response.setHeader("cache-control", "private, max-age=31536000, immutable");
+
+      return sendContent(response, new Blob([Buffer.from(png)], { type: "image/png" }));
+    }
+
     if (route.startsWith("file/")) {
       const file = await fileIn(project, decodeURIComponent(route.slice("file/".length)));
 
@@ -365,6 +382,17 @@ export function middleware(
       if (!open.isOpen(canvas)) return sendJson(response, []);
 
       return sendJson(response, await pictures.show(canvas, visitor, views));
+    }
+
+    if (route === "step-picture") {
+      const { view, storage } = await bodyOf(request);
+      const visitor = visitorOf(request, storage);
+      if (!isViewOf(visitor.site, view)) {
+        return sendStatus(response, 400, "view is a page at a size");
+      }
+      looks.want(visitor, view);
+
+      return sendStatus(response, 204);
     }
 
     if (route === "agents" || route === "agents/start" || route === "agents/stop") {

@@ -131,6 +131,7 @@ export const textGet: Command = {
 
 export const textSet: Command = {
   name: "text.set",
+  title: ({ text }) => `Change text to “${text}”`,
   does: "Replaces the text of an element that holds only text. With `from` it replaces one piece: text beside elements, a string in an expression, or the string of the project that a prop or data brings to the element. When several places state the piece, `place` picks one; text.get lists them.",
   params: { at: AT, text: "the new text" },
   optional: {

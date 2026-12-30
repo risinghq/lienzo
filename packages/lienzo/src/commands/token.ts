@@ -36,6 +36,7 @@ export const tokenList: Command = {
 
 export const tokenSet: Command = {
   name: "token.set",
+  title: ({ name, value }) => `Set ${name} to ${value}`,
   does: "Sets the value of a design token where a stylesheet declares it, for one theme when `theme` names it. A theme that gives the token no value gets one.",
   params: { name: "the token, for example --color-brand", value: "the new value" },
   optional: {

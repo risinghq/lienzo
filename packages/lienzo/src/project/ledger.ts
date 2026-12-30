@@ -5,31 +5,28 @@ import type { Actor } from "./project.ts";
 // is not there.
 export type Step = { file: string; before?: string; after?: string };
 
-// A step as the ledger keeps it: the digests of its texts, who made it, and
-// when, in ms.
-export type Noted = { file: string; from: string; to: string; by: Actor; time: number };
-
-// The steps known from before, and what keeps each new one.
-export type Steps = { known: Noted[]; keep: (step: Noted) => void };
+// The digests of a file's texts before and after some work, null where the file
+// is not there, who did it, and when, in ms.
+type Noted = { file: string; from: string | null; to: string | null; by: Actor; time: number };
 
 // The texts one file had, by digest, each with those a step led it to.
-type Texts = Map<string, Set<string>>;
-
-const FORGETFUL: Steps = { known: [], keep: () => {} };
+type Texts = Map<string | null, Set<string | null>>;
 
 // A digest outlives the process, so its hash must not change with the runtime.
-const digest = (text: string | undefined) =>
-  text === undefined ? "absent" : createHash("sha256").update(text).digest("hex").slice(0, 24);
+export const digest = (content: string | Uint8Array) =>
+  createHash("sha256").update(content).digest("hex").slice(0, 24);
+
+const digestOf = (text: string | undefined) => (text === undefined ? null : digest(text));
 
 // What lienzo and the agents on its notes did to each file, whichever way they
 // wrote it. A file holds nobody else's work when steps lead from its text in
 // the last commit to its text now. So a commit, a pull or a switch of branches
 // changes nothing here.
-export function ledger({ known, keep }: Steps = FORGETFUL) {
+export function ledger() {
   const files = new Map<string, Texts>();
   const people = new Map<string, number>();
 
-  function learn({ file, from, to, by, time }: Noted) {
+  function add({ file, from, to, by, time }: Noted) {
     const texts: Texts = files.get(file) ?? new Map();
 
     texts.set(from, (texts.get(from) ?? new Set()).add(to));
@@ -38,28 +35,19 @@ export function ledger({ known, keep }: Steps = FORGETFUL) {
     if (by === "human") people.set(file, time);
   }
 
-  known.forEach(learn);
-
-  function add({ file, before, after }: Step, by: Actor) {
-    const step = { file, from: digest(before), to: digest(after), by, time: Date.now() };
-
-    learn(step);
-    keep(step);
-  }
-
   // Whether a step began or ended at this text.
   const knows = (file: string, text: string | undefined) =>
-    files.get(file)?.has(digest(text)) ?? false;
+    files.get(file)?.has(digestOf(text)) ?? false;
 
   function leads({ file, before, after }: Step): boolean {
     const texts = files.get(file);
-    const reached = new Set([digest(before)]);
+    const reached = new Set([digestOf(before)]);
     // The loop also visits what is added to the set on the way.
     for (const text of reached) {
       for (const next of texts?.get(text) ?? []) reached.add(next);
     }
 
-    return reached.has(digest(after));
+    return reached.has(digestOf(after));
   }
 
   return {
@@ -74,4 +62,4 @@ export function ledger({ known, keep }: Steps = FORGETFUL) {
   };
 }
 
-export type Ledger = ReturnType<typeof ledger>;
+export type Ledger = Omit<ReturnType<typeof ledger>, "add">;

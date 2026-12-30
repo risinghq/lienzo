@@ -1,8 +1,10 @@
 import { perFile } from "../project/history.ts";
 import type { Change } from "../project/project.ts";
 import { COMMITTING, type Result } from "../protocol.ts";
-import { need, type Command } from "./command.ts";
+import { need, type Command, type Params } from "./command.ts";
 import { commitStaged, digest, stage, type Call, type Dispatch } from "./stage.ts";
+
+type TitleOf = (name: string, params: Params) => string;
 
 function callsOf(text: string): Call[] {
   const parsed: unknown = JSON.parse(text);
@@ -27,7 +29,7 @@ function callsOf(text: string): Call[] {
 // What the edit log keeps of a staged call list: per file, the digest of its
 // text before the first call and after the last.
 const filesOf = (changes: Change[]) =>
-  perFile(changes).map(({ file, before, after }) => ({
+  perFile(changes).map(({ file, before = "", after = "" }) => ({
     file,
     before: digest(before),
     after: digest(after),
@@ -49,9 +51,17 @@ export function touchesOf(dispatch: Dispatch): Command {
   };
 }
 
-export function transactionOf(dispatch: Dispatch): Command {
+// Named from its calls: the first, and how many others do something else.
+function titleOfCalls(calls: Call[], titleOf: TitleOf): string {
+  const [first = "Edit", ...others] = new Set(calls.map((call) => titleOf(call.name, call.params)));
+
+  return others.length === 0 ? first : `${first} and ${others.length} more`;
+}
+
+export function transactionOf(dispatch: Dispatch, titleOf: TitleOf): Command {
   return {
     name: "transaction",
+    title: ({ calls = "[]" }) => titleOfCalls(callsOf(calls), titleOf),
     does: "Runs calls as one edit. If one is refused, nothing is written. Otherwise every file is written, and one undo takes the whole edit back.",
     params: { calls: CALLS },
     async run(project, params): Promise<Result> {

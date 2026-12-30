@@ -29,6 +29,7 @@ async function folders(project: Project): Promise<Set<string>> {
 
 export const pageCreate: Command = {
   name: "page.create",
+  title: ({ route }) => `Create page ${route}`,
   does: "Creates the page file the project's router serves for a static route, with an empty <main>. Next, Astro, Nuxt and SvelteKit are supported.",
   params: { route: "the route, starting with /, for example /pricing" },
 
@@ -48,6 +49,7 @@ export const pageCreate: Command = {
 
 export const storyCreate: Command = {
   name: "story.create",
+  title: ({ file }) => `Create a story for ${file}`,
   does: "Creates a Storybook file with a Default story for the component a file exports.",
   params: { file: "the component's file, for example src/Button.tsx" },
 
@@ -70,6 +72,7 @@ export const storyCreate: Command = {
 
 export const componentExtract: Command = {
   name: "component.extract",
+  title: ({ name }) => `Make component ${name}`,
   does: "Moves an element into a new component file beside its own and puts <Name /> where it stood. The element must hold no {} expressions.",
   params: { at: AT, name: "the component's name, for example PriceCard" },
 

@@ -1,5 +1,6 @@
 import BookOpen from "lucide-solid/icons/book-open";
 import GitCompare from "lucide-solid/icons/git-compare";
+import HistoryIcon from "lucide-solid/icons/rotate-ccw-clock";
 import LayersIcon from "lucide-solid/icons/layers";
 import MessageSquare from "lucide-solid/icons/message-square";
 import PanelLeft from "lucide-solid/icons/panel-left";
@@ -10,6 +11,7 @@ import { For, Show, type Component } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Changes } from "../changes/Changes.tsx";
 import { Flow } from "../flow/Flow.tsx";
+import { History } from "../history/History.tsx";
 import { Insert } from "../insert/Insert.tsx";
 import { Layers } from "../layers/Layers.tsx";
 import { Notes } from "../notes/Notes.tsx";
@@ -19,7 +21,7 @@ import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
 import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel.ts";
 import { info } from "../state/project.ts";
-import { inSession } from "../state/source.ts";
+import { inSession, source } from "../state/source.ts";
 import { stories } from "../state/stories.ts";
 import { Stories } from "../stories/Stories.tsx";
 import { Tokens } from "../tokens/Tokens.tsx";
@@ -32,6 +34,7 @@ const PANELS: Record<PanelId, { label: string; icon: Icon; view: Component }> = 
   flow: { label: "Flow", icon: Route, view: Flow },
   notes: { label: "Notes", icon: MessageSquare, view: Notes },
   changes: { label: "Changes", icon: GitCompare, view: Changes },
+  history: { label: "History", icon: HistoryIcon, view: History },
 };
 
 function Tab(props: { id: PanelId }) {
@@ -60,8 +63,14 @@ function Tab(props: { id: PanelId }) {
 }
 
 export function Side() {
-  const tabs = () =>
-    (Object.keys(PANELS) as PanelId[]).filter((id) => id !== "stories" || stories().length > 0);
+  const isOffered = (id: PanelId) => {
+    if (id === "stories") return stories().length > 0;
+    // A viewer sees the page as it is now, and no source.
+    if (id === "history") return source === "live";
+
+    return true;
+  };
+  const tabs = () => (Object.keys(PANELS) as PanelId[]).filter(isOffered);
 
   // A line of a diff needs more room than a name in a tree.
   return (

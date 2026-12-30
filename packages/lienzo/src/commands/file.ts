@@ -1,6 +1,5 @@
 import path from "node:path";
 import { addressesIn, idOf, idsIn, locate } from "../project/address.ts";
-import { writeContent } from "../project/content.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Placed, Result } from "../protocol.ts";
 import { fileOf, offsetOf, type Location } from "../source/location.ts";
@@ -96,7 +95,7 @@ export async function createFile(
     project.claim?.([relative]);
     await Bun.write(file, code);
   }
-  project.record?.([{ file: relative, before: "", after: code, created: true }]);
+  project.record?.([{ file: relative, after: code }]);
 
   return { ok: true, changed: [relative] };
 }
@@ -106,10 +105,10 @@ export async function createFile(
 export async function copyIn(project: Project, relative: string, from: Blob): Promise<Result> {
   if (await exists(project, relative)) return { ok: false, reason: `${relative} exists` };
 
-  const after = Buffer.from(await from.arrayBuffer()).toString("latin1");
+  const content = Buffer.from(await from.arrayBuffer());
   project.claim?.([relative]);
-  await writeContent(path.resolve(project.root, relative), after, true);
-  project.record?.([{ file: relative, before: "", after, created: true, bytes: true }]);
+  await Bun.write(path.resolve(project.root, relative), content);
+  project.record?.([{ file: relative, after: content.toString("latin1"), bytes: true }]);
 
   return { ok: true, changed: [relative] };
 }

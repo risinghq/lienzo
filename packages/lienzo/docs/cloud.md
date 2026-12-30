@@ -208,7 +208,7 @@ it sooner.
 Every edit records who made it. The edge sets `x-lienzo-actor` on each request
 it relays: `agent` for an agent token, and nothing for a browser, so a designer
 cannot claim to be an agent. `lienzo mcp` sends its commands as an agent.
-`edits.list` returns each edit's file and `by`, `human` or `agent`.
+`history.list` returns each step with `by`, `human` or `agent`.
 
 ## Roles and revocation
 

@@ -28,6 +28,7 @@ export const variationOpen: Command = {
 
 export const variationKeep: Command = {
   name: "variation.keep",
+  title: ({ version }) => `Keep version ${version}`,
   does: "Makes one version of an element the only one: removes the others from the file, and the variation attributes from the one that stays. The canvas runs it when a person presses Keep, so run it only when the person names the version to you.",
   params: {
     at: "address of any version's tag: its file:line:column, or the id its data-lz attribute gives",

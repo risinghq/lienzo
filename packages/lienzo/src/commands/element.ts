@@ -40,6 +40,7 @@ export const elementWhere: Command = {
 
 export const elementRemove: Command = {
   name: "element.remove",
+  title: () => "Remove element",
   does: "Removes an element from source, with its lines when it stands alone on them.",
   params: { at: AT },
 
@@ -69,6 +70,7 @@ const placeIn = (project: Project, source: string, aim: Aim): Place =>
 
 export const elementMove: Command = {
   name: "element.move",
+  title: ({ place }) => `Move element ${place}`,
   does: "Moves an element past a sibling, or anywhere else in its file, and returns its new address as `at`.",
   params: { at: AT, place: SIDES.join(", ") },
   optional: { to: "address of the element to move before, after or inside, as its last child" },
@@ -117,6 +119,7 @@ const TAG = "an HTML tag the page draws, such as div or section";
 
 export const elementWrap: Command = {
   name: "element.wrap",
+  title: ({ tag }) => `Wrap element in ${tag}`,
   does: "Puts an element inside a new element and returns the new one's location as `at`.",
   params: { at: AT, tag: TAG },
 
@@ -139,6 +142,7 @@ function spotOf(spot: string): Spot {
 
 export const elementInsert: Command = {
   name: "element.insert",
+  title: ({ tag }) => `Insert ${tag}`,
   does: "Adds an element or one of the project's components next to an element or as its last child, and returns its location as `at`. A component gets its import, and a value for each prop it requires.",
   params: { at: AT, tag: `${TAG}, or a component's name`, place: SPOTS.join(", ") },
   optional: {
@@ -176,6 +180,7 @@ export const elementOpenings: Command = {
 
 export const elementDuplicate: Command = {
   name: "element.duplicate",
+  title: () => "Duplicate element",
   does: "Copies an element right after itself and returns the copy's location as `at`.",
   params: { at: AT },
 

@@ -2,15 +2,17 @@
 // project's repository is only read, to learn which files are its.
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import type { Step } from "./ledger.ts";
+import type { Worked } from "./project.ts";
 import { serial, type Serial } from "./serial.ts";
-import { spawnIn } from "./spawn.ts";
+import { spawnIn, type Run } from "./spawn.ts";
 import { stateFolder } from "./state.ts";
 
-// A file between two trees. `gone` when the second tree lacks it.
-export type Differing = { file: string; gone: boolean };
+// A file between two trees. `gone` when the second tree lacks it, and `link`
+// when it is a symbolic link in one of them.
+export type Differing = { file: string; gone: boolean; link: boolean };
 
 const GITLINK = "160000";
+const SYMLINK = "120000";
 
 const split = (out: string) => out.split("\0").filter(Boolean);
 const joined = (files: string[]) => files.map((file) => `${file}\0`).join("");
@@ -19,19 +21,21 @@ const joined = (files: string[]) => files.map((file) => `${file}\0`).join("");
 // give back other bytes than it took.
 const ALONE = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 
-async function git(
+async function gitRun(
   root: string,
   args: string[],
   input?: string,
   env?: Record<string, string>,
-): Promise<string> {
+): Promise<Run> {
   const store = path.join(stateFolder(root), "turns.git");
   const argv = ["git", `--git-dir=${store}`, `--work-tree=${root}`, "--literal-pathspecs", ...args];
   const run = await spawnIn(root, argv, { env: { ...ALONE, ...env }, input });
   if (!run.ok) throw new Error(run.err || `git ${args[0]} failed`);
 
-  return run.out;
+  return run;
 }
+
+const git = async (...given: Parameters<typeof gitRun>) => (await gitRun(...given)).out;
 
 // What writes the index of a store waits its turn, since git refuses a second
 // writer.
@@ -123,29 +127,38 @@ async function take(root: string): Promise<string | undefined> {
 export const snapshot = (root: string) => inTurn(root, () => take(root));
 
 export async function differing(root: string, from: string, to: string): Promise<Differing[]> {
-  const fields = split(
-    await git(root, ["diff-tree", "-r", "-z", "--no-renames", "--name-status", from, to]),
-  );
+  const fields = split(await git(root, ["diff-tree", "-r", "-z", "--no-renames", from, to]));
 
-  return Array.from({ length: fields.length / 2 }, (_, at) => ({
-    file: fields[at * 2 + 1]!,
-    gone: fields[at * 2] === "D",
-  }));
+  return Array.from({ length: fields.length / 2 }, (_, at) => {
+    // Its mode in each tree, its hash in each, and what became of it.
+    const about = fields[at * 2]!;
+
+    return {
+      file: fields[at * 2 + 1]!,
+      gone: about.endsWith("D"),
+      link: about.includes(SYMLINK),
+    };
+  });
 }
 
-// The files' texts in two trees.
+// What the files hold in two trees. A symbolic link is left out: written as a
+// file, it would change the one it names.
 export async function between(
   root: string,
   from: string,
   to: string,
-  files: string[],
-): Promise<Step[]> {
-  const textIn = (tree: string, file: string) =>
-    git(root, ["cat-file", "blob", `${tree}:${file}`]).catch(() => undefined);
+  differing: Differing[],
+): Promise<Worked[]> {
+  const bytesIn = (tree: string, file: string) =>
+    gitRun(root, ["cat-file", "blob", `${tree}:${file}`]).then(
+      ({ bytes }) => bytes,
+      () => undefined,
+    );
+  const files = differing.filter(({ link }) => !link);
 
   return Promise.all(
-    files.map(async (file) => {
-      const [before, after] = await Promise.all([textIn(from, file), textIn(to, file)]);
+    files.map(async ({ file }) => {
+      const [before, after] = await Promise.all([bytesIn(from, file), bytesIn(to, file)]);
 
       return { file, before, after };
     }),

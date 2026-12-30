@@ -1,6 +1,14 @@
 import { createSignal } from "solid-js";
 
-export type PanelId = "layers" | "insert" | "tokens" | "stories" | "flow" | "notes" | "changes";
+export type PanelId =
+  | "layers"
+  | "insert"
+  | "tokens"
+  | "stories"
+  | "flow"
+  | "notes"
+  | "changes"
+  | "history";
 
 // Below it the side card would cover the page a person works on.
 export const NARROW = 768;

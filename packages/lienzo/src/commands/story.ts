@@ -80,6 +80,7 @@ export const argsGet: Command = {
 
 export const argsSet: Command = {
   name: "args.set",
+  title: ({ arg, value }) => `Set ${arg} to ${value}`,
   does: "Sets one arg of a story to a literal in its args object, adding the arg when the story lacks it. Refuses a computed arg.",
   params: {
     ...STORY,

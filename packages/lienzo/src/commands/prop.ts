@@ -4,6 +4,7 @@ import { edit } from "./file.ts";
 
 export const propSet: Command = {
   name: "prop.set",
+  title: ({ name, value }) => `Set ${name} to ${value}`,
   does: "Sets an attribute of an element, such as href or aria-label, to a string. Refuses an attribute the source computes.",
   params: { at: AT, name: "the attribute name", value: "the new value, a plain string" },
 

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { contentAt } from "../project/content.ts";
 import { perFile } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
@@ -37,14 +38,13 @@ export async function commitStaged(project: Project, changes: Change[]): Promise
   const files = perFile(changes);
   project.claim?.(files.map(({ file }) => file));
 
-  for (const { file, before, created } of files) {
-    const source = Bun.file(path.join(project.root, file));
-    const now = (await source.exists()) ? await source.text() : undefined;
-    if (now !== (created ? undefined : before))
+  for (const { file, before } of files) {
+    if ((await contentAt(path.join(project.root, file))) !== before)
       return { ok: false, reason: `${file} changed while the edit was staged` };
   }
 
-  for (const { file, after } of files) await Bun.write(path.join(project.root, file), after);
+  // A staged call writes text and removes no file.
+  for (const { file, after = "" } of files) await Bun.write(path.join(project.root, file), after);
   project.record?.(changes);
 
   return { ok: true, changed: files.map(({ file }) => file) };

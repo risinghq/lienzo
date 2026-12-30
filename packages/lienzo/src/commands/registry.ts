@@ -1,8 +1,10 @@
 import type { Project } from "../project/project.ts";
+import { clipped } from "../project/title.ts";
 import type { Result } from "../protocol.ts";
 import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
 import { frameAdd, frameRemove } from "./frame.ts";
-import { changeCommit, changeList, changePropose, editsList } from "./change.ts";
+import { historyList, historyReturn, historyShow } from "./history.ts";
+import { changeCommit, changeList, changePropose } from "./change.ts";
 import { classRemove, classSet, variantSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import { componentGet, componentList, componentSet } from "./component.ts";
@@ -95,17 +97,24 @@ export const commands: Command[] = [
   noteRedo,
   noteScreenshot,
   changeList,
-  editsList,
   changeCommit,
   changePropose,
+  historyList,
+  historyShow,
+  historyReturn,
   storyList,
   argsGet,
   argsSet,
   touchesOf(dispatch),
-  transactionOf(dispatch),
+  transactionOf(dispatch, titleOf),
 ];
 
 const named = (name: string) => commands.find((candidate) => candidate.name === name);
+
+// What a run of the command is called in the history.
+export function titleOf(name: string, params: Params): string {
+  return clipped(named(name)?.title?.(params) ?? "Edit");
+}
 
 // Whether the command only reads, so a list of calls may hold it.
 export const isRead = (name: string) => named(name)?.reads === true;

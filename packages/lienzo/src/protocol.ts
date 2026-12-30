@@ -212,6 +212,9 @@ export type WantedPictures = {
   storage: Record<string, string>;
 };
 
+// The view to draw for the last step of the history, with `storage` as above.
+export type WantedStepPicture = Omit<WantedPictures, "canvas" | "views"> & { view: PageView };
+
 // The picture of a view, served at `frame/<key>`. `version` changes when the
 // picture does, and is null while there is none.
 export type FramePicture = { key: string; version: string | null };
@@ -266,6 +269,27 @@ export type InsertableData = { name: string; file: string; missing: string[] };
 // commit, and its diff. `foreign` says why the file holds changes lienzo did
 // not make, which `change.commit` leaves to a person.
 export type ChangeData = { file: string; diff: string; foreign: string | null };
+
+// One row of `history.list`: a step that changed files, what it was, and
+// whether undo took it back. `picture` is the view that was drawn after it, whose
+// picture is served at `step/<id>`.
+export type StepData = {
+  id: number;
+  time: number;
+  by: "human" | "agent";
+  agent?: string;
+  title: string;
+  files: string[];
+  undone: boolean;
+  picture?: PageView;
+};
+
+// What `history.show` returns: the step, and its diff of each file, or null for
+// a file that is not text or too different to compare.
+export type StepChanges = StepData & { changes: { file: string; diff: string | null }[] };
+
+// The event that says the history has a new step, or a step a new picture.
+export const HISTORY_CHANGED = "history";
 
 // What `change.commit` returns: the new commit and the files it took.
 export type CommitData = { commit: string; files: string[] };

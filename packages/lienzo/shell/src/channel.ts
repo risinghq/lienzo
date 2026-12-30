@@ -3,6 +3,7 @@ import {
   AGENTS_LISTENING,
   AGENTS_WORKING,
   FILES_CHANGED,
+  HISTORY_CHANGED,
   PICTURE_DRAWN,
   PICTURES_REFUSED,
   type AgentEdit,
@@ -22,6 +23,7 @@ import { setIsRefused } from "./state/live.ts";
 import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
+import { stepsChanged } from "./state/steps.ts";
 import { themeOf } from "./state/tokens.ts";
 import { openVariation } from "./state/variations.ts";
 
@@ -76,6 +78,8 @@ function connect() {
   events.addEventListener(PICTURES_REFUSED, () => setIsRefused(true));
 
   events.addEventListener(FILES_CHANGED, () => void bumpRevision());
+
+  events.addEventListener(HISTORY_CHANGED, stepsChanged);
 
   events.addEventListener(AGENT_EDITED, ({ data }: MessageEvent<string>) =>
     showEdit(JSON.parse(data) as AgentEdit),

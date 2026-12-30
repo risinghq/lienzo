@@ -83,19 +83,6 @@ export const changeList: Command = {
   },
 };
 
-export const editsList: Command = {
-  name: "edits.list",
-  does: "Lists the running dev server's edits not undone, oldest first, and whether a person or an agent made each.",
-  params: {},
-  async run(project): Promise<Result> {
-    if (!project.session) {
-      return { ok: false, reason: "no dev server serves the project; run lienzo dev" };
-    }
-
-    return { ok: true, changed: [], data: project.session.edits() };
-  },
-};
-
 const NOTHING = "lienzo changed nothing since the last commit";
 
 async function holdsVersions(root: string, { file }: ChangeData): Promise<boolean> {

@@ -2,6 +2,7 @@ import { createResource, createSignal, For, Show } from "solid-js";
 import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
+import { Diff } from "../parts/Diff.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -11,22 +12,6 @@ import { inSession } from "../state/source.ts";
 
 const read = () => listed<ChangeData>(run("change.list", {}));
 
-function tone(line: string): string {
-  if (line.startsWith("+++") || line.startsWith("---")) return "text-muted";
-  if (line.startsWith("+")) return "bg-added/10 text-added";
-  if (line.startsWith("-")) return "bg-removed/10 text-removed";
-  if (line.startsWith("@@")) return "text-muted";
-
-  return "";
-}
-
-function bodyOf(diff: string): string[] {
-  const lines = diff.trimEnd().split("\n");
-  const start = lines.findIndex((line) => line.startsWith("@@"));
-
-  return start < 0 ? [] : lines.slice(start);
-}
-
 function File(props: { change: ChangeData }) {
   return (
     <section class="border-b border-line py-2.5" data-change={props.change.file}>
@@ -34,11 +19,9 @@ function File(props: { change: ChangeData }) {
       <Show when={props.change.foreign}>
         {(why) => <p class="mt-1 px-3 text-removed">{why()}</p>}
       </Show>
-      <pre class="mt-1.5 font-mono text-small wrap-break-word whitespace-pre-wrap">
-        <For each={bodyOf(props.change.diff)}>
-          {(line) => <div class={`px-3 ${tone(line)}`}>{line || " "}</div>}
-        </For>
-      </pre>
+      <div class="mt-1.5">
+        <Diff diff={props.change.diff} />
+      </div>
     </section>
   );
 }

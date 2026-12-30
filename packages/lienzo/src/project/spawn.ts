@@ -1,4 +1,7 @@
-export type Run = { ok: boolean; out: string; err: string };
+import { textOf } from "./content.ts";
+
+// `out` is the text of `bytes`.
+export type Run = { ok: boolean; out: string; err: string; bytes: Uint8Array };
 
 // Runs a program in a folder and collects what it printed. A program that is
 // not installed is a failed run whose `err` says so, not a throw. Bun looks
@@ -14,14 +17,15 @@ export async function spawnIn(
     const io = { stdin: Buffer.from(input), stdout: "pipe", stderr: "pipe" } as const;
     child = Bun.spawn(argv, { cwd, env: { ...process.env, ...env }, ...io });
   } catch {
-    return { ok: false, out: "", err: `${argv[0]} is not installed` };
+    const err = `${argv[0]} is not installed`;
+    return { ok: false, out: "", err, bytes: new Uint8Array() };
   }
 
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
+  const [bytes, err, code] = await Promise.all([
+    new Response(child.stdout).bytes(),
     new Response(child.stderr).text(),
     child.exited,
   ]);
 
-  return { ok: code === 0, out, err: err.trim() };
+  return { ok: code === 0, out: textOf(bytes), err: err.trim(), bytes };
 }

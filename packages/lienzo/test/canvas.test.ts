@@ -152,8 +152,8 @@ test("the selection stays on its element when another editor changes the file", 
 
 test("a click in a frame selects the element and does not reach the page", async () => {
   await phone().locator("#save").click();
-  await expect(inspector().getByText("<button>").waitFor()).resolves.toBeUndefined();
-  expect(await inspector().getByText("src/App.tsx:11:7").count()).toBe(1);
+  await inspector().getByText("<button>").waitFor();
+  await inspector().getByText("src/App.tsx:11:7").waitFor();
   expect(await page.locator("[data-selection]").textContent()).toStartWith("button ");
   expect(await phone().locator("#save").textContent()).toBe("Saved 0");
 }, 30_000);
