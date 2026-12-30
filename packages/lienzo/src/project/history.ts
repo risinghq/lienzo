@@ -39,7 +39,12 @@ function selectedIn(changes: Change[]): Selected | undefined {
   const placed = changes.flatMap(({ at }) => at ?? []);
   if (placed.length === 0) return undefined;
 
-  return { before: { at: placed[0]!.before }, after: { at: placed.at(-1)!.after } };
+  return { before: placing(placed[0]!.before), after: placing(placed.at(-1)!.after) };
+}
+
+// The elements as an answer that selects them.
+export function placing([first, ...others]: string[]): Placed {
+  return { at: first ?? null, ...(others.length > 0 && { with: others }) };
 }
 
 // A return to a return names the step they both lead to.

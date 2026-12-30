@@ -5,6 +5,7 @@ import { Row } from "../parts/Row.tsx";
 import { setStyle } from "../state/writing.ts";
 import type { Look } from "./look.ts";
 import type { Optional, OptionalStyles } from "./optional.ts";
+import { Sizing } from "./Sizing.tsx";
 import { Value } from "./Value.tsx";
 
 const LIMITS: Optional[] = [
@@ -25,6 +26,8 @@ export function Size(props: { look: Look; optional: OptionalStyles }) {
       <div class="grid grid-cols-2 gap-1.5">
         <Value of="width" look={props.look} sign={<Letter>W</Letter>} />
         <Value of="height" look={props.look} sign={<Letter>H</Letter>} />
+        <Sizing of="width" />
+        <Sizing of="height" />
       </div>
 
       <For each={LIMITS}>

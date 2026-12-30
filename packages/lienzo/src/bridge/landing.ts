@@ -1,7 +1,7 @@
 import { ATTRIBUTE, type PlacesData } from "../protocol.ts";
 import { elementAt } from "./hit.ts";
 import type { Landing, Rect } from "./protocol.ts";
-import { EDGES, isOutOfFlow, type Direction, type Span } from "./span.ts";
+import { EDGES, flowOf, isOutOfFlow, type Span } from "./span.ts";
 
 type Point = { x: number; y: number };
 
@@ -13,27 +13,6 @@ const isShown = (node: Element) => node.getClientRects().length > 0;
 // and as a part of its size.
 const EDGE = 8;
 const EDGE_PART = 0.25;
-
-// The axis the node's parent lays it out along, and whether it runs backwards.
-function flowOf(node: Element, others: Element[]): { along: Direction; reversed: boolean } {
-  const parent = getComputedStyle(node.parentElement ?? node);
-  const isFlex = parent.display.endsWith("flex");
-  const reversed = isFlex && parent.flexDirection.endsWith("reverse");
-  const leftward = parent.direction === "rtl";
-  const isRow =
-    (isFlex && parent.flexDirection.startsWith("row")) ||
-    getComputedStyle(node).display.startsWith("inline");
-  if (isRow) return { along: "x", reversed: reversed !== leftward };
-
-  // The cells of a grid, and floats, share a line without saying so.
-  const own = node.getBoundingClientRect();
-  const beside = others.some((other) => {
-    const box = other.getBoundingClientRect();
-    return other !== node && box.top < own.bottom - 1 && box.bottom > own.top + 1;
-  });
-
-  return beside ? { along: "x", reversed: leftward } : { along: "y", reversed };
-}
 
 const rectOf = ({ left, top, right, bottom }: Span): Rect => ({
   x: left,
@@ -72,29 +51,33 @@ function isNearEdge(node: Element, siblings: Element[], point: Point): boolean {
   return point[along] - box[start] < reach || box[end] - point[along] < reach;
 }
 
-// The element being dragged, unless it is a new one, and the places the server
-// lists for it.
-let carried: { at?: string; beside: Set<string>; inside: Set<string> } | undefined;
+// The elements being dragged, none for a new one, and the places the server
+// lists for them.
+let carried: { elements: string[]; beside: Set<string>; inside: Set<string> } | undefined;
 
-export function carry(at: string | undefined, places: PlacesData) {
-  carried = { at, beside: new Set(places.beside), inside: new Set(places.inside) };
+export function carry(elements: string[], places: PlacesData) {
+  carried = { elements, beside: new Set(places.beside), inside: new Set(places.inside) };
 }
 
-// Where the carried element would go when it is let go at the point: beside the
-// nearest place in the innermost element under the point that has one, or
-// inside it when it is empty. Over the element itself it stays where it is.
-export function landingAt(point: Point): Landing | null {
+// Where the carried elements would go when they are let go at the point: beside
+// the nearest place in the innermost element under the point that has one, or
+// inside it when it is empty. Over themselves they stay where they are, and a
+// copy of them goes beside.
+export function landingAt(point: Point, copies: boolean): Landing | null {
   if (!carried) return null;
-  const { at, beside: besides, inside: insides } = carried;
+  const { elements, beside: besides, inside: insides } = carried;
 
-  const isPlace = (node: Element) => besides.has(atOf(node)) && !isOutOfFlow(node);
+  const isCarried = (node: Element) => elements.includes(atOf(node));
+  const isPlace = (node: Element) =>
+    (besides.has(atOf(node)) || (copies && isCarried(node))) && !isOutOfFlow(node);
   const placesIn = (node: Element | null) =>
     [...(node?.children ?? [])].filter((child) => isPlace(child) && isShown(child));
 
   const under = elementAt(point);
-  if (at !== undefined && under?.closest(`[${ATTRIBUTE}="${CSS.escape(at)}"]`)) return null;
 
   for (let over = under; over; over = over.parentElement) {
+    if (!copies && isCarried(over)) return null;
+
     const siblings = placesIn(over.parentElement);
     if (isPlace(over) && isNearEdge(over, siblings, point)) return beside(over, siblings, point);
 

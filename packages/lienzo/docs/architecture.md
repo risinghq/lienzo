@@ -413,10 +413,13 @@ language reads. The plugin stamps through it. The patches in
 and the `element.get` command read through `tagAt`, so no command knows a
 language's syntax. [structure.ts](../src/source/structure.ts) duplicates, moves
 and removes whole elements from the same reading: each element's end and the
-list of siblings it stands in. [keep.ts](../src/source/keep.ts) makes one
-version of an element the only one. [insert.ts](../src/source/insert.ts) wraps
-an element or adds an empty one from the same reading. It writes only the tags
-`html-tag-names` lists that the page draws.
+list of siblings it stands in. It takes a list of elements, so several change in
+one edit, and [splice.ts](../src/source/splice.ts) makes the cuts and tells
+where each element went. [keep.ts](../src/source/keep.ts) makes one version of
+an element the only one. [insert.ts](../src/source/insert.ts) wraps an element
+or adds an empty one from the same reading. It writes only the tags
+`html-tag-names` lists that the page draws. A new element with a style gets it
+the way its file styles the others, from [styled.ts](../src/commands/styled.ts).
 
 A move to another parent has to keep the element's code working. Each element
 names its region ([region.ts](../src/source/region.ts)): a stretch of markup
@@ -431,6 +434,13 @@ can take (`element.places`). The page then picks the one for the pointer
 ([landing.ts](../src/bridge/landing.ts)), because only the page knows how its
 boxes flow. A new element works the same way, with the places of every file on
 the page (`element.openings`).
+
+Two more answers are the page's for the same reason.
+[sizing.ts](../src/bridge/sizing.ts) tells what decides the width and the height
+of an element, and the styles that make each fixed, hug or fill under its
+parent. [arranged.ts](../src/bridge/arranged.ts) reads how some elements lie and
+describes the container that would lay them out so. The shell only writes what
+they answer.
 
 A component to insert is read from its source, like its props
 ([component.ts](../src/source/component.ts)), and
@@ -776,8 +786,8 @@ the agents page is a recorded one played back.
   declaration. [rules.ts](../src/source/rules.ts) overwrites a value or inserts
   one declaration or one `@media` block.
   [structure.ts](../src/source/structure.ts) removes, copies or moves one
-  element's span, with its lines when it stands alone on them. A move also
-  changes the indent of the lines it carries.
+  element's span, or those of several, with its lines when it stands alone on
+  them. A move also changes the indent of the lines it carries.
   [insert.ts](../src/source/insert.ts) writes a tag pair around one element's
   span, or one empty element at one offset. A wrap also indents the lines it
   encloses. Each leaves every other byte alone.

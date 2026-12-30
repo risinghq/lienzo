@@ -12,6 +12,16 @@ const MODULE = ".module.css";
 // A CSS identifier with no escape: what `.card` can name without a backslash.
 const CLASS = /^(--|-?[a-zA-Z_\u0080-￿])[\w\u0080-￿-]*$/;
 
+// The first CSS module a file imports, and the name it has there.
+export function moduleOf(
+  file: string,
+  imports: Map<string, string>,
+): { name: string; file: string } | undefined {
+  const found = [...imports].find(([, from]) => from.endsWith(MODULE) && from.startsWith("."));
+
+  return found && { name: found[0], file: path.posix.join(path.posix.dirname(file), found[1]) };
+}
+
 // Resolves `{styles.card}` or `{styles["card"]}`, where `styles` is the
 // default import of a CSS module, to the rule `.card` of that module.
 export function moduleClass(source: string, at: Location, attribute: ClassAttribute): ModuleClass {

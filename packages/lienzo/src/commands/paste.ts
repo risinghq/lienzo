@@ -13,39 +13,26 @@ import { codeOf, pasteCode, type Pasted } from "../source/paste.ts";
 import { refuse, type Refusal } from "../source/refusal.ts";
 import { chainOf } from "../source/region.ts";
 import { declaredIn } from "../source/scope.ts";
-import { AT, need, type Command } from "./command.ts";
-import { editFile, open } from "./file.ts";
+import { AT, elementsIn, need, WITH, type Command } from "./command.ts";
+import { editFile, openTogether } from "./file.ts";
 import { addImport, isRelative, reaches, specifierFor } from "./imports.ts";
 import { modulesOf, type Modules } from "./modules.ts";
 import { registeredIn } from "./registered.ts";
-
-function addressesIn(text: string): string[] {
-  const parsed: unknown = JSON.parse(text);
-  if (!Array.isArray(parsed) || parsed.some((at) => typeof at !== "string")) {
-    throw new Error("with is a JSON array of addresses");
-  }
-
-  return parsed as string[];
-}
 
 export const elementCode: Command = {
   name: "element.code",
   does: "Reads an element's code and the file it is from, which element.paste takes.",
   params: { at: AT },
-  optional: { with: "a JSON array of the addresses of more elements of the file" },
+  optional: { with: WITH },
   reads: true,
 
   async run(project, params) {
-    const { location, source } = await open(project, need(params, "at"));
-    const others = addressesIn(params.with ?? "[]");
-    if (others.some((at) => fileOf(at) !== location.file)) {
-      return refuse("the elements are in several files, and one copy is of one file");
-    }
+    const { file, locations, source } = await openTogether(project, elementsIn(params));
 
-    const read = codeOf(source, [location, ...others.map((at) => locate(project, at, source))]);
+    const read = codeOf(source, locations);
     if (!read.ok) return read;
 
-    const data: CodeData = { code: read.code, from: location.file };
+    const data: CodeData = { code: read.code, from: file };
 
     return { ok: true, changed: [], data };
   },
@@ -203,7 +190,7 @@ const SPOTS: Spot[] = ["before", "after", "inside"];
 export const elementPaste: Command = {
   name: "element.paste",
   title: () => "Paste elements",
-  does: "Puts the code of one or more elements next to an element or in it as its last children, and returns the first one's location as `at`. The file gets the imports the code needs.",
+  does: "Puts the code of one or more elements next to an element or in it as its last children, and returns the location of the first as `at` and of any others as `with`. The file gets the imports the code needs.",
   params: { at: AT, code: "whole elements, as element.code gives them", place: SPOTS.join(", ") },
   optional: { from: "the file the code is from, when it is not the one of `at`" },
 
@@ -228,7 +215,7 @@ export const elementPaste: Command = {
     const imports = await importsFor({ project, modules, origin, target }, pasted);
     if (!Array.isArray(imports)) return imports;
 
-    let patch: { ok: true; code: string; select: number } = pasted;
+    let patch: { ok: true; code: string; select: number[] } = pasted;
     for (const wanted of imports) {
       const added = addImport(file, patch, wanted, origin);
       if (!added.ok) return added;
@@ -243,7 +230,7 @@ export const elementPaste: Command = {
         source === target.source
           ? { ok: true, code: after, select }
           : refuse(`${file} changed while the paste was made`),
-      at,
+      [at],
     );
   },
 };

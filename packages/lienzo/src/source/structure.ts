@@ -3,20 +3,23 @@ import { offsetOf, type Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 import { nameLost } from "./region.ts";
+import { rowOf, splice, type Put } from "./splice.ts";
+
+type Span = { start: number; end: number };
 
 // The lines an element fills when nothing else stands on them, and their
 // indent. Such an element is removed with its lines, and a copy of it gets
 // lines of its own.
-type Lines = { start: number; end: number; indent: string };
+type Lines = Span & { indent: string };
 
-export function linesOf(source: string, element: Element): Lines | undefined {
-  const start = source.lastIndexOf("\n", element.start - 1) + 1;
-  const indent = source.slice(start, element.start);
+export function linesOf(source: string, span: Span): Lines | undefined {
+  const start = source.lastIndexOf("\n", span.start - 1) + 1;
+  const indent = source.slice(start, span.start);
   if (!/^[ \t]*$/.test(indent)) return undefined;
 
-  const newline = source.indexOf("\n", element.end);
+  const newline = source.indexOf("\n", span.end);
   const end = newline < 0 ? source.length : newline;
-  if (!/^[ \t]*$/.test(source.slice(element.end, end))) return undefined;
+  if (!/^[ \t]*$/.test(source.slice(span.end, end))) return undefined;
 
   return { start, end: newline < 0 ? end : end + 1, indent };
 }
@@ -34,6 +37,39 @@ export function childAt(
   if (fixed) return fixed;
 
   return { ok: true, element: found.element, elements: found.elements };
+}
+
+// Elements of one file that an edit takes together, in source order, and every
+// element of the file.
+export type Chosen = { ok: true; chosen: Element[]; elements: Element[] };
+
+// The elements at the locations. One inside another goes with it.
+export function chosenAt(source: string, places: Location[]): Chosen | Refusal {
+  const found = new Set<Element>();
+  let elements: Element[] = [];
+
+  for (const at of places) {
+    const one = elementAt(source, at);
+    if (!one.ok) return one;
+
+    found.add(one.element);
+    elements = one.elements;
+  }
+
+  const chosen = elements.filter(
+    (element) =>
+      found.has(element) && ![...found].some((one) => one !== element && holds(one, element)),
+  );
+
+  return { ok: true, chosen, elements };
+}
+
+// `chosenAt` for elements that all stand among siblings, as `childAt` asks.
+export function childrenAt(source: string, places: Location[]): Chosen | Refusal {
+  const found = chosenAt(source, places);
+  if (!found.ok) return found;
+
+  return found.chosen.map(fixedIn).find((refusal) => refusal !== undefined) ?? found;
 }
 
 // The tags that hold the page itself.
@@ -56,64 +92,73 @@ export function fixedIn(element: Element): Refusal | undefined {
   return undefined;
 }
 
-export function removeElement(source: string, at: Location): Patch {
-  const found = childAt(source, at);
+export function removeElements(source: string, places: Location[]): Patch {
+  const found = childrenAt(source, places);
   if (!found.ok) return found;
 
-  const { element } = found;
-  const { start, end } = linesOf(source, element) ?? element;
+  const { chosen } = found;
+  const cuts = chosen.map((element) => linesOf(source, element) ?? element);
 
   return {
     ok: true,
-    code: source.slice(0, start) + source.slice(end),
-    select: null,
-    from: element.start,
+    code: splice(source, cuts).code,
+    select: [],
+    traces: chosen.map(({ start }) => ({ from: start })),
   };
 }
 
-// Where a move puts the element: next to the element `to` of the same file or
-// inside it as its last child, or one place earlier or later among its siblings.
+// Where a move puts elements: next to the element `to` of the same file or
+// inside it as its last children, or one place earlier or later among their
+// siblings.
 export type Place =
   | { side: "before" | "after" | "inside"; to: Location }
   | { side: "earlier" | "later"; to?: undefined };
 
-// Moves the element and selects it. A move out of a loop or a condition, or
-// into one, can change what its code reads, so it refuses then.
-export function moveElement(source: string, at: Location, place: Place): Patch {
-  const found = childAt(source, at);
+// Moves the elements, which end up next to each other in source order, and
+// selects them. A move out of a loop or a condition, or into one, can change what
+// their code reads, so it refuses then.
+export function moveElements(source: string, places: Location[], place: Place): Patch {
+  const found = childrenAt(source, places);
   if (!found.ok) return found;
 
-  const { element, elements } = found;
-  const target = targetOf(source, element, elements, place);
+  const target = targetOf(source, found, place);
   if (!target.ok) return target;
-  if (target.element.start === element.start) {
-    return { ok: true, code: source, select: element.start };
+
+  const { chosen } = found;
+  if (chosen.includes(target.element)) {
+    return { ok: true, code: source, select: chosen.map(({ start }) => start) };
   }
 
-  const slot =
-    target.side === "inside"
-      ? slotInside(source, target.element, linesOf(source, element) !== undefined)
-      : slotBeside(source, target.element, target.side);
-  if (!slot.ok) return slot;
+  return carry(source, found, target, "move");
+}
 
-  return move(source, element, elements, slot);
+// Puts copies of the elements at the place and selects them. Next to one of the
+// elements itself is a place too.
+export function copyElements(source: string, places: Location[], place: Place): Patch {
+  const found = childrenAt(source, places);
+  if (!found.ok) return found;
+
+  const target = targetOf(source, found, place);
+  if (!target.ok) return target;
+
+  return carry(source, found, target, "copy");
 }
 
 // Where the elements start that another can go next to, and those it can go
 // inside.
 export type Places = { beside: number[]; inside: number[] };
 
-// The elements that `moveElement` takes as `to`. A new indent can still refuse
-// a move, when the element holds text that an indent would change.
-export function placesOf(source: string, at: Location): ({ ok: true } & Places) | Refusal {
-  const found = childAt(source, at);
+// The elements that `moveElements` takes as `to`. A new indent can still refuse
+// a move, when an element holds text that an indent would change.
+export function placesOf(source: string, places: Location[]): ({ ok: true } & Places) | Refusal {
+  const found = childrenAt(source, places);
   if (!found.ok) return found;
 
-  const { elements } = found;
-  const reads = found.element.reads();
+  const { chosen, elements } = found;
+  const moved = chosen.map((element) => ({ element, reads: element.reads() }));
   const start = (to: Element) => to.start;
   const fits = (to: Element, inside: boolean) =>
-    to !== found.element && !misplaced(found.element, elements, to, inside, reads);
+    moved.every(({ element, reads }) => !misplaced(element, elements, to, inside, reads));
 
   return {
     ok: true,
@@ -144,7 +189,7 @@ export function foreignAt(
 
 // Why the element would not be the same in the target's list or, when `inside`
 // is set, among its children.
-function misplaced(
+export function misplaced(
   element: Element,
   elements: Element[],
   to: Element,
@@ -168,39 +213,43 @@ function misplaced(
   return undefined;
 }
 
-function targetOf(
-  source: string,
-  element: Element,
-  elements: Element[],
-  place: Place,
-): Target | Refusal {
-  const siblings = elements.filter((each) => each.container === element.container);
-  const tag = `<${element.name}>`;
-
-  if (place.to === undefined) {
-    const index = siblings.indexOf(element);
-    const neighbour = siblings[place.side === "earlier" ? index - 1 : index + 1];
-    if (!neighbour) {
-      return refuse(
-        `${tag} is already the ${place.side === "earlier" ? "first" : "last"} of its siblings`,
-      );
-    }
-
-    const fixed = fixedIn(neighbour);
-    if (fixed) return fixed;
-
-    return { ok: true, element: neighbour, side: place.side === "earlier" ? "before" : "after" };
+// Past the sibling before the first of the elements, or after the last.
+function steppedPast({ chosen, elements }: Chosen, side: "earlier" | "later"): Target | Refusal {
+  const element = side === "earlier" ? chosen[0]! : chosen.at(-1)!;
+  if (chosen.some(({ container }) => container !== element.container)) {
+    return refuse("the elements are not siblings, so they have no order to change");
   }
 
+  const siblings = elements.filter(({ container }) => container === element.container);
+  const neighbour = siblings[siblings.indexOf(element) + (side === "earlier" ? -1 : 1)];
+  if (!neighbour) {
+    const end = side === "earlier" ? "first" : "last";
+    return refuse(`<${element.name}> is already the ${end} of its siblings`);
+  }
+
+  return (
+    fixedIn(neighbour) ?? {
+      ok: true,
+      element: neighbour,
+      side: side === "earlier" ? "before" : "after",
+    }
+  );
+}
+
+function targetOf(source: string, found: Chosen, place: Place): Target | Refusal {
+  if (place.to === undefined) return steppedPast(found, place.side);
+
+  const { chosen, elements } = found;
   const to = elements.find((each) => each.start === offsetOf(source, place.to));
   if (!to) return refuse(`no element starts at ${place.to.line}:${place.to.column}`);
-  if (to === element) return { ok: true, element, side: "before" };
 
   const inside = place.side === "inside";
-  const wrong = (inside ? undefined : fixedIn(to)) ?? misplaced(element, elements, to, inside);
-  if (wrong) return wrong;
+  if (!inside && chosen.includes(to)) return { ok: true, element: to, side: place.side };
 
-  return { ok: true, element: to, side: place.side };
+  const wrongs = chosen.map((element) => misplaced(element, elements, to, inside));
+  const wrong = (inside ? undefined : fixedIn(to)) ?? wrongs.find((one) => one !== undefined);
+
+  return wrong ?? { ok: true, element: to, side: place.side };
 }
 
 // Tags whose text the page shows as written, so a new indent changes it.
@@ -242,7 +291,7 @@ export function reindent(
 // The blanks that part an element from what shares its line, and the span an
 // element takes out with them: those after it, or else those before it. The
 // line's indent is not one of them.
-function spaceOf(source: string, element: Element): { start: number; end: number; gap: string } {
+function spaceOf(source: string, element: Span): Span & { gap: string } {
   const after = /^[ \t]*/.exec(source.slice(element.end))![0];
   const next = source[element.end + after.length];
   if (after && next !== undefined && next !== "\n") {
@@ -354,55 +403,98 @@ export function slotInside(source: string, element: Element, onLines: boolean): 
   return { ok: true, at: close, before: "", after: "" };
 }
 
-// Takes the element out and puts it in the slot.
-function move(source: string, element: Element, elements: Element[], slot: Slot): Patch {
-  const from = linesOf(source, element);
-  const cut = from ?? spaceOf(source, element);
+// The spans that take the elements out, with the lines they fill or the blank
+// that parted them. Neighbours that fill a line only together take it too.
+export function cutsOf(source: string, elements: Element[]): Span[] {
+  const cuts: Span[] = [];
 
-  let text = source.slice(element.start, element.end);
-  if (slot.indent !== undefined) {
-    const indent = from?.indent ?? indentOf(source, element.start);
-    const shifted = reindent(text, indent, slot.indent, element, elements);
+  for (const element of elements) {
+    const { start, end } = linesOf(source, element) ?? spaceOf(source, element);
+    const last = cuts.at(-1);
+    if (last && start < last.end) last.end = Math.max(last.end, end);
+    else cuts.push({ start, end });
+  }
+
+  return cuts.map((cut) => linesOf(source, cut) ?? cut);
+}
+
+// The elements' texts at the indent, or as they are without one.
+export function textsAt(
+  source: string,
+  { chosen, elements }: Chosen,
+  indent: string | undefined,
+): { ok: true; texts: string[] } | Refusal {
+  const texts: string[] = [];
+
+  for (const element of chosen) {
+    const text = source.slice(element.start, element.end);
+    const own = linesOf(source, element)?.indent ?? indentOf(source, element.start);
+    const shifted = reindent(text, own, indent ?? own, element, elements);
     if (!shifted.ok) return shifted;
 
-    text = shifted.text;
+    texts.push(shifted.text);
   }
 
-  const { at } = slot;
-  const insert = slot.before + text + slot.after;
-  const lead = slot.before.length;
+  return { ok: true, texts };
+}
 
-  // The slot is never in the element, so it lies wholly before or after the cut.
-  if (at <= cut.start) {
-    return {
-      ok: true,
-      code: source.slice(0, at) + insert + source.slice(at, cut.start) + source.slice(cut.end),
-      select: at + lead,
-      from: element.start,
-    };
-  }
+// What parts elements that stand next to each other: a line each, or the blank
+// the first of them has beside it.
+export const gapOf = (source: string, first: Element, indent: string | undefined) =>
+  indent === undefined ? spaceOf(source, first).gap : `\n${indent}`;
+
+// Puts the elements, or copies of them, at the target.
+function carry(source: string, found: Chosen, target: Target, how: "move" | "copy"): Patch {
+  const { chosen } = found;
+  const onLines = linesOf(source, chosen[0]!) !== undefined;
+  const slot =
+    target.side === "inside"
+      ? slotInside(source, target.element, onLines)
+      : slotBeside(source, target.element, target.side);
+  if (!slot.ok) return slot;
+
+  const written = textsAt(source, found, slot.indent);
+  if (!written.ok) return written;
+
+  const row = rowOf(written.texts, gapOf(source, chosen[0]!, slot.indent));
+  const put = { start: slot.at, end: slot.at, text: slot.before + row.text + slot.after };
+  const { code, starts } = splice(source, how === "move" ? cutsOf(source, chosen) : [], [put]);
+  const select = row.starts.map((start) => starts[0]! + slot.before.length + start);
 
   return {
     ok: true,
-    code: source.slice(0, cut.start) + source.slice(cut.end, at) + insert + source.slice(at),
-    select: at - (cut.end - cut.start) + lead,
-    from: element.start,
+    code,
+    select,
+    traces: chosen.map(({ start }, index) => ({
+      ...(how === "move" && { from: start }),
+      to: select[index]!,
+    })),
   };
 }
 
-// The copy goes right after the element and is selected.
-export function duplicateElement(source: string, at: Location): Patch {
-  const found = childAt(source, at);
+// Copies of siblings go after the last of them, and the copies are selected.
+export function duplicateElements(source: string, places: Location[]): Patch {
+  const found = childrenAt(source, places);
   if (!found.ok) return found;
 
-  const { element } = found;
-  const copy = source.slice(element.start, element.end);
-  const lines = linesOf(source, element);
-  const gap = lines ? `\n${lines.indent}` : "";
+  const families = Map.groupBy(found.chosen, ({ container }) => container);
+  const copies = [...families.values()].map((siblings) => {
+    const slot = slotBeside(source, siblings.at(-1)!, "after");
+    const texts = siblings.map(({ start, end }) => source.slice(start, end));
+    const row = rowOf(texts, slot.before);
+    const put: Put = { start: slot.at, end: slot.at, text: slot.before + row.text };
 
-  return {
-    ok: true,
-    code: source.slice(0, element.end) + gap + copy + source.slice(element.end),
-    select: element.end + gap.length,
-  };
+    return { put, starts: row.starts.map((start) => slot.before.length + start) };
+  });
+
+  const { code, starts } = splice(
+    source,
+    [],
+    copies.map(({ put }) => put),
+  );
+  const select = copies.flatMap((copy, index) =>
+    copy.starts.map((start) => starts[index]! + start),
+  );
+
+  return { ok: true, code, select };
 }

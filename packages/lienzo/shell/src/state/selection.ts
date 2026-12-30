@@ -104,8 +104,12 @@ export function select(target: Target | undefined, add: boolean) {
   setSelection(others.length < selection().length ? others : [...others, target]);
 }
 
-// Each selected element of the source once, however often the page draws it.
-export const addresses = (): string[] => [...new Set(selection().map(({ at }) => at))];
+// Each element of the source once, however often the page draws it.
+export const addressesOf = (targets: Target[]): string[] => [
+  ...new Set(targets.map(({ at }) => at)),
+];
+
+export const addresses = () => addressesOf(selection());
 
 let anchor: Omit<Target, "at"> | undefined;
 
@@ -113,9 +117,10 @@ export function isPlaced(data: unknown): data is Placed {
   return typeof data === "object" && data !== null && "at" in data;
 }
 
-export function follow({ at }: Placed) {
+export function follow({ at, with: others = [] }: Placed) {
   const current = selected();
   if (current) anchor = { frame: current.frame, index: current.index };
 
-  setSelected(at === null || !anchor ? undefined : { ...anchor, at });
+  const from = anchor;
+  selectAll(at === null || !from ? [] : [at, ...others].map((one) => ({ ...from, at: one })));
 }

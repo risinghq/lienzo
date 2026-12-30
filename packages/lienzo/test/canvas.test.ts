@@ -2034,6 +2034,137 @@ test("an element is dragged into another parent, in the page, by its label and i
   await reload();
 }, 30_000);
 
+test("a row takes copies, several elements at once, a wrapper and other sizes, each one undo step", async () => {
+  const original = await source();
+  const [uno, dos, tres, free] = [
+    `<b id="uno" className="w-20">Uno</b>`,
+    `<b id="dos">Dos</b>`,
+    `<b id="tres">Tres</b>`,
+    `<i id="free" className="absolute left-2 top-2">Free</i>`,
+  ] as const;
+  const withRow = (...inside: string[]) => {
+    const row = `<section id="row" className="relative flex h-40 w-80 gap-4 p-6">${inside.join("")}</section>`;
+    return original.replace(`<p id="plain">`, `${row}<p id="plain">`);
+  };
+  const start = withRow(uno, dos, tres, free);
+
+  const select = async (first: string, ...others: string[]) => {
+    await clearSelection();
+    await phone().locator(first).click();
+    for (const other of others) {
+      await phone()
+        .locator(other)
+        .click({ modifiers: ["Shift"] });
+    }
+    await until(async () => (await alsoSelected().count()) === others.length);
+    await page.locator("[data-selection]").waitFor();
+  };
+  const dragTo = async (from: string, to: { x: number; y: number }) => {
+    const { x, y } = await centreOf(phone().locator(from));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+  };
+  const pastTres = async () => {
+    const { x, y } = await centreOf(phone().locator("#tres"));
+    return { x: x + 8, y };
+  };
+  const sizeFrom = (size: string, way: string) =>
+    inspector().getByRole("group", { name: size }).getByRole("button", { name: way });
+  const landing = page.locator("[data-landing]");
+  // Where a drag drops an element depends on the zoom.
+  const placedSource = async () => (await source()).replace(/left-\S+ top-(?!2")[^"]+/, "PLACED");
+  // The row as the page has it, whatever marks the elements carry.
+  const drawn = () =>
+    phone()
+      .locator("#row")
+      .evaluate((row) =>
+        [...row.querySelectorAll("*")].map((one) => one.id + one.className).join(),
+      );
+
+  const moves: Record<string, { act: () => Promise<void>; row: string[] }> = {
+    "several move together": {
+      act: async () => {
+        await select("#uno", "#dos");
+        await dragTo("#uno", await pastTres());
+        await landing.waitFor();
+        await page.mouse.up();
+      },
+      row: [tres, uno, dos, free],
+    },
+    "Alt leaves the element and moves a copy": {
+      act: async () => {
+        await select("#uno");
+        await page.keyboard.down("Alt");
+        await dragTo("#uno", await pastTres());
+        await landing.waitFor();
+        await page.mouse.up();
+        await page.keyboard.up("Alt");
+      },
+      row: [uno, dos, tres, uno, free],
+    },
+    "Alt copies an element its insets place": {
+      act: async () => {
+        await select("#free");
+        await page.keyboard.down("Alt");
+        const { x, y } = await centreOf(phone().locator("#free"));
+        await dragTo("#free", { x, y: y + 200 });
+        await page.locator("[data-selection]", { hasText: /top (?!8 )/ }).waitFor();
+        await page.mouse.up();
+        await page.keyboard.up("Alt");
+      },
+      row: [uno, dos, tres, free, free.replace("left-2 top-2", "PLACED")],
+    },
+    "Shift A wraps them in a layout that looks the same": {
+      act: async () => {
+        await select("#uno", "#dos");
+        await page.keyboard.press("Shift+A");
+      },
+      row: [`<div className="flex gap-4">${uno}${dos}</div>`, tres, free],
+    },
+    "a width that hugs is not written": {
+      act: async () => {
+        await select("#uno");
+        await sizeFrom("Width from", "Hug contents").click();
+      },
+      row: [`<b id="uno">Uno</b>`, dos, tres, free],
+    },
+    "several fill their container": {
+      act: async () => {
+        await select("#uno", "#dos");
+        await sizeFrom("Width from", "Fill container").click();
+      },
+      row: [
+        `<b id="uno" className="flex-1">Uno</b>`,
+        `<b className="flex-1" id="dos">Dos</b>`,
+        tres,
+        free,
+      ],
+    },
+  };
+
+  try {
+    await save(path.join(root, "src/App.tsx"), start);
+    await phone().locator("#tres").waitFor();
+    const asDrawn = await drawn();
+
+    for (const [name, { act, row }] of Object.entries(moves)) {
+      await act();
+      await sourceBecomes(withRow(...row), placedSource).catch((error) => {
+        throw new Error(name, { cause: error });
+      });
+
+      await clearSelection();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await sourceBecomes(start);
+      await until(async () => (await drawn()) === asDrawn);
+    }
+  } finally {
+    await save(path.join(root, "src/App.tsx"), original);
+  }
+  await reload();
+}, 60_000);
+
 test("the keys walk the tree from inside a page, which does not hear them", async () => {
   const heard = await phone()
     .locator("body")
@@ -2188,7 +2319,7 @@ test("a wrapper and a new element are selected as they land, and undo takes them
   const tag = inspector().locator("input[name=tag]");
 
   await tag.fill("section");
-  await inspector().getByRole("button", { name: "Wrap" }).click();
+  await inspector().getByRole("button", { name: "Wrap", exact: true }).click();
   await phone().locator("section > #plain").waitFor();
   await inspector().getByText("<section>", { exact: true }).waitFor();
   expect(await source()).toBe(

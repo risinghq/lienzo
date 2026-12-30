@@ -9,6 +9,7 @@ import type { StyleBlock } from "./language.ts";
 import { offsetOf, positionOf, positionsIn } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { unitOf } from "./structure.ts";
 
 export type Property = { property: string; value: string };
 
@@ -323,6 +324,55 @@ export function patchRule(
     const { at, insert } = addition(css, found.rule, `${name}: ${next}`);
     out.appendLeft(start + at, insert);
   }
+
+  return { ok: true, code: out.toString() };
+}
+
+// The class name, or it with the first number that makes it one the CSS does
+// not name.
+export function freeClass(css: string, name: string): string {
+  const isUsed = (one: string) => new RegExp(`\\.${one}(?![\\w-])`).test(css);
+
+  let free = name;
+  for (let count = 2; isUsed(free); count++) free = `${name}${count}`;
+
+  return free;
+}
+
+// Adds a rule at the end of a stylesheet, or of a component's last style block.
+export function addRule(
+  file: string,
+  source: string,
+  selector: string,
+  properties: Property[],
+): Patch {
+  const css = blocksOf(file, source);
+  if (!css.ok) return css;
+  const block = css.blocks.at(-1);
+  if (!block) return refuse(`${file} has no style block`);
+
+  const declarations: string[] = [];
+  for (const { property, value } of properties) {
+    const name = nameOf(property);
+    const clean = cleanValue(value);
+    if (name === undefined) return refuse(`"${property}" cannot be a property`);
+    if (clean === undefined) return refuse(`"${value}" cannot be a value of ${name}`);
+    declarations.push(`${name}: ${clean};`);
+  }
+
+  const last = parseCss(file, block.css).last;
+  const indent = lineIndent(last?.raws.before) ?? "";
+  const unit = unitOf(block.css) ?? "  ";
+  const lines = [`${selector} {`, ...declarations.map((line) => unit + line), "}"];
+
+  const end = block.css.trimEnd().length;
+  const isTag = block.start > 0;
+  const gap = end > 0 ? "\n\n" : isTag ? "\n" : "";
+  const close = end === block.css.length ? "\n" : "";
+  const rule = lines.map((line) => indent + line).join("\n");
+
+  const out = new MagicString(source);
+  out.appendLeft(block.start + end, gap + rule + close);
 
   return { ok: true, code: out.toString() };
 }

@@ -1,3 +1,4 @@
+import type { Sizing } from "../../../src/bridge/protocol.ts";
 import type { Breakpoint, Result, RuleData } from "../../../src/protocol.ts";
 import { apply, applyTogether } from "./edits.ts";
 import { frames } from "./frames.ts";
@@ -6,6 +7,7 @@ import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { detail, detailOf, type Detail } from "./read.ts";
 import { addresses, chosenReach, selected, selection, setChosenReach } from "./selection.ts";
+import { besideSize, sizingOf, type Size } from "./sizing.ts";
 
 function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
   return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
@@ -59,8 +61,7 @@ export function narrowReach(): string | undefined {
 
 // The Tailwind variants that hold where the style fields write, narrowest
 // first. They write under the last one.
-export function reachedVariants(): string[] {
-  const known = detail();
+export function reachedVariants(known = detail()): string[] {
   const reached = reachesEverywhere(known) ? undefined : breakpointOf(known);
   const breakpoints = known?.style?.breakpoints ?? [];
   const held = breakpoints.filter(({ width }) => reached !== undefined && width <= reached.width);
@@ -98,22 +99,21 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
 
 // Whether the source states it exactly where the style fields write, so that
 // taking it away does something.
-export function isStatedHere(property: string): boolean {
-  const style = detail()?.style;
-  if (style?.source !== "tailwind") return statedStyle(property) !== undefined;
+export function isStatedHere(property: string, known = detail()): boolean {
+  const style = known?.style;
+  if (style?.source !== "tailwind") return statedStyle(property, known) !== undefined;
 
-  const variant = reachedVariants().at(-1);
+  const variant = reachedVariants(known).at(-1);
 
   return style.declarations.some((one) => one.property === property && one.variant === variant);
 }
 
-export function statedStyle(property: string): string | undefined {
-  const known = detail();
+export function statedStyle(property: string, known = detail()): string | undefined {
   const style = known?.style;
   if (!style) return undefined;
 
   if (style.source === "tailwind") {
-    for (const variant of reachedVariants().toReversed()) {
+    for (const variant of reachedVariants(known).toReversed()) {
       const found = style.declarations.findLast(
         (one) => one.property === property && one.variant === variant,
       );
@@ -171,11 +171,59 @@ export async function writeSelection(
   return applyTogether(together(edits));
 }
 
+// What a size and a flex item are without a style that says so.
+const AT_REST: Record<string, string> = { width: "auto", height: "auto", flex: "0 1 auto" };
+
+// The styles as an element that states some of them needs them: a size back at
+// rest takes away what the source states, and `flex` its longhands with it.
+function settled(known: Detail | undefined, styles: Record<string, string>) {
+  const longhands = ["flex-grow", "flex-basis"].filter(
+    (longhand) => "flex" in styles && isStatedHere(longhand, known),
+  );
+  const values = Object.entries(styles).flatMap(([property, value]): [string, string][] => {
+    if (value !== AT_REST[property]) return [[property, value]];
+    if (isStatedHere(property, known)) return [[property, ""]];
+
+    // The longhands were all that kept it from resting.
+    return property === "flex" && longhands.length > 0 ? [] : [[property, value]];
+  });
+  const clears = longhands.map((longhand): [string, string] => [longhand, ""]);
+
+  // What goes comes last, so a class list never runs out of classes on the way.
+  return [...values, ...clears].toSorted(
+    ([, one], [, other]) => Number(one === "") - Number(other === ""),
+  );
+}
+
+const editsTo = (known: Detail | undefined, styles: Record<string, string>) =>
+  settled(known, styles).map(([property, value]) => styleEdit(known, property, value));
+
+const withSize = (at: string, styles: Record<string, string>) => ({
+  ...besideSize(at, styles),
+  ...styles,
+});
+
 // By property.
 export const setStyles = (styles: Record<string, string>) =>
-  writeSelection((known) =>
-    Object.entries(styles).map(([property, value]) => styleEdit(known, property, value)),
-  );
+  writeSelection((known) => editsTo(known, known ? withSize(known.at, styles) : styles));
+
+// Gives every selected element its width or its height another way, each as its
+// own parent needs it.
+export const setSizing = (size: Size, way: Sizing) =>
+  writeSelection((known) => {
+    const ways = known && sizingOf(known.at, size)?.ways;
+
+    return ways ? editsTo(known, ways[way]) : [undefined];
+  });
+
+// The style edits of the selected element, to run on another that has its
+// classes. None when it takes its style from a rule, which both would share.
+export function editsOnCopy(at: string, styles: Record<string, string>): Edit[] | undefined {
+  const known = detail();
+  if (known?.style?.source !== "tailwind") return undefined;
+
+  return editsTo({ ...known, at }, styles).filter(isEdit);
+}
 
 // A value the page shows while it is chosen, and the source takes once kept.
 function tryDeclaration(
@@ -188,7 +236,11 @@ function tryDeclaration(
 
   const edited = addresses();
   const id = newPreview();
-  const showing = (value: string) => ({ id, target, styles: stylesOf(value) });
+  const showing = (value: string) => ({
+    id,
+    target,
+    styles: withSize(target.at, stylesOf(value)),
+  });
   let shown: Preview | undefined;
 
   const trial = {

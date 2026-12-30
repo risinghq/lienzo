@@ -1,4 +1,5 @@
 import { ATTRIBUTE, VARIATION, VERSION } from "../protocol.ts";
+import { arrangedAs } from "./arranged.ts";
 import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
@@ -13,6 +14,7 @@ import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { whenDrawn } from "./drawn.ts";
 import { record } from "./record.ts";
 import { reveal } from "./reveal.ts";
+import { sizingsOf } from "./sizing.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import { nextFrame, setStill, wireStill } from "./still.ts";
@@ -368,12 +370,18 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return node ? snapsOf(node, slot(ref.at), values) : {};
   },
-  carry: ({ ref, places }) => {
-    carry(ref?.at, places);
+  sizing: ({ ref }) => {
+    const node = nodeOf(ref);
+
+    return node ? sizingsOf(node) : null;
+  },
+  arranged: ({ refs }) => arrangedAs(refs.flatMap((ref) => nodeOf(ref) ?? [])),
+  carry: ({ at, places }) => {
+    carry(at, places);
 
     return null;
   },
-  landing: (point) => landingAt(point),
+  landing: ({ copies, ...point }) => landingAt(point, copies),
   endPreview: async ({ id, ref, landing }) => {
     await endPreview(id, () => nodeOf(ref), landing);
     tell("changed", null);

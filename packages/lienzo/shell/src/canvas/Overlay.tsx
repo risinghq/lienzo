@@ -218,7 +218,7 @@ function landingShown(): (Rect & { inside: boolean; file?: string }) | undefined
     y: outer.y + mark.y,
     inside: landing.place === "inside",
     // An element that moves stays in its file.
-    file: "target" in cargo ? undefined : fileOf(landing.to),
+    file: "targets" in cargo ? undefined : fileOf(landing.to),
   };
 }
 
@@ -334,17 +334,18 @@ export function Overlay() {
   }
 
   const cursor = () => {
-    if (moving()) return moving()?.landing ? "grabbing" : "no-drop";
+    const now = moving();
+    if (now) return now.landing ? (now.copies ? "copy" : "grabbing") : "no-drop";
     if (!drag()) return undefined;
 
     const spot = draggedSpot();
-    if (!spot) return "move";
+    if (!spot) return measuring() ? "copy" : "move";
     return isVertical(spot.side) ? "ns-resize" : "ew-resize";
   };
 
   const movable = () => {
     const target = selected();
-    if (!target || target.at === "" || selection().length > 1) return false;
+    if (!target || target.at === "") return false;
 
     return !holding() && !isWriting() && recording() !== target.frame;
   };

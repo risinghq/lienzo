@@ -5,6 +5,7 @@ import { refuse, type Refusal } from "./refusal.ts";
 import type { Spot } from "./insert.ts";
 import {
   childAt,
+  chosenAt,
   foreignAt,
   FRAME,
   indentOf,
@@ -22,20 +23,15 @@ const VERBATIM = /`|<(?:pre|textarea)[\s>]/;
 // The code of the elements at the locations, in the file's order. One inside
 // another comes with it.
 export function codeOf(source: string, places: Location[]): { ok: true; code: string } | Refusal {
-  const found = places.map((at) => elementAt(source, at));
-  const lost = found.find((one) => !one.ok);
-  if (lost && !lost.ok) return lost;
+  const found = chosenAt(source, places);
+  if (!found.ok) return found;
 
-  const chosen = found.flatMap((one) => (one.ok ? one : []));
-  const outer = chosen.filter(
-    ({ element }) =>
-      !chosen.some((one) => one.element.start < element.start && one.element.end >= element.end),
-  );
-  const codes = outer
-    .toSorted((one, other) => one.element.start - other.element.start)
-    .map(({ element, elements }) => dedentedCode(source, element, elements));
+  const { chosen, elements } = found;
 
-  return { ok: true, code: codes.join("\n") };
+  return {
+    ok: true,
+    code: chosen.map((element) => dedentedCode(source, element, elements)).join("\n"),
+  };
 }
 
 // An element's code at no indent. Where a new indent would change what the code
@@ -106,7 +102,7 @@ function undrawn(element: Element, elements: Element[]): Refusal | undefined {
 }
 
 // The elements put in a file, and every element of the file they are in now.
-export type Pasted = { ok: true; code: string; select: number; added: Element[]; all: Element[] };
+export type Pasted = { ok: true; code: string; select: number[]; added: Element[]; all: Element[] };
 
 // Puts the code of one or more elements next to the element or inside it, as
 // its last children.
@@ -132,7 +128,7 @@ export function pasteCode(
 
   const wrong = added.flatMap((element) => undrawn(element, all) ?? [])[0];
 
-  return wrong ?? { ok: true, code: pasted, select: start, added, all };
+  return wrong ?? { ok: true, code: pasted, select: added.map((one) => one.start), added, all };
 }
 
 // Nothing for code the language cannot read.

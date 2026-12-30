@@ -7,7 +7,7 @@ import type { Ledger } from "./ledger.ts";
 import { shelfIn, shelfOf } from "./shelf.ts";
 
 // An edit a command made, kept so it can be undone. A structure edit keeps the
-// ids of the element selected before it and the one selected after it, so undo
+// ids of the elements selected before it and of those selected after it, so undo
 // and redo select them again.
 export type Change = {
   file: string;
@@ -16,7 +16,7 @@ export type Change = {
   before?: string;
   after?: string;
 
-  at?: { before: string; after: string | null };
+  at?: { before: string[]; after: string[] };
 
   // Whether the texts hold one character per byte, for a file that was copied
   // in and may not be text.

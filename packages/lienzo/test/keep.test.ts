@@ -45,7 +45,7 @@ test.each(files)("keeps one version as a plain element, in $file", ({ file, wrap
     expect(keepVersion(source, from, version)).toMatchObject({
       ok: true,
       code,
-      select: code.indexOf("<h1"),
+      select: [code.indexOf("<h1")],
     });
   }
 });

@@ -101,6 +101,17 @@ export type Key = {
 
 export type Insets = Partial<Record<"top" | "right" | "bottom" | "left", number>>;
 
+// What decides a width or a height: a length, what the node holds, or the room
+// its parent has.
+export type Sizing = "fixed" | "hug" | "fill";
+
+// The one that holds now, none when the page says something else, as `50%`, and
+// the styles to write for each.
+export type SizingOf = { now: Sizing | null; ways: Record<Sizing, Record<string, string>> };
+
+// A new element, and the styles that lay out what it holds.
+export type Arranged = { tag: string; style: Record<string, string> };
+
 // What the canvas asks. `track` names the nodes whose boxes the bridge reports
 // as they move.
 export type Methods = {
@@ -155,11 +166,16 @@ export type Methods = {
     params: { ref: Ref; values: Record<string, number> };
     result: Record<string, number[]>;
   };
-  // Where the node would land if it were let go at the point.
-  landing: { params: { x: number; y: number }; result: Landing | null };
-  // Names the node that `landing` answers for, none for a new one, and the
-  // places it can go to.
-  carry: { params: { ref: Ref | null; places: PlacesData }; result: null };
+  // How the node gets its size. None for one that takes no size.
+  sizing: { params: { ref: Ref }; result: Record<"width" | "height", SizingOf> | null };
+  // The container that would hold the nodes as they lie now.
+  arranged: { params: { refs: Ref[] }; result: Arranged | null };
+  // Where the nodes, or copies of them, would land if they were let go at the
+  // point.
+  landing: { params: { x: number; y: number; copies: boolean }; result: Landing | null };
+  // Names the elements that `landing` answers for, none for a new one, and the
+  // places they can go to.
+  carry: { params: { at: string[]; places: PlacesData }; result: null };
   // Shows the styles on every node of the stamped elements before the source has
   // them. The same `id` replaces what it showed; others stay, the latest on top.
   preview: { params: { id: number; at: string[]; styles: Record<string, string> }; result: null };
@@ -193,11 +209,11 @@ export type Events = {
   select: { ref: Ref | null; add: boolean };
   // The primary button held and moved. `path` is the element the press was on
   // and those around it, the innermost first. `add` when Shift was held at the
-  // press, `freely` while Ctrl or ⌘ is.
+  // press, `freely` while Ctrl or ⌘ is, `copies` while Alt is.
   drag:
     | { phase: "start"; x: number; y: number; path: Ref[]; add: boolean }
-    | { phase: "move"; x: number; y: number; freely: boolean }
-    | { phase: "end" }
+    | { phase: "move"; x: number; y: number; freely: boolean; copies: boolean }
+    | { phase: "end"; copies: boolean }
     | { phase: "cancel" };
   // The right button, or the key for it.
   menu: { x: number; y: number };

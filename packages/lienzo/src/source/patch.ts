@@ -1,15 +1,15 @@
 import MagicString from "magic-string";
 import type { Rung } from "../protocol.ts";
+import type { Trace } from "./identity.ts";
 import { tagAt, type ClassAttribute, type Span } from "./language.ts";
 import type { Location } from "./location.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
-// `select` is the offset in `code` of the element a structure edit leaves
-// selected, or null when it leaves none. Other edits keep the selection.
-// `from` is the offset in the old text of the element the edit moved or
-// removed. Without it the selected element is a new one.
+// `select` holds the offsets in `code` of the elements a structure edit leaves
+// selected. Other edits have none, and keep the selection. `traces` says which
+// elements the edit moved, removed or made. Without it the selected are new.
 export type Patch =
-  | { ok: true; code: string; select?: number | null; from?: number; rung?: Rung }
+  | { ok: true; code: string; select?: number[]; traces?: Trace[]; rung?: Rung }
   | Refusal;
 
 // Replaces the text between an element's tags, keeping the whitespace around it.

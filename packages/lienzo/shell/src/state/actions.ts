@@ -2,7 +2,14 @@ import { createMemo } from "solid-js";
 import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
-import { apply, duplicateSelected, removeSelected, stepBack, stepForward } from "./edits.ts";
+import {
+  apply,
+  naming,
+  duplicateSelected,
+  removeSelected,
+  stepBack,
+  stepForward,
+} from "./edits.ts";
 import { enter, toParent, toSibling } from "./family.ts";
 import { enterFrame, saveFramePicture } from "./frame-actions.ts";
 import { cancelFrameDrag, isFrameDragging } from "./frame-drag.ts";
@@ -20,11 +27,12 @@ import { setNotice } from "./notice.ts";
 import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
-import { isGone, selected, selectedFrames, selection, setSelected } from "./selection.ts";
+import { addresses, isGone, selected, selectedFrames, setSelected } from "./selection.ts";
 import { source } from "./source.ts";
 import { backToNow, shown } from "./steps.ts";
 import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
+import { wrapSelected } from "./wrapping.ts";
 
 export type Group = "Selection" | "Edit" | "View" | "Panels";
 
@@ -59,10 +67,8 @@ function leave() {
   else setSelected(undefined);
 }
 
-function move(place: "earlier" | "later") {
-  if (selection().length > 1) setNotice("Select one element to move it.");
-  else void apply("element.move", { at: selected()!.at, place });
-}
+const move = (place: "earlier" | "later") =>
+  apply("element.move", { ...naming(addresses()), place });
 
 function toggleBare() {
   const isNowBare = setIsBare((bare) => !bare);
@@ -197,6 +203,13 @@ export const ACTIONS = {
     keys: ["Alt+ArrowDown"],
     can: hasElement,
     run: () => move("later"),
+  },
+  wrap: {
+    label: "Wrap in a layout",
+    group: "Edit",
+    keys: ["Shift+A"],
+    can: hasElement,
+    run: wrapSelected,
   },
   draw: {
     label: "Ask for a change in an area",

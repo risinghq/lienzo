@@ -29,11 +29,11 @@ export function carryFrom(
       startMoving(cargo);
     }
     // Escape ends the drag before the button comes up.
-    if (moving()) moveOver(moved);
+    if (moving()) moveOver(moved, moved.altKey);
   };
-  const release = () => {
+  const release = (released: PointerEvent) => {
     listening.abort();
-    if (started) void letGoThere();
+    if (started) void letGoThere(released.altKey);
     else pressed();
   };
   const cancel = () => {

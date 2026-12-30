@@ -1,5 +1,6 @@
 import type { Project } from "../project/project.ts";
 import type { Result } from "../protocol.ts";
+import { fileOf } from "../source/location.ts";
 
 export type Params = Record<string, string>;
 
@@ -39,4 +40,21 @@ export function need(params: Params, name: string): string {
   if (value === undefined) throw new Error(`missing parameter "${name}"`);
 
   return value;
+}
+
+export const WITH =
+  "a JSON array of the addresses of more elements of the same file, to take all of them together";
+
+// The elements of one file that `at` and `with` name.
+export function elementsIn(params: Params): string[] {
+  const at = need(params, "at");
+  const others: unknown = JSON.parse(params.with ?? "[]");
+  if (!Array.isArray(others) || !others.every((one) => typeof one === "string")) {
+    throw new Error("with is a JSON array of addresses");
+  }
+  if (others.some((one) => fileOf(one) !== fileOf(at))) {
+    throw new Error("the elements are in several files, and one edit takes those of one file");
+  }
+
+  return [at, ...others];
 }

@@ -3,7 +3,7 @@ import { isStatedHere, setStyle, setStyles } from "../state/writing.ts";
 // Takes away what the source states of a group of properties. What holds from
 // elsewhere, as another rule, is overridden with `none` instead.
 export function clearStyles(properties: string[], none: Record<string, string>) {
-  const stated = properties.filter(isStatedHere);
+  const stated = properties.filter((property) => isStatedHere(property));
   const removed = Object.fromEntries(stated.map((property) => [property, ""]));
 
   return setStyles(stated.length > 0 ? removed : none);

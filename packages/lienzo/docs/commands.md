@@ -107,15 +107,15 @@ id.
 | ------------------- | -------------------------------------- | ------------------------------------------------------------ |
 | `element.get`       | `at`                                   | Reads the tag, the class list and the text.                  |
 | `element.where`     | `at`                                   | Tells the element's location, or `null` when it is gone.     |
-| `element.duplicate` | `at`                                   | Copies the element right after itself.                       |
-| `element.move`      | `at`, `place`, `to`                    | Moves the element to another place in its file.              |
-| `element.places`    | `at`                                   | Lists where `element.move` can put the element.              |
-| `element.wrap`      | `at`, `tag`                            | Wraps the element in a new tag.                              |
+| `element.duplicate` | `at`, `with?`, `place?`, `to?`         | Copies the element right after itself, or to another place.  |
+| `element.move`      | `at`, `with?`, `place`, `to`           | Moves the element to another place in its file.              |
+| `element.places`    | `at`, `with?`                          | Lists where `element.move` can put the element.              |
+| `element.wrap`      | `at`, `with?`, `tag`, `style?`         | Wraps the element in a new tag.                              |
 | `element.insert`    | `at`, `tag`, `place`, `from?`, `text?` | Adds an element or a component before, after or inside it.   |
 | `element.openings`  | `file`                                 | Lists where `element.insert` can put a new element.          |
 | `element.code`      | `at`, `with?`                          | Reads the code of an element, or of several of one file.     |
 | `element.paste`     | `at`, `code`, `place`, `from?`         | Puts code before, after or inside the element.               |
-| `element.remove`    | `at`                                   | Removes the element.                                         |
+| `element.remove`    | `at`, `with?`                          | Removes the element.                                         |
 | `class.set`         | `at`, `class`                          | Adds a class, replacing the classes it overrides.            |
 | `class.remove`      | `at`, `class`                          | Removes a class.                                             |
 | `text.get`          | `at`, `shown?`                         | Lists the pieces of an element's text and where each is.     |
@@ -240,6 +240,17 @@ holds `change.commit` or `change.propose`.
 A call can move the elements after it to another line or column. Name them by
 id, or order the calls of one file from its last location to its first.
 
+An element a call makes has no id before the calls run. `$1` in `at` or `to`
+names the element the first call answers with, `$2` the second. The transaction
+then answers with the element named this way:
+
+```json
+[
+  { "name": "element.duplicate", "params": { "at": "A.tsx:3:5" } },
+  { "name": "text.set", "params": { "at": "$1", "text": "Copy" } }
+]
+```
+
 `touches` runs the same calls and writes nothing. It returns each file the calls
 would change, with the SHA-256 of its text before and after.
 
@@ -260,7 +271,18 @@ A class edit reports the `rung` it ran on:
 stands in. An element alone on its lines is removed with them, and its copy gets
 lines of its own at the same indent. An element that shares a line is removed or
 copied alone. The copy is the whole element as the source writes it, attributes,
-children and comments inside it included.
+children and comments inside it included. With `place` and `to` the copy goes
+where a move would put the element.
+
+`element.duplicate`, `element.move`, `element.places`, `element.wrap` and
+`element.remove` take several elements of one file. `with` lists the ones beside
+`at`, as a JSON array. They keep the order they have in the code. An element
+inside another of the list goes with it. The command changes all of them or
+refuses:
+
+```sh
+bun src/cli.ts element.move --root DIR --at A.tsx:3:5 --with '["A.tsx:4:5"]' --place inside --to A.tsx:9:5
+```
 
 `element.move` takes `place`. `earlier` and `later` step the element past its
 previous or next sibling. `before` and `after` put it next to the element at
@@ -276,17 +298,20 @@ stays behind `{user && …}`. `element.places` lists the elements a move accepts
 as `to`: `beside` for `before` and `after`, and `inside`. It leaves one refusal
 out, of an element whose text a new indent would change.
 
-`element.wrap` puts the element inside a new `tag`. An element alone on its
-lines gets the tags on lines of their own at its indent, and moves one indent
-in. The indent unit is the smallest rise between lines in the file. When the
-file has none, or a new indent would change the element's text, the tags go on
-the element's own lines. `element.insert` adds a `tag` that holds `text`, or
-nothing, at `place`: `before` or `after` the element, or `inside` it after its
-last child. A void tag is written closed, as `<hr />`. Both write only the HTML
-tags the page draws: not `script`, `style` or `template`, or a custom element.
-Like a move, a wrap and an insert `before` or `after` need the element in a list
-of siblings. `element.openings` lists the elements of a file that take a new one
-`beside` them and `inside` them.
+`element.wrap` puts the element inside a new `tag`. Several join the first one,
+and each has to be able to move there. `style` holds CSS properties of the new
+element, as `{"display":"flex","gap":"16px"}`. A project with Tailwind gets
+classes. Any other gets a rule, in the style block of the file or in the CSS
+module it imports. An element alone on its lines gets the tags on lines of their
+own at its indent, and moves one indent in. The indent unit is the smallest rise
+between lines in the file. When the file has none, or a new indent would change
+the element's text, the tags go on the element's own lines. `element.insert`
+adds a `tag` that holds `text`, or nothing, at `place`: `before` or `after` the
+element, or `inside` it after its last child. A void tag is written closed, as
+`<hr />`. Both write only the HTML tags the page draws: not `script`, `style` or
+`template`, or a custom element. Like a move, a wrap and an insert `before` or
+`after` need the element in a list of siblings. `element.openings` lists the
+elements of a file that take a new one `beside` them and `inside` them.
 
 With `from`, `element.insert` places the component `tag` of that file. A JSX
 file takes the components JSX files export. A `.vue`, `.svelte` or `.astro` file
@@ -900,100 +925,102 @@ argument exits 2.
 
 A command refuses instead of guessing. The reasons:
 
-| Case                                                                                                                                     | Command                                                                                 |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| No language reads the file's extension, such as `.mdx`.                                                                                  | all that take `at`                                                                      |
-| No element starts at the location, or the element of the id is gone. The file changed.                                                   | all that take `at`                                                                      |
-| The class attribute is an expression, and no string argument of a class helper carries the class.                                        | `class.set`, `class.remove`                                                             |
-| The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                                                             |
-| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                                                             |
-| The element holds elements or expressions, not only text.                                                                                | `text.set`                                                                              |
-| `from` is no text the source states for the element, several places state it and no `place` is given, or `place` is not one of them.     | `text.set`                                                                              |
-| The element is void, such as `<img>`, and has no content.                                                                                | `text.set`                                                                              |
-| The new text holds `{`, `}`, `<` or `>`.                                                                                                 | `text.set`                                                                              |
-| The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert` |
-| The element, or the sibling a move passes, has `v-if`, `v-else-if` or `v-else`, whose order the template fixes.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert` |
-| The element is already the first or last of its siblings.                                                                                | `element.move`                                                                          |
-| `to` is in another file, or is the element itself or something in it.                                                                    | `element.move`                                                                          |
-| The element uses a name that a loop, condition, slot or callback around its old or new place binds or tests.                             | `element.move`                                                                          |
-| The move goes into or out of an `<svg>` or a `<math>`.                                                                                   | `element.move`                                                                          |
-| The move changes the element's indent, and it holds a `<pre>`, a `<textarea>`, a template literal, or a line indented less than its tag. | `element.move`                                                                          |
-| `tag` is not an HTML tag the page draws, such as `Card`, `my-el` or `script`.                                                            | `element.wrap`, `element.insert`                                                        |
-| The new tag would stand in an `<svg>` or a `<math>`, whose children are not HTML.                                                        | `element.wrap`, `element.insert`                                                        |
-| `text` holds `<`, `>`, `{`, `}` or `&`, or `tag` is void.                                                                                | `element.insert`                                                                        |
-| The component of `from` is for another framework's files, needs a prop only code can give, or has a name taken in the file.              | `element.insert`                                                                        |
-| `from` is given and the `.vue` file of `at` has a `<script>` but no `<script setup>`, so an import alone names no component.             | `element.insert`                                                                        |
-| The component draws the file it would go in, itself or through others, so it would draw itself without end.                              | `element.insert`                                                                        |
-| `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                          |
-| `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                        |
-| `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`, `element.paste`                                                       |
-| `with` names an element of another file.                                                                                                 | `element.code`                                                                          |
-| `code` is not one or more whole elements, or starts with a `v-else` whose `v-if` is not in it.                                           | `element.paste`                                                                         |
-| The code uses a name that `from` sets and does not export, or that means something else in the file of `at`.                             | `element.paste`                                                                         |
-| `from` is a file of another framework than the file of `at`.                                                                             | `element.paste`                                                                         |
-| The class is not exactly `{name.member}` or `{name["member"]}`.                                                                          | `rule.get`, `rule.set`                                                                  |
-| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                                                      | `rule.get`, `rule.set`                                                                  |
-| `name` is not the default import of a relative `.module.css` path.                                                                       | `rule.get`, `rule.set`                                                                  |
-| The stylesheet has no rule with the selector under the condition, or more than one.                                                      | `rule.get`, `rule.set`                                                                  |
-| Neither `at` nor `file` and `selector` are given.                                                                                        | `rule.get`, `rule.set`                                                                  |
-| `file` is outside the project or in `node_modules`.                                                                                      | the rule commands                                                                       |
-| `file` is neither a `.css` file nor a `.svelte` or `.vue` component.                                                                     | the rule commands                                                                       |
-| A style block of the component has a `lang` other than `css`.                                                                            | the rule commands                                                                       |
-| No rule of the served stylesheet starts at the offset.                                                                                   | `rule.find`                                                                             |
-| The source rule sits inside another rule or under an at-rule other than `@media`, `@supports`, `@container` or `@layer`.                 | `rule.find`                                                                             |
-| The served stylesheet has no source map.                                                                                                 | `rule.find`                                                                             |
-| The map names a relative source and `from` is not given.                                                                                 | `rule.find`                                                                             |
-| `from` is not an absolute path.                                                                                                          | `rule.find`                                                                             |
-| No rule starts where the map points.                                                                                                     | `rule.find`                                                                             |
-| The rule declares the property more than once.                                                                                           | `rule.set`                                                                              |
-| The property is not a property name.                                                                                                     | `rule.set`                                                                              |
-| No stylesheet declares the token.                                                                                                        | `token.set`                                                                             |
-| Several stylesheets declare the token and `file` is not given.                                                                           | `token.set`                                                                             |
-| One stylesheet declares the token more than once.                                                                                        | `token.set`                                                                             |
-| The new value is empty or holds `;`, `{` or `}`.                                                                                         | `token.set`, `rule.set`                                                                 |
-| The new value leaves a comment, a string or a bracket open.                                                                              | `token.set`, `rule.set`                                                                 |
-| The classes are computed and the class is not one CSS module class.                                                                      | `style.get`, `style.set`                                                                |
-| No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                                                                |
-| Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                                                             |
-| A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                             |
-| `breakpoint` is not a width in px.                                                                                                       | `rule.set`, `style.set`                                                                 |
-| `breakpoint` and `condition` are both given.                                                                                             | `rule.set`                                                                              |
-| A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                               |
-| The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                       |
-| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, the change commands, `story.list`                                  |
-| The dev server serves no Storybook `index.json`, or one of a version other than 5.                                                       | `story.list`                                                                            |
-| `file` is not a JavaScript or TypeScript file.                                                                                           | `args.get`, `args.set`                                                                  |
-| The file exports no such story as an object or a `meta.story({...})` call.                                                               | `args.get`, `args.set`                                                                  |
-| The story declares no `args`, or computes its `args` object.                                                                             | `args.get`, `args.set`                                                                  |
-| The source computes the arg.                                                                                                             | `args.set`                                                                              |
-| `value` is not a JSON string, number or boolean.                                                                                         | `args.set`, `component.set`                                                             |
-| `at` is an element, not a component, or its file is not JSX.                                                                             | `component.get`, `component.set`                                                        |
-| The source computes the prop.                                                                                                            | `component.set`                                                                         |
-| No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                     |
-| The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                     |
-| Nothing is selected.                                                                                                                     | `selection.get`                                                                         |
-| The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                      |
-| Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                      |
-| No frame draws two versions of the name.                                                                                                 | `variation.open`                                                                        |
-| The element at `at` states no `data-lienzo-variation`, or its file has no such version.                                                  | `variation.keep`                                                                        |
-| A version to remove stands alone in code, as in a condition, not in a list of siblings.                                                  | `variation.keep`                                                                        |
-| There is no note with the id.                                                                                                            | the note commands that take `id`                                                        |
-| The note is taken or resolved.                                                                                                           | `note.take`                                                                             |
-| The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                |
-| The thread of the note has no image or file with the name.                                                                               | `note.copy`                                                                             |
-| `file` exists, is outside the project, or is in `.git` or `node_modules`.                                                                | `note.copy`                                                                             |
-| `file` does not end in the extension of the image or file.                                                                               | `note.copy`                                                                             |
-| The command came through a share.                                                                                                        | `note.copy`                                                                             |
-| The note names no page, or no `lienzo dev` serves the root.                                                                              | `note.screenshot`                                                                       |
-| The list of calls holds a note command.                                                                                                  | `transaction`, `touches`                                                                |
-| The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                     |
-| The message is empty.                                                                                                                    | `change.commit`, `change.propose`                                                       |
-| lienzo changed nothing since the last commit.                                                                                            | `change.commit`, and `change.propose` on the default branch                             |
-| A listed file holds changes lienzo did not make.                                                                                         | `change.commit`, `change.propose`                                                       |
-| A listed file still holds versions of an element.                                                                                        | `change.commit`, `change.propose`                                                       |
-| The repository has no `origin` remote.                                                                                                   | `change.propose`                                                                        |
-| gh is not installed, is logged out, or cannot read the repository.                                                                       | `change.propose`                                                                        |
-| git cannot push the branch.                                                                                                              | `change.propose`                                                                        |
+| Case                                                                                                                                     | Command                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| No language reads the file's extension, such as `.mdx`.                                                                                  | all that take `at`                                                                                      |
+| No element starts at the location, or the element of the id is gone. The file changed.                                                   | all that take `at`                                                                                      |
+| The class attribute is an expression, and no string argument of a class helper carries the class.                                        | `class.set`, `class.remove`                                                                             |
+| The element has no class attribute and spreads props that may carry one.                                                                 | `class.set`, `class.remove`                                                                             |
+| The new class list holds `"`, `` ` ``, `{`, `}` or `\`.                                                                                  | `class.set`, `class.remove`                                                                             |
+| The element holds elements or expressions, not only text.                                                                                | `text.set`                                                                                              |
+| `from` is no text the source states for the element, several places state it and no `place` is given, or `place` is not one of them.     | `text.set`                                                                                              |
+| The element is void, such as `<img>`, and has no content.                                                                                | `text.set`                                                                                              |
+| The new text holds `{`, `}`, `<` or `>`.                                                                                                 | `text.set`                                                                                              |
+| The code holds the element as one value, as in `{ok && <b />}` or `return <main />`, where a sibling breaks it.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert`                 |
+| The element, or the sibling a move passes, has `v-if`, `v-else-if` or `v-else`, whose order the template fixes.                          | `element.duplicate`, `element.move`, `element.remove`, `element.wrap`, `element.insert`                 |
+| The element is already the first or last of its siblings.                                                                                | `element.move`                                                                                          |
+| `to` is in another file, or is the element itself or something in it.                                                                    | `element.move`, `element.duplicate`                                                                     |
+| The element uses a name that a loop, condition, slot or callback around its old or new place binds or tests.                             | `element.move`                                                                                          |
+| The move goes into or out of an `<svg>` or a `<math>`.                                                                                   | `element.move`                                                                                          |
+| The move changes the element's indent, and it holds a `<pre>`, a `<textarea>`, a template literal, or a line indented less than its tag. | `element.move`                                                                                          |
+| `tag` is not an HTML tag the page draws, such as `Card`, `my-el` or `script`.                                                            | `element.wrap`, `element.insert`                                                                        |
+| The new tag would stand in an `<svg>` or a `<math>`, whose children are not HTML.                                                        | `element.wrap`, `element.insert`                                                                        |
+| `text` holds `<`, `>`, `{`, `}` or `&`, or `tag` is void.                                                                                | `element.insert`                                                                                        |
+| The component of `from` is for another framework's files, needs a prop only code can give, or has a name taken in the file.              | `element.insert`                                                                                        |
+| `from` is given and the `.vue` file of `at` has a `<script>` but no `<script setup>`, so an import alone names no component.             | `element.insert`                                                                                        |
+| The component draws the file it would go in, itself or through others, so it would draw itself without end.                              | `element.insert`                                                                                        |
+| `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                                          |
+| `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                                        |
+| `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`, `element.paste`                                                                       |
+| `with` names an element of another file.                                                                                                 | `element.code`, `element.duplicate`, `element.move`, `element.places`, `element.remove`, `element.wrap` |
+| `style` is given, and the file has no Tailwind, style block or CSS module.                                                               | `element.wrap`                                                                                          |
+| `code` is not one or more whole elements, or starts with a `v-else` whose `v-if` is not in it.                                           | `element.paste`                                                                                         |
+| The code uses a name that `from` sets and does not export, or that means something else in the file of `at`.                             | `element.paste`                                                                                         |
+| `from` is a file of another framework than the file of `at`.                                                                             | `element.paste`                                                                                         |
+| The class is not exactly `{name.member}` or `{name["member"]}`.                                                                          | `rule.get`, `rule.set`                                                                                  |
+| `member` needs an escape to be a selector, as in `{styles["a.b"]}`.                                                                      | `rule.get`, `rule.set`                                                                                  |
+| `name` is not the default import of a relative `.module.css` path.                                                                       | `rule.get`, `rule.set`                                                                                  |
+| The stylesheet has no rule with the selector under the condition, or more than one.                                                      | `rule.get`, `rule.set`                                                                                  |
+| Neither `at` nor `file` and `selector` are given.                                                                                        | `rule.get`, `rule.set`                                                                                  |
+| `file` is outside the project or in `node_modules`.                                                                                      | the rule commands                                                                                       |
+| `file` is neither a `.css` file nor a `.svelte` or `.vue` component.                                                                     | the rule commands                                                                                       |
+| A style block of the component has a `lang` other than `css`.                                                                            | the rule commands                                                                                       |
+| No rule of the served stylesheet starts at the offset.                                                                                   | `rule.find`                                                                                             |
+| The source rule sits inside another rule or under an at-rule other than `@media`, `@supports`, `@container` or `@layer`.                 | `rule.find`                                                                                             |
+| The served stylesheet has no source map.                                                                                                 | `rule.find`                                                                                             |
+| The map names a relative source and `from` is not given.                                                                                 | `rule.find`                                                                                             |
+| `from` is not an absolute path.                                                                                                          | `rule.find`                                                                                             |
+| No rule starts where the map points.                                                                                                     | `rule.find`                                                                                             |
+| The rule declares the property more than once.                                                                                           | `rule.set`                                                                                              |
+| The property is not a property name.                                                                                                     | `rule.set`                                                                                              |
+| No stylesheet declares the token.                                                                                                        | `token.set`                                                                                             |
+| Several stylesheets declare the token and `file` is not given.                                                                           | `token.set`                                                                                             |
+| One stylesheet declares the token more than once.                                                                                        | `token.set`                                                                                             |
+| The new value is empty or holds `;`, `{` or `}`.                                                                                         | `token.set`, `rule.set`                                                                                 |
+| The new value leaves a comment, a string or a bracket open.                                                                              | `token.set`, `rule.set`                                                                                 |
+| The classes are computed and the class is not one CSS module class.                                                                      | `style.get`, `style.set`                                                                                |
+| No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                                                                                |
+| Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                                                                             |
+| A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                                             |
+| `breakpoint` is not a width in px.                                                                                                       | `rule.set`, `style.set`                                                                                 |
+| `breakpoint` and `condition` are both given.                                                                                             | `rule.set`                                                                                              |
+| A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                                               |
+| The rule's stylesheet does not parse.                                                                                                    | the rule commands                                                                                       |
+| No `lienzo dev` serves the root.                                                                                                         | the canvas commands, the change commands, `story.list`                                                  |
+| The dev server serves no Storybook `index.json`, or one of a version other than 5.                                                       | `story.list`                                                                                            |
+| `file` is not a JavaScript or TypeScript file.                                                                                           | `args.get`, `args.set`                                                                                  |
+| The file exports no such story as an object or a `meta.story({...})` call.                                                               | `args.get`, `args.set`                                                                                  |
+| The story declares no `args`, or computes its `args` object.                                                                             | `args.get`, `args.set`                                                                                  |
+| The source computes the arg.                                                                                                             | `args.set`                                                                                              |
+| `value` is not a JSON string, number or boolean.                                                                                         | `args.set`, `component.set`                                                                             |
+| `at` is an element, not a component, or its file is not JSX.                                                                             | `component.get`, `component.set`                                                                        |
+| The source computes the prop.                                                                                                            | `component.set`                                                                                         |
+| No canvas is open on the dev server, or more than one is.                                                                                | the canvas commands                                                                                     |
+| The canvas does not answer within 5 seconds.                                                                                             | the canvas commands                                                                                     |
+| Nothing is selected.                                                                                                                     | `selection.get`                                                                                         |
+| The canvas has no frame with the id.                                                                                                     | `frame.screenshot`                                                                                      |
+| Chrome is not installed or cannot load the page.                                                                                         | `frame.screenshot`                                                                                      |
+| No frame draws two versions of the name.                                                                                                 | `variation.open`                                                                                        |
+| The element at `at` states no `data-lienzo-variation`, or its file has no such version.                                                  | `variation.keep`                                                                                        |
+| A version to remove stands alone in code, as in a condition, not in a list of siblings.                                                  | `variation.keep`                                                                                        |
+| There is no note with the id.                                                                                                            | the note commands that take `id`                                                                        |
+| The note is taken or resolved.                                                                                                           | `note.take`                                                                                             |
+| The note changed no file, or every file it changed has changed since.                                                                    | `note.undo`, `note.redo`                                                                                |
+| The thread of the note has no image or file with the name.                                                                               | `note.copy`                                                                                             |
+| `file` exists, is outside the project, or is in `.git` or `node_modules`.                                                                | `note.copy`                                                                                             |
+| `file` does not end in the extension of the image or file.                                                                               | `note.copy`                                                                                             |
+| The command came through a share.                                                                                                        | `note.copy`                                                                                             |
+| The note names no page, or no `lienzo dev` serves the root.                                                                              | `note.screenshot`                                                                                       |
+| The list of calls holds a note command.                                                                                                  | `transaction`, `touches`                                                                                |
+| `$1` names a call that comes later, or that answers with no element.                                                                     | `transaction`, `touches`                                                                                |
+| The root is not in a git repository, or the repository has no commit.                                                                    | the change commands                                                                                     |
+| The message is empty.                                                                                                                    | `change.commit`, `change.propose`                                                                       |
+| lienzo changed nothing since the last commit.                                                                                            | `change.commit`, and `change.propose` on the default branch                                             |
+| A listed file holds changes lienzo did not make.                                                                                         | `change.commit`, `change.propose`                                                                       |
+| A listed file still holds versions of an element.                                                                                        | `change.commit`, `change.propose`                                                                       |
+| The repository has no `origin` remote.                                                                                                   | `change.propose`                                                                                        |
+| gh is not installed, is logged out, or cannot read the repository.                                                                       | `change.propose`                                                                                        |
+| git cannot push the branch.                                                                                                              | `change.propose`                                                                                        |
 
 In `element.get`, `classes` is `null` when the class is computed or a spread may
 carry it, and `text` is `null` when the element does not hold only text.
