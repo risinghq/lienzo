@@ -455,10 +455,12 @@ animations.
   rules. The state ends when the selection changes, and a full reload of the
   page drops it.
 - Each animation, CSS animation, CSS transition or script, has a slider over its
-  duration. The list shows the first 8; "Show more" lists the rest. Moving it
-  pauses that animation at that time. "Pause" and "Resume" act on every
-  animation of the frame. A script animation library that writes styles on each
-  frame has no entry; read its styles in the inspector.
+  duration. A transition on its way is left out, since it is over at once, and
+  an animation that ends leaves the list. The list shows the first 8; "Show
+  more" lists the rest. Moving a slider pauses that animation at that time.
+  "Pause" and "Resume" act on every animation of the frame. A script animation
+  library that writes styles on each frame has no entry; read its styles in the
+  inspector.
 
 Neither changes the source, so nothing reaches Changes.
 

@@ -10,6 +10,9 @@ const INHERITED_BY_ANCESTORS = new Set<ForcedState>(["hover", "active"]);
 const veil = document.createElement("style");
 let forced: { node: Element; states: ForcedState[] } | null = null;
 
+const ids = new WeakMap<Animation, number>();
+let lastId = 0;
+
 function forcedRule(rule: CSSStyleRule): string | null {
   const selector = rule.selectorText.replace(FORCING, `[${FORCE}~="$1"]`);
 
@@ -116,12 +119,37 @@ function targetOf(animation: Animation, refOf: (node: Element) => Ref | null): R
   return target && target.closest(`[${ATTRIBUTE}]`) ? refOf(target) : null;
 }
 
+function idOf(animation: Animation): number {
+  const known = ids.get(animation);
+  if (known !== undefined) return known;
+
+  ids.set(animation, ++lastId);
+
+  return lastId;
+}
+
+function endsIn(animation: Animation): number | null {
+  if (animation.playState !== "running") return null;
+
+  const end = Number(animation.effect?.getComputedTiming().endTime);
+  const left = (end - Number(animation.currentTime)) / animation.playbackRate;
+
+  return Number.isFinite(left) && left > 0 ? left : null;
+}
+
+// A transition on its way is over before a person can reach for it. One that is
+// paused stays.
+const isPassing = (animation: Animation) =>
+  animation instanceof CSSTransition && animation.playState !== "paused";
+
+const listed = () => document.getAnimations().filter((animation) => !isPassing(animation));
+
 export function animationsOf(refOf: (node: Element) => Ref | null): AnimationInfo[] {
-  return document.getAnimations().map((animation, index) => {
+  return listed().map((animation) => {
     const timing = animation.effect?.getComputedTiming();
 
     return {
-      index,
+      id: idOf(animation),
       name: nameOf(animation),
       kind: kindOf(animation),
       target: targetOf(animation, refOf),
@@ -129,14 +157,15 @@ export function animationsOf(refOf: (node: Element) => Ref | null): AnimationInf
       delay: timing?.delay ?? 0,
       iterations: timing?.iterations ?? 1,
       time: Number(animation.currentTime ?? 0),
+      endsIn: endsIn(animation),
       paused: animation.playState === "paused" && !isStilled(animation),
     };
   });
 }
 
-export function scrub(index: number, time: number) {
-  const animation = document.getAnimations()[index];
-  if (!animation) throw new Error(`no animation at ${index}`);
+export function scrub(id: number, time: number) {
+  const animation = document.getAnimations().find((one) => ids.get(one) === id);
+  if (!animation) throw new Error(`no animation ${id}`);
 
   keepAsSet(animation);
   animation.pause();

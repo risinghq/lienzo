@@ -66,10 +66,10 @@ export type Matched = { css: string; offsets: Applied<number>; from?: string };
 export const FORCED_STATES = ["hover", "focus", "focus-visible", "active"] as const;
 export type ForcedState = (typeof FORCED_STATES)[number] | "focus-within";
 
-// One running animation of the page. `index` is its place in the page's list
-// now, which `scrub` takes; `time` and `duration` are in ms.
+// One animation of the page. `scrub` takes its `id`, which it keeps while others
+// come and go. Times are in ms. `endsIn` is null when it does not end by itself.
 export type AnimationInfo = {
-  index: number;
+  id: number;
   name: string;
   kind: "css-animation" | "css-transition" | "script";
   target: Ref | null;
@@ -77,6 +77,7 @@ export type AnimationInfo = {
   delay: number;
   iterations: number;
   time: number;
+  endsIn: number | null;
   paused: boolean;
 };
 
@@ -188,7 +189,7 @@ export type Methods = {
   endWriting: { params: { id: number; keep: boolean }; result: null };
   pseudo: { params: { ref: Ref | null; states: ForcedState[] }; result: null };
   animations: { params: Record<string, never>; result: AnimationInfo[] };
-  scrub: { params: { index: number; time: number }; result: null };
+  scrub: { params: { id: number; time: number }; result: null };
   playback: { params: { paused: boolean }; result: null };
   // While on, the page holds its last picture: its endless animations stop, and
   // its scripts get one animation frame a second.

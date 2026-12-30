@@ -404,8 +404,8 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     return null;
   },
   animations: () => animationsOf(refOf),
-  scrub: ({ index, time }) => {
-    scrub(index, time);
+  scrub: ({ id, time }) => {
+    scrub(id, time);
 
     return null;
   },
