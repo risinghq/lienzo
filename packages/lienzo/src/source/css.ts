@@ -1,12 +1,12 @@
 import postcss, { type Container, type Declaration } from "postcss";
+import { held } from "./held.ts";
 
 // The value of a declaration as the stylesheet states it, and its offsets.
 export type Value = { value: string; start: number; end: number };
 
-// Throws when the CSS does not parse, with the line that failed.
-export function parseCss(file: string, source: string) {
-  return postcss.parse(source, { from: file });
-}
+// The tree of a stylesheet, for reading only: callers share it. Throws when the
+// CSS does not parse, with the line that failed.
+export const parseCss = held((file, source) => postcss.parse(source, { from: file }));
 
 // Everything between the colon and the `;` or the end of the rule, with
 // `!important`: a new value replaces the flag too, so it is never doubled. The

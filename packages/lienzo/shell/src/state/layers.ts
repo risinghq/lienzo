@@ -47,6 +47,9 @@ export function layersOf(frame: string): Layer[] {
   return treeOf(frame) ?? [];
 }
 
+// Whether the page has told its layers, if only that it has none.
+export const knowsLayers = (frame: string) => treeOf(frame) !== undefined;
+
 // One frame of each page on the canvas, since frames on one page have the same
 // layers. The page being worked on comes first, in the frame it is worked on.
 export function framesToSearch(): Frame[] {

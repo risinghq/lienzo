@@ -11,6 +11,7 @@ import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
 import { dragged } from "./pageDrag.ts";
 import { pointerAt } from "./point.ts";
 import { addStep, recording } from "./recorder.ts";
+import { setReady } from "./ready.ts";
 import { select, setHovered } from "./selection.ts";
 import { followSelection, track, untrackFrame } from "./tracking.ts";
 import { isStill } from "./tier.ts";
@@ -25,6 +26,7 @@ export function forget(frame: string) {
   forgetWriting(frame);
   setDrawn(frame, undefined);
   forgetLayers(frame);
+  setReady(frame, false);
 }
 
 async function refreshLayers(frame: string) {
@@ -65,6 +67,7 @@ function heard(frame: string, notice: Notice) {
   const data = notice.data as Events[typeof event];
 
   if (event === "ready") {
+    setReady(frame, true);
     forgetWriting(frame);
     askAgain(frame);
     track(frame, true);
