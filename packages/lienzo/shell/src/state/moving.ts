@@ -7,6 +7,7 @@ import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
 import { apply, naming } from "./edits.ts";
 import { filesOn, setLayers } from "./layers.ts";
+import type { Picture } from "./images.ts";
 import { setNotice } from "./notice.ts";
 import { frameUnder, pointIn, type Pointer } from "./point.ts";
 import { addressesOf, setGap, setSelected, type Target } from "./selection.ts";
@@ -15,12 +16,23 @@ import { addressesOf, setGap, setSelected, type Target } from "./selection.ts";
 // package. `family` is the kind of file that can draw it.
 type Source = { from: string; family: string };
 
-// A new element to put on a page, or a component when it has a `source`.
-export type Item = { tag: string; text?: string; source?: Source };
+// A new element to put on a page, or a component when it has a `source`. An
+// image tells its `picture` once it is put down, as a new one is sent only then.
+export type Item = {
+  tag: string;
+  text?: string;
+  source?: Source;
+  picture?: () => Promise<Picture | undefined>;
+};
+
+export const imageItem = (picture: Item["picture"]): Item => ({ tag: "img", picture });
+
+// Something new: an element, or a wish for an agent to write something there.
+export type New = { item: Item } | { wish: true };
 
 // What a drag carries to another place on a page: elements of the page, all in
-// one frame, a new one, or a wish for an agent to write something there.
-export type Cargo = { targets: Target[] } | { item: Item } | { wish: true };
+// one frame, or something new.
+export type Cargo = { targets: Target[] } | New;
 
 // `landing` is where the cargo would go now in `frame`, and is missing where
 // the code cannot take it. `copies` when the elements stay and copies go there.
@@ -39,6 +51,9 @@ let asking: Promise<void> | undefined;
 
 // The frame whose page knows the places for the cargo of this drag.
 let carriedIn: string | undefined;
+
+// Finds the frame under the pointer of this drag.
+let frameAt = frameUnder;
 
 // Where the code lets the elements go. Elements that cannot move say why.
 export async function placesFor(elements: string[]): Promise<PlacesData | undefined> {
@@ -91,7 +106,7 @@ async function findLanding() {
     const pointer = latest;
     isAsked = true;
 
-    const frame = "targets" in cargo ? cargo.targets[0]?.frame : frameUnder(pointer);
+    const frame = "targets" in cargo ? cargo.targets[0]?.frame : frameAt(pointer);
     if (frame === undefined) {
       setMoving({ cargo, copies });
       continue;
@@ -116,7 +131,9 @@ function look() {
     .finally(() => (asking = undefined));
 }
 
-export function startMoving(cargo: Cargo) {
+// `find` for a drag whose own layer covers the frames.
+export function startMoving(cargo: Cargo, find = frameUnder) {
+  frameAt = find;
   carriedIn = undefined;
   latest = undefined;
   isLetGo = false;
@@ -149,7 +166,13 @@ export function putAt(
   return apply(name, { ...naming(elements), to, place });
 }
 
-function insert({ tag, text, source }: Item, at: string, place: Landing["place"]) {
+async function insert(item: Item, at: string, place: Landing["place"]) {
+  const { tag, text, source, picture } = item;
+  if (picture) {
+    const shown = await picture();
+    return shown && apply("image.insert", { at, place, ...shown });
+  }
+
   return apply("element.insert", {
     at,
     tag,
@@ -159,35 +182,37 @@ function insert({ tag, text, source }: Item, at: string, place: Landing["place"]
   });
 }
 
-// `copies` as the keys were when the pointer came up.
-export async function letGoThere(copying: boolean) {
+// `copying` as the keys were when the pointer came up. Returns whether the cargo
+// had a place to go.
+export async function letGoThere(copying: boolean): Promise<boolean> {
   setCopies(copying);
   isLetGo = true;
   await asking;
   const now = moving();
   setMoving(undefined);
-  if (!now?.landing || now.frame === undefined) return;
+  if (!now?.landing || now.frame === undefined) return false;
 
   const { cargo, copies, frame, landing } = now;
   if ("targets" in cargo) {
     await putAt(addressesOf(cargo.targets), landing, copies);
-    return;
+    return true;
   }
 
   const target = { frame, at: landing.to, index: 0 };
   setSelected(target);
   if ("wish" in cargo) {
     setGap({ target, place: landing.place });
-    return;
+    return true;
   }
 
   // An edit selects the new element in the frame of the selected one.
   await insert(cargo.item, landing.to, landing.place);
+  return true;
 }
 
 // Puts a new element, or a wish for one, after the target, or in it where the
 // code takes nothing beside it, as with the root of a component.
-export async function putBy(cargo: { item: Item } | { wish: true }, target: Target) {
+export async function putBy(cargo: New, target: Target) {
   const { at } = target;
   const { beside, inside } = await openingsIn(fileOf(at));
   const place = !beside.includes(at) && inside.includes(at) ? "inside" : "after";

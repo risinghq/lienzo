@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Page } from "playwright-core";
+import { PNG } from "pngjs";
 import { API, FILES_CHANGED } from "../src/protocol.ts";
 import { idAt, openCanvas, repo, save, until, type Canvas } from "./canvas.ts";
 
@@ -2395,6 +2396,42 @@ test("a component is dragged from the Insert tab onto a page, or put after the s
   await undo.click();
   await sourceBecomes(start);
   await page.getByRole("tab", { name: "Layers" }).click();
+}, 30_000);
+
+test("an image pasted at the canvas becomes a file of the project, with a text for who cannot see it", async () => {
+  const start = await source();
+  const undo = page.getByRole("button", { name: "Undo" });
+  // The project has no image yet, so this one goes where the site serves it.
+  const file = path.join(root, "public/red-dot.png");
+  const dot = PNG.sync.write(new PNG({ width: 8, height: 6 })).toString("base64");
+  await phone().locator("#plain").click();
+  await inspector().waitFor();
+
+  await page.evaluate((content) => {
+    const data = new DataTransfer();
+    const bytes = Uint8Array.from(atob(content), (one) => one.charCodeAt(0));
+    data.items.add(new File([bytes], "Red Dot.png", { type: "image/png" }));
+    const paste = { clipboardData: data, bubbles: true, cancelable: true };
+    document.body.dispatchEvent(new ClipboardEvent("paste", paste));
+  }, dot);
+
+  // The page draws the file, so its address is one the dev server answers.
+  const drawn = phone().locator("img[src*=red-dot]");
+  await drawn.waitFor();
+  await until(() => drawn.evaluate((image: HTMLImageElement) => image.naturalWidth > 0));
+  expect(Buffer.from(await Bun.file(file).arrayBuffer()).toString("base64")).toBe(dot);
+  const placed = await source();
+
+  await inspector().locator("[data-picture]", { hasText: "red-dot.png" }).waitFor();
+  await inspector().locator("input[name=alt]").fill("A red dot");
+  await page.keyboard.press("Enter");
+  await until(async () => (await source()).includes(`alt="A red dot"`));
+
+  await undo.click();
+  await sourceBecomes(placed);
+  await undo.click();
+  await sourceBecomes(start);
+  await until(async () => !(await Bun.file(file).exists()));
 }, 30_000);
 
 test("the inspector sets the props of the component that drew an element", async () => {

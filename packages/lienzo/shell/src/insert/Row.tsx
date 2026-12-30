@@ -3,17 +3,8 @@ import { Show } from "solid-js";
 import { carryFrom } from "../canvas/carrying.ts";
 import { iconOf } from "../layers/kinds.ts";
 import { Icon } from "../parts/Icon.tsx";
-import { moving, putBy, type Item } from "../state/moving.ts";
-import { setNotice } from "../state/notice.ts";
-import { selected } from "../state/selection.ts";
-
-type New = { item: Item } | { wish: true };
-
-function place(cargo: New) {
-  const target = selected();
-  if (target && target.at !== "") void putBy(cargo, target);
-  else setNotice("Select an element to put it after, or drag it onto a page.");
-}
+import { moving, type New } from "../state/moving.ts";
+import { place } from "./place.ts";
 
 // Something new to drag onto a page. `off` says what it needs before it can be
 // placed, in the place of its note.

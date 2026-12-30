@@ -5,13 +5,13 @@ import { locate } from "../project/address.ts";
 import { sourceFiles } from "../project/files.ts";
 import { imageAt, imagesOf, isImage, publicFolder } from "../project/images.ts";
 import { manifestOf, needsOf, type Change, type Project } from "../project/project.ts";
-import { calledOf, type Result } from "../protocol.ts";
+import { calledOf, type ImageData, type Result } from "../protocol.ts";
 import { fileIn } from "../serve/files.ts";
 import { isKept } from "../serve/images.ts";
 import { pictureFile } from "../serve/pictures.ts";
 import type { Module } from "../source/component.ts";
 import { familyOf } from "../source/family.ts";
-import { patchImage, type Size } from "../source/image.ts";
+import { patchAlt, patchImage, quoted, sourceNamed, type Size } from "../source/image.ts";
 import { insertTag, type Spot } from "../source/insert.ts";
 import { importedNames, type Import } from "../source/jsx/import.ts";
 import { fileOf } from "../source/location.ts";
@@ -28,6 +28,8 @@ import { withStyle } from "./styled.ts";
 const FILE = "the image's path from the root, as image.list gives it";
 const NAME =
   "an image kept by the canvas, to copy to `file` first. The project must not have that file yet";
+
+const ALT = "what the image shows, for someone who cannot see it";
 
 const TEMPLATES = [".tsx", ".jsx", ".ts", ".vue", ".svelte", ".astro"];
 
@@ -194,11 +196,9 @@ async function referenceTo(
   return { src: srcOf(name), wanted: { from, exported: "default", name } };
 }
 
-const wordsOf = (source: string, name: string) =>
-  source.match(new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`, "g")) ?? [];
-
 // Also in a template, which the script's own names leave out.
-const hasWord = (source: string, name: string) => wordsOf(source, name).length > 0;
+const hasWord = (source: string, name: string) =>
+  new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`).test(source);
 
 const importing = (into: Module, patch: Patch, wanted: Import | undefined): Patch =>
   patch.ok && wanted
@@ -206,14 +206,6 @@ const importing = (into: Module, patch: Patch, wanted: Import | undefined): Patc
     : patch;
 
 const SPOTS: Spot[] = ["before", "after", "inside"];
-
-// What a quoted attribute reads as code, in one template language or another.
-const ENTITIES: Record<string, string> = {
-  '"': "&quot;",
-  "&": "&amp;",
-  "{": "&#123;",
-  "}": "&#125;",
-};
 
 type New = { at: string; spot: Spot; file: string; alt: string };
 
@@ -227,14 +219,12 @@ async function insertImage(project: Project, image: Blob, { at, spot, file, alt 
   const number = (name: string, value: number) =>
     isJsx ? `${name}={${value}}` : `${name}="${value}"`;
   const sides = size ? ` ${number("width", size.width)} ${number("height", size.height)}` : "";
-  const says = `alt="${alt.replace(/["&{}]/g, (one) => ENTITIES[one]!)}"`;
-
   const write = (held: Project, attributes: string) =>
     editFile(
       held,
       into.file,
       (source) => {
-        const tag = `<img ${src} ${says}${sides}${attributes} />`;
+        const tag = `<img ${src} alt=${quoted(alt)}${sides}${attributes} />`;
 
         return importing(into, insertTag(source, locate(held, at, source), tag, spot), wanted);
       },
@@ -253,7 +243,7 @@ export const imageInsert: Command = {
   title: ({ file = "" }) => `Insert ${path.basename(file)}`,
   does: "Adds an <img> that shows an image of the project, next to an element or as its last child, and returns its location as `at`. It gets the image's import and its size.",
   params: { at: AT, place: SPOTS.join(", "), file: FILE },
-  optional: { alt: "what the image shows, for someone who cannot see it", name: NAME },
+  optional: { alt: ALT, name: NAME },
 
   run(project, params) {
     const at = need(params, "at");
@@ -272,75 +262,125 @@ export const imageInsert: Command = {
 
 // Takes out the import of an image that nothing in the file names any more.
 function withoutImport(source: string, name: string): { code: string; at: number; cut: number } {
-  const kept = { code: source, at: 0, cut: 0 };
-  if (wordsOf(source, name).length !== 1) return kept;
-
   const line = new RegExp(
     `^[ \\t]*import ${name.replaceAll("$", "\\$")} from (["'])[^"'\\n]+\\1;?[ \\t]*\\n`,
     "m",
   ).exec(source);
-  if (!line) return kept;
+  const at = line?.index ?? 0;
+  const text = line?.[0] ?? "";
+  const code = source.slice(0, at) + source.slice(at + text.length);
 
-  const { index: at, 0: text } = line;
-
-  return { code: source.slice(0, at) + source.slice(at + text.length), at, cut: text.length };
+  return hasWord(code, name) ? { code: source, at: 0, cut: 0 } : { code, at, cut: text.length };
 }
 
-function dropping(patch: Patch, names: string[]): Patch {
-  if (!patch.ok) return patch;
-  let { code, select = [] } = patch;
-
-  for (const name of names) {
-    const { at, cut, code: next } = withoutImport(code, name);
-    code = next;
-    select = select.map((offset) => (offset > at ? offset - cut : offset));
-  }
+function dropping(patch: Patch, name: string | undefined): Patch {
+  if (!patch.ok || name === undefined) return patch;
+  const { code, at, cut } = withoutImport(patch.code, name);
+  const select = patch.select?.map((offset) => (offset > at ? offset - cut : offset));
 
   return { ...patch, code, select };
 }
 
-async function setImage(project: Project, image: Blob, at: string, file: string) {
+// The images a file imports, by the name it gives each.
+async function importedImages(modules: Modules, into: Module): Promise<Map<string, string>> {
+  const images = new Map<string, string>();
+  for (const { from, exported, name } of importedNames(into.program)) {
+    const file = exported === "default" ? await modules.locate(into.file, from) : undefined;
+    if (file && isImage(file)) images.set(name, file);
+  }
+
+  return images;
+}
+
+const describeImage = (project: Project, at: string, alt: string) =>
+  editFile(project, fileOf(at), (source) => patchAlt(source, locate(project, at, source), alt), [
+    at,
+  ]);
+
+async function setImage(
+  project: Project,
+  image: Blob,
+  { at, file, alt }: { at: string; file: string; alt?: string },
+) {
   const modules = modulesOf(project);
   const into = await modules.open(fileOf(at));
   const { src, wanted } = await referenceTo(project, modules, into, file);
   const size = await sizeOf(image);
 
-  const images = new Set<string>();
-  for (const { from, exported, name } of importedNames(into.program)) {
-    const named = exported === "default" ? await modules.locate(into.file, from) : undefined;
-    if (named && isImage(named)) images.add(name);
-  }
+  const images = await importedImages(modules, into);
 
   return editFile(
     project,
     into.file,
     (source) => {
       const place = locate(project, at, source);
-      const patch = patchImage(source, place, { src, size }, (name) => images.has(name));
-      const shown = [...images].filter((name) => wordsOf(source, name).length > 1);
+      const described = alt === undefined ? undefined : patchAlt(source, place, alt);
+      if (described && !described.ok) return described;
 
-      return importing(into, dropping(patch, shown), wanted);
+      const before = described?.code ?? source;
+      const patch = patchImage(before, place, { src, size }, (name) => images.has(name));
+
+      return dropping(importing(into, patch, wanted), sourceNamed(source, place).name);
     },
     [at],
   );
 }
 
+// The project's file at an address that a file states.
+async function fileAt(project: Project, modules: Modules, into: Module, address: string) {
+  if (!/^\/(?!\/)/.test(address)) return modules.locate(into.file, address);
+
+  const [pathname = ""] = address.split(/[?#]/);
+
+  return (await publicFolder(project.root)) + decodeURI(pathname);
+}
+
+export const imageGet: Command = {
+  name: "image.get",
+  does: "Reads which image of the project an <img> shows, as `file`, or null when it is none of them, and its alternative text as `alt`, or null when it states none. `fixed` says why image.set cannot change it.",
+  params: { at: AT },
+  reads: true,
+
+  async run(project, params) {
+    const at = need(params, "at");
+    const modules = modulesOf(project);
+    const into = await modules.open(fileOf(at));
+    const place = locate(project, at, into.source);
+    const images = await importedImages(modules, into);
+
+    const trial = patchImage(into.source, place, { src: `src=""` }, (name) => images.has(name));
+    const { address, name = "", alt } = sourceNamed(into.source, place);
+    const file =
+      address === undefined ? images.get(name) : await fileAt(project, modules, into, address);
+    const isThere = file !== undefined && (await imageAt(project.root, file)) !== undefined;
+
+    const data: ImageData = {
+      file: isThere ? file : null,
+      alt: alt ?? null,
+      ...(!trial.ok && { fixed: trial.reason }),
+    };
+
+    return { ok: true, changed: [], data };
+  },
+};
+
 export const imageSet: Command = {
   name: "image.set",
-  title: ({ file = "" }) => `Show ${path.basename(file)}`,
-  does: "Shows another image of the project in an <img>. Its width stays, and its height follows the new image's shape.",
-  params: { at: AT, file: FILE },
-  optional: { name: NAME },
+  title: ({ file }) => (file ? `Show ${path.basename(file)}` : "Describe an image"),
+  does: "Shows another image of the project in an <img>, or states what it shows. Its width stays, and its height follows the new image's shape.",
+  params: { at: AT },
+  optional: { file: FILE, name: NAME, alt: ALT },
 
   run(project, params) {
     const at = need(params, "at");
-    const file = need(params, "file");
+    const { file, name, alt } = params;
+    if (file === undefined) return describeImage(project, at, need(params, "alt"));
 
-    return showing(project, { file, name: params.name }, async (one) => {
+    return showing(project, { file, name }, async (one) => {
       const image = await imageAt(project.root, file);
       if (!image) return refuse(`${file} is no image of the project`);
 
-      return setImage(one, image, at, file);
+      return setImage(one, image, { at, file, alt });
     });
   },
 };

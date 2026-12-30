@@ -5,7 +5,7 @@ import { PNG } from "pngjs";
 import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
-import type { ImagesData } from "../src/protocol.ts";
+import type { ImageData, ImagesData } from "../src/protocol.ts";
 import { keepFile } from "../src/serve/files.ts";
 import { keepImage } from "../src/serve/images.ts";
 
@@ -137,7 +137,7 @@ import cup from "./cup.png";
 export const Page = ({ photo }: { photo: string }) => (
   <main className={styles.main}>
     <p>Hi</p>
-    <img src={photo} alt="" />
+    <img src={photo} alt={photo} />
     <picture><source srcSet="/a.webp" /><img src={cup} alt="" /></picture>
   </main>
 );
@@ -195,6 +195,7 @@ test("refuses what it cannot show, and leaves the project as it was", async () =
     [{}, "image.set", { at: text, file: "src/new.jpg", name }, "must end in .png"],
     [{}, "image.set", { at: text, file: "../new.png", name }, "is not a path"],
     [{}, "image.set", { at: text, file: "src/none.png" }, "no image of the project"],
+    [{}, "image.set", { at: computed, alt: "A cup" }, "code works out the alt"],
     [{ guest: true }, "image.set", { at: text, file: "src/new.svg", name: svg }, "a guest"],
   ];
   for (const [over, command, params, reason] of refusals) {
@@ -209,6 +210,25 @@ test("refuses what it cannot show, and leaves the project as it was", async () =
     "page.module.css",
   ]);
   expect(past.session.steps()).toEqual([]);
+});
+
+test("an image that is changed takes its import along, and says what it shows", async () => {
+  const code = `import cup from "./cup.png";\nexport const Page = () => <img src={cup} alt="" />;\n`;
+  await Bun.write(path.join(project.root, PAGE), code);
+  const at = addressOf(code, PAGE, "<img");
+  const get = async () => (await run(project, "image.get", { at })).data as ImageData;
+  expect(await get()).toEqual({ file: "src/cup.png", alt: "" });
+
+  const file = "src/new.png";
+  const name = (await keepImage(project, pngOf(8, 6)))!;
+  await run(project, "image.set", { at, file, name, alt: `A "red" {mug}` });
+  expect(await pageCode()).toBe(
+    `import newImage from "./new.png";\nexport const Page = () => <img src={newImage} alt="A &quot;red&quot; &#123;mug&#125;" />;\n`,
+  );
+  expect(await get()).toEqual({ file, alt: `A "red" {mug}` });
+
+  await run(project, "image.set", { at, alt: "A cup" });
+  expect(await get()).toEqual({ file, alt: "A cup" });
 });
 
 test("lists the images and where a new one goes", async () => {

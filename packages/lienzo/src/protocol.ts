@@ -280,6 +280,11 @@ export type ProjectImage = { file: string; bytes: number };
 // What `image.list` returns. `folder` is where a new image goes.
 export type ImagesData = { images: ProjectImage[]; folder: string };
 
+// What `image.get` returns: the image of the project an `<img>` shows, and why
+// `image.set` cannot change it when it cannot. `alt` is null when the source
+// states no text for it.
+export type ImageData = { file: string | null; alt: string | null; fixed?: string };
+
 // One row of `component.installed`: a component of an installed package. `from`
 // is the module to import it from, `family` the kind of file that can draw it,
 // and `absent` the packages it needs that are not installed.

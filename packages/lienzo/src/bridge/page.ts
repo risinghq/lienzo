@@ -594,6 +594,11 @@ function wire() {
   addEventListener("blur", releaseKeys);
 
   panWithMiddle();
+  document.addEventListener("dragenter", (event) => {
+    if (event.isTrusted && !recording.on && event.dataTransfer?.types.includes("Files")) {
+      tell("files", null);
+    }
+  });
 
   // A plain wheel scrolls the page. A pinch, or ctrl and wheel, zooms the canvas.
   document.addEventListener(

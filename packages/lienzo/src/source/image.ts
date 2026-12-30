@@ -1,3 +1,4 @@
+import { decodeHTMLAttribute } from "entities";
 import { elementAt, type Attribute, type Element } from "./language.ts";
 import type { Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
@@ -42,14 +43,73 @@ function heightPut(source: string, element: Element, size: Size | undefined): Pu
 const isIn = (inner: Element, outer: Element) =>
   outer.start < inner.start && inner.end <= outer.end;
 
+// The name an attribute states, as `src={hero}` or `src={hero.src}`.
+function nameIn(source: string, { value }: Attribute): string | undefined {
+  if (!value || value.literal !== undefined) return undefined;
+
+  return /^["'{]\s*([\w$]+)(\.src)?\s*["'}]$/.exec(source.slice(value.start, value.end))?.[1];
+}
+
 // Whether code works the `src` out, so that another file in its place would
 // lose that code. `isImage` tells of a name the file imports an image under.
 function computed(source: string, src: Attribute, isImage: (name: string) => boolean) {
   if (!src.value || src.value.literal !== undefined) return false;
-  const written = source.slice(src.value.start, src.value.end);
-  const name = /^["'{]\s*([\w$]+)(\.src)?\s*["'}]$/.exec(written)?.[1];
+  const name = nameIn(source, src);
 
   return name === undefined || !isImage(name);
+}
+
+// What an attribute states as plain text, its entities read.
+const textOf = (attribute: Attribute | undefined) =>
+  attribute?.value?.literal === undefined
+    ? undefined
+    : decodeHTMLAttribute(attribute.value.literal);
+
+// What an `<img>` states: its `src` as an address or the name of an import, and
+// its `alt`.
+export function sourceNamed(
+  source: string,
+  at: Location,
+): { address?: string; name?: string; alt?: string } {
+  const found = elementAt(source, at);
+  if (!found.ok) return {};
+  const src = named(found.element, "src");
+
+  return {
+    address: textOf(src),
+    name: src && nameIn(source, src),
+    alt: textOf(named(found.element, "alt")),
+  };
+}
+
+const ENTITIES: Record<string, string> = {
+  '"': "&quot;",
+  "&": "&amp;",
+  "{": "&#123;",
+  "}": "&#125;",
+};
+
+// A text as the value of an attribute, in every template language.
+export const quoted = (text: string) => `"${text.replace(/["&{}]/g, (one) => ENTITIES[one]!)}"`;
+
+// States what an `<img>` shows, for someone who cannot see it.
+export function patchAlt(source: string, at: Location, alt: string): Patch {
+  const found = elementAt(source, at);
+  if (!found.ok) return found;
+
+  const { element } = found;
+  if (element.name !== "img") return refuse(`<${element.name}> is not an <img>`);
+  const old = named(element, "alt");
+  if (old?.value && old.value.literal === undefined) {
+    return refuse("code works out the alt of this <img>, so its text is not written here");
+  }
+  if (!old && element.spread) return refuse("<img> spreads props that may set its alt");
+
+  const put = old
+    ? { start: old.start, end: old.end, text: `alt=${quoted(alt)}` }
+    : { start: element.nameEnd, end: element.nameEnd, text: ` alt=${quoted(alt)}` };
+
+  return { ok: true, code: splice(source, [], [put]).code, select: [element.start] };
 }
 
 function wrongWith(element: Element, elements: Element[]): Refusal | undefined {

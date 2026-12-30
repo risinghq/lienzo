@@ -1,0 +1,9 @@
+@reference "../style.css";
+
+.now {
+  @apply size-10 shrink-0 rounded-md border border-line bg-raised object-contain p-0.5;
+}
+
+.others {
+  @apply mt-3 max-h-72 overflow-y-auto overscroll-contain;
+}

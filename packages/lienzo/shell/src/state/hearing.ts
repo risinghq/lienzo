@@ -5,6 +5,7 @@ import { awoke } from "./awaited.ts";
 import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
 import { setBoxes } from "./boxes.ts";
 import { openInPage } from "./contextMenu.ts";
+import { filesCame } from "./file-drag.ts";
 import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
@@ -137,6 +138,8 @@ function heard(frame: string, notice: Notice) {
     if (key.type === "keydown") onKeyDown(key);
     else onKeyUp(key);
   }
+
+  if (event === "files") filesCame();
 
   if (event === "pan") {
     const { dx, dy } = data as Events["pan"];
