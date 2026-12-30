@@ -872,6 +872,14 @@ with a literal class list, in a project that declares `tailwindcss`, they read
 and write Tailwind classes. On an element whose class is one CSS module class,
 they read and write its rule, as `rule.get` and `rule.set` do.
 
+On any other element with a literal class list, or none, they read and write the
+rule that selects it most specifically, among its component's own `<style>`
+blocks and the project's `.css` files. The source has to show that the rule
+selects it: by tag, class and id, on the element and on those around it in its
+file. A rule with a state, an attribute or a sibling in its selector, or inside
+`@media`, is passed over. The page knows more than the source does, so the
+canvas uses the rules the page applies.
+
 | Command     | Parameters                                             | Does                                                    |
 | ----------- | ------------------------------------------------------ | ------------------------------------------------------- |
 | `style.get` | `at`                                                   | Reads each property the classes or the rule set.        |
@@ -902,7 +910,9 @@ property under that variant, and leaves the others.
 that width up. With Tailwind it is the variant the theme names for the width, or
 `min-[900px]` when it names none. A `variant` goes after it, as in `md:hover`.
 
-For a CSS module rule, it is the `breakpoint` of [`rule.set`](#rules).
+For a CSS rule, it is the `breakpoint` of [`rule.set`](#rules). `style.set` then
+answers with the `file` and `selector` of the rule it wrote, since other
+elements can share it.
 
 For Tailwind, `style.get` answers with each declaration, the class that sets it
 and its variant, and the theme's breakpoints with their width in px, narrowest
@@ -928,8 +938,9 @@ breakpoint. A theme value is resolved, so `p-8` reads as `calc(0.25rem * 8)`.
 }
 ```
 
-For a CSS module rule, `data` is the rule's `file`, `line`, `selector` and
+For a CSS rule, `data` is the rule's `file`, `line`, `selector` and
 `declarations`, each with `variant: ""`, and the `breakpoints` of `rule.get`.
+`by` is `module` when the class names it, and `selector` when its selector does.
 
 The first edit after the server starts, or after the stylesheet that imports
 Tailwind or one it imports changes, takes about three seconds while Tailwind
@@ -1002,8 +1013,9 @@ A command refuses instead of guessing. The reasons:
 | The new value leaves a comment, a string or a bracket open.                                                                              | `token.set`, `rule.set`                                                                                 |
 | The classes are computed and the class is not one CSS module class.                                                                      | `style.get`, `style.set`                                                                                |
 | No stylesheet of a Tailwind project imports `tailwindcss`.                                                                               | `style.get`, `style.set`                                                                                |
+| No rule of the stylesheets selects the element, or two files hold one that selects it as strongly.                                       | `style.get`, `style.set`                                                                                |
 | Tailwind cannot write the property and value under the variant.                                                                          | `style.set`                                                                                             |
-| A variant is given for a CSS module rule.                                                                                                | `style.set`                                                                                             |
+| A variant is given for a CSS rule.                                                                                                       | `style.set`                                                                                             |
 | `breakpoint` is not a width in px.                                                                                                       | `rule.set`, `style.set`                                                                                 |
 | `breakpoint` and `condition` are both given.                                                                                             | `rule.set`                                                                                              |
 | A stylesheet does not parse.                                                                                                             | `token.list`, `token.set`                                                                               |

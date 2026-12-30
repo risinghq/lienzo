@@ -50,7 +50,8 @@ async function sourceOf(at: string): Promise<Read | Unread> {
   return { at, data: result.data as ElementData, module, style };
 }
 
-// The style of an element no Tailwind class or CSS module sets.
+// The style of an element no Tailwind class or CSS module sets, by the rules the
+// page applies to it.
 function plainStyle(rules: RuleData[]): StyleData | undefined {
   const rule = writtenRule(rules);
   if (!rule) return undefined;
@@ -58,7 +59,7 @@ function plainStyle(rules: RuleData[]): StyleData | undefined {
   const { file, line, selector, breakpoints } = rule;
   const declarations = rule.declarations.map((declaration) => ({ ...declaration, variant: "" }));
 
-  return { source: "rule", file, line, selector, declarations, breakpoints };
+  return { source: "rule", by: "selector", file, line, selector, declarations, breakpoints };
 }
 
 function current<T extends { at: string }>(answer: () => T | undefined): T | undefined {
@@ -77,7 +78,11 @@ function detailFrom({ at, data, module, style }: Read, page: Applied<RuleData>):
   const unseen = module.filter((rule) => !page.own.some((one) => sameRule(one, rule)));
   const rules = [...page.own, ...unseen];
 
-  return { at, data, rules, generated: page.generated, style: style ?? plainStyle(rules) };
+  // The page knows every rule that reaches the element, and the source some.
+  const isStated = style && !(style.source === "rule" && style.by === "selector");
+  const found = isStated ? style : (plainStyle(rules) ?? style);
+
+  return { at, data, rules, generated: page.generated, style: found };
 }
 
 // What the source says of an element now, selected or not.

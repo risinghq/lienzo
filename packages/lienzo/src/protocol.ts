@@ -152,7 +152,9 @@ export type StyleDeclaration = {
 export type Breakpoint = { name: string; width: number };
 
 // What `style.get` returns. Tailwind utilities set the style of an element
-// with a class list the source states; a CSS module rule sets it otherwise.
+// with a class list the source states, and a CSS rule sets it otherwise: the one
+// its CSS module class names, or the strongest one `by` a selector the source
+// meets, which the page may know better.
 // `utilities` holds each class Tailwind writes CSS for, a class before the ones
 // that override it. One that only sets Tailwind's own variables, as
 // `from-sky-500` does, has no declaration.
@@ -165,6 +167,7 @@ export type StyleData =
     }
   | {
       source: "rule";
+      by: "module" | "selector";
       file: string;
       line: number;
       selector: string;
