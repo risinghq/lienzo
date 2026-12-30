@@ -103,7 +103,7 @@ export function MenuList(props: {
     if (event.newState !== "open") return;
 
     const chosen = menu.querySelector<HTMLElement>("[aria-checked=true]");
-    (chosen ?? (props.startsOnLine ? items()[0] : menu))?.focus();
+    (chosen ?? (props.startsOnLine ? items()[0] : undefined))?.focus();
   }
 
   // The canvas has shortcuts on the window: Escape there drops the selection.
@@ -129,6 +129,9 @@ export function MenuList(props: {
       popover="auto"
       role="menu"
       tabIndex={-1}
+      // The list has the focus as soon as it shows, so no key pressed before a
+      // line gets it reaches the canvas.
+      autofocus
       aria-label={props.label}
       class={`fixed m-0 overflow-y-auto rounded-lg border border-line bg-panel p-1 text-small text-ink shadow-lg outline-none ${props.class ?? ""}`}
       style={{ width: `${props.width}px` }}
