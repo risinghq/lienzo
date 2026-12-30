@@ -31,10 +31,11 @@ import {
   noteTake,
   noteUndo,
 } from "./note.ts";
+import { componentInstalled } from "./installed.ts";
 import { noteCopy } from "./note-copy.ts";
 import { pageList } from "./page.ts";
 import { elementCode, elementPaste } from "./paste.ts";
-import { propSet } from "./prop.ts";
+import { propList, propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
 import type { Dispatch } from "./stage.ts";
 import { touchesOf, transactionOf } from "./transaction.ts";
@@ -67,10 +68,12 @@ export const commands: Command[] = [
   storyCreate,
   componentExtract,
   componentList,
+  componentInstalled,
   componentGet,
   componentSet,
   textGet,
   textSet,
+  propList,
   propSet,
   ruleGet,
   ruleSet,

@@ -62,7 +62,8 @@ export async function until(holds: () => Promise<boolean>) {
 }
 
 // The canvas in Chrome, on a copy of a fixture that `lienzo dev` serves. The
-// copy sits inside the repo, so it resolves the repo's node_modules.
+// copy sits inside the repo, so it resolves the repo's node_modules. `prepare`
+// changes the copy before it is served.
 export async function openCanvas(
   fixture:
     | "react"
@@ -74,12 +75,14 @@ export async function openCanvas(
     | "next"
     | "astro"
     | "storybook",
+  prepare?: (root: string) => Promise<void>,
 ): Promise<Canvas> {
   const copies = path.join(repo, ".tmp");
   await mkdir(copies, { recursive: true });
   // Its notes are kept by its path, so no two copies share one.
   const root = await mkdtemp(path.join(copies, `canvas-${fixture}-`));
   await cp(path.join(repo, "fixture", fixture), root, { recursive: true });
+  await prepare?.(root);
 
   let running: Running | undefined;
   let browser: Browser | undefined;

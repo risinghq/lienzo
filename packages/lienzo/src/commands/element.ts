@@ -182,10 +182,10 @@ function spotOf(spot: string): Spot {
 export const elementInsert: Command = {
   name: "element.insert",
   title: ({ tag }) => `Insert ${tag}`,
-  does: "Adds an element or one of the project's components next to an element or as its last child, and returns its location as `at`. A component gets its import, and a value for each prop it requires.",
+  does: "Adds an element or a component next to an element or as its last child, and returns its location as `at`. A component gets its import, and a value for each prop it requires.",
   params: { at: AT, tag: `${TAG}, or a component's name`, place: SPOTS.join(", ") },
   optional: {
-    from: "the file that exports the component, as component.list gives it. JSX only",
+    from: "the file that exports the component, as component.list gives it, or the module of a package, as component.installed does",
     text: "the text the new HTML element holds",
   },
 

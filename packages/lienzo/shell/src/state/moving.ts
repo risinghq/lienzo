@@ -11,9 +11,12 @@ import { setNotice } from "./notice.ts";
 import { frameUnder, pointIn, type Pointer } from "./point.ts";
 import { addressesOf, setGap, setSelected, type Target } from "./selection.ts";
 
-// A new element or component to put on a page. `from` is the file that exports
-// the component.
-export type Item = { tag: string; text?: string; from?: string };
+// Where a component is imported from: a file of the project or a module of a
+// package. `family` is the kind of file that can draw it.
+type Source = { from: string; family: string };
+
+// A new element to put on a page, or a component when it has a `source`.
+export type Item = { tag: string; text?: string; source?: Source };
 
 // What a drag carries to another place on a page: elements of the page, all in
 // one frame, a new one, or a wish for an agent to write something there.
@@ -55,14 +58,12 @@ async function openingsIn(file: string): Promise<PlacesData> {
   return result.ok ? (result.data as PlacesData) : NONE;
 }
 
-async function openingsFor(from: string | undefined, frame: string): Promise<PlacesData> {
+async function openingsFor(family: string | undefined, frame: string): Promise<PlacesData> {
   // Only the frame the Layers tab shows has its layers kept up to date.
   setLayers(frame, await ask(frame, "layers", {}));
   flush();
 
-  const files = filesOn(frame).filter(
-    (file) => from === undefined || familyOf(file) === familyOf(from),
-  );
+  const files = filesOn(frame).filter((file) => family === undefined || familyOf(file) === family);
   const found = await Promise.all(files.map(openingsIn));
 
   return {
@@ -73,8 +74,8 @@ async function openingsFor(from: string | undefined, frame: string): Promise<Pla
 
 async function carry(cargo: Cargo, frame: string): Promise<boolean> {
   const at = "targets" in cargo ? addressesOf(cargo.targets) : [];
-  const from = "item" in cargo ? cargo.item.from : undefined;
-  const places = await (at.length > 0 ? placesFor(at) : openingsFor(from, frame));
+  const family = "item" in cargo ? cargo.item.source?.family : undefined;
+  const places = await (at.length > 0 ? placesFor(at) : openingsFor(family, frame));
   if (!places) return false;
 
   await ask(frame, "carry", { at, places });
@@ -148,12 +149,12 @@ export function putAt(
   return apply(name, { ...naming(elements), to, place });
 }
 
-function insert({ tag, text, from }: Item, at: string, place: Landing["place"]) {
+function insert({ tag, text, source }: Item, at: string, place: Landing["place"]) {
   return apply("element.insert", {
     at,
     tag,
     place,
-    ...(from !== undefined && { from }),
+    ...(source && { from: source.from }),
     ...(text !== undefined && { text }),
   });
 }

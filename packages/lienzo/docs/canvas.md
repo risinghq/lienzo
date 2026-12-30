@@ -306,6 +306,10 @@ the basic elements go into any file lienzo edits. In Solid, and in a file Next
 draws on the server, the new component is selected but has no outline on the
 page.
 
+Below them, each package the project depends on has a group with the components
+it exports for the project's framework. A search opens the groups. A component
+that needs a package you have not installed names it, and cannot be placed.
+
 In React, Preact and Next, "Props of" shows the component that drew the element:
 a list for a prop with fixed values, such as a variant, a checkbox for true or
 false, and a field for text or a number. The first choice of a list takes the
@@ -426,6 +430,15 @@ http address other than localhost, the same text shows for you to select.
 
 When one source element draws several nodes, as in a list, the inspector says
 how many. An edit reaches all of them.
+
+### Attributes of a package
+
+A package can give an attribute a meaning on any element, such as an entrance
+that `data-enter="rise"` plays. The inspector shows those attributes under the
+name of the package, each with a list of its values. The first choice takes the
+attribute out. A package declares them in a
+[web-types](https://github.com/JetBrains/web-types) file that its `package.json`
+names, which editors read too.
 
 ### State and animation
 

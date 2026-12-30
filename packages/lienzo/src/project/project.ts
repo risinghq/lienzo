@@ -115,19 +115,25 @@ export type Project = {
   site?: string;
 };
 
-type Manifest = {
+// What lienzo reads of a package.json.
+export type Manifest = {
   name?: unknown;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  exports?: unknown;
+
+  // The file that describes to an editor what the package adds to HTML.
+  "web-types"?: unknown;
 };
 
-async function manifestOf(root: string): Promise<Manifest> {
+export async function manifestOf(root: string): Promise<Manifest> {
   const file = Bun.file(path.join(root, "package.json"));
 
   return (await file.exists()) ? ((await file.json()) as Manifest) : {};
 }
 
-function needsOf(manifest: Manifest): Record<string, string> {
+export function needsOf(manifest: Manifest): Record<string, string> {
   return { ...manifest.dependencies, ...manifest.devDependencies };
 }
 

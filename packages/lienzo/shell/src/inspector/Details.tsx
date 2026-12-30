@@ -4,6 +4,7 @@ import { sharedClasses } from "../state/classes.ts";
 import { ruleKey } from "../state/matched.ts";
 import type { Detail } from "../state/read.ts";
 import { selection, type Target } from "../state/selection.ts";
+import { Added } from "./Added.tsx";
 import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";
 import { createLook } from "./look.ts";
@@ -56,6 +57,9 @@ export function Details(props: { target: Target; detail: Detail }) {
         )}
       </For>
 
+      <Show when={selection().length === 1}>
+        <Added />
+      </Show>
       <State target={props.target} />
       <Structure at={props.target.at} />
     </>
