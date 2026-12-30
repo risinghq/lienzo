@@ -316,7 +316,8 @@ test("a resize drag cancels or undoes as one step, and an empty canvas stays emp
   const edge = frame("a").locator('[data-edge="width height"]');
   const origin = (await edge.boundingBox())!;
   const scale = (await frame("a").locator("iframe").boundingBox())!.width / 180;
-  const start = { x: origin.x + origin.width / 2, y: origin.y + origin.height / 2 };
+  // Its corner on the frame stays, whatever size it takes once the zoom rests.
+  const start = { x: origin.x + 2, y: origin.y + 2 };
   for (const cancel of [true, false]) {
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();

@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { CONFIG, parseConfig, type Config } from "./config.ts";
 import { stateFolder } from "./state.ts";
@@ -21,6 +22,17 @@ export async function settingsText({ file }: SettingsFile): Promise<string> {
   const held = Bun.file(file);
 
   return (await held.exists()) ? held.text() : "{}\n";
+}
+
+// Stores the settings a project was given, for a clone made to run them. They go
+// where lienzo keeps its own, outside the clone, so its changes hold only what
+// was edited. A repository that commits a lienzo.json is run with that.
+export async function keepSettings(root: string, config: unknown): Promise<void> {
+  const settings = await settingsFile(root);
+  if (settings.committed || config === undefined) return;
+
+  await mkdir(path.dirname(settings.file), { recursive: true });
+  await Bun.write(settings.file, `${JSON.stringify(config, null, 2)}\n`);
 }
 
 export async function loadConfig(root: string): Promise<Config> {

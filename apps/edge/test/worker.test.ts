@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
-import { issueToken, recordSession, signUp } from "../src/db.ts";
+import { addProject, issueToken, recordSession, signUp } from "../src/db.ts";
 import { ended } from "../src/ended.ts";
 import { grantUrl } from "../src/hosts.ts";
 import { seal } from "../src/session.ts";
@@ -147,13 +148,19 @@ test("the Worker refuses a manifest filed under another commit, a malformed id a
 });
 
 // A container as the job server answers: one job, its manifest, its PNG.
-function fakeJobs(png: Uint8Array, hash: string, commit: string): DurableObjectNamespace {
+function fakeJobs(
+  png: Uint8Array,
+  hash: string,
+  commit: string,
+  ran: unknown[],
+): DurableObjectNamespace {
   const manifest = { commit, renderer: "r", frames: { "x@1x1": { png: hash, files: [] } } };
   const container = {
     async fetch(request: Request) {
       const { pathname } = new URL(request.url);
       if (pathname === "/run") {
         const job = (await request.json()) as { repo: string };
+        ran.push(job);
         return job.repo.endsWith("/broken")
           ? Response.json({ ok: false, reason: "no install" }, { status: 422 })
           : Response.json({ ok: true, commit, changed: [{ path: "a.css", content: "b" }] });
@@ -174,7 +181,8 @@ test("a job runs in its container, and its capture lands in the store", async ()
   const png = new Uint8Array([137, 80, 78, 71, 7]);
   const hash = await (await send("/blobs", { method: "PUT", body: png })).text();
   const commit = "d".repeat(40);
-  const jobs: Env = { ...env, JOBS: fakeJobs(png, hash, commit) };
+  const ran: unknown[] = [];
+  const jobs: Env = { ...env, JOBS: fakeJobs(png, hash, commit, ran) };
   const post = (body: unknown, token = "secret") =>
     handle(
       new Request("https://edge.test/jobs", {
@@ -200,6 +208,19 @@ test("a job runs in its container, and its capture lands in the store", async ()
     ok: false,
     reason: "no install",
   });
+
+  await signUp(env.DB, { login: "eva", id: 5, isMember: true }, Date.now());
+  const config = parseConfig(`{ "frames": [{ "id": "home", "path": "/" }] }`);
+  const stored = { owner: "eva", repo: "acme/shop", root: "apps/web", config };
+  const project = await addProject(env.DB, stored, Date.now());
+  expect((await post({ project, sha })).status).toBe(200);
+  expect(ran.at(-1)).toMatchObject({
+    repo: "https://github.com/acme/shop",
+    root: "apps/web",
+    config,
+  });
+  expect((await post({ project: "none", sha })).status).toBe(404);
+
   expect((await post({ ...job, repo: "file:///etc" })).status).toBe(400);
   expect((await post({ ...job, sha: "main" })).status).toBe(400);
   expect((await post(job, "wrong")).status).toBe(401);

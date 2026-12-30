@@ -3,6 +3,7 @@ import { worked } from "../parts/sum.ts";
 import { TextField } from "../parts/TextField.tsx";
 import { frames, resize, resizeFrom, type Frame } from "../state/frames.ts";
 import { frameGesture } from "../state/frame-drag.ts";
+import { restedZoom } from "../state/tier.ts";
 import { view } from "../state/view.ts";
 
 type Side = "width" | "height";
@@ -59,7 +60,7 @@ const EDGES: Edge[] = [
 
 export function Edges(props: { frame: Frame }) {
   const grip = (edge: Edge, side: Side) =>
-    edge.sides.includes(side) ? `${GRIP / view().zoom}px` : undefined;
+    edge.sides.includes(side) ? `${GRIP / restedZoom()}px` : undefined;
 
   function drag(event: PointerEvent & { currentTarget: HTMLElement }, { sides }: Edge) {
     if (event.button !== 0) return;

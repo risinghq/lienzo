@@ -5,7 +5,8 @@ import { run } from "../commands/registry.ts";
 import { snap } from "../capture/snap.ts";
 import type { Manifest, Store } from "../capture/manifest.ts";
 import { loadProject } from "../project/project.ts";
-import { loadConfig } from "../project/settings.ts";
+import { keepSettings, loadConfig } from "../project/settings.ts";
+import { stateFolder } from "../project/state.ts";
 import { installOf } from "../sandbox/install.ts";
 
 // A command applied to the source before it is captured.
@@ -13,8 +14,16 @@ export type Step = { name: string; params: Params };
 
 // What a runner does: the repository at a commit, with the steps applied,
 // built and captured. The same job gives the same capture, so a runner on a
-// laptop, in Docker or in a Cloudflare container is interchangeable.
-export type Job = { repo: string; sha: string; steps?: Step[] };
+// laptop, in Docker or in a Cloudflare container is interchangeable. `root` is
+// the folder of the repository the project lives in, and `config` its stored
+// settings, for one that commits none.
+export type Job = {
+  repo: string;
+  sha: string;
+  steps?: Step[];
+  root?: string;
+  config?: unknown;
+};
 
 // A file the steps changed, as it reads after them.
 export type Change = { path: string; content: string };
@@ -105,8 +114,10 @@ export function localRunner({ work, install = installFrom }: Options): Runner {
   return {
     async run(job, store) {
       const dir = await cloneAt(work, job.repo, job.sha);
+      const root = path.resolve(dir, job.root ?? "");
       try {
-        const project = await loadProject(dir);
+        await keepSettings(root, job.config);
+        const project = await loadProject(root);
         for (const step of job.steps ?? []) {
           const result = await run(project, step.name, step.params);
           if (!result.ok) return { ok: false, reason: `step ${step.name}: ${result.reason}` };
@@ -116,12 +127,13 @@ export function localRunner({ work, install = installFrom }: Options): Runner {
           await exec(dir, ["git", "commit", "-q", "-a", "--allow-empty", "-m", "steps"], AUTHOR);
         }
 
-        await install(dir);
+        await install(root);
         const snapped = await snap(project, store);
 
         return snapped.ok ? { ...snapped, changed } : snapped;
       } finally {
         await rm(dir, { recursive: true, force: true });
+        await rm(stateFolder(root), { recursive: true, force: true });
       }
     },
   };

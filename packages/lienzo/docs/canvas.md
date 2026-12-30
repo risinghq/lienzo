@@ -97,7 +97,9 @@ router ([`page.list`](commands.md)), the frames on the canvas and the links on
 their pages. A Vite project declares its routes in code, so its list holds only
 the last two. Type part of a name to find a page, or type any address that
 starts with `/`. Enter opens it at 1280 px, and a screen button at that screen's
-width. A page with a parameter, as `/house/[id]`, asks for its value first.
+width. A page with a parameter, as `/house/[id]`, asks for its value first. The
+field then holds a real address, such as `/house/7`, when a page on the canvas
+or one the server renders links to it, with the value selected to type over.
 
 In a project whose dev server runs Storybook, the list holds its stories
 instead. A story's frame is its own page, which draws it alone through the
