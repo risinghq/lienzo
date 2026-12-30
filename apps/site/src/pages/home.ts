@@ -1,51 +1,38 @@
 import "../command.ts";
-import { drawLines, say } from "../diff.ts";
-import { playgroundOf, showsCanvas, type Playground } from "../playground.ts";
+import { bindChoices } from "../choices.ts";
+import { EDITS } from "../edits.ts";
+import { keepListings } from "../listing.ts";
+import { playgroundOf, showsCanvas } from "../playground.ts";
 
-const HOME = "src/pages/Home.tsx";
-const MEDIUM = "768";
-const OPENING = "The shop is opening. Your change comes next.";
-
-const changed = document.querySelector<HTMLElement>("[data-changes]")!;
-const reset = document.querySelector<HTMLButtonElement>("[data-reset]")!;
-const nothingYet = changed.textContent!.trim();
-
-const TRIES: Record<string, (shop: Playground) => Promise<unknown>> = {
-  size: (shop) =>
-    shop.run("style.set", {
-      at: shop.locate(HOME, "<h1 "),
-      property: "font-size",
-      value: "60px",
-      // The canvas has the wide page selected. The phone's page is alone.
-      ...(showsCanvas() && { breakpoint: MEDIUM }),
-    }),
-  colour: (shop) => shop.run("token.set", { name: "--color-blossom", value: "#e3ac3f" }),
-  words: (shop) =>
-    shop.run("text.set", { at: shop.locate(HOME, '<Button size="large">'), text: "Buy a print" }),
+// The canvas has the wide page selected. A small screen shows the phone's
+// page alone.
+const TRIES = {
+  size: showsCanvas() ? EDITS.wide : EDITS.size,
+  colour: EDITS.colour,
+  button: EDITS.button,
 };
 
-void playgroundOf("versions");
+const changed = document.querySelector<HTMLElement>("[data-changed]")!;
+const reset = document.querySelector<HTMLButtonElement>("[data-reset]")!;
+const asItStarted = changed.textContent;
 
-// A press before the shop is open waits for it.
+function saidOf(lines: number) {
+  if (lines === 0) return asItStarted;
+
+  return lines === 1 ? "1 line changed." : `${lines} lines changed.`;
+}
+
+void playgroundOf("versions");
 const opening = playgroundOf("shop");
-let isOpen = false;
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-try]")) {
-  button.addEventListener("click", async () => {
-    if (!isOpen) say(changed, OPENING);
-    await TRIES[button.dataset.try!]!(await opening);
-  });
+  void bindChoices([button], TRIES[button.dataset.try as keyof typeof TRIES], opening);
 }
 
 const shop = await opening;
-isOpen = true;
 
+keepListings(shop);
 shop.onWrite(() => {
-  const lines = shop.changes();
-
-  reset.hidden = lines.length === 0;
-  if (lines.length > 0) drawLines(changed, lines);
-  else say(changed, nothingYet);
+  changed.textContent = saidOf(shop.changedLines());
 });
-
 reset.addEventListener("click", () => shop.reset());

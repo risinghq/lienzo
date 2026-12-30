@@ -16,7 +16,7 @@
       <!-- include header.html -->
 
       <section class="page hero-words" aria-labelledby="hero-title">
-        <h1 id="hero-title">
+        <h1 id="hero-title" data-stagger="rise">
           <span class="sentence">Design in the code.</span>
           <span class="sentence">Ship the diff.</span>
         </h1>
@@ -26,7 +26,7 @@
             and the source file that made it changes.
           </p>
           <div class="hero-actions">
-            <a class="button" href="/_cloud/login?next=/app">Sign in with GitHub</a>
+            <a class="button" href="/start">Open it on your project</a>
             <button class="command" type="button">
               <code>bunx @risinghq/lienzo dev</code><span aria-live="polite">Copy</span>
             </button>
@@ -45,19 +45,47 @@
       <section class="yours" aria-labelledby="yours-title">
         <div class="page yours-head">
           <h2 id="yours-title">This one is live. Change it.</h2>
-          <div class="choices">
-            <button type="button" data-try="size">Make the headline 60 px</button>
-            <button type="button" data-try="colour">Turn the shop ochre</button>
-            <button type="button" data-try="words">Rewrite the button</button>
-          </div>
+          <p class="yours-state">
+            <span data-changed aria-live="polite">No line changed yet.</span>
+            <button type="button" data-reset>Start over</button>
+          </p>
         </div>
-        <div class="diff yours-diff" data-changes aria-live="polite">
-          <p class="diff-said">The lines you change in the source show here.</p>
-        </div>
+        <ul class="page tries">
+          <li>
+            <button class="choice" type="button" data-try="size" value="60px" aria-pressed="false">
+              Headline at 60 px
+            </button>
+            <div><!-- listing src/pages/Home.tsx 1 <h1 --></div>
+          </li>
+          <li>
+            <button
+              class="choice"
+              type="button"
+              data-try="colour"
+              value="#e3ac3f"
+              aria-pressed="false"
+              style="--swatch: #e3ac3f"
+            >
+              Shop in ochre
+            </button>
+            <div><!-- listing src/style.css 1 --color-blossom: --></div>
+          </li>
+          <li>
+            <button
+              class="choice"
+              type="button"
+              data-try="button"
+              value="Buy a print"
+              aria-pressed="false"
+            >
+              Button says “Buy a print”
+            </button>
+            <div><!-- listing src/pages/Home.tsx 1 <Button size="large"> --></div>
+          </li>
+        </ul>
         <p class="page yours-foot">
           <a href="/canvas">See what it can write</a>
           <a href="/playground/">Open the canvas full size</a>
-          <button type="button" data-reset hidden>Start over</button>
         </p>
       </section>
 

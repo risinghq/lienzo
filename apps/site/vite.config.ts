@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { playground } from "./playground/vite.ts";
+import { excerptOf } from "./src/excerpt.ts";
 
 const HERE = import.meta.dirname;
 
@@ -20,6 +21,24 @@ const INCLUDED = /<!-- include (\w+\.html) -->/g;
 const included = (_: string, name: string) =>
   readFileSync(path.join(HERE, "src/shared", name), "utf8").trim();
 
+// The lines of the shop's file from the one that holds the text, drawn as
+// `src/listing.ts` draws them, so nothing moves when it takes over.
+const LISTING = /<!-- listing (\S+) (\d+) (.+?) -->/g;
+
+const escaped = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+function listing(_: string, file: string, count: string, from: string): string {
+  const source = readFileSync(path.join(HERE, "../../packages/demo", file), "utf8");
+  const rows = excerptOf(source, from, Number(count)).map(
+    ({ number, text }) => `<li><span>${number}</span><code>${escaped(text)}</code></li>`,
+  );
+  if (rows.length === 0) throw new Error(`${file} does not hold ${from}`);
+
+  return `<p class="listing-file">${file}</p>
+    <ol class="listing" data-file="${file}" data-lines="${count}" data-from="${escaped(from)}">${rows.join("")}</ol>`;
+}
+
 // `/canvas.html` is served as `/canvas`.
 const addressOf = (file: string) => file.replace(/(index)?\.html$/, "");
 
@@ -34,6 +53,7 @@ const shared = (): Plugin => ({
 
       return html
         .replace(INCLUDED, included)
+        .replace(LISTING, listing)
         .replace(link, link.replace(">", ' aria-current="page">'));
     },
   },

@@ -1,0 +1,50 @@
+/* Lines of a source file. They are here before and after a change, so a change
+   moves nothing around them. */
+.listing-file {
+  font-family: var(--mono);
+  font-size: 15px;
+}
+
+.listing {
+  display: grid;
+  margin: 0;
+  overflow: clip;
+  border-radius: var(--radius);
+  padding: 8px 0;
+  background: var(--linen);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.6;
+  list-style: none;
+}
+
+.listing li {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr);
+  padding-block: 2px;
+  transition: background-color var(--motion-feedback);
+}
+
+.listing li > span {
+  padding-right: 1.2em;
+  text-align: right;
+}
+
+.listing code {
+  padding-right: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.listing [data-new] {
+  background: var(--added-ground);
+  color: var(--added);
+}
+
+.listing mark {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 3px;
+  background: var(--added);
+  color: var(--paper);
+}

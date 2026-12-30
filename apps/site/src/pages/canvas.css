@@ -54,8 +54,12 @@
   margin-top: 6px;
 }
 
-.edit .diff:empty {
-  display: none;
+/* As tall as the reason, so the reason moves nothing below it. */
+.refused {
+  min-height: 4.5em;
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  background: var(--linen);
 }
 
 .words {
