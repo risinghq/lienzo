@@ -1,19 +1,31 @@
-import { afterAll, afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import { handle, type Env } from "../src/worker.ts";
 import { localPath, open, seal } from "../src/session.ts";
+import { migrate } from "./d1.ts";
+import { answerAbout, TEAM } from "./people.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const platform = await getPlatformProxy<Pick<Env, "CAPTURES">>({ persist: false });
+const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });
 afterAll(() => platform.dispose());
+beforeAll(() => migrate(platform.env.DB));
+
+// GitHub, where the code of a sign-in is the name of who signs in.
+async function github(url: string, init?: RequestInit): Promise<Response> {
+  if (!url.endsWith("/login/oauth/access_token")) return answerAbout(url, init)!;
+
+  return Response.json({ access_token: `gho_${JSON.parse(String(init?.body)).code}` });
+}
 
 const env = {
   CAPTURES: platform.env.CAPTURES,
+  DB: platform.env.DB,
   TOKEN: "secret",
+  TEAM,
   GITHUB_CLIENT_ID: "cid",
   GITHUB_CLIENT_SECRET: "csecret",
   SESSION_SECRET: "session-secret",
@@ -58,15 +70,14 @@ test("a browser without a session is sent to sign in, signs in through GitHub, a
   expect([authorize.host, authorize.searchParams.get("client_id")]).toEqual(["github.com", "cid"]);
   expect(authorize.searchParams.get("redirect_uri")).toBe("https://ui.test/_cloud/callback");
 
-  const answers = [{ access_token: "gho_user" }, { total_count: 1 }, { login: "octo" }];
-  globalThis.fetch = (async () => Response.json(answers.shift())) as unknown as typeof fetch;
-  const back = await get(`/_cloud/callback?code=abc&state=${authorize.searchParams.get("state")}`);
+  globalThis.fetch = github as unknown as typeof fetch;
+  const back = await get(`/_cloud/callback?code=octo&state=${authorize.searchParams.get("state")}`);
   const cookie = back.headers.get("set-cookie")!.split(";")[0]!;
 
   expect([back.status, back.headers.get("location")]).toEqual([302, page]);
   expect(back.headers.get("set-cookie")).toContain("HttpOnly");
   const sealedToken = /__Host-lienzo-gh=([^;]+)/.exec(back.headers.get("set-cookie")!)![1]!;
-  expect(await open("session-secret", sealedToken)).toBe("gho_user");
+  expect(await open("session-secret", sealedToken)).toBe("gho_octo");
 
   // Signed in, the review is read, here as a missing capture rather than a login.
   expect((await get(page, { cookie })).status).toBe(404);
@@ -86,14 +97,24 @@ test("a browser without a session is sent to sign in, signs in through GitHub, a
   expect((await propose(`lienzo=${cookie.slice("__Host-lienzo=".length)}`)).status).toBe(401);
 });
 
-test("an account that cannot see the App, or a stale state, is refused", async () => {
+test("a sign-in that ends elsewhere says why and signs nobody in", async () => {
   const state = await seal("session-secret", "/", 60);
+  const back = async (query: string) => {
+    const page = await get(`/_cloud/callback?${query}`);
+    expect(page.headers.get("set-cookie")).toBeNull();
 
-  globalThis.fetch = (async (url: string) =>
-    String(url).includes("access_token")
-      ? Response.json({ access_token: "gho_user" })
-      : Response.json({ total_count: 0 })) as unknown as typeof fetch;
+    return [page.status, /<h1[^>]*>([^<]+)/.exec(await page.text())?.[1]];
+  };
 
-  expect((await get(`/_cloud/callback?code=abc&state=${state}`)).status).toBe(403);
-  expect((await get(`/_cloud/callback?code=abc&state=nope`)).status).toBe(400);
+  globalThis.fetch = github as unknown as typeof fetch;
+  const outside = await back(`code=zoe&state=${state}`);
+  expect(outside).toEqual([403, "Hosted lienzo is not open to everyone yet"]);
+  expect(await back("code=octo&state=nope")).toEqual([400, "The sign-in did not finish"]);
+  expect(await back(`error=access_denied&state=${state}`)).toEqual([
+    400,
+    "The sign-in did not finish",
+  ]);
+
+  globalThis.fetch = (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;
+  expect(await back(`code=octo&state=${state}`)).toEqual([502, "GitHub did not answer"]);
 });

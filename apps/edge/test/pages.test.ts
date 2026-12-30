@@ -4,6 +4,7 @@ import { handle, type Env } from "../src/worker.ts";
 import { seal } from "../src/session.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";
+import { answerAbout, TEAM } from "./people.ts";
 
 const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });
 afterAll(() => platform.dispose());
@@ -34,6 +35,7 @@ const env = {
   DB: platform.env.DB,
   SESSIONS: sessions,
   TOKEN: "secret",
+  TEAM,
   GITHUB_CLIENT_ID: "cid",
   GITHUB_CLIENT_SECRET: "csecret",
   SESSION_SECRET: "session-secret",
@@ -82,7 +84,8 @@ async function github(url: string, init?: RequestInit): Promise<Response> {
 
     return Response.json({ user: { login, id: login.length } });
   }
-  if (url.includes("/user/installations?")) return Response.json({ installations: [{ id: 7 }] });
+  const about = answerAbout(url, init);
+  if (about) return about;
   if (url.includes("/user/installations/7/repositories")) {
     const repositories = Object.keys(TREES).map(listed);
 
@@ -215,18 +218,44 @@ test("a repository with several apps asks which, and one with none says so", asy
   expect(await none.text()).toContain("No app was found in acme/docs");
 });
 
-test("a browser signed in with GitHub is offered the repositories the App can read", async () => {
-  await signIn("dora");
+// The page as a browser signed in with GitHub sees it.
+async function browse(path: string, login: string): Promise<Response> {
   const cookie = async (name: string, value: string) =>
     `${name}=${await seal("session-secret", value, 60)}`;
   const headers = {
-    cookie: `${await cookie("__Host-lienzo", "dora")}; ${await cookie("__Host-lienzo-gh", "gho_dora")}`,
+    cookie: `${await cookie("__Host-lienzo", login)}; ${await cookie("__Host-lienzo-gh", `gho_${login}`)}`,
   };
 
-  const page = await handle(new Request("https://ui.test/app", { headers }), env);
-  const text = await page.text();
-  expect(text).toContain('name="repo" value="acme/site"');
-  expect(text).toContain('name="repo" value="acme/docs"');
+  return handle(new Request(`https://ui.test${path}`, { headers }), env);
+}
+
+test("adding a project offers the repositories of one account, and a way to install on another", async () => {
+  await signIn("dora");
+
+  const acme = await (await browse("/app", "dora")).text();
+  expect(acme).toContain(`name="repo" value="acme/site"`);
+  expect(acme).toContain(`name="repo" value="acme/docs"`);
+  expect(acme).toContain("settings/installations/7");
+
+  // Her own account comes with the way to install the App on it.
+  expect(acme).toContain(`href="/app/new?account=dora"`);
+  const own = await (await browse("/app/new?account=dora", "dora")).text();
+  expect(own).toContain("installations/new/permissions?target_id=4");
+  expect(own).not.toContain(`name="repo"`);
+
+  // GitHub returns from an installation with its id.
+  const back = await (await browse("/app/new?installation_id=7", "dora")).text();
+  expect(back).toContain(`name="repo" value="acme/site"`);
+});
+
+test("a person outside the team signs in on the command line and opens no hosted session", async () => {
+  const zoe = await signIn("zoe");
+  const id = await addSite(zoe);
+
+  const refused = await open(id, "main", zoe);
+  expect(refused.status).toBe(403);
+  expect(await refused.text()).toContain("only for our own team");
+  expect((await call(`/review/${MAIN}/${DEV}`, zoe)).status).toBe(403);
 });
 
 test("settings change the commands and leave the frames, and adding the repository again keeps them", async () => {

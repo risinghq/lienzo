@@ -5,12 +5,13 @@ import { formOf } from "./form.ts";
 import { credentialsOf } from "./github.ts";
 import { openSessionOf } from "./hours.ts";
 import { folderOf } from "./inspect.ts";
-import { githubToken } from "./login.ts";
+import { githubToken, toLogin } from "./login.ts";
 import { importProject, ownProject } from "./projects.ts";
-import { reachableRepos } from "./repos.ts";
+import { reachOf } from "./reach.ts";
 import { showNotice } from "./views/opening.tsx";
 import { showProject, showSettings } from "./views/project.tsx";
-import { showApps, showProjects, showRepositories } from "./views/projects.tsx";
+import { showApps, showProjects } from "./views/projects.tsx";
+import { showRepositories } from "./views/repositories.tsx";
 
 const redirect = (request: Request, path: string) =>
   Response.redirect(new URL(path, request.url).toString(), 303);
@@ -19,6 +20,8 @@ export const notFoundPage = () => showNotice("There is no page at this address",
 
 const noProject = (author: string) => showNotice("There is no such project", 404, author);
 
+// The repositories to choose a project from. GitHub names them only for the
+// person's own token, so one it no longer takes sends them to sign in again.
 async function repositories(
   env: AccountEnv,
   author: string,
@@ -26,15 +29,19 @@ async function repositories(
   problem?: { reason: string; status: number },
 ): Promise<Response> {
   const token = await githubToken(request, env);
-  const [projects, repos] = await Promise.all([
+  const [projects, reach] = await Promise.all([
     recentProjects(env.DB, author),
-    token ? reachableRepos(token) : [],
+    token && reachOf(token, new URL(request.url).searchParams),
   ]);
+  if (!reach) {
+    return problem ? showNotice(problem.reason, problem.status, author) : toLogin(request);
+  }
+
   const added = new Set(projects.map((project) => project.repo));
   const isFirst = projects.length === 0;
 
   return showRepositories(
-    { login: author, repos, added, isFirst, problem: problem?.reason },
+    { login: author, reach, added, isFirst, problem: problem?.reason },
     problem?.status,
   );
 }
@@ -56,7 +63,8 @@ export async function projectsPage(
     : showProjects({ login: author, projects, running: open?.project ?? null });
 }
 
-// GET /app/new
+// GET /app/new?account=: the repositories of one GitHub account. GitHub returns
+// here from an installation, with `installation_id` and `setup_action`.
 export const newProjectPage = (env: AccountEnv, author: string, request: Request) =>
   repositories(env, author, request);
 

@@ -23,12 +23,24 @@ readable by you alone. `--edge` names another service than
 A browser signs in at `/_cloud/login`. The service sets a cookie that lasts
 eight hours. "Sign out", in the menu under your picture, clears it.
 
+Hosted sessions cost money by the hour, so the service is for the people of one
+GitHub account, which the Worker's `TEAM` variable names. A person who can see
+the App's installation on that account is a member. Each sign-in asks GitHub
+again. Anyone else is told so in the browser and is not signed in there.
+`lienzo login` gives them a token all the same, which shares their own dev
+server and opens no session.
+
 ## Add a project
 
-`/app` lists your projects, the one opened last first. "Add project" lists the
-repositories the Lienzo GitHub App is installed on and you can read, the one
-pushed to last first. Choose one to add it. Nothing is written to the
-repository: the service keeps the project's settings and frames.
+`/app` lists your projects, the one opened last first. "Add project" shows your
+GitHub account and every other one the lienzo App is installed on. Choose an
+account to see its repositories that you and the App can both read, the one
+pushed to last first. An account without the App offers to install it, and
+"Another account" installs it on an organization. The App's Setup URL is
+`/app/new`, so GitHub returns there with the new account chosen.
+
+Choose a repository to add it. Nothing is written to it: the service keeps the
+project's settings and frames.
 
 The service reads the default branch and looks for apps by the
 [same detection](#link-a-project) `lienzo link` uses. A repository with several
@@ -239,11 +251,12 @@ lookup.
 
 ## Who may do what
 
-| Caller              | May                                                           |
-| ------------------- | ------------------------------------------------------------- |
-| Anyone              | Read a blob by its hash, and sign in.                         |
-| A signed-in login   | Own projects, start sessions, propose changes, read a review. |
-| The service's token | Everything above, and run jobs and checks.                    |
+| Caller              | May                                              |
+| ------------------- | ------------------------------------------------ |
+| Anyone              | Read a blob by its hash, and sign in.            |
+| A signed-in login   | Own projects, share a dev server, propose edits. |
+| A member            | Everything above, start sessions, read a review. |
+| The service's token | Everything above, and run jobs and checks.       |
 
 A login reads a repository when the GitHub App is installed on it and the login
 has access to it on GitHub. A page sends a visitor to sign in, and an API call

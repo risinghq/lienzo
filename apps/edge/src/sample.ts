@@ -1,10 +1,8 @@
 import { sessionById } from "./db.ts";
 import { grantUrl } from "./hosts.ts";
-import { startSession, type SessionEnv } from "./sessions.ts";
+import { SAMPLE_OWNER, startSession, type SessionEnv } from "./sessions.ts";
 import { showNotice } from "./views/opening.tsx";
 
-// Not a GitHub login, so no signed-in person owns a sample session.
-export const SAMPLE_OWNER = "~sample";
 export const SAMPLES_PER_HOUR = 20;
 
 const PINNED = /^([\w.-]+\/[\w.-]+)@([0-9a-f]{40})$/;

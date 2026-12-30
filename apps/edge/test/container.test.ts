@@ -181,7 +181,10 @@ test("a session goes on while the registry is away", async () => {
 test("the frames drawn in a session are kept in its project, each minute and at its end", async () => {
   const user = `owner-${session}`;
   const project = { owner: user, repo: "acme/site", root: "", config: parseConfig("{}") };
-  await db.prepare("INSERT INTO users VALUES (?, 1, 0)").bind(user).run();
+  await db
+    .prepare("INSERT INTO users (login, github_id, created) VALUES (?, 1, 0)")
+    .bind(user)
+    .run();
   const id = await addProject(db, project, now);
   const opened = crypto.randomUUID();
   await admit(db, { id: opened, name: "site", owner: user, project: id }, now);

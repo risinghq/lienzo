@@ -21,12 +21,15 @@ type Row = Omit<Project, "config"> & { config: string };
 
 const projectOf = (row: Row): Project => ({ ...row, config: JSON.parse(row.config) });
 
-export async function signUp(db: D1Database, login: string, githubId: number, now: number) {
+// A GitHub account. A member may use what the service pays for (members.ts).
+export type Person = { login: string; id: number; isMember: boolean };
+
+export async function signUp(db: D1Database, { login, id, isMember }: Person, now: number) {
   await db
     .prepare(
-      "INSERT INTO users (login, github_id, created) VALUES (?, ?, ?) ON CONFLICT (login) DO UPDATE SET github_id = excluded.github_id",
+      "INSERT INTO users (login, github_id, member, created) VALUES (?, ?, ?, ?) ON CONFLICT (login) DO UPDATE SET github_id = excluded.github_id, member = excluded.member",
     )
-    .bind(login, githubId, now)
+    .bind(login, id, isMember ? 1 : 0, now)
     .run();
 }
 
