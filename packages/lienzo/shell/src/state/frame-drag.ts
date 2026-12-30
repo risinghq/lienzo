@@ -1,13 +1,7 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import type { Guide } from "../../../src/bridge/protocol.ts";
-import {
-  finishFrameChange,
-  frameSnapshot,
-  frames,
-  moveFrames,
-  restoreFrames,
-  type FrameBox,
-} from "./frames.ts";
+import { finishFrameChange, frameSnapshot, frames, moveFrames, restoreFrames } from "./frames.ts";
+import type { FrameBox } from "./frame-layout.ts";
 import { snapFrames } from "./frame-snap.ts";
 import { selectFrame, selectedFrames, selectFrames } from "./selection.ts";
 import { view } from "./view.ts";
@@ -73,6 +67,7 @@ export function dragFrame(event: PointerEvent & { currentTarget: HTMLButtonEleme
   const dropsOnRelease = event.shiftKey && selectedFrames().includes(id);
   if (!dropsOnRelease && (event.shiftKey || !selectedFrames().includes(id))) {
     selectFrame(id, event.shiftKey);
+    flush();
   }
   if (!selectedFrames().includes(id)) return;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

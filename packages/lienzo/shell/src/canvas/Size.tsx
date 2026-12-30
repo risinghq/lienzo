@@ -13,7 +13,7 @@ function Length(props: { frame: Frame; side: Side }) {
 
   function commit(field: HTMLInputElement) {
     const typed = Number.parseFloat(worked(field.value, `${length()}px`));
-    if (typed > 0) resize(props.frame, { [props.side]: typed });
+    if (typed > 0) resize(props.frame.id, { [props.side]: typed });
 
     field.value = String(length());
   }
@@ -76,7 +76,11 @@ export function Edges(props: { frame: Frame }) {
         width: width + (clientX - from.x) / zoom,
         height: height + (clientY - from.y) / zoom,
       };
-      resizeFrom(start, props.frame, Object.fromEntries(sides.map((side) => [side, size[side]])));
+      resizeFrom(
+        start,
+        props.frame.id,
+        Object.fromEntries(sides.map((side) => [side, size[side]])),
+      );
     };
     frameGesture(event, move);
   }

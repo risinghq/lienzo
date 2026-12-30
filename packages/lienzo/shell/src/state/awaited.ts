@@ -1,10 +1,11 @@
 import { createSignal } from "solid-js";
 
-// The frames whose page is wanted while it does not run, until it is ready.
-export const [awaited, setAwaited] = createSignal<string[]>([]);
+// The frames whose page is wanted while it does not run, until it is ready. A
+// computation that asks a page wakes it, so it may write here.
+export const [awaited, setAwaited] = createSignal<string[]>([], { ownedWrite: true });
 
 export function wake(frame: string) {
-  if (!awaited().includes(frame)) setAwaited((before) => [...before, frame]);
+  setAwaited((before) => (before.includes(frame) ? before : [...before, frame]));
 }
 
 export const awoke = (frame: string) =>

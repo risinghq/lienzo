@@ -1,5 +1,6 @@
-import { createResource } from "solid-js";
+import { refresh } from "solid-js";
 import { SIDES, type Sides, type Sizes } from "../canvas/spacing.ts";
+import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { pageChanges } from "./layers.ts";
 import { isSame, selected, type Target } from "./selection.ts";
@@ -30,37 +31,41 @@ function sidesOf(computed: Record<string, string>, name: (side: string) => strin
   return { top: side("top"), right: side("right"), bottom: side("bottom"), left: side("left") };
 }
 
-const [answer, { refetch }] = createResource(
-  () => {
-    const target = selected();
-    return target ? { target, page: pageChanges() } : undefined;
-  },
-  async ({ target }): Promise<{ target: Target; sizes: Sizes } | undefined> => {
-    const [computed, insets] = await Promise.all([
-      ask(target.frame, "computed", { ref: target, properties: PROPERTIES }).catch(() => null),
-      ask(target.frame, "insets", { ref: target }).catch(() => ({})),
-    ]);
-    if (!computed) return undefined;
+type Spaced = { target: Target; sizes: Sizes };
 
-    const sizes = {
-      margin: sidesOf(computed, (side) => `margin-${side}`),
-      border: sidesOf(computed, (side) => `border-${side}-width`),
-      padding: sidesOf(computed, (side) => `padding-${side}`),
-      gap: { row: read(computed, "row-gap"), column: read(computed, "column-gap") },
-      size: { width: lengthOf(computed, "width"), height: lengthOf(computed, "height") },
-      insets,
-    };
-    return { target, sizes };
-  },
-);
+async function spacedOf(target: Target): Promise<Spaced | undefined> {
+  const [computed, insets] = await Promise.all([
+    ask(target.frame, "computed", { ref: target, properties: PROPERTIES }).catch(() => null),
+    ask(target.frame, "insets", { ref: target }).catch(() => ({})),
+  ]);
+  if (!computed) return undefined;
+
+  const sizes = {
+    margin: sidesOf(computed, (side) => `margin-${side}`),
+    border: sidesOf(computed, (side) => `border-${side}-width`),
+    padding: sidesOf(computed, (side) => `padding-${side}`),
+    gap: { row: read(computed, "row-gap"), column: read(computed, "column-gap") },
+    size: { width: lengthOf(computed, "width"), height: lengthOf(computed, "height") },
+    insets,
+  };
+
+  return { target, sizes };
+}
+
+const answer = createAnswer(() => {
+  pageChanges();
+  const target = selected();
+
+  return target && spacedOf(target);
+});
 
 export async function readSpacing() {
-  await refetch();
+  await refresh(answer);
 }
 
 // The last answer can be about the element selected before this one.
 export function spacing(): Sizes | undefined {
-  const last = answer.latest;
+  const last = answer();
 
   return last && isSame(last.target, selected()) ? last.sizes : undefined;
 }

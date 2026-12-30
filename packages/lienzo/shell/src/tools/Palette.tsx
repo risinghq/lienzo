@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
 import { rowsOf } from "../layers/rows.ts";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { readyActions, written, type Action } from "../state/actions.ts";
@@ -76,8 +76,8 @@ function Search(props: { close(): void }) {
   const [typed, setTyped] = createSignal("");
   const query = () => typed().trim();
 
-  const actions = [...readyActions(), ...goTo()];
-  const layers = createLayers();
+  const actions = untrack(() => [...readyActions(), ...goTo()]);
+  const layers = untrack(createLayers);
   const matching = (rows: Row[]) =>
     rows.filter(({ label, group }) => hasWords(`${label} ${group}`, query()));
 
@@ -135,8 +135,8 @@ function Search(props: { close(): void }) {
 export function Palette() {
   let dialog!: HTMLDialogElement;
 
-  createEffect(() => {
-    if (isFinding()) dialog.showModal();
+  createEffect(isFinding, (isOpen) => {
+    if (isOpen) dialog.showModal();
   });
 
   return (

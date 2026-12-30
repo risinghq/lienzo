@@ -1,4 +1,5 @@
-import { onCleanup, Show, type JSX } from "solid-js";
+import { onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { ColorPicker } from "./ColorPicker.tsx";
 import type { ColorToken } from "./colorValue.ts";
 import { isPicked } from "./colorPreview.ts";
@@ -171,8 +172,10 @@ export function ValueField(props: ValueFieldProps) {
     >
       <Show when={props.sign}>
         <span
-          class="grid h-full w-6 shrink-0 place-items-center pl-1 text-muted"
-          classList={{ "cursor-ew-resize touch-none hover:text-ink": isAmount() }}
+          class={[
+            "grid h-full w-6 shrink-0 place-items-center pl-1 text-muted",
+            { "cursor-ew-resize touch-none hover:text-ink": isAmount() },
+          ]}
           onPointerDown={drag}
         >
           {props.sign}

@@ -1,4 +1,4 @@
-import { batch, createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import type { NoteArea, NotePlace, Placed } from "../../../src/protocol.ts";
 
 export type Target = { frame: string; at: string; index: number };
@@ -18,19 +18,16 @@ const [selectedFrames, setFrameIds] = createSignal<string[]>([]);
 export { selectedFrames, setFrameIds };
 
 export function setSelection(value: Target[] | ((current: Target[]) => Target[])) {
-  return batch(() => {
-    const targets = setElements(value);
-    if (targets.length > 0) setFrameIds([]);
-    return targets;
-  });
+  const targets = setElements(value);
+  if (targets.length > 0) setFrameIds([]);
+
+  return targets;
 }
 
 export function selectFrames(ids: string[]) {
-  batch(() => {
-    setSelected(undefined);
-    setHovered(undefined);
-    setFrameIds(ids);
-  });
+  setSelected(undefined);
+  setHovered(undefined);
+  setFrameIds(ids);
 }
 
 export function selectFrame(id: string, add = false) {
@@ -41,7 +38,7 @@ export function selectFrame(id: string, add = false) {
 }
 
 // The one the panels read, which is the last one added.
-export const selected = createMemo(() => selection().at(-1), undefined, { equals: isSame });
+export const selected = createMemo(() => selection().at(-1), { equals: isSame });
 
 export const [hovered, setHovered] = createSignal<Target | undefined>(undefined, {
   equals: isSame,

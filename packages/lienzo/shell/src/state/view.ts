@@ -1,7 +1,8 @@
 import { createSignal } from "solid-js";
 import type { Rect } from "../../../src/bridge/protocol.ts";
 import { boxesOf } from "./boxes.ts";
-import { surfaces, frameBounds, frames } from "./frames.ts";
+import { frameBounds } from "./frame-layout.ts";
+import { frames, surfaces } from "./frames.ts";
 import { isBare, isOpen, NARROW } from "./panel.ts";
 import { selected, selectedFrames } from "./selection.ts";
 

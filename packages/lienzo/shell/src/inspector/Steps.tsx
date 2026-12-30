@@ -24,7 +24,7 @@ export function Steps(props: { scale: Scale }) {
             <button
               type="button"
               class="h-6 min-w-0 flex-auto rounded-md px-1 text-small text-muted tabular-nums hover:bg-raised hover:text-ink aria-pressed:bg-accent/15 aria-pressed:font-medium aria-pressed:text-accent-ink"
-              aria-pressed={isCurrent()}
+              aria-pressed={isCurrent() ? "true" : "false"}
               title={isCurrent() ? current()!.stated : name}
               onClick={() => press(name)}
             >

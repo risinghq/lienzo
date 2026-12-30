@@ -11,7 +11,7 @@ export function PastPage(props: { past: Past }) {
       style={{ "--outline-width": `${2 / view().zoom}px` }}
       data-frame-past={props.past.step}
     >
-      <img class={styles.picture} src={props.past.source} alt="" draggable={false} />
+      <img class={styles.picture} src={props.past.source} alt="" draggable="false" />
       <span class={`${styles.label} text-small`} style={{ transform: `scale(${1 / view().zoom})` }}>
         As it was at {clockOf(props.past.time)}
       </span>

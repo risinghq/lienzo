@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 // A control with its name before it.
 export function Row(props: { label: string; children: JSX.Element }) {

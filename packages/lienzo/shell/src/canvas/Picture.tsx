@@ -41,12 +41,11 @@ export function Picture(props: {
   return (
     <img
       ref={image}
-      class={styles.picture}
-      classList={{ [styles.waking!]: props.isWaking }}
+      class={[styles.picture, { [styles.waking!]: props.isWaking }]}
       data-frame-picture
       src={props.source}
       alt=""
-      draggable={false}
+      draggable="false"
       onLoad={onLoad}
       onPointerMove={onPointerMove}
       onPointerLeave={stopRest}

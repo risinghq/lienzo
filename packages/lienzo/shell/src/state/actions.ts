@@ -315,7 +315,6 @@ export const actionFor = (chord: string): Action | undefined =>
 // The chords that do something now, which a page leaves to the canvas.
 export const chords = createMemo(
   () => [...byChord.keys()].filter((chord) => actionFor(chord) !== undefined),
-  [],
   { equals: (one, other) => one.join() === other.join() },
 );
 

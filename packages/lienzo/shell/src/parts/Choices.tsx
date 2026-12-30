@@ -1,8 +1,7 @@
 import { For } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import type { Icon } from "./Icon.ts";
+import { Icon, type IconNode } from "./Icon.tsx";
 
-export type Choice = { value: string; label: string; icon: Icon };
+export type Choice = { value: string; label: string; icon: IconNode };
 
 // A few values side by side, each a picture of what it does.
 export function Choices(props: {
@@ -24,11 +23,11 @@ export function Choices(props: {
             type="button"
             class="grid h-6 flex-1 place-items-center rounded text-muted hover:text-ink aria-pressed:bg-panel aria-pressed:text-accent-ink aria-pressed:shadow-sm"
             aria-label={choice.label}
-            aria-pressed={props.value === choice.value}
+            aria-pressed={props.value === choice.value ? "true" : "false"}
             title={choice.label}
             onClick={() => props.set(next(choice.value))}
           >
-            <Dynamic component={choice.icon} size={14} stroke-width={1.75} />
+            <Icon icon={choice.icon} size={14} />
           </button>
         )}
       </For>

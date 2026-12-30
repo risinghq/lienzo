@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
 import { frames } from "../state/frames.ts";
 import { keyOf, knowsLayers, layerFrame, layersOf, pathTo } from "../state/layers.ts";
@@ -38,11 +38,12 @@ export function Layers() {
     });
   }
 
-  const rows = createMemo<RowData[]>((before) => rowsOf(layers(), isOpen, before, search()), []);
+  const rows = createMemo<RowData[]>((before = []) => rowsOf(layers(), isOpen, before, search()));
   const matches = createMemo(() => rows().filter((row) => row.matches).length);
 
   createEffect(
-    on([selected, layers], ([target, tree]) => {
+    () => [selected(), layers()] as const,
+    ([target, tree]) => {
       if (!target || isSearching()) return;
 
       const above = pathTo(tree, target)
@@ -55,7 +56,7 @@ export function Layers() {
         for (const key of above) next.delete(key);
         return next;
       });
-    }),
+    },
   );
 
   return (

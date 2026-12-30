@@ -1,4 +1,5 @@
-import X from "lucide-solid/icons/x";
+import { X } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { For } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -23,7 +24,7 @@ function Chips(props: { classes: string[]; remove: Edit }) {
               title={`Remove ${name}`}
               onClick={() => props.remove(name)}
             >
-              <X size={11} aria-hidden="true" />
+              <Icon icon={X} size={11} aria-hidden="true" />
             </button>
           </span>
         )}

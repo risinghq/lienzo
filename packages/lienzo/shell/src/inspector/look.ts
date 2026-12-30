@@ -1,4 +1,5 @@
-import { createMemo, createResource } from "solid-js";
+import { createMemo } from "solid-js";
+import { createAnswer } from "../state/answer.ts";
 import { ask } from "../state/bridge.ts";
 import { revision } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
@@ -44,9 +45,9 @@ export function createLook(): Look {
     return isHeld ? before : now;
   });
 
-  const [computed] = createResource(asked, ({ targets }) =>
+  const computed = createAnswer(() =>
     Promise.all(
-      targets.map((target) =>
+      asked().targets.map((target) =>
         ask(target.frame, "computed", {
           ref: target,
           properties: [
@@ -68,7 +69,7 @@ export function createLook(): Look {
     return shownValue(one?.[isWithRings ? SHADOW_PART : property] ?? "");
   };
   const values = (property: Edited) => [
-    ...new Set((computed.latest ?? []).map((one) => valueOf(one, property))),
+    ...new Set((computed() ?? []).map((one) => valueOf(one, property))),
   ];
   const isMixed = (property: Edited) => values(property).length > 1;
   const declared = (property: Edited) =>
@@ -77,7 +78,7 @@ export function createLook(): Look {
   const look = (property: Edited) =>
     isMixed(property) ? "" : (declared(property) ?? values(property)[0] ?? "");
   const background = () => {
-    const all = computed.latest ?? [];
+    const all = computed() ?? [];
     const safe =
       all.length > 0 &&
       all.every(

@@ -1,4 +1,4 @@
-import Plus from "lucide-solid/icons/plus";
+import { Plus } from "lucide";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
@@ -70,8 +70,7 @@ export function AddFrame() {
     queueMicrotask(() => fitFrames([added], STILL_BELOW_ZOOM));
   }
 
-  createEffect(() => {
-    const address = asked();
+  createEffect(asked, (address) => {
     if (address === undefined) return;
 
     setAsked(undefined);
@@ -94,8 +93,8 @@ export function AddFrame() {
         popover="auto"
         class="popover tool-popover w-80 p-3"
         // The canvas has shortcuts on the window: Escape there drops the selection.
-        on:keydown={(event: KeyboardEvent) => event.stopPropagation()}
-        on:beforetoggle={(event: ToggleEvent) => {
+        onKeyDown={(event: KeyboardEvent) => event.stopPropagation()}
+        onBeforeToggle={(event: ToggleEvent) => {
           if (event.newState !== "open") return;
 
           type("");

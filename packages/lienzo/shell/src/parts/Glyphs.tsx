@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 // One letter for a value no picture says better.
 export function Letter(props: { children: JSX.Element }) {

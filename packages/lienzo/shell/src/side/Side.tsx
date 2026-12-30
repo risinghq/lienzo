@@ -1,21 +1,23 @@
-import BookOpen from "lucide-solid/icons/book-open";
-import GitCompare from "lucide-solid/icons/git-compare";
-import HistoryIcon from "lucide-solid/icons/rotate-ccw-clock";
-import LayersIcon from "lucide-solid/icons/layers";
-import MessageSquare from "lucide-solid/icons/message-square";
-import PanelLeft from "lucide-solid/icons/panel-left";
-import Route from "lucide-solid/icons/route";
-import SquarePlus from "lucide-solid/icons/square-plus";
-import SwatchBook from "lucide-solid/icons/swatch-book";
+import {
+  BookOpen,
+  GitCompare,
+  RotateCcwClock as HistoryIcon,
+  Layers as LayersIcon,
+  MessageSquare,
+  PanelLeft,
+  Route,
+  SquarePlus,
+  SwatchBook,
+} from "lucide";
 import { For, Show, type Component } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Dynamic } from "@solidjs/web";
 import { Changes } from "../changes/Changes.tsx";
 import { Flow } from "../flow/Flow.tsx";
 import { History } from "../history/History.tsx";
 import { Insert } from "../insert/Insert.tsx";
 import { Layers } from "../layers/Layers.tsx";
 import { Notes } from "../notes/Notes.tsx";
-import type { Icon } from "../parts/Icon.ts";
+import { Icon, type IconNode } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
@@ -26,7 +28,7 @@ import { stories } from "../state/stories.ts";
 import { Stories } from "../stories/Stories.tsx";
 import { Tokens } from "../tokens/Tokens.tsx";
 
-const PANELS: Record<PanelId, { label: string; icon: Icon; view: Component }> = {
+const PANELS: Record<PanelId, { label: string; icon: IconNode; view: Component }> = {
   layers: { label: "Layers", icon: LayersIcon, view: Layers },
   insert: { label: "Insert", icon: SquarePlus, view: Insert },
   tokens: { label: "Tokens", icon: SwatchBook, view: Tokens },
@@ -45,13 +47,13 @@ function Tab(props: { id: PanelId }) {
     <button
       type="button"
       role="tab"
-      aria-selected={isOpen() && panel() === props.id}
+      aria-selected={isOpen() && panel() === props.id ? "true" : "false"}
       aria-label={waiting() > 0 ? `${part().label}, ${waiting()} open` : part().label}
       title={part().label}
       class="relative grid h-7 max-w-9 flex-1 place-items-center rounded-md text-muted hover:text-ink aria-selected:bg-raised aria-selected:text-ink"
       onClick={() => setPanel(props.id)}
     >
-      <Dynamic component={part().icon} size={15} stroke-width={1.75} />
+      <Icon icon={part().icon} size={15} />
 
       <Show when={waiting() > 0}>
         <span class="absolute -top-1 right-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-agent px-1 text-[10px] leading-none font-medium text-on-accent">
@@ -76,8 +78,10 @@ export function Side() {
   return (
     <aside
       aria-label="Project"
-      class="card fixed top-3 left-3 z-20 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col has-[[data-change]]:w-[26rem]"
-      classList={{ "bottom-3": isOpen(), "max-md:top-15": inSession }}
+      class={[
+        "card fixed top-3 left-3 z-20 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col has-[[data-change]]:w-[26rem]",
+        { "bottom-3": isOpen(), "max-md:top-15": inSession },
+      ]}
     >
       <div class="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3">
         <img src={mark} alt="lienzo" class="size-4" />
@@ -85,7 +89,7 @@ export function Side() {
         <IconButton
           icon={PanelLeft}
           label={isOpen() ? "Hide the panel" : "Show the panel"}
-          aria-expanded={isOpen()}
+          aria-expanded={isOpen() ? "true" : "false"}
           onClick={() => setIsOpen((open) => !open)}
         />
       </div>

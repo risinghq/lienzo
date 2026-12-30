@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { selected } from "../state/selection.ts";
 import { statedStyle } from "../state/writing.ts";
 import type { Look } from "./look.ts";
@@ -23,6 +23,8 @@ export function createOptional(look: Look) {
 
   function add(property: Edited) {
     setAdded({ at: selected()?.at, properties: [...here(), property] });
+    flush();
+
     const control = document.querySelector<HTMLElement>(
       `[data-inspector] [name="style-${property}"]`,
     );

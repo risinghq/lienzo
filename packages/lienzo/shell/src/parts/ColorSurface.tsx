@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { clamp } from "./color.ts";
 import styles from "./ColorSurface.module.css";
 

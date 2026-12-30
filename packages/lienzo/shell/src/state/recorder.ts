@@ -1,16 +1,19 @@
-import { createSignal } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createSignal, createStore } from "solid-js";
 import type { Step } from "../../../src/project/step.ts";
 
 export const [recording, setRecording] = createSignal<string>();
 export const [steps, setSteps] = createStore<Step[]>([]);
 
 export function addStep(step: Step) {
-  setSteps(steps.length, step);
+  setSteps((list) => {
+    list.push(step);
+  });
 }
 
 export function removeStep(index: number) {
-  setSteps((list) => list.filter((_, at) => at !== index));
+  setSteps((list) => {
+    list.splice(index, 1);
+  });
 }
 
 export function moveStep(index: number, by: -1 | 1) {
@@ -18,14 +21,13 @@ export function moveStep(index: number, by: -1 | 1) {
   if (to < 0 || to >= steps.length) return;
 
   setSteps((list) => {
-    const next = [...list];
-    [next[index], next[to]] = [next[to]!, next[index]!];
-    return next;
+    const [step] = list.splice(index, 1);
+    list.splice(to, 0, step!);
   });
 }
 
 export function clearSteps() {
-  setSteps([]);
+  setSteps(() => []);
 }
 
 // `place` is where people find the element the step is on.

@@ -1,4 +1,4 @@
-import { createEffect, on, onCleanup } from "solid-js";
+import { createEffect, createMemo, onCleanup, untrack } from "solid-js";
 import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
@@ -36,7 +36,7 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 
 // The page of a frame while it runs.
 export function LivePage(props: { frame: Frame; onLoad(): void }) {
-  const { id } = props.frame;
+  const id = untrack(() => props.frame.id);
   const tier = tierOf();
   let iframe!: HTMLIFrameElement;
   let stopMirror: (() => void) | undefined;
@@ -49,27 +49,21 @@ export function LivePage(props: { frame: Frame; onLoad(): void }) {
   }
 
   // A page that loads while still hears it when its bridge is ready.
-  createEffect(on(isStill, (still) => tell(id, "still", { on: still }), { defer: true }));
+  createEffect(isStill, (still) => void tell(id, "still", { on: still }), { defer: true });
 
-  createEffect(
-    on(
-      () => JSON.stringify(themeOf(props.frame) ?? null),
-      (theme) => tell(id, "theme", { theme: JSON.parse(theme) }),
-      { defer: true },
-    ),
-  );
+  const theme = createMemo(() => JSON.stringify(themeOf(props.frame) ?? null));
+  createEffect(theme, (now) => void tell(id, "theme", { theme: JSON.parse(now) }), { defer: true });
 
   // Which version the page draws follows `shows`, so an undo or a redo that
   // puts it back reaches the page too.
+  const shows = createMemo(() => JSON.stringify(props.frame.shows ?? null));
   createEffect(
-    on(
-      () => JSON.stringify(props.frame.shows ?? null),
-      (shown) => {
-        const version = JSON.parse(shown) as ShownVersion | null;
-        tell(id, "show", { version, reveal: version !== null });
-      },
-      { defer: true },
-    ),
+    shows,
+    (now) => {
+      const version = JSON.parse(now) as ShownVersion | null;
+      tell(id, "show", { version, reveal: version !== null });
+    },
+    { defer: true },
   );
 
   onCleanup(() => {

@@ -1,7 +1,5 @@
-import Width from "lucide-solid/icons/minus";
-import Color from "lucide-solid/icons/pen-line";
-import Plus from "lucide-solid/icons/plus";
-import Trash from "lucide-solid/icons/trash";
+import { Minus as Width, PenLine as Color, Plus, Trash } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
@@ -60,9 +58,9 @@ export function Border(props: { look: Look }) {
     >
       <div class="grid grid-cols-2 gap-1.5">
         <div class="col-span-2 flex">
-          <Value of="border-color" look={props.look} sign={<Color size={13} />} />
+          <Value of="border-color" look={props.look} sign={<Icon icon={Color} size={13} />} />
         </div>
-        <Value of="border-width" look={props.look} sign={<Width size={13} />} />
+        <Value of="border-width" look={props.look} sign={<Icon icon={Width} size={13} />} />
         <Pick
           name="style-border-style"
           choices={STYLES}

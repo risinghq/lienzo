@@ -1,7 +1,7 @@
-import Blend from "lucide-solid/icons/blend";
-import Fill from "lucide-solid/icons/paint-bucket";
-import Radius from "lucide-solid/icons/square-round-corner";
-import { Show, type JSX } from "solid-js";
+import { Blend, PaintBucket as Fill, SquareRoundCorner as Radius } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
+import { Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Field } from "../parts/Field.tsx";
 import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
@@ -110,10 +110,10 @@ export function Style(props: { isWritable: boolean; look: Look }) {
         () => (
           <div class="grid grid-cols-2 gap-1.5">
             <div class="col-span-2 flex">
-              <Value of="background-color" look={look} sign={<Fill size={13} />} />
+              <Value of="background-color" look={look} sign={<Icon icon={Fill} size={13} />} />
             </div>
-            <Value of="border-radius" look={look} sign={<Radius size={13} />} />
-            <Value of="opacity" look={look} sign={<Blend size={13} />} />
+            <Value of="border-radius" look={look} sign={<Icon icon={Radius} size={13} />} />
+            <Value of="opacity" look={look} sign={<Icon icon={Blend} size={13} />} />
           </div>
         ),
         scales.radius,

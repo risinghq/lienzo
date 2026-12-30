@@ -1,4 +1,4 @@
-import { batch, createResource, createRoot, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import {
   isFile,
@@ -10,6 +10,7 @@ import {
 } from "../../../src/protocol.ts";
 import { expect, read } from "../api.ts";
 import { listening } from "./agents.ts";
+import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { revision, send } from "./edits.ts";
 import { frames } from "./frames.ts";
@@ -23,9 +24,13 @@ async function listed(): Promise<NoteData[]> {
   return result?.ok ? (result.data as NoteData[]) : [];
 }
 
-const [answer] = createRoot(() => createResource(revision, listed));
+const answer = createAnswer(() => {
+  revision();
 
-export const notes = () => answer.latest ?? [];
+  return listed();
+});
+
+export const notes = () => answer() ?? [];
 export const unresolved = () => notes().filter(({ state }) => state !== "resolved");
 
 // The nodes to pin, each once however many notes are on it.
@@ -133,8 +138,6 @@ export function selectNote(note: NoteData) {
   const [target] = targets;
   if (!target) return;
 
-  batch(() => {
-    setSelection(targets);
-    setArea(box && { target, box, isAsked: false });
-  });
+  setSelection(targets);
+  setArea(box && { target, box, isAsked: false });
 }

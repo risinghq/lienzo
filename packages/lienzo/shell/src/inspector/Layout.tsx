@@ -1,23 +1,26 @@
-import AlignCenterH from "lucide-solid/icons/align-center-horizontal";
-import AlignCenterV from "lucide-solid/icons/align-center-vertical";
-import AlignEndH from "lucide-solid/icons/align-end-horizontal";
-import AlignEndV from "lucide-solid/icons/align-end-vertical";
-import JustifyCenterH from "lucide-solid/icons/align-horizontal-justify-center";
-import JustifyEndH from "lucide-solid/icons/align-horizontal-justify-end";
-import JustifyStartH from "lucide-solid/icons/align-horizontal-justify-start";
-import BetweenH from "lucide-solid/icons/align-horizontal-space-between";
-import AlignStartH from "lucide-solid/icons/align-start-horizontal";
-import AlignStartV from "lucide-solid/icons/align-start-vertical";
-import JustifyCenterV from "lucide-solid/icons/align-vertical-justify-center";
-import JustifyEndV from "lucide-solid/icons/align-vertical-justify-end";
-import JustifyStartV from "lucide-solid/icons/align-vertical-justify-start";
-import BetweenV from "lucide-solid/icons/align-vertical-space-between";
-import ArrowDown from "lucide-solid/icons/arrow-down";
-import ArrowRight from "lucide-solid/icons/arrow-right";
-import Gap from "lucide-solid/icons/between-horizontal-start";
-import StretchH from "lucide-solid/icons/stretch-horizontal";
-import StretchV from "lucide-solid/icons/stretch-vertical";
-import Wrap from "lucide-solid/icons/text-wrap";
+import {
+  AlignCenterHorizontal as AlignCenterH,
+  AlignCenterVertical as AlignCenterV,
+  AlignEndHorizontal as AlignEndH,
+  AlignEndVertical as AlignEndV,
+  AlignHorizontalJustifyCenter as JustifyCenterH,
+  AlignHorizontalJustifyEnd as JustifyEndH,
+  AlignHorizontalJustifyStart as JustifyStartH,
+  AlignHorizontalSpaceBetween as BetweenH,
+  AlignStartHorizontal as AlignStartH,
+  AlignStartVertical as AlignStartV,
+  AlignVerticalJustifyCenter as JustifyCenterV,
+  AlignVerticalJustifyEnd as JustifyEndV,
+  AlignVerticalJustifyStart as JustifyStartV,
+  AlignVerticalSpaceBetween as BetweenV,
+  ArrowDown,
+  ArrowRight,
+  BetweenHorizontalStart as Gap,
+  StretchHorizontal as StretchH,
+  StretchVertical as StretchV,
+  TextWrap as Wrap,
+} from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { Show } from "solid-js";
 import { Choices, type Choice } from "../parts/Choices.tsx";
 import { Pick } from "../parts/Pick.tsx";
@@ -146,7 +149,7 @@ export function Layout(props: { look: Look }) {
           />
         </Row>
         <Row label="Gap">
-          <Value of="gap" look={props.look} sign={<Gap size={13} />} />
+          <Value of="gap" look={props.look} sign={<Icon icon={Gap} size={13} />} />
         </Row>
       </Show>
     </div>

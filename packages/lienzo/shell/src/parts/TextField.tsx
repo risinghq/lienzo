@@ -1,55 +1,57 @@
-import { createEffect, splitProps, type JSX } from "solid-js";
+import { createEffect, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 type Look = { mono?: boolean };
 
-function classOf(look: Look, extra?: string) {
-  return ["field", look.mono ? "font-mono" : "", extra ?? ""].filter(Boolean).join(" ");
-}
-
 type Control = HTMLInputElement | HTMLTextAreaElement;
 
-// Shows `value` in the field, except over text the user is typing there.
-function shows<T extends Control>(
-  props: { value?: unknown; ref?: T | ((field: T) => void) },
-  field: T,
-) {
-  (props.ref as ((field: T) => void) | undefined)?.(field);
+// Shows `value` in the field, except over text the user is typing there. What it
+// returns takes the field.
+function shows<T extends Control>(props: { value?: unknown }): (field: T) => void {
+  let field!: T;
   let shown: string | undefined;
 
-  createEffect(() => {
-    if (props.value === undefined) return;
+  createEffect(
+    () => props.value,
+    (value) => {
+      if (value === undefined) return;
 
-    const next = String(props.value);
-    if (next === shown) return;
+      const next = String(value);
+      if (next === shown) return;
 
-    const typing = document.activeElement === field && field.value !== shown;
-    shown = next;
-    if (!typing) field.value = next;
-  });
+      const isTyped = document.activeElement === field && field.value !== (shown ?? "");
+      shown = next;
+      if (!isTyped) field.value = next;
+    },
+  );
+
+  return (drawn) => (field = drawn);
 }
 
 export function TextField(props: JSX.InputHTMLAttributes<HTMLInputElement> & Look) {
-  const [own, rest] = splitProps(props, ["class", "mono", "value", "ref"]);
+  const rest = omit(props, "class", "mono", "value", "ref");
+  const take = shows(props);
 
   return (
     <input
       autocomplete="off"
-      spellcheck={false}
+      spellcheck="false"
       {...rest}
-      ref={(field) => shows(own, field)}
-      class={classOf(own, own.class)}
+      ref={[take, props.ref]}
+      class={["field", { "font-mono": props.mono }, props.class]}
     />
   );
 }
 
 export function TextArea(props: JSX.TextareaHTMLAttributes<HTMLTextAreaElement> & Look) {
-  const [own, rest] = splitProps(props, ["class", "mono", "value", "ref"]);
+  const rest = omit(props, "class", "mono", "value", "ref");
+  const take = shows(props);
 
   return (
     <textarea
       {...rest}
-      ref={(field) => shows(own, field)}
-      class={classOf(own, `resize-none ${own.class ?? ""}`.trim())}
+      ref={[take, props.ref]}
+      class={["field resize-none", { "font-mono": props.mono }, props.class]}
     />
   );
 }

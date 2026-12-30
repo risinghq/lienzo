@@ -28,7 +28,7 @@ function Choices(props: { frame: Frame; variation: PageVariation; named: boolean
           <Button
             class="max-w-full truncate aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
             title={name}
-            aria-pressed={props.variation.shown === name}
+            aria-pressed={props.variation.shown === name ? "true" : "false"}
             onClick={() => pick(props.frame, { variation: props.variation.name, version: name })}
           >
             {name}

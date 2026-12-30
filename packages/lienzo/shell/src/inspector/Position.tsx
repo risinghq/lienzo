@@ -1,4 +1,5 @@
-import Order from "lucide-solid/icons/layers-2";
+import { Layers2 as Order } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { Show } from "solid-js";
 import { Letter } from "../parts/Glyphs.tsx";
 import { Pick } from "../parts/Pick.tsx";
@@ -29,7 +30,7 @@ export function Position(props: { look: Look }) {
           <Value of="right" look={props.look} sign={<Letter>R</Letter>} />
           <Value of="bottom" look={props.look} sign={<Letter>B</Letter>} />
           <Value of="left" look={props.look} sign={<Letter>L</Letter>} />
-          <Value of="z-index" look={props.look} sign={<Order size={13} />} />
+          <Value of="z-index" look={props.look} sign={<Icon icon={Order} size={13} />} />
         </div>
       </Show>
     </div>

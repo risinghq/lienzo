@@ -1,4 +1,4 @@
-import { createEffect, For, Show } from "solid-js";
+import { createEffect, createMemo, For, Show } from "solid-js";
 import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
@@ -77,7 +77,7 @@ function Message(props: { message: NoteData["thread"][number] }) {
   const isAgent = () => props.message.by === "agent";
 
   return (
-    <div class="mt-2.5" classList={{ "border-l-2 border-agent pl-2.5": isAgent() }}>
+    <div class={["mt-2.5", { "border-l-2 border-agent pl-2.5": isAgent() }]}>
       <Show when={isAgent()}>
         <p class="text-small font-medium text-agent-ink">Agent</p>
       </Show>
@@ -95,15 +95,15 @@ function Note(props: { note: NoteData }) {
   const draft = createDraft(async (text, attached) => reply(props.note.id, text, await attached));
   let row!: HTMLElement;
 
-  createEffect(() => {
-    if (shownNote() === props.note.id) row.scrollIntoView({ block: "nearest" });
+  const isShown = createMemo(() => shownNote() === props.note.id);
+  createEffect(isShown, (isNow) => {
+    if (isNow) row.scrollIntoView({ block: "nearest" });
   });
 
   return (
     <section
       ref={row}
-      class="border-b border-line px-3 py-3"
-      classList={{ "bg-raised": shownNote() === props.note.id }}
+      class={["border-b border-line px-3 py-3", { "bg-raised": isShown() }]}
       data-note={props.note.id}
       data-note-state={props.note.state}
     >
@@ -114,8 +114,10 @@ function Note(props: { note: NoteData }) {
         onClick={() => selectNote(props.note)}
       >
         <span
-          class="grid h-[18px] min-w-[18px] shrink-0 place-items-center self-start rounded-full bg-accent px-1 text-tag font-semibold text-on-accent"
-          classList={{ "opacity-50": props.note.state === "resolved" }}
+          class={[
+            "grid h-[18px] min-w-[18px] shrink-0 place-items-center self-start rounded-full bg-accent px-1 text-tag font-semibold text-on-accent",
+            { "opacity-50": props.note.state === "resolved" },
+          ]}
         >
           {props.note.id}
         </span>

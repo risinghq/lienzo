@@ -1,4 +1,12 @@
-import { batch, createEffect, createMemo, createSignal, createUniqueId, For, on } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  flush,
+  For,
+  untrack,
+} from "solid-js";
 import { openForElement } from "../state/contextMenu.ts";
 import { keyOf } from "../state/layers.ts";
 import { isSame, select, selected, selection, setSelection } from "../state/selection.ts";
@@ -34,6 +42,8 @@ export function Tree(props: TreeProps) {
   });
 
   function focus() {
+    // The row that was just chosen, and its place.
+    flush();
     const row = active();
     if (!row) return;
 
@@ -44,12 +54,10 @@ export function Tree(props: TreeProps) {
   function choose(row: RowData | undefined, add = false) {
     if (!row) return;
 
-    batch(() => {
-      setCurrent(row.key);
-      const others = selection().filter((target) => !isSame(target, row.target));
-      if (add && others.length < selection().length) setSelection([...others, row.target]);
-      else select(row.target, add);
-    });
+    setCurrent(row.key);
+    const others = selection().filter((target) => !isSame(target, row.target));
+    if (add && others.length < selection().length) setSelection([...others, row.target]);
+    else select(row.target, add);
     focus();
   }
 
@@ -67,18 +75,14 @@ export function Tree(props: TreeProps) {
     choose(row);
   });
 
-  createEffect(
-    on(selected, (target) => {
-      const key = target && keyOf(target);
-      if (key && indexes().has(key)) setCurrent(key);
-    }),
-  );
+  createEffect(selected, (target) => {
+    const key = target && keyOf(target);
+    if (key && untrack(indexes).has(key)) setCurrent(key);
+  });
 
-  createEffect(
-    on(active, (row) => {
-      if (row) viewport.reveal(indexes().get(row.key)!);
-    }),
-  );
+  createEffect(active, (row) => {
+    if (row) viewport.reveal(untrack(indexes).get(row.key)!);
+  });
 
   function walk(event: KeyboardEvent) {
     if (!(event.target as Element).matches('[role="tree"], [role="treeitem"]')) return;
@@ -113,7 +117,7 @@ export function Tree(props: TreeProps) {
         aria-label="Layers"
         aria-multiselectable="true"
         aria-activedescendant={active() ? idOf(active()!.key) : undefined}
-        tabIndex={0}
+        tabindex={0}
         class="group/tree relative outline-none"
         style={{ height: `${props.rows.length * ROW_HEIGHT}px` }}
         onKeyDown={walk}

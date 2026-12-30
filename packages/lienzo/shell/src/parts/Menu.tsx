@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 const WIDTH = 224;
 const MOST = 280;
@@ -37,7 +38,7 @@ export function MenuItem(props: {
     <button
       type="button"
       role={props.checked === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={props.checked}
+      aria-checked={props.checked === undefined ? undefined : props.checked ? "true" : "false"}
       disabled={props.isOff}
       title={props.title}
       class="flex w-full items-center gap-2 rounded px-2 py-1 text-left enabled:hover:bg-raised focus:bg-raised focus:outline-none disabled:opacity-45 aria-checked:text-accent-ink"
@@ -128,16 +129,16 @@ export function MenuList(props: {
       }}
       popover="auto"
       role="menu"
-      tabIndex={-1}
+      tabindex={-1}
       // The list has the focus as soon as it shows, so no key pressed before a
       // line gets it reaches the canvas.
       autofocus
       aria-label={props.label}
       class={`fixed m-0 overflow-y-auto rounded-lg border border-line bg-panel p-1 text-small text-ink shadow-lg outline-none ${props.class ?? ""}`}
       style={{ width: `${props.width}px` }}
-      on:beforetoggle={toggles}
-      on:toggle={toggled}
-      on:keydown={keyDown}
+      onBeforeToggle={toggles}
+      onToggle={toggled}
+      onKeyDown={keyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
       <Show when={open()}>{props.children(() => menu.hidePopover())}</Show>
@@ -167,7 +168,7 @@ export function Menu(props: {
         type="button"
         aria-label={props.label}
         aria-haspopup="menu"
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         title={props.title}
         class={props.class}
         onClick={() => list.togglePopover({ source: button })}

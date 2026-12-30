@@ -1,6 +1,6 @@
 import { createEffect, For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
 import { iconOf } from "../layers/kinds.ts";
+import { Icon } from "../parts/Icon.tsx";
 import { MenuItem, MenuList } from "../parts/Menu.tsx";
 import { ACTIONS, isReady, keysOf, type ActionId } from "../state/actions.ts";
 import { closeContextMenu, contextMenu, type Opened } from "../state/contextMenu.ts";
@@ -46,8 +46,8 @@ function placeAt({ x, y }: Opened) {
 export function ContextMenu() {
   let list!: HTMLDivElement;
 
-  createEffect(() => {
-    if (contextMenu()) list.showPopover();
+  createEffect(contextMenu, (opened) => {
+    if (opened) list.showPopover();
   });
 
   return (
@@ -110,10 +110,9 @@ export function ContextMenu() {
                           setSelected(target);
                         }}
                       >
-                        <Dynamic
-                          component={iconOf(tag)}
+                        <Icon
+                          icon={iconOf(tag)}
                           size={13}
-                          stroke-width={1.75}
                           aria-hidden="true"
                           class="shrink-0 text-muted"
                         />

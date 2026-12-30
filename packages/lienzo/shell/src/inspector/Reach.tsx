@@ -6,7 +6,7 @@ export function Reach(props: { narrow: string }) {
     <button
       type="button"
       role="radio"
-      aria-checked={everywhere() === wide}
+      aria-checked={everywhere() === wide ? "true" : "false"}
       class="min-h-6 flex-1 rounded px-1.5 py-0.5 text-small text-muted hover:text-ink aria-checked:bg-panel aria-checked:font-medium aria-checked:text-ink aria-checked:shadow-sm"
       onClick={() => setEverywhere(wide)}
     >

@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createSignal, For, refresh, Show } from "solid-js";
 import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
@@ -6,11 +6,10 @@ import { Diff } from "../parts/Diff.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
+import { createAnswer } from "../state/answer.ts";
 import { apply, revision } from "../state/edits.ts";
 import { listed } from "../state/listed.ts";
 import { inSession } from "../state/source.ts";
-
-const read = () => listed<ChangeData>(run("change.list", {}));
 
 function File(props: { change: ChangeData }) {
   return (
@@ -27,11 +26,15 @@ function File(props: { change: ChangeData }) {
 }
 
 export function Changes() {
-  const [changes, { refetch }] = createResource(revision, read);
+  const changes = createAnswer(() => {
+    revision();
+
+    return listed<ChangeData>(run("change.list", {}));
+  });
   const [message, setMessage] = createSignal("");
   const [made, setMade] = createSignal<CommitData>();
   const [proposed, setProposed] = createSignal<ProposeData>();
-  const list = () => changes.latest?.items ?? [];
+  const list = () => changes()?.items ?? [];
   const blocked = () => message().trim() === "" || list().some((change) => change.foreign !== null);
 
   async function commit(event: SubmitEvent) {
@@ -83,14 +86,14 @@ export function Changes() {
         when={list().length > 0}
         fallback={
           <Show
-            when={changes.latest?.problem}
+            when={changes()?.problem}
             fallback={
-              <Show when={changes.latest}>
+              <Show when={changes()}>
                 <Hint>lienzo and its agents changed nothing since the last commit.</Hint>
               </Show>
             }
           >
-            {(why) => <Problem what="The changes" why={why()} retry={() => void refetch()} />}
+            {(why) => <Problem what="The changes" why={why()} retry={() => refresh(changes)} />}
           </Show>
         }
       >

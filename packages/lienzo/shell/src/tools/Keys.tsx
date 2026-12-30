@@ -1,4 +1,4 @@
-import Keyboard from "lucide-solid/icons/keyboard";
+import { Keyboard } from "lucide";
 import { For } from "solid-js";
 import { IconButton } from "../parts/IconButton.tsx";
 import { ACTIONS, written, type Action, type Group } from "../state/actions.ts";

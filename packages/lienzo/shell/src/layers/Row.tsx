@@ -1,9 +1,6 @@
-import ChevronRight from "lucide-solid/icons/chevron-right";
-import ComponentIcon from "lucide-solid/icons/component";
-import Eye from "lucide-solid/icons/eye";
-import EyeOff from "lucide-solid/icons/eye-off";
+import { ChevronRight, Component as ComponentIcon, Eye, EyeOff } from "lucide";
+import { Icon } from "../parts/Icon.tsx";
 import { Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
 import { fileOf } from "../../../src/source/location.ts";
 import { ask } from "../state/bridge.ts";
 import { isHidden, remember } from "../state/hidden.ts";
@@ -62,25 +59,27 @@ export function Row(props: RowProps) {
       aria-posinset={props.row.position}
       aria-setsize={props.row.siblings}
       aria-label={[component, tag, text].filter(Boolean).join(" ")}
-      aria-selected={isSelected()}
-      aria-expanded={isParent ? props.isOpen : undefined}
-      tabIndex={-1}
+      aria-selected={isSelected() ? "true" : "false"}
+      aria-expanded={isParent ? (props.isOpen ? "true" : "false") : undefined}
+      tabindex={-1}
       data-at={target.at}
       title={target.at === "" ? undefined : fileOf(target.at)}
-      class="group/row absolute inset-x-1 flex cursor-default items-center gap-1.5 rounded-md pr-1 text-small whitespace-nowrap select-none"
-      classList={{
-        "bg-accent/15": isSelected(),
-        "bg-raised": !isSelected() && isSame(hovered(), target),
-        "group-focus-visible/tree:outline-2 group-focus-visible/tree:-outline-offset-2 group-focus-visible/tree:outline-accent":
-          props.isActive,
-      }}
+      class={[
+        "group/row absolute inset-x-1 flex cursor-default items-center gap-1.5 rounded-md pr-1 text-small whitespace-nowrap select-none",
+        {
+          "bg-accent/15": isSelected(),
+          "bg-raised": !isSelected() && isSame(hovered(), target),
+          "group-focus-visible/tree:outline-2 group-focus-visible/tree:-outline-offset-2 group-focus-visible/tree:outline-accent":
+            props.isActive,
+        },
+      ]}
       style={{
         top: `${props.index * ROW_HEIGHT}px`,
         height: `${ROW_HEIGHT}px`,
         "padding-left": `${2 + depth * 12}px`,
         "box-shadow": MARKS[placeOver(key)!],
       }}
-      draggable={target.at !== ""}
+      draggable={target.at !== "" ? "true" : "false"}
       onDragStart={(event) => {
         event.dataTransfer?.setData("text/plain", target.at);
         if (event.dataTransfer) event.dataTransfer.effectAllowed = "copyMove";
@@ -98,41 +97,44 @@ export function Row(props: RowProps) {
     >
       <button
         type="button"
-        tabIndex={-1}
-        class="-mr-1 grid h-full w-4 shrink-0 place-items-center text-muted hover:text-ink"
-        classList={{ invisible: !isParent }}
+        tabindex={-1}
+        class={[
+          "-mr-1 grid h-full w-4 shrink-0 place-items-center text-muted hover:text-ink",
+          { invisible: !isParent },
+        ]}
         aria-label={props.isOpen ? "Collapse" : "Expand"}
-        aria-disabled={props.isSearching || undefined}
+        aria-disabled={props.isSearching ? "true" : undefined}
         onClick={(event) => {
           event.stopPropagation();
           props.onToggle();
         }}
       >
-        <ChevronRight size={12} class={props.isOpen ? "rotate-90" : undefined} aria-hidden="true" />
+        <Icon
+          icon={ChevronRight}
+          size={12}
+          class={props.isOpen ? "rotate-90" : undefined}
+          aria-hidden="true"
+        />
       </button>
 
-      <Dynamic
-        component={component ? ComponentIcon : iconOf(tag)}
+      <Icon
+        icon={component ? ComponentIcon : iconOf(tag)}
         size={13}
-        stroke-width={1.75}
         aria-hidden="true"
         class={`shrink-0 ${props.row.matches && (component || isSelected()) ? "text-accent-ink" : "text-muted"}`}
       />
 
       <span
-        class="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden"
-        classList={{ "opacity-50": isOff(), "text-muted": !props.row.matches }}
+        class={[
+          "flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden",
+          { "opacity-50": isOff(), "text-muted": !props.row.matches },
+        ]}
       >
         <Show when={component}>
           <span class="shrink-0 font-medium">{component}</span>
         </Show>
-        <span class="shrink-0" classList={{ "text-muted": component !== undefined }}>
-          {tag}
-        </span>
-        <span
-          class="truncate"
-          classList={{ "text-muted": !props.isSearching || !props.row.matches }}
-        >
+        <span class={["shrink-0", { "text-muted": component !== undefined }]}>{tag}</span>
+        <span class={["truncate", { "text-muted": !props.isSearching || !props.row.matches }]}>
           {text}
         </span>
       </span>
@@ -140,20 +142,22 @@ export function Row(props: RowProps) {
       <Show when={target.at !== ""}>
         <button
           type="button"
-          tabIndex={-1}
-          class="grid h-full w-5 shrink-0 place-items-center text-muted hover:text-ink"
-          classList={{
-            "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100": !isOff(),
-          }}
+          tabindex={-1}
+          class={[
+            "grid h-full w-5 shrink-0 place-items-center text-muted hover:text-ink",
+            {
+              "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100": !isOff(),
+            },
+          ]}
           aria-label={isOff() ? "Show" : "Hide"}
-          aria-pressed={isOff()}
+          aria-pressed={isOff() ? "true" : "false"}
           title={isOff() ? "Show on the canvas" : "Hide on the canvas, without touching the code"}
           onClick={(event) => {
             event.stopPropagation();
             void toggleHidden();
           }}
         >
-          <Dynamic component={isOff() ? EyeOff : Eye} size={13} stroke-width={1.75} />
+          <Icon icon={isOff() ? EyeOff : Eye} size={13} />
         </button>
       </Show>
     </div>

@@ -37,12 +37,14 @@ export function Inspector() {
     <Show when={selected() || isGone()}>
       <aside
         aria-label="Selection"
-        class="card fixed right-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] overflow-x-hidden overflow-y-auto"
-        classList={{
-          "top-3 max-h-[calc(100%-1.5rem)]": !inSession,
-          // Below the controls the host of a session draws in that corner.
-          "top-15 max-h-[calc(100%-4.5rem)]": inSession,
-        }}
+        class={[
+          "card fixed right-3 z-20 w-72 max-w-[calc(100vw-1.5rem)] overflow-x-hidden overflow-y-auto",
+          {
+            "top-3 max-h-[calc(100%-1.5rem)]": !inSession,
+            // Below the controls the host of a session draws in that corner.
+            "top-15 max-h-[calc(100%-4.5rem)]": inSession,
+          },
+        ]}
         data-inspector
       >
         <Show when={selected()} fallback={<Gone />}>

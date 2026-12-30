@@ -1,6 +1,6 @@
-import { createResource } from "solid-js";
 import type { ElementData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
+import { createAnswer } from "./answer.ts";
 import { apply, applyTogether, revision } from "./edits.ts";
 import { detail } from "./read.ts";
 import { addresses, selection } from "./selection.ts";
@@ -17,13 +17,14 @@ async function statedAt(at: string): Promise<Stated> {
   return { at, classes: list === null ? null : classesIn(list) };
 }
 
-const [ofSeveral] = createResource(
-  () => (selection().length > 1 ? { elements: addresses(), revision: revision() } : undefined),
-  ({ elements }) => Promise.all(elements.map(statedAt)),
-);
+const ofSeveral = createAnswer(() => {
+  revision();
+
+  return selection().length > 1 ? Promise.all(addresses().map(statedAt)) : undefined;
+});
 
 function stated(): Stated[] {
-  if (selection().length > 1) return ofSeveral.latest ?? [];
+  if (selection().length > 1) return ofSeveral() ?? [];
 
   const known = detail();
   if (!known) return [];

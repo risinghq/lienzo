@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { moving } from "../state/moving.ts";
 import { hoverAt, selectAt, stopHover } from "../state/pick.ts";
 import { selected, selection } from "../state/selection.ts";

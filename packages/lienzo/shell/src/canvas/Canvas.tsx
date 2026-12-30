@@ -1,4 +1,4 @@
-import { For, onCleanup, onMount, Show } from "solid-js";
+import { For, onSettled, Show } from "solid-js";
 import { isDrawing } from "../state/area.ts";
 import { openForCanvas } from "../state/contextMenu.ts";
 import { frames } from "../state/frames.ts";
@@ -46,7 +46,7 @@ export function Canvas() {
     openForCanvas(event);
   }
 
-  onMount(() => {
+  onSettled(() => {
     stage.surface = surface;
     stage.layer = layer;
 
@@ -56,19 +56,18 @@ export function Canvas() {
     surface.addEventListener("wheel", onCanvasWheel, { passive: false });
 
     openView();
-  });
 
-  onCleanup(() => {
-    window.removeEventListener("keydown", onWindowKeyDown);
-    window.removeEventListener("keyup", onWindowKeyUp);
-    window.removeEventListener("blur", releaseKeys);
+    return () => {
+      window.removeEventListener("keydown", onWindowKeyDown);
+      window.removeEventListener("keyup", onWindowKeyUp);
+      window.removeEventListener("blur", releaseKeys);
+    };
   });
 
   return (
     <div
       ref={surface}
-      class="fixed inset-0 overflow-hidden bg-ground"
-      classList={{ "cursor-grab": holding() }}
+      class={["fixed inset-0 overflow-hidden bg-ground", { "cursor-grab": holding() }]}
       data-surface
       onPointerDown={press}
       onContextMenu={openMenu}

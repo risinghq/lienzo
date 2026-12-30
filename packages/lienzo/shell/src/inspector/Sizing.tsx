@@ -1,8 +1,4 @@
-import ChevronsDownUp from "lucide-solid/icons/chevrons-down-up";
-import ChevronsRightLeft from "lucide-solid/icons/chevrons-right-left";
-import MoveHorizontal from "lucide-solid/icons/move-horizontal";
-import MoveVertical from "lucide-solid/icons/move-vertical";
-import Ruler from "lucide-solid/icons/ruler";
+import { ChevronsDownUp, ChevronsRightLeft, MoveHorizontal, MoveVertical, Ruler } from "lucide";
 import { Show } from "solid-js";
 import type { Sizing as Way } from "../../../src/bridge/protocol.ts";
 import { Choices } from "../parts/Choices.tsx";

@@ -1,4 +1,5 @@
-import { splitProps, type JSX } from "solid-js";
+import { omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 type Props = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
   // The one thing a panel is for.
@@ -6,8 +7,13 @@ type Props = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export function Button(props: Props) {
-  const [own, rest] = splitProps(props, ["class", "main"]);
-  const names = () => ["button", own.main && "button-main", own.class].filter(Boolean).join(" ");
+  const rest = omit(props, "class", "main");
 
-  return <button type="button" {...rest} class={names()} />;
+  return (
+    <button
+      type="button"
+      {...rest}
+      class={["button", { "button-main": props.main }, props.class]}
+    />
+  );
 }

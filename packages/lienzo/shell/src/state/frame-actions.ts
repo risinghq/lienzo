@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { request } from "../server.ts";
 import { ask } from "./bridge.ts";
 import { frames } from "./frames.ts";
@@ -10,6 +11,7 @@ export async function enterFrame() {
   if (!id) return;
   try {
     setLayers(id, await ask(id, "layers", {}));
+    flush();
     const root = layersOf(id)[0];
     if (root && selectedFrames().includes(id)) setSelected(root.target);
   } catch {

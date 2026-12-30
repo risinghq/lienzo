@@ -1,4 +1,4 @@
-import { createResource, For, Match, Show, Switch } from "solid-js";
+import { For, Match, refresh, Show, Switch } from "solid-js";
 import type { StepChanges, StepData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
@@ -6,6 +6,7 @@ import { clockOf } from "../parts/clock.ts";
 import { Diff } from "../parts/Diff.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
+import { createAnswer } from "../state/answer.ts";
 import { apply } from "../state/edits.ts";
 import {
   backToNow,
@@ -55,19 +56,18 @@ function File(props: { file: string; diff: string | null }) {
   );
 }
 
+const UNANSWERED = { ok: false, reason: "The dev server did not answer." } as const;
+
 function Details(props: { step: StepData; isNow: boolean; close: () => void }) {
-  const [told, { refetch }] = createResource(
-    () => props.step.id,
-    (id) => read("history.show", { step: String(id) }),
+  const told = createAnswer(() =>
+    read("history.show", { step: String(props.step.id) }).catch(() => UNANSWERED),
   );
   const refusal = () => {
-    if (told.error) return "The dev server did not answer.";
     const result = told();
 
     return result && !result.ok ? result.reason : undefined;
   };
   const changes = () => {
-    if (told.error) return [];
     const result = told();
 
     return result?.ok ? (result.data as StepChanges).changes : [];
@@ -85,7 +85,7 @@ function Details(props: { step: StepData; isNow: boolean; close: () => void }) {
       </Show>
 
       <Show when={refusal()}>
-        {(why) => <Problem what="This step" why={why()} retry={() => void refetch()} />}
+        {(why) => <Problem what="This step" why={why()} retry={() => refresh(told)} />}
       </Show>
       <For each={changes()}>{({ file, diff }) => <File file={file} diff={diff} />}</For>
     </div>
@@ -116,17 +116,17 @@ function Step(props: { step: StepData }) {
   }
 
   return (
-    <li classList={{ "bg-raised": isShown() }} data-step={props.step.id}>
+    <li class={{ "bg-raised": isShown() }} data-step={props.step.id}>
       <button
         ref={row}
         type="button"
         class="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-raised focus-visible:-outline-offset-2"
-        aria-expanded={isShown()}
+        aria-expanded={isShown() ? "true" : "false"}
         onClick={() => (isShown() ? backToNow() : showStep(props.step.id))}
       >
         <Thumbnail step={props.step} />
 
-        <span class="min-w-0 flex-1" classList={{ "text-muted": props.step.undone }}>
+        <span class={["min-w-0 flex-1", { "text-muted": props.step.undone }]}>
           <span class="block truncate font-medium" title={props.step.title}>
             {props.step.title}
           </span>

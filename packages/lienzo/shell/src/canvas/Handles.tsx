@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { Insets } from "../../../src/bridge/protocol.ts";
 import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
 import { selectAt } from "../state/pick.ts";
@@ -108,8 +109,10 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
             {(handle) => (
               <div
                 ref={(node) => node.addEventListener("wheel", onCanvasWheel, { passive: false })}
-                class="group pointer-events-auto absolute flex touch-none items-center justify-center"
-                classList={{ "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical }}
+                class={[
+                  "group pointer-events-auto absolute flex touch-none items-center justify-center",
+                  { "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical },
+                ]}
                 data-handle={property}
                 title={`Drag to set ${property}. ${FREELY}`}
                 style={{
@@ -122,17 +125,19 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 onPointerDown={(event) => pressHandle(event, handle())}
               >
                 <div
-                  class="rounded-full"
-                  classList={{
-                    "border border-accent": kind === "size",
-                    // A space of nothing has no band, so its bar would lie on
-                    // the text. It shows once the pointer is on it.
-                    "opacity-0 group-hover:opacity-100": kind !== "size" && handle().value === 0,
-                    "bg-orange-500": kind === "margin",
-                    "bg-green-600": kind === "padding",
-                    "bg-fuchsia-600": kind === "gap",
-                    "bg-white": kind === "size",
-                  }}
+                  class={[
+                    "rounded-full",
+                    {
+                      "border border-accent": kind === "size",
+                      // A space of nothing has no band, so its bar would lie on
+                      // the text. It shows once the pointer is on it.
+                      "opacity-0 group-hover:opacity-100": kind !== "size" && handle().value === 0,
+                      "bg-orange-500": kind === "margin",
+                      "bg-green-600": kind === "padding",
+                      "bg-fuchsia-600": kind === "gap",
+                      "bg-white": kind === "size",
+                    },
+                  ]}
                   style={{
                     width: vertical ? "100%" : `${thickness}px`,
                     height: vertical ? `${thickness}px` : "100%",
@@ -140,11 +145,13 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                 />
                 <Show when={held()}>
                   <span
-                    class="absolute rounded bg-accent px-1 font-mono text-tag whitespace-nowrap text-on-accent"
-                    classList={{
-                      "right-full mr-1": kind === "size",
-                      "left-full ml-1": kind !== "size",
-                    }}
+                    class={[
+                      "absolute rounded bg-accent px-1 font-mono text-tag whitespace-nowrap text-on-accent",
+                      {
+                        "right-full mr-1": kind === "size",
+                        "left-full ml-1": kind !== "size",
+                      },
+                    ]}
                   >
                     {property} {handle().value}
                   </span>

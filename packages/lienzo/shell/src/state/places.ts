@@ -1,19 +1,22 @@
-import { createEffect, createResource, createRoot, on } from "solid-js";
+import { createEffect, createRoot } from "solid-js";
 import { fileOf } from "../../../src/source/location.ts";
 import { whereIs } from "../api.ts";
+import { createAnswer } from "./answer.ts";
 import { revision } from "./edits.ts";
 import { selection, setIsGone, setSelection } from "./selection.ts";
 
 // What people read for an element: its line, and only its file until that is
 // known.
 export function createPlace(at: () => string): () => string {
-  const [found] = createResource(
-    () => ({ at: at(), revision: revision() }),
-    async (asked) => ({ at: asked.at, place: await whereIs(asked.at) }),
-  );
+  const placed = async (asked: string) => ({ at: asked, place: await whereIs(asked) });
+  const found = createAnswer(() => {
+    revision();
+
+    return placed(at());
+  });
 
   return () => {
-    const last = found.latest;
+    const last = found();
     const place = last?.at === at() ? last.place : undefined;
 
     return place ?? fileOf(at());
@@ -35,5 +38,5 @@ export function dropGone() {
     if (left.length === 0) setIsGone(true);
   };
 
-  createRoot(() => createEffect(on(revision, (now) => void check(now), { defer: true })));
+  createRoot(() => createEffect(revision, (now) => void check(now), { defer: true }));
 }

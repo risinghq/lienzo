@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createRoot, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { awaited } from "./awaited.ts";
-import { frames, type FrameBox } from "./frames.ts";
+import type { FrameBox } from "./frame-layout.ts";
+import { frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { layerFrame } from "./layers.ts";
 import { recording } from "./recorder.ts";
@@ -21,10 +22,10 @@ const REST_MS = 300;
 const [rested, setRested] = createSignal<View>();
 
 createRoot(() =>
-  createEffect(() => {
-    const now = view();
+  createEffect(view, (now) => {
     const rest = setTimeout(() => setRested(now), REST_MS);
-    onCleanup(() => clearTimeout(rest));
+
+    return () => clearTimeout(rest);
   }),
 );
 
@@ -82,7 +83,7 @@ export const hasSleepers = () => source === "live" && !isRefused() && frames.len
 
 // The ones that run stay ahead of others in reach, so a small move of the view
 // stops none of them.
-function choose(before: string[]): string[] {
+function choose(before: string[] = []): string[] {
   const all = frames.map(({ id }) => id);
   if (!hasSleepers()) return all;
 
@@ -95,6 +96,6 @@ function choose(before: string[]): string[] {
   return ranked.slice(0, Math.max(MOST_LIVE, used.length));
 }
 
-const live = createRoot(() => createMemo(choose, []));
+const live = createRoot(() => createMemo(choose));
 
 export const isLive = (frame: string) => live().includes(frame);
