@@ -9,7 +9,7 @@ import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { middleware } from "./middleware.ts";
 import { resend } from "./resend.ts";
-import { svelteTags } from "./svelte-tags.ts";
+import { tagPlaces } from "./tags.ts";
 
 // Marks the elements of every file a language reads with their addresses,
 // while the dev server runs. With a project it also serves the canvas, which
@@ -20,13 +20,12 @@ export default function lienzo(
   project?: Project,
   { build = false, agents }: { build?: boolean; agents?: Agents } = {},
 ): Plugin[] {
-  const svelte = svelteTags();
+  const places = tagPlaces();
   let root = "";
   let server: ViteDevServer | undefined;
 
-  // Solid has no component left in the page to carry a mark. Only React and Vue
-  // components keep one, and in an Astro file a mark on `<script>` would turn
-  // off Astro's processing of it.
+  // Only React and Vue components keep a mark. In an Astro file, one on `<script>`
+  // would turn off Astro's processing of it.
   const usagesIn = (file: string) => {
     if (!server) return undefined;
 
@@ -34,6 +33,15 @@ export default function lienzo(
     if (family === "vue") return "vue";
 
     return family === "jsx" && project?.classAttribute === "className" ? "react" : undefined;
+  };
+
+  // The name a framework gives the file of a component tag when it says where the
+  // tag is. Svelte takes the one lienzo sees, and Solid the one under Vite's root.
+  const placed = (file: string, id: string) => {
+    const family = familyOf(file);
+    if (family === "svelte") return file;
+
+    return family === "jsx" && !usagesIn(file) ? path.posix.relative(root, id) : undefined;
   };
 
   const plugin: Plugin = {
@@ -100,9 +108,8 @@ export default function lienzo(
             usages: usagesIn(relative),
             address: server && project ? idsIn(project, relative, code) : undefined,
           });
-          if (server && stamped && familyOf(relative) === "svelte") {
-            svelte.keep(id, relative, stamped.tags());
-          }
+          const name = server && placed(relative, id);
+          if (name && stamped) places.keep(id, name, stamped.tags());
 
           return stamped && { code: stamped.code, map: stamped.map };
         } catch (error) {
@@ -124,5 +131,5 @@ export default function lienzo(
     },
   };
 
-  return [plugin, svelte.plugin];
+  return [plugin, places.plugin];
 }

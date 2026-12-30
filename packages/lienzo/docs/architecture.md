@@ -537,14 +537,23 @@ element it drew into ([preact.ts](../src/bridge/preact.ts)).
 from its source, and [usage.ts](../src/source/jsx/usage.ts) reads and writes the
 tag.
 
+Solid keeps no component in the page, and its tags carry no mark. While
+developing, its compiler passes each tag's place in the code to
+`createComponent`. So for the project's own files
+[solid.ts](../src/serve/solid.ts) wraps `@solidjs/web`, and keeps what each tag
+returned until Solid disposes of it. [tags.ts](../src/serve/tags.ts) tells the
+page which address each place is, as it does for Svelte. The bridge
+([solid.ts](../src/bridge/solid.ts)) reads the nodes only when the canvas asks,
+since a component can return a function whose nodes change.
+
 React skips a memoized component whose props are equal, and does not compare
 symbols, so such a component keeps the mark of an earlier text. The mark is an
 id, so it still names the tag.
 
 The gaps:
 
-- Solid keeps no mark, so the inspector shows no component there and what a tag
-  drew has no outline.
+- A page that Solid draws only on the server tells of no component, and neither
+  does Solid 1, whose compiler passes no place.
 - React 18 with the classic JSX transform, or with another library's JSX
   runtime, copies the props without the mark, so the inspector shows no
   component there.
