@@ -1,3 +1,4 @@
+import { Shimmer } from "@risinghq/ui/solid/feedback";
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { waitsForAgent } from "../../../src/protocol.ts";
 import { startable } from "../api.ts";
@@ -16,6 +17,12 @@ function workOf(): string {
   return waiting === 1
     ? "the note that waits, and each new one"
     : `the ${waiting} notes that wait, and each new one`;
+}
+
+function isStarting(name: string) {
+  const now = asked();
+
+  return now?.what === "start" && now.name === name;
 }
 
 function stateOf(names: string[]): string {
@@ -68,7 +75,9 @@ export function Agent() {
           aria-label="Agent for notes"
         >
           <p role="status" class="text-muted">
-            {stateOf(startable())}
+            <Show when={asked()} fallback={stateOf(startable())}>
+              <Shimmer>{stateOf(startable())}</Shimmer>
+            </Show>
           </p>
 
           <Show when={problem()}>
@@ -82,12 +91,19 @@ export function Agent() {
           <div class="flex flex-wrap gap-2 empty:hidden">
             <Show
               when={listening().length === 0}
-              fallback={<Button onClick={() => press(stopAgents)}>Stop the agent</Button>}
+              fallback={
+                <Button
+                  busy={asked()?.what === "stop" && "Stopping"}
+                  onClick={() => press(stopAgents)}
+                >
+                  Stop the agent
+                </Button>
+              }
             >
               <For each={startable()}>
                 {(name) => (
                   <Button
-                    aria-disabled={asked() ? "true" : "false"}
+                    busy={isStarting(name) && "Starting"}
                     onClick={() => press(() => startAgent(name))}
                   >
                     Start {titleOf(name)}

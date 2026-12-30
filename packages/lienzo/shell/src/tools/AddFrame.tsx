@@ -83,7 +83,7 @@ export function AddFrame() {
       <IconButton
         icon={Plus}
         label="Add frame"
-        title="Open a page in a new frame"
+        tip="Open a page in a new frame"
         popovertarget="add-frame"
       />
 
@@ -91,6 +91,7 @@ export function AddFrame() {
         ref={popover}
         id="add-frame"
         popover="auto"
+        data-enter="scale"
         class="popover tool-popover w-80 p-3"
         // The canvas has shortcuts on the window: Escape there drops the selection.
         onKeyDown={(event: KeyboardEvent) => event.stopPropagation()}

@@ -1,5 +1,10 @@
 /* Its classes are the shell's own, whichever build takes the shell in. */
+@layer rising-tokens, theme, ui-sdk, base, rising-base, rising-sdk, rising-layout, rising-components, components, utilities;
 @import "tailwindcss" source("./");
+@import "@risinghq/ui/theme/tokens.css";
+@import "@risinghq/ui/theme/motion.css";
+@import "@risinghq/ui/theme/feedback.css";
+@import "@risinghq/ui/theme/elements.css";
 @import "@fontsource-variable/geist/wght.css";
 @import "@fontsource-variable/geist-mono/wght.css";
 
@@ -36,6 +41,18 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* The parts of the ui package, in the colours of the shell. */
+:root {
+  --surface: var(--color-panel);
+  --surface-raised: var(--color-raised);
+  --fg: var(--color-ink);
+  --fg-muted: var(--color-muted);
+  --border: var(--color-line);
+  --accent: var(--color-accent-ink);
+  --success: var(--color-added);
+  --danger: var(--color-removed);
 }
 
 html {
@@ -91,14 +108,24 @@ body {
     @apply fixed m-0 rounded-xl border border-line bg-panel text-ink shadow-xl;
   }
 
+  /* What a button opens grows from it, and is gone at once when it closes. */
+  [popover][data-enter] {
+    --enter-duration: var(--duration);
+
+    &:not(:popover-open) {
+      transition: none;
+    }
+  }
+
   /* Above the tools at the bottom of the window. */
   .tool-popover {
-    inset: auto auto 60px 50%;
-    translate: -50%;
+    inset: auto 0 60px;
+    margin-inline: auto;
+    transform-origin: bottom;
   }
 
   .button {
-    @apply inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-2.5 font-medium whitespace-nowrap hover:bg-raised active:bg-line disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex h-7 items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-2.5 font-medium whitespace-nowrap hover:bg-raised active:bg-line disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45;
   }
 
   .button-main {
@@ -106,6 +133,6 @@ body {
   }
 
   .icon-button {
-    @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink active:bg-line disabled:pointer-events-none disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-on-accent;
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink active:bg-line aria-disabled:pointer-events-none aria-disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-on-accent;
   }
 }

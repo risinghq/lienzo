@@ -53,6 +53,7 @@ export function Leave() {
   return (
     <form class="border-b border-line p-3" {...draft.form}>
       <TextField
+        {...draft.field}
         name="note"
         aria-label="Note for an agent"
         placeholder="Ask an agent to change this"
@@ -71,7 +72,7 @@ export function Leave() {
           />
         </Show>
         <div class="mt-2 flex gap-2">
-          <Button main type="submit" disabled={draft.text().trim() === ""}>
+          <Button main type="submit" busy={draft.isSending() && "Sending"}>
             Leave note
           </Button>
           <AddFile draft={draft} />

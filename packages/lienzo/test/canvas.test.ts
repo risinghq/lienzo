@@ -110,7 +110,7 @@ async function sourceBecomes(expected: string, read = source) {
   for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
     if ((await read()) === expected) return;
   }
-  const notice = await page.getByRole("status").allTextContents();
+  const notice = await page.locator("[data-notice]").allTextContents();
   expect({ source: await read(), notice }).toEqual({
     source: expected,
     notice: [],
@@ -197,7 +197,7 @@ test("an unstamped page lists its elements, and a click selects one read-only", 
 
     // The panel reads nothing from source for an element the source lacks.
     await Bun.sleep(500);
-    expect(await page.getByRole("status").count()).toBe(0);
+    expect(await page.locator("[data-notice]").count()).toBe(0);
   } finally {
     await reload();
   }
@@ -1497,7 +1497,7 @@ test("a style reaches a class and a stylesheet rule together, or neither", async
   await inspector().getByText("src/App.tsx:19:7").waitFor();
   await field.fill("20px");
   await field.blur();
-  await page.getByRole("status").waitFor();
+  await page.locator("[data-notice]").waitFor();
   expect(await source()).toBe(before);
 
   await reload();
@@ -2193,7 +2193,7 @@ test("the keys walk the tree from inside a page, which does not hear them", asyn
   await page.keyboard.type("100%");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "100%" }).waitFor();
-  await page.getByTitle("Fit to window").click();
+  await page.getByRole("button", { name: /^Fit to window/ }).click();
 
   await page.keyboard.press("Escape");
 }, 30_000);
@@ -2722,7 +2722,7 @@ test("an agent's versions open side by side, and keeping one makes it the only o
     }
 
     // Asked again, it opens nothing twice, whichever frame the person is in.
-    await page.getByTitle("Fit to window").click();
+    await page.getByRole("button", { name: /^Fit to window/ }).click();
     await page.frameLocator('[data-frame="b"] iframe').locator("#save").click();
     await inspector().getByText("Classes", { exact: true }).waitFor();
     expect(cli("variation.open", "--name", "title")).toEqual(opened);
@@ -2862,7 +2862,7 @@ test("a frame goes through its versions in place, and takes any size", async () 
   await page.keyboard.press("Enter");
   expect(await inside()).toEqual([1000, 800]);
 
-  await page.getByTitle("Fit to window").click();
+  await page.getByRole("button", { name: /^Fit to window/ }).click();
   const corner = (await frame.locator('[data-edge="width height"]').boundingBox())!;
   await page.mouse.move(corner.x + 4, corner.y + 4);
   await page.mouse.down();
@@ -2876,7 +2876,7 @@ test("a frame goes through its versions in place, and takes any size", async () 
   await frame.getByLabel("Frame height").fill("800");
   await page.keyboard.press("Enter");
   expect(await inside()).toEqual([1280, 800]);
-  await page.getByTitle("Fit to window").click();
+  await page.getByRole("button", { name: /^Fit to window/ }).click();
 }, 60_000);
 
 test("a wish dropped in a gap leaves a note, and its versions need no original", async () => {
@@ -2934,7 +2934,7 @@ test("a wish dropped in a gap leaves a note, and its versions need no original",
 type Moving = { ticks: number; endless: Animation; paused: Animation; end: () => void };
 
 test("a box drawn on a page leaves a note on the area, with what it covers", async () => {
-  await page.getByTitle("Fit to window").click();
+  await page.getByRole("button", { name: /^Fit to window/ }).click();
   const first = (await phone().locator("#plain").boundingBox())!;
   const last = (await phone().locator("#brand").boundingBox())!;
   const drawn = page.locator("[data-area]");
@@ -3040,12 +3040,12 @@ test("a page zoomed out below 25% stays drawn and holds still, and moves again a
       "visible",
     );
 
-    await page.getByTitle("Fit to window").click();
+    await page.getByRole("button", { name: /^Fit to window/ }).click();
     await becomes("running");
     expect(await plays()).toEqual(["running", "paused"]);
     expect(await ticksIn(500)).toBeGreaterThan(10);
   } finally {
-    await page.getByTitle("Fit to window").click();
+    await page.getByRole("button", { name: /^Fit to window/ }).click();
     await moving.evaluate((state) => state.end());
   }
 }, 30_000);
@@ -3063,7 +3063,7 @@ test("the Changes tab shows the edit's diff and commits it", async () => {
   await page.getByRole("button", { name: "Create commit" }).click();
   await page
     .locator("[data-changes]")
-    .getByText(/^Commit [0-9a-f]+: \d+ file\(s\)\.$/)
+    .getByText(/^Commit [0-9a-f]+: 1 file\.$/)
     .waitFor();
 
   expect(git("log", "-1", "--format=%s").trim()).toBe("app: pad save");

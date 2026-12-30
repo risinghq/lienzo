@@ -5,6 +5,7 @@ import {
   Undo2 as Undo,
 } from "lucide";
 import { IconButton } from "../parts/IconButton.tsx";
+import { TipButton } from "../parts/Tooltip.tsx";
 import { keysOf } from "../state/actions.ts";
 import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
 import { stepBack, stepForward } from "../state/edits.ts";
@@ -25,6 +26,8 @@ function onWheel(event: WheelEvent) {
 
 // What acts on the canvas as a whole.
 export function Tools() {
+  const zoomed = () => `${Math.round(view().zoom * 100)}%`;
+
   return (
     <div
       ref={(node) => node.addEventListener("wheel", onWheel, { passive: false })}
@@ -36,7 +39,8 @@ export function Tools() {
       <IconButton
         icon={SquareDashed}
         label="Draw an area"
-        title="Draw a box on a page and write what should change in it (A)"
+        tip="Draw a box on a page and write what should change in it"
+        keys={keysOf("draw")}
         aria-pressed={isDrawing() ? "true" : "false"}
         onClick={() => (isDrawing() ? stopDrawing() : setIsDrawing(true))}
       />
@@ -48,14 +52,14 @@ export function Tools() {
 
       <Divider />
 
-      <button
-        type="button"
+      <TipButton
         class="h-7 w-12 rounded-md text-small text-muted tabular-nums hover:bg-raised hover:text-ink"
-        title={`Fit to window (${keysOf("fit")})`}
+        aria-label={`Fit to window, now at ${zoomed()}`}
+        tip={{ text: "Fit to window", keys: keysOf("fit") }}
         onClick={fit}
       >
-        {Math.round(view().zoom * 100)}%
-      </button>
+        {zoomed()}
+      </TipButton>
       <IconButton
         icon={Search}
         label="Find a command"

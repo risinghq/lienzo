@@ -1,14 +1,16 @@
+import { MotionList, Shimmer } from "@risinghq/ui/solid/feedback";
 import { ArrowDown, ArrowUp, Circle, Square, X } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, flush, For, Show } from "solid-js";
 import type { Step } from "../../../src/project/step.ts";
 import { Button } from "../parts/Button.tsx";
+import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { ask } from "../state/bridge.ts";
 import { apply } from "../state/edits.ts";
-import { frames } from "../state/frames.ts";
+import { frames, type Frame } from "../state/frames.ts";
 import { createPlace } from "../state/places.ts";
 import {
   clearSteps,
@@ -31,17 +33,23 @@ export function Flow() {
   const [name, setName] = createSignal("");
   const [problem, setProblem] = createSignal<string>();
   const [saving, setSaving] = createSignal(false);
+  const [saved, setSaved] = createSignal<string>();
   const frame = () => frames.find((one) => one.id === (recording() ?? chosen() ?? frames[0]?.id));
 
-  async function toggle() {
-    const target = frame();
-    if (!target) return;
-
-    const on = recording() === undefined;
+  async function record(target: Frame, on: boolean) {
     setProblem(undefined);
+    setSaved(undefined);
     if (on) clearSteps();
     setRecording(on ? target.id : undefined);
     await ask(target.id, "record", { on });
+  }
+
+  // The button moves with its step, which takes the focus from it.
+  function move(event: MouseEvent & { currentTarget: HTMLElement }, index: number, by: -1 | 1) {
+    const button = event.currentTarget;
+    moveStep(index, by);
+    flush();
+    button.focus();
   }
 
   async function save(event: SubmitEvent) {
@@ -49,10 +57,13 @@ export function Flow() {
     const target = frame();
     if (!target || saving()) return;
 
-    setProblem(undefined);
+    const id = name().trim();
     setSaving(true);
+    if (recording() !== undefined) await record(target, false);
+    setProblem(undefined);
+
     const result = await apply("frame.add", {
-      id: name().trim(),
+      id,
       path: target.path,
       steps: JSON.stringify(steps),
       width: String(target.width),
@@ -61,12 +72,16 @@ export function Flow() {
 
     if (result.ok) {
       setName("");
+      setSaved(id);
       clearSteps();
     } else setProblem(result.reason);
   }
 
   return (
-    <div data-flow>
+    <Show
+      when={frame()}
+      fallback={<Hint>A flow is recorded in a frame. Add one from the bar at the bottom.</Hint>}
+    >
       <div class="flex gap-2 border-b border-line px-3 pb-3">
         <select
           aria-label="Frame"
@@ -83,7 +98,10 @@ export function Flow() {
             )}
           </For>
         </select>
-        <Button main={steps.length === 0} disabled={!frame()} onClick={() => void toggle()}>
+        <Button
+          main={steps.length === 0}
+          onClick={() => void record(frame()!, recording() === undefined)}
+        >
           <Show
             when={recording() === undefined}
             fallback={<Icon icon={Square} size={10} fill="currentColor" aria-hidden="true" />}
@@ -104,7 +122,7 @@ export function Flow() {
         when={steps.length > 0}
         fallback={<Hint>Press Record and use the page: each click, text and key is a step.</Hint>}
       >
-        <ol class="border-b border-line py-1.5">
+        <MotionList as="ol" class="border-b border-line py-1.5">
           <For each={steps}>
             {(step, index) => (
               <li data-step class="group flex items-start py-0.5 pr-1.5 pl-3 hover:bg-raised">
@@ -115,42 +133,53 @@ export function Flow() {
                   <IconButton
                     icon={ArrowUp}
                     label="Move up"
-                    disabled={index() === 0}
-                    onClick={() => moveStep(index(), -1)}
+                    aria-disabled={index() === 0 ? "true" : undefined}
+                    onClick={(event) => move(event, index(), -1)}
                   />
                   <IconButton
                     icon={ArrowDown}
                     label="Move down"
-                    disabled={index() === steps.length - 1}
-                    onClick={() => moveStep(index(), 1)}
+                    aria-disabled={index() === steps.length - 1 ? "true" : undefined}
+                    onClick={(event) => move(event, index(), 1)}
                   />
                   <IconButton icon={X} label="Remove" onClick={() => removeStep(index())} />
                 </span>
               </li>
             )}
           </For>
-        </ol>
+        </MotionList>
 
         <form class="px-3 py-3" onSubmit={(event) => void save(event)}>
           <TextField
             name="id"
+            required
+            pattern=".*\S.*"
             aria-label="Frame name"
             placeholder="Frame name"
             value={name()}
             onInput={(event) => setName(event.currentTarget.value)}
           />
-          <Button
-            main
-            type="submit"
-            class="mt-2"
-            aria-busy={saving() ? "true" : "false"}
-            disabled={recording() !== undefined || name().trim() === ""}
-          >
-            {saving() ? "Playing the steps twice…" : "Save as frame"}
-          </Button>
-          <Show when={problem()}>{(reason) => <p class="mt-2 text-removed">{reason()}</p>}</Show>
+          <div class="mt-2 flex items-center gap-2">
+            <Button main type="submit" busy={saving() && "Saving"}>
+              Save as frame
+            </Button>
+            <span role="status">
+              <Show when={saving()}>
+                <Shimmer>Playing the steps twice</Shimmer>
+              </Show>
+            </span>
+          </div>
+          <div role="alert">
+            <Show when={problem()}>{(reason) => <p class="mt-2 text-removed">{reason()}</p>}</Show>
+          </div>
         </form>
       </Show>
-    </div>
+
+      <div role="status">
+        <Show when={saved()}>
+          {(id) => <Done>Saved as {id()}. Its frame plays the steps.</Done>}
+        </Show>
+      </div>
+    </Show>
   );
 }

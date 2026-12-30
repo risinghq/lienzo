@@ -11,7 +11,7 @@ const NOTES = 56;
 
 export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: string }) {
   let button!: HTMLButtonElement;
-  let popover!: HTMLDialogElement;
+  let popover!: HTMLDivElement;
   const [open, setOpen] = createSignal(false);
   const close = () => popover.hidePopover();
 
@@ -21,7 +21,8 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
   function place() {
     const anchor = button.getBoundingClientRect();
     const beside = (button.closest("aside") ?? button).getBoundingClientRect();
-    const { width, height } = popover.getBoundingClientRect();
+    // Its size at rest, as it still grows into it.
+    const { offsetWidth: width, offsetHeight: height } = popover;
 
     const sides = [beside.left - width - EDGE, beside.right + EDGE];
     const free = sides.find((left) => left >= EDGE && left + width <= innerWidth - EDGE);
@@ -30,6 +31,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
 
     popover.style.left = `${left}px`;
     popover.style.top = `${top}px`;
+    popover.style.transformOrigin = `${left < anchor.left ? "right" : "left"} ${anchor.top - top}px`;
     popover.style.maxHeight = `${innerHeight - top - EDGE}px`;
   }
 
@@ -74,9 +76,11 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         <ColorSwatch value={resolveColor(props.value, props.tokens)} />
       </button>
 
-      <dialog
+      <div
         ref={popover}
+        role="dialog"
         popover="auto"
+        data-enter="scale"
         aria-label={`Colour of ${props.name}`}
         class={styles.popover}
         onToggle={toggled}
@@ -92,7 +96,7 @@ export function ColorPicker(props: Omit<ColorEditorProps, "close"> & { name: str
         <Show when={open()}>
           <ColorEditor {...props} close={close} />
         </Show>
-      </dialog>
+      </div>
     </>
   );
 }

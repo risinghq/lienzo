@@ -1,4 +1,5 @@
 import { createSignal, Show } from "solid-js";
+import { Copy } from "../parts/Copy.tsx";
 import { addNote, noted } from "../state/notes.ts";
 import { selected } from "../state/selection.ts";
 
@@ -15,13 +16,8 @@ function refused(at: string | undefined) {
 }
 
 export function Handoff(props: { text: string; at: string | undefined }) {
-  const [copied, setCopied] = createSignal<"yes" | "no">();
+  const [isRefused, setIsRefused] = createSignal(false);
   const targets = refused(props.at);
-  const copy = () =>
-    navigator.clipboard.writeText(props.text).then(
-      () => setCopied("yes"),
-      () => setCopied("no"),
-    );
 
   return (
     <>
@@ -31,11 +27,15 @@ export function Handoff(props: { text: string; at: string | undefined }) {
             Leave for an agent
           </button>
         </Show>
-        <button type="button" class={button} onClick={() => void copy()}>
-          {copied() === "yes" ? "Copied" : "Copy for an agent"}
-        </button>
+        <Copy
+          class={button}
+          text={props.text}
+          label="Copy for an agent"
+          failed={() => setIsRefused(true)}
+        />
       </div>
-      <Show when={copied() === "no"}>
+      <Show when={isRefused()}>
+        <p class="mt-2">The browser did not let lienzo copy it. Select it here:</p>
         <pre data-handoff class="mt-2 whitespace-pre-wrap select-text">
           {props.text}
         </pre>

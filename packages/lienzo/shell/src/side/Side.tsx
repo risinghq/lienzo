@@ -19,6 +19,7 @@ import { Layers } from "../layers/Layers.tsx";
 import { Notes } from "../notes/Notes.tsx";
 import { Icon, type IconNode } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
+import { TipButton } from "../parts/Tooltip.tsx";
 import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
 import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel.ts";
@@ -44,12 +45,11 @@ function Tab(props: { id: PanelId }) {
   const waiting = () => (props.id === "notes" ? unresolved().length : 0);
 
   return (
-    <button
-      type="button"
+    <TipButton
       role="tab"
       aria-selected={isOpen() && panel() === props.id ? "true" : "false"}
       aria-label={waiting() > 0 ? `${part().label}, ${waiting()} open` : part().label}
-      title={part().label}
+      tip={{ text: part().label, isName: true }}
       class="relative grid h-7 max-w-9 flex-1 place-items-center rounded-md text-muted hover:text-ink aria-selected:bg-raised aria-selected:text-ink"
       onClick={() => setPanel(props.id)}
     >
@@ -60,7 +60,7 @@ function Tab(props: { id: PanelId }) {
           {waiting()}
         </span>
       </Show>
-    </button>
+    </TipButton>
   );
 }
 

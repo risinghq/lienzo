@@ -1,8 +1,11 @@
-import { createSignal, For, refresh, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, Match, refresh, Show, Switch } from "solid-js";
 import type { ChangeData, CommitData, ProposeData } from "../../../src/protocol.ts";
 import { run } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
+import { countOf } from "../parts/count.ts";
 import { Diff } from "../parts/Diff.tsx";
+import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -25,49 +28,26 @@ function File(props: { change: ChangeData }) {
   );
 }
 
-export function Changes() {
-  const changes = createAnswer(() => {
-    revision();
+// The two ways the changes leave lienzo.
+type Way = "commit" | "propose";
+type Outcome = ({ way: "commit" } & CommitData) | ({ way: "propose" } & ProposeData);
 
-    return listed<ChangeData>(run("change.list", {}));
-  });
-  const [message, setMessage] = createSignal("");
-  const [made, setMade] = createSignal<CommitData>();
-  const [proposed, setProposed] = createSignal<ProposeData>();
-  const list = () => changes()?.items ?? [];
-  const blocked = () => message().trim() === "" || list().some((change) => change.foreign !== null);
-
-  async function commit(event: SubmitEvent) {
-    event.preventDefault();
-    const result = await apply("change.commit", { message: message() });
-    if (!result.ok) return;
-
-    setProposed(undefined);
-    setMade(result.data as CommitData);
-    setMessage("");
-  }
-
-  async function propose() {
-    const result = await apply("change.propose", { message: message() });
-    if (!result.ok) return;
-
-    setMade(undefined);
-    setProposed(result.data as ProposeData);
-    setMessage("");
-  }
+function Told(props: { outcome: Outcome }) {
+  const pull = () => (props.outcome.way === "propose" ? props.outcome : undefined);
+  const made = () => (props.outcome.way === "commit" ? props.outcome : undefined);
 
   return (
-    <div data-changes>
+    <Done>
       <Show when={made()}>
         {(commit) => (
-          <p class="border-b border-line px-3 py-2 text-muted">
-            Commit {commit().commit}: {commit().files.length} file(s).
-          </p>
+          <span>
+            Commit {commit().commit}: {countOf(commit().files)}.
+          </span>
         )}
       </Show>
-      <Show when={proposed()}>
+      <Show when={pull()}>
         {(pull) => (
-          <p class="border-b border-line px-3 py-2 text-muted">
+          <span>
             {pull().opened ? "Pull request opened" : "Pull request updated"} from{" "}
             <span class="font-mono">{pull().branch}</span>:{" "}
             <a
@@ -78,55 +58,97 @@ export function Changes() {
             >
               {pull().pull}
             </a>
-          </p>
+          </span>
         )}
       </Show>
+    </Done>
+  );
+}
 
-      <Show
-        when={list().length > 0}
-        fallback={
-          <Show
-            when={changes()?.problem}
-            fallback={
-              <Show when={changes()}>
-                <Hint>lienzo and its agents changed nothing since the last commit.</Hint>
-              </Show>
-            }
-          >
-            {(why) => <Problem what="The changes" why={why()} retry={() => refresh(changes)} />}
-          </Show>
-        }
-      >
-        {/* The host of a session proposes them, under the person's account. */}
-        <Show
-          when={!inSession}
-          fallback={
-            <p class="border-b border-line px-3 pb-3 text-muted">
-              Propose, at the top right, opens a pull request with these.
-            </p>
-          }
-        >
-          <form class="border-b border-line px-3 pb-3" onSubmit={(event) => void commit(event)}>
+// What a person can do with the changes from here, or else where to do it.
+function Ways(props: { hasForeign: boolean; children: JSX.Element }) {
+  return (
+    <Switch fallback={props.children}>
+      {/* The host of a session proposes them, under the person's account. */}
+      <Match when={inSession}>
+        <p class="border-b border-line px-3 pb-3 text-muted">
+          Propose, at the top right, opens a pull request with these.
+        </p>
+      </Match>
+      <Match when={props.hasForeign}>
+        <p class="border-b border-line px-3 pb-3 text-muted">
+          A file below also holds changes made outside lienzo. Commit these with git, so that you
+          choose what goes in.
+        </p>
+      </Match>
+    </Switch>
+  );
+}
+
+export function Changes() {
+  const changes = createAnswer(() => {
+    revision();
+
+    return listed<ChangeData>(run("change.list", {}));
+  });
+  const [message, setMessage] = createSignal("");
+  const [doing, setDoing] = createSignal<Way>();
+  const [outcome, setOutcome] = createSignal<Outcome>();
+  const list = () => changes()?.items ?? [];
+  const hasForeign = () => list().some((change) => change.foreign !== null);
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (doing()) return;
+
+    const way = (event.submitter as HTMLButtonElement).value as Way;
+    setDoing(way);
+    const result = await apply(`change.${way}`, { message: message() }).finally(() =>
+      setDoing(undefined),
+    );
+    if (!result.ok) return;
+
+    setOutcome({ way, ...(result.data as object) } as Outcome);
+    setMessage("");
+  }
+
+  return (
+    <div data-changes>
+      <Show when={list().length > 0}>
+        <Ways hasForeign={hasForeign()}>
+          <form class="border-b border-line px-3 pb-3" onSubmit={(event) => void submit(event)}>
             <TextField
               name="message"
               aria-label="Commit message"
               placeholder="Commit message"
+              required
+              pattern=".*\S.*"
               value={message()}
               onInput={(event) => setMessage(event.currentTarget.value)}
             />
             <div class="mt-2 flex gap-2">
-              <Button main type="submit" disabled={blocked()}>
+              <Button main type="submit" value="commit" busy={doing() === "commit" && "Committing"}>
                 Create commit
               </Button>
-              <Button disabled={blocked()} onClick={() => void propose()}>
+              <Button type="submit" value="propose" busy={doing() === "propose" && "Proposing"}>
                 Propose changes
               </Button>
             </div>
           </form>
-        </Show>
-
-        <For each={list()}>{(change) => <File change={change} />}</For>
+        </Ways>
       </Show>
+
+      <div role="status">
+        <Show when={outcome()}>{(told) => <Told outcome={told()} />}</Show>
+      </div>
+
+      <Show when={changes()?.problem}>
+        {(why) => <Problem what="The changes" why={why()} retry={() => refresh(changes)} />}
+      </Show>
+      <Show when={changes() && !changes()?.problem && list().length === 0 && !outcome()}>
+        <Hint>lienzo and its agents changed nothing since the last commit.</Hint>
+      </Show>
+      <For each={list()}>{(change) => <File change={change} />}</For>
     </div>
   );
 }

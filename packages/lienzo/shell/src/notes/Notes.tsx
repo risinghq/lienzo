@@ -1,6 +1,8 @@
+import { MotionList } from "@risinghq/ui/solid/feedback";
 import { createEffect, createMemo, For, Show } from "solid-js";
 import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
+import { countOf } from "../parts/count.ts";
 import { Hint } from "../parts/Hint.tsx";
 import { Place } from "../parts/Place.tsx";
 import { TextField } from "../parts/TextField.tsx";
@@ -52,8 +54,6 @@ function Where(props: { element: NoteElement; note: NoteData }) {
     </span>
   );
 }
-
-const countOf = ({ length }: string[]) => `${length} ${length === 1 ? "file" : "files"}`;
 
 function Picture(props: { name: string; file: string }) {
   const url = () => urlOf(`picture/${props.file}`);
@@ -165,6 +165,7 @@ function Note(props: { note: NoteData }) {
       <form class="mt-2" {...draft.form}>
         <div class="flex gap-2">
           <TextField
+            {...draft.field}
             name="reply"
             aria-label={`Reply to note ${props.note.id}`}
             placeholder={props.note.state === "resolved" ? "Reply to reopen" : "Reply"}
@@ -185,7 +186,7 @@ function Note(props: { note: NoteData }) {
         <DraftAttached draft={draft} />
         <Show when={!draft.isEmpty()}>
           <div class="mt-2 flex gap-2">
-            <Button main type="submit" disabled={draft.text().trim() === ""}>
+            <Button main type="submit" busy={draft.isSending() && "Sending"}>
               Reply
             </Button>
             <AddFile draft={draft} />
@@ -214,7 +215,9 @@ export function Notes() {
           </Hint>
         }
       >
-        <For each={ids()}>{(id) => <Note note={notes().find((note) => note.id === id)!} />}</For>
+        <MotionList as="div">
+          <For each={ids()}>{(id) => <Note note={notes().find((note) => note.id === id)!} />}</For>
+        </MotionList>
       </Show>
 
       <Show when={resolved() > 0}>

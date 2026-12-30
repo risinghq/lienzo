@@ -30,6 +30,7 @@ export function Ask(props: {
         onKeyDown={(event) => event.key === "Escape" && props.cancel()}
       >
         <TextField
+          {...props.draft.field}
           name={props.name}
           aria-label={props.question}
           placeholder={props.question}
@@ -41,7 +42,7 @@ export function Ask(props: {
         <p class="mt-1.5 text-small break-words text-muted">{props.where}</p>
         {props.children}
         <div class="mt-2 flex gap-2">
-          <Button main type="submit" disabled={props.draft.text().trim() === ""}>
+          <Button main type="submit" busy={props.draft.isSending() && "Sending"}>
             Leave note
           </Button>
           <AddFile draft={props.draft} />

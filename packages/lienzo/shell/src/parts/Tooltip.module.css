@@ -1,0 +1,28 @@
+@reference "../style.css";
+
+.tip {
+  @apply m-0 max-w-64 items-center gap-2 rounded-md border-0 bg-ink px-2 py-1 text-small text-panel shadow-lg;
+
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--motion-feedback),
+    scale var(--motion-feedback);
+
+  &:not([hidden]) {
+    display: flex;
+  }
+
+  &:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: 0.95;
+  }
+
+  /* The next one along a bar takes its place at once. */
+  &[data-instant] {
+    transition: none;
+  }
+}
+
+.keys {
+  @apply shrink-0 font-sans opacity-65;
+}
