@@ -1,10 +1,22 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { rowsOf } from "../layers/rows.ts";
+import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { readyActions, written, type Action } from "../state/actions.ts";
-import { frames } from "../state/frames.ts";
+import { ask } from "../state/bridge.ts";
+import { addFrame, frames } from "../state/frames.ts";
+import { framesToSearch, readLayers, type Layer } from "../state/layers.ts";
+import { findPages, pages, parameterOf, setAsked } from "../state/pages.ts";
 import { isFinding, setIsFinding } from "../state/palette.ts";
-import { fitFrames } from "../state/view.ts";
+import { select, type Target } from "../state/selection.ts";
+import { STILL_BELOW_ZOOM } from "../state/tier.ts";
+import { fitElement, fitFrames } from "../state/view.ts";
 
 type Row = Pick<Action, "label" | "keys" | "run"> & { group: string };
+
+const PAGE_WIDTH = 1280;
+
+// Past these a person types one more word.
+const MOST_LAYERS = 50;
 
 const goTo = (): Row[] =>
   frames.map(({ id, path, width }) => ({
@@ -13,100 +25,113 @@ const goTo = (): Row[] =>
     run: () => fitFrames([id], 0),
   }));
 
-// Every word typed has to be in the row, in any order.
-function matching(rows: Row[], query: string): Row[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+function openPage(path: string) {
+  if (parameterOf(path)) return void setAsked(path);
 
-  return rows.filter(({ label, group }) => {
-    const text = `${label} ${group}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  const added = addFrame(path, PAGE_WIDTH);
+  queueMicrotask(() => fitFrames([added], STILL_BELOW_ZOOM));
 }
 
-const optionId = (index: number) => `command-${index}`;
+const toOpen = (): Row[] =>
+  pages().map(({ label, path }) => ({
+    label: `Open ${label}`,
+    group: "Page",
+    run: () => openPage(path),
+  }));
+
+// An element can be out of view in its page, and its page out of view on the
+// canvas.
+async function goToLayer(target: Target) {
+  const { frame, at, index } = target;
+  select(target, false);
+
+  const box = await ask(frame, "reveal", { ref: { at, index } }).catch(() => null);
+  if (box) fitElement(frame, box);
+}
+
+const layerRows = (layers: Layer[], page: string): Row[] =>
+  rowsOf(layers, () => true, [], "").map(({ target, component, tag, text }) => ({
+    label: [component, tag, text].filter(Boolean).join(" "),
+    group: `Layer on ${page}`,
+    run: () => void goToLayer(target),
+  }));
+
+// The layers of every page on the canvas, in the order of their frames. Each
+// page adds its own when it answers.
+function createLayers(): () => Row[] {
+  const [found, setFound] = createSignal<Row[][]>([]);
+
+  framesToSearch().forEach(({ id, path }, place) => {
+    readLayers(id).then(
+      (layers) => setFound((all) => Object.assign([...all], { [place]: layerRows(layers, path) })),
+      () => {},
+    );
+  });
+
+  return () => found().flat();
+}
 
 // Mounted while it is open, so it starts with an empty search each time.
 function Search(props: { close(): void }) {
-  const [query, setQuery] = createSignal("");
-  const [current, setCurrent] = createSignal(0);
+  const [typed, setTyped] = createSignal("");
+  const query = () => typed().trim();
 
-  const all = [...readyActions(), ...goTo()];
-  const rows = createMemo(() => matching(all, query()));
+  const actions = [...readyActions(), ...goTo()];
+  const layers = createLayers();
+  const matching = (rows: Row[]) =>
+    rows.filter(({ label, group }) => hasWords(`${label} ${group}`, query()));
 
-  createEffect(() => {
-    document.getElementById(optionId(current()))?.scrollIntoView({ block: "nearest" });
+  // A page has too many layers to read through, so they wait for a word.
+  const rows = createMemo(() => [
+    ...matching([...actions, ...toOpen()]),
+    ...(query() ? matching(layers()).slice(0, MOST_LAYERS) : []),
+  ]);
+
+  const { field, Rows, restart } = createFinder({
+    rows,
+    clickTakes: true,
+    take(row) {
+      // The dialog gives the focus back first, as an action can move it.
+      props.close();
+      row.run();
+    },
   });
 
-  function choose(row: Row | undefined) {
-    if (!row) return;
-
-    // The dialog gives the focus back first, as an action can move it.
-    props.close();
-    row.run();
-  }
-
-  function press(event: KeyboardEvent) {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const { length } = rows();
-
-    if (step && length > 0) {
-      event.preventDefault();
-      setCurrent((index) => (index + step + length) % length);
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      choose(rows()[current()]);
-    }
-  }
+  findPages();
 
   return (
     <>
       <input
-        role="combobox"
-        aria-label="Find a command"
-        aria-expanded="true"
-        aria-controls="commands"
-        aria-activedescendant={rows().length > 0 ? optionId(current()) : undefined}
-        placeholder="Find a command or a frame"
-        autocomplete="off"
-        spellcheck={false}
+        {...field}
+        aria-label="Find a command, a page or a layer"
+        placeholder="Find a command, a page or a layer"
         autofocus
         class="h-11 w-full shrink-0 border-b border-line bg-transparent px-4 outline-none placeholder:text-muted"
         onInput={(event) => {
-          setQuery(event.currentTarget.value);
-          setCurrent(0);
+          setTyped(event.currentTarget.value);
+          restart();
         }}
-        onKeyDown={press}
       />
 
-      <ul id="commands" role="listbox" aria-label="Commands" class="min-h-0 overflow-y-auto p-1.5">
-        <For each={rows()}>
-          {(row, index) => (
-            <li
-              id={optionId(index())}
-              role="option"
-              aria-selected={index() === current()}
-              class="flex h-8 cursor-default items-center gap-3 rounded-md px-2.5 aria-selected:bg-raised"
-              onPointerMove={() => setCurrent(index())}
-              onClick={() => choose(row)}
-            >
-              <span class="min-w-0 flex-1 truncate">{row.label}</span>
-              <span class="shrink-0 text-small text-muted">
-                {row.keys ? written(row.keys[0]!) : row.group}
-              </span>
-            </li>
-          )}
-        </For>
-      </ul>
+      <Rows label="Commands" class="min-h-0 overflow-y-auto p-1.5">
+        {(row) => (
+          <>
+            <span class="min-w-0 flex-1 truncate">{row.label}</span>
+            <span class="shrink-0 text-small text-muted">
+              {row.keys ? written(row.keys[0]!) : row.group}
+            </span>
+          </>
+        )}
+      </Rows>
 
       <Show when={rows().length === 0}>
-        <p class="px-4 pb-4 text-muted">No command has these words.</p>
+        <p class="px-4 pb-4 text-muted">No command, page or layer has these words.</p>
       </Show>
     </>
   );
 }
 
-// Everything the canvas can do now, found by its words.
+// Everything the canvas can do or go to now, found by its words.
 export function Palette() {
   let dialog!: HTMLDialogElement;
 

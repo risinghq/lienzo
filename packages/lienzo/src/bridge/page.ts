@@ -7,9 +7,11 @@ import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
+import { linksOf } from "./links.ts";
 import { matchedBy } from "./matched.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { record } from "./record.ts";
+import { reveal } from "./reveal.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
 import { nextFrame, setStill, wireStill } from "./still.ts";
@@ -323,6 +325,13 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     return node ? componentsOf(node) : [];
   },
   track,
+  links: () => linksOf(),
+  reveal: ({ ref }) => {
+    const node = nodeOf(ref);
+    if (node) reveal(node);
+
+    return boxOf(node);
+  },
   keys: ({ chords }) => {
     taken = chords;
 

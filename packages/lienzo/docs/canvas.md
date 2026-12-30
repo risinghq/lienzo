@@ -48,10 +48,23 @@ The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
 
-In a project whose dev server runs Storybook, "Add frame" also has a "Story"
-list of its stories. Picking one fills the path with the story's own page, which
-draws it alone through the project's `.storybook/preview`. The default frames on
-`/` show Storybook's manager, which lienzo does not stamp.
+## Finding a page or a layer
+
+"Add frame" lists the pages of the project. They come from the files of its
+router ([`page.list`](commands.md)), the frames on the canvas and the links on
+their pages. A Vite project declares its routes in code, so its list holds only
+the last two. Type part of a name to find a page, or type any address that
+starts with `/`. Enter opens it at 1280 px, and a screen button at that screen's
+width. A page with a parameter, as `/house/[id]`, asks for its value first.
+
+In a project whose dev server runs Storybook, the list holds its stories
+instead. A story's frame is its own page, which draws it alone through the
+project's `.storybook/preview`. The default frames on `/` show Storybook's
+manager, which lienzo does not stamp.
+
+Ctrl K finds the same pages, the frames, every command and, once a word is
+typed, the layers of every page on the canvas. Choosing a layer selects it,
+scrolls its page to it and zooms to it.
 
 ## Pointer and keys
 
@@ -73,7 +86,7 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 | Shift Enter                   | Selects the parent.                                                        |
 | Tab, Shift Tab                | Selects the next sibling, or the previous one.                             |
 | Escape                        | Clears the selection.                                                      |
-| Ctrl K                        | Opens the list of commands, to find one by its words.                      |
+| Ctrl K                        | Finds a command, [a page or a layer](#finding-a-page-or-a-layer).          |
 | Shift 1, Shift 2, Shift 0     | Zooms to every frame, to the selected element, to 100%.                    |
 | Ctrl +, Ctrl -                | Zooms in, out.                                                             |
 | Ctrl \                        | Hides the panels, or brings them back.                                     |
@@ -89,7 +102,9 @@ draws it alone through the project's `.storybook/preview`. The default frames on
 
 The keys work with the focus in a page too, and the page does not hear them. In
 a panel, Tab, Enter, Space and the arrows belong to the control that has the
-focus. While a flow records, the keys pressed in its page are a visitor's.
+focus. A text field keeps the keys that edit its text, and the Ctrl keys of the
+view and the panels, as Ctrl K, work from it. While a flow records, the keys
+pressed in its page are a visitor's.
 
 The Keys button of the bottom bar lists them all.
 

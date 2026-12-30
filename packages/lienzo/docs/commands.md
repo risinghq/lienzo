@@ -116,6 +116,7 @@ site, each DOM element carries its location in a `data-lz` attribute.
 | Command             | Parameters               | Does                                                      |
 | ------------------- | ------------------------ | --------------------------------------------------------- |
 | `variant.set`       | `at`, `variant`, `class` | Sets a class under a Tailwind variant, as `hover:bg-red`. |
+| `page.list`         |                          | Lists the pages the file router serves, with their files. |
 | `page.create`       | `route`                  | Creates the page file the router serves for a route.      |
 | `story.create`      | `file`                   | Creates a `Default` story beside a React component.       |
 | `component.extract` | `at`, `name`             | Moves an element into a new component and imports it.     |

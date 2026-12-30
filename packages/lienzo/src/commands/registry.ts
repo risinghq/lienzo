@@ -29,6 +29,7 @@ import {
   noteUndo,
 } from "./note.ts";
 import { noteCopy } from "./note-copy.ts";
+import { pageList } from "./page.ts";
 import { elementCode, elementPaste } from "./paste.ts";
 import { propSet } from "./prop.ts";
 import { ruleFind, ruleGet, ruleSet } from "./rule.ts";
@@ -57,6 +58,7 @@ export const commands: Command[] = [
   classSet,
   classRemove,
   variantSet,
+  pageList,
   pageCreate,
   storyCreate,
   componentExtract,

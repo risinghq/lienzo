@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { detect, folders } from "../src/project/detect.ts";
+import { routesOf } from "../src/project/routes.ts";
 
 const manifest = (needs: string[], scripts: Record<string, string> = {}) =>
   JSON.stringify({ scripts, dependencies: Object.fromEntries(needs.map((name) => [name, "1"])) });
@@ -108,6 +109,28 @@ test("detect reads the stack, manager, commands and pages of the project in a fo
     };
     expect({ name, got }).toEqual({ name, got: expected });
   }
+});
+
+test("routesOf keeps a page's parameters and leaves out files that are no page", async () => {
+  const { paths, read } = repo({
+    "app/page.tsx": "",
+    "app/house/[id]/page.tsx": "",
+    "app/docs/[[...parts]]/page.tsx": "",
+    "app/about_us/page.tsx": "",
+    "app/_parts/page.tsx": "",
+    "app/@modal/login/page.tsx": "",
+    "app/feed/(.)photo/page.tsx": "",
+    "app/house/[id]/layout.tsx": "",
+    "pages/404.tsx": "",
+    "pages/api/hook.ts": "",
+  });
+
+  expect(await routesOf("next", "", paths, read)).toEqual([
+    { path: "/", file: "app/page.tsx" },
+    { path: "/about_us", file: "app/about_us/page.tsx" },
+    { path: "/docs", file: "app/docs/[[...parts]]/page.tsx" },
+    { path: "/house/[id]", file: "app/house/[id]/page.tsx" },
+  ]);
 });
 
 test("a folder with no known stack, or a manifest that is not JSON, detects nothing", async () => {

@@ -600,6 +600,7 @@ State modules and what each owns:
 | `view.ts`       | Pan and zoom.                                              |
 | `hidden.ts`     | The elements hidden on the canvas.                         |
 | `layers.ts`     | The tree of each page.                                     |
+| `pages.ts`      | The pages a frame can open, and the one asked for.         |
 | `recorder.ts`   | The steps of a recording.                                  |
 | `stories.ts`    | The stories of the project.                                |
 | `project.ts`    | The project's name and settings.                           |
