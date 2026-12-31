@@ -7,8 +7,8 @@ import { bridgeScript } from "../bridge/script.ts";
 import { familyOf } from "../source/family.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
-import { middleware } from "./middleware.ts";
-import { hearing, resend } from "./resend.ts";
+import { canvasPlugin } from "./canvas-plugin.ts";
+import { hearing } from "./resend.ts";
 import { tagPlaces } from "./tags.ts";
 
 // Marks the elements of every file a language reads with their addresses,
@@ -59,10 +59,6 @@ export default function lienzo(
 
     configureServer(dev) {
       server = dev;
-      if (!project) return;
-      const client = `${dev.config.base}@vite/client`;
-      const written = resend(dev);
-      dev.middlewares.use(middleware(project, client, { written, agents }));
     },
 
     // The page carries the script that answers the canvas, inline, so a build
@@ -134,5 +130,5 @@ export default function lienzo(
     },
   };
 
-  return [plugin, places.plugin];
+  return [plugin, places.plugin, ...(project ? [canvasPlugin(project, agents)] : [])];
 }

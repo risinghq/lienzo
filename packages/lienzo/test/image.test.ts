@@ -121,6 +121,84 @@ test.each(PROJECTS)("shows an image the way a $needs page names one", async (one
   expect(await code()).not.toContain("wide-hero");
 });
 
+const NEXT_PAGE = `import Image from "next/image";
+import cup from "../../public/cup.png";
+export const Site = () => (
+  <main>
+    <p>Hi</p>
+    <Image src={cup} alt="" placeholder="blur" sizes="50vw" />
+  </main>
+);
+`;
+const ASTRO_PAGE = `---
+import { Image } from "astro:assets";
+---
+<main>
+  <p>Hi</p>
+  <Image src="/docs/cup.png" alt="" width="20" height="30" />
+</main>
+`;
+
+// A page that uses its framework's image component, and how that component then
+// shows an imported file and `cup.png` by its address.
+const COMPONENTS = [
+  {
+    needs: "next",
+    page: `${SITE}.tsx`,
+    source: NEXT_PAGE,
+    imported: `<Image src={wideHero} alt="A hall" />`,
+    changed: `<Image src={wideHero} alt="" placeholder="blur" sizes="50vw" />`,
+    served: `<Image src="/cup.png" width={20} height={30} alt="A hall" />`,
+  },
+  {
+    needs: "astro",
+    page: `${SITE}.astro`,
+    source: ASTRO_PAGE,
+    base: "/docs/",
+    imported: `<Image src={wideHero} alt="A hall" />`,
+    changed: `<Image src={wideHero} alt="" width="20" height="5" />`,
+    served: `<Image src="/docs/cup.png" width="20" height="30" alt="A hall" />`,
+  },
+];
+
+test.each(COMPONENTS)("shows an image in the image component of $needs", async (one) => {
+  const { needs, page, source, base, imported, changed, served } = one;
+  const project = { ...(await projectOf(needs, page, source)), base };
+  const code = () => Bun.file(path.join(project.root, page)).text();
+
+  const at = addressOf(source, page, "<Image");
+  const { data } = await run(project, "image.get", { at });
+  expect(data).toEqual({ file: "public/cup.png", alt: "" });
+  await run(project, "image.set", { at, file: HERO });
+  expect(await code()).toContain(changed);
+
+  const beside = { at: addressOf(source, page, "<p>"), place: "after", file: HERO, alt: "A hall" };
+  await Bun.write(path.join(project.root, page), source);
+  const { data: placed } = await run(project, "image.insert", beside);
+  expect(await code()).toContain(imported);
+
+  // An address tells the component no size, so the tag takes the file's.
+  await run(project, "image.set", { at: (placed as { at: string }).at, file: "public/cup.png" });
+  expect(await code()).toContain(served);
+});
+
+test("a Vite project under a base imports the images its site serves", async () => {
+  const page = `${SITE}.tsx`;
+  const held = await projectOf("react", page, JSX);
+  const project = { ...held, base: "/docs/" };
+  const at = addressOf(JSX, page, "<p>");
+
+  const result = await run(project, "image.insert", { at, place: "after", file: "public/cup.png" });
+  const code = await Bun.file(path.join(project.root, page)).text();
+  expect(code).toContain(`import cup from "/cup.png";`);
+  expect(code).toContain(`<img src={cup} alt="" width={20} height={30} />`);
+
+  const { at: added } = result.data as { at: string };
+  expect((await run(project, "image.get", { at: added })).data).toMatchObject({
+    file: "public/cup.png",
+  });
+});
+
 const PAGE = "src/Page.tsx";
 let project: Project;
 let past: ReturnType<typeof history>;

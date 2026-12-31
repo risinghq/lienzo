@@ -255,6 +255,7 @@ export const elementGet: Command = {
       tag: tag.name,
       classes: classes.ok ? classes.value : null,
       text: tag.text.ok ? tag.text.value.trim() : null,
+      ...(tag.image && { image: true }),
     };
 
     return { ok: true, changed: [], data };

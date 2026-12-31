@@ -39,7 +39,9 @@ export const pageList: Command = {
       readdir(project.root),
       ...routerFolders(stack).map((folder) => filesIn(project, folder)),
     ]);
-    const data: PageData[] = await routesOf(stack, "", [...top, ...routed.flat()], text);
+    const routes = await routesOf(stack, "", [...top, ...routed.flat()], text);
+    const under = (project.base ?? "/").slice(0, -1);
+    const data: PageData[] = routes.map((route) => ({ ...route, path: under + route.path }));
 
     return { ok: true, changed: [], data };
   },

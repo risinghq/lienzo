@@ -24,11 +24,11 @@ export function Details(props: { target: Target; detail: Detail }) {
 
   return (
     <>
+      <Show when={selection().length === 1 && data().image}>
+        <Picture at={props.target.at} />
+      </Show>
       <Show when={selection().length === 1}>
         <Component />
-      </Show>
-      <Show when={selection().length === 1 && data().tag === "img"}>
-        <Picture at={props.target.at} />
       </Show>
       <Show when={data().text !== null} fallback={<Pieces at={props.target.at} />}>
         <Text at={props.target.at} text={data().text ?? ""} />

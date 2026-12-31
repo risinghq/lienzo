@@ -33,13 +33,12 @@ type Mark = { at: number; text: string };
 // For Vue the mark is a `ref_key`. Vue reads that prop only beside a `ref`,
 // keeps it on the component and never writes it to the page. A component with a
 // `ref` gets one from the compiler, so it carries no mark.
-function markOf(
+function usageMark(
   element: Element,
   address: Addresses,
   usages: "react" | "vue" | undefined,
 ): Mark | undefined {
-  const { host, start, nameEnd, attributesEnd } = element;
-  if (host) return { at: nameEnd, text: ` ${ATTRIBUTE}="${address(start)}"` };
+  const { start, nameEnd, attributesEnd } = element;
 
   if (usages === "vue" && isVueComponent(element)) {
     return { at: nameEnd, text: ` ${VUE_USAGE}="${address(start)}"` };
@@ -50,6 +49,22 @@ function markOf(
   }
 
   return undefined;
+}
+
+// A framework's image component gets both marks: it passes the attribute on to
+// its `<img>`, which is the node a person selects.
+function marksOf(
+  element: Element,
+  address: Addresses,
+  usages: "react" | "vue" | undefined,
+): Mark[] {
+  const { host, image, start, nameEnd } = element;
+  const own = { at: nameEnd, text: ` ${ATTRIBUTE}="${address(start)}"` };
+  if (host) return [own];
+
+  const usage = usageMark(element, address, usages);
+
+  return [...(image ? [own] : []), ...(usage ? [usage] : [])];
 }
 
 // A component's tag where the stamped code holds it, and its address.
@@ -87,7 +102,7 @@ export function stamp(
   }: { usages?: "react" | "vue"; address?: Addresses } = {},
 ): Stamped | undefined {
   const elements = language.elements(file, source);
-  const marks = elements.flatMap((element) => markOf(element, address, usages) ?? []);
+  const marks = elements.flatMap((element) => marksOf(element, address, usages));
   if (marks.length === 0) return undefined;
 
   const out = new MagicString(source);

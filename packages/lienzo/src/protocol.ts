@@ -120,8 +120,14 @@ export type Result =
 export type Placed = { at: string | null; with?: string[] };
 
 // What `element.get` returns. null marks a class list or text the source
-// computes, which no command can set.
-export type ElementData = { tag: string; classes: string | null; text: string | null };
+// computes, which no command can set. `image` is set on an `<img>` and on a
+// framework's component for one.
+export type ElementData = {
+  tag: string;
+  classes: string | null;
+  text: string | null;
+  image?: boolean;
+};
 
 // What `text.get` returns. `text` is as a page shows it. `own` marks text the
 // element itself holds; the rest comes from data or a prop. When several places

@@ -1,6 +1,7 @@
 import { parse as parseAstro } from "@astrojs/compiler-rs";
 import type { Signature } from "../component.ts";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
+import { imageTagsOf } from "../image-tag.ts";
 import { elementsOf } from "../jsx/elements.ts";
 import type { Attribute, Element } from "../language.ts";
 import { nameOf, unwrapped } from "../literal.ts";
@@ -54,7 +55,10 @@ function astroElement(element: Element): Element {
 
 // Every element of the template, in source order. Throws on a syntax error.
 export function elements(file: string, source: string): Element[] {
-  return elementsOf(source, parse(file, source)).map(astroElement);
+  const root = parse(file, source);
+  const { program } = root.frontmatter as { program: Node };
+
+  return elementsOf(source, root, imageTagsOf(program)).map(astroElement);
 }
 
 export function strings(file: string, source: string): Named[] {

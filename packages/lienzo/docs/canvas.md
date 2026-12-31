@@ -376,11 +376,11 @@ A PNG, JPEG, GIF, WebP or SVG of up to 5 MB is copied as it is. Any other image
 the browser can draw is redrawn as a WebP of at most 2000 px a side. On the
 playground of the site, an image of your own cannot be added.
 
-For a selected `<img>`, the inspector shows its file. "Change" shows another
-file of the project in its place, and "Add an image" one of your own. The field
-below holds the alternative text, for someone who cannot see the image. When
-code works out the `src`, the inspector says so and the file stays. The `Image`
-components of Next and Astro are not changed here.
+For a selected `<img>`, or one that the `Image` component of Next or Astro drew,
+the inspector shows its file. "Change" shows another file of the project in its
+place, and "Add an image" one of your own. The field below holds the alternative
+text, for someone who cannot see the image. When code works out the `src`, the
+inspector says so and the file stays.
 
 ### Props and styles
 

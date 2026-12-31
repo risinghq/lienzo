@@ -29,10 +29,11 @@ Solid app in the browser that draws the canvas. They share one file,
    the language marks as drawn by the browser, so a node on the page names the
    tag that made it; see [Elements that last](#elements-that-last). In React it
    also marks each component's tag; see [Component props](#component-props).
-3. The same plugin mounts [middleware.ts](../src/serve/middleware.ts) at
-   `/__lienzo/`. It serves the built shell, an API and the bridge script
-   ([page.ts](../src/bridge/page.ts)), which the plugin also injects into each
-   page's `<head>`.
+3. [canvas-plugin.ts](../src/serve/canvas-plugin.ts) mounts
+   [middleware.ts](../src/serve/middleware.ts) at `/__lienzo/`, ahead of the
+   framework's own checks and outside the site's base. It serves the built
+   shell, an API and the bridge script ([page.ts](../src/bridge/page.ts)), which
+   the plugin also injects into each page's `<head>`.
 4. The shell draws a frame as an iframe while its page runs, and as a picture
    otherwise ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)); see
    [Pictures of pages](#pictures-of-pages). It never reads a page's DOM. It and
@@ -544,6 +545,11 @@ a symbol in a component's props and never write it to the page. React 18 copies
 the props without it, so for a project on it
 [react18.ts](../src/serve/react18.ts) wraps the JSX runtime and keeps each mark
 in a page-wide `WeakMap`, by the props React made.
+
+The image components of Next and Astro are the exception. They pass an attribute
+they do not know on to the `<img>` they draw, so their tags also get `data-lz`,
+and the `<img>` leads to the tag. [image-tag.ts](../src/source/image-tag.ts)
+tells them by their import.
 
 Under Next, only the modules the browser runs carry marks: React warns of a
 symbol on props a server component hands to a client one. For a tag a server
