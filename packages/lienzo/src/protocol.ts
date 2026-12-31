@@ -169,6 +169,26 @@ export type WhereData = { place: string | null };
 // that holds without a theme.
 export type TokenData = { name: string; value: string; file: string; theme?: string };
 
+// The parts of the design system. `key` names one for `design.uses`, and `uses`
+// counts the places that use it. A component of a package has `from`, the
+// package, in place of `file`.
+export type TokenPart = { key: string; name: string; value: string; file: string; uses: number };
+export type ComponentPart = {
+  key: string;
+  name: string;
+  file?: string;
+  from?: string;
+  uses: number;
+};
+
+// What `design.list` returns.
+export type DesignData = { tokens: TokenPart[]; components: ComponentPart[] };
+
+// One row of `design.uses`. `within` is the element's tag, the selector of the
+// CSS rule there, or else the class or variable written there, and `at` the
+// address of the element.
+export type PartUse = { file: string; line: number; column: number; within: string; at?: string };
+
 // What `rule.get` returns: the rule a CSS module class names. `file` is the
 // stylesheet and `line` where the rule starts in it; `condition` is the at-rules
 // around the rule, outermost first, as `@media (width < 40rem)`, or "" for none;

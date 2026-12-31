@@ -503,6 +503,10 @@ edit writes the token by name: the class `pt-gutter` with Tailwind,
 `padding-top: var(--spacing-gutter)` in a rule. A property no token fits has no
 diamond.
 
+When you type a value that equals a token, the value is written, and a notice
+offers up to three such tokens, as "Use --spacing-gutter". Pressing one writes
+the token in its place. The offer goes when the selection changes.
+
 In a frame that a Tailwind breakpoint reaches, as `xl` at 1280 px, the row over
 the style section offers "From 1280 px (xl)", the default, and "All screens".
 The first writes `xl:pt-5`, so narrower frames keep their style. The second
@@ -635,6 +639,19 @@ under a prefix they share or under `other`.
 - While a frame shows a theme that gives a token no value, the token's row
   offers "+ dark". It opens an empty field, and what you type there becomes the
   theme's value.
+
+### The design system
+
+"Open the design system", on top of the tab and in Ctrl K, shows every token and
+component of the project on one sheet. It is read from the source each time it
+opens. A colour that a theme changes shows both values side by side. The
+components are the project's own first, then those of each package, the most
+used first. The number beside a name is how many places use it.
+
+Choosing one lists those places by file. A token's values can be changed there
+too. Pressing an element closes the sheet and selects that element on the
+canvas, or says "Not on an open page". What counts as a use is in
+[commands.md](commands.md#the-design-system).
 
 ## Stories
 

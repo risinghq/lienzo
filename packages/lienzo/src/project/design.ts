@@ -120,19 +120,29 @@ const entriesOf = (all: Stylesheet[]) => all.filter((sheet) => ENTRY.test(sheet.
 // project's plugins resolve from the stylesheet's folder, so the theme is the
 // project's.
 export async function designOf(project: Project, file: string): Promise<Design | undefined> {
+  return (await designsOf(project))(file);
+}
+
+// `designOf` for many files, which finds the stylesheets once.
+export async function designsOf(
+  project: Project,
+): Promise<(file: string) => Promise<Design | undefined>> {
   const all = await stylesheets(project.root);
   const found = entriesOf(all);
-  if (found.length === 0) return undefined;
 
-  const entry = found.reduce((best, next) =>
-    shared(next.file, file) > shared(best.file, file) ? next : best,
-  );
-  const design = load(project, entry, all);
+  return async (file) => {
+    if (found.length === 0) return undefined;
 
-  return {
-    system: await design.system,
-    warm: design.names.warm,
-    canonical: (written) => canonicalIn(design, written),
+    const entry = found.reduce((best, next) =>
+      shared(next.file, file) > shared(best.file, file) ? next : best,
+    );
+    const design = load(project, entry, all);
+
+    return {
+      system: await design.system,
+      warm: design.names.warm,
+      canonical: (written) => canonicalIn(design, written),
+    };
   };
 }
 

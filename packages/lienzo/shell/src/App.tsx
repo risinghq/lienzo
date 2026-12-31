@@ -5,6 +5,7 @@ import { GuideLines } from "./canvas/GuideLines.tsx";
 import { Overlay } from "./canvas/Overlay.tsx";
 import { People } from "./canvas/People.tsx";
 import { Rulers } from "./canvas/Rulers.tsx";
+import { DesignSystem } from "./design/DesignSystem.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
 import { Side } from "./side/Side.tsx";
@@ -39,6 +40,7 @@ export function App() {
         <Tools />
       </div>
       <Notice />
+      <DesignSystem />
       <Palette />
       <ContextMenu />
     </>

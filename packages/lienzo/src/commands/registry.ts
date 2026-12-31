@@ -9,6 +9,7 @@ import { classRemove, classSet, variantSet } from "./class.ts";
 import type { Command, Params } from "./command.ts";
 import { componentGet, componentList, componentSet } from "./component.ts";
 import { componentExtract, pageCreate, storyCreate } from "./create.ts";
+import { designList, designUses } from "./design.ts";
 import {
   elementDuplicate,
   elementGet,
@@ -87,6 +88,8 @@ export const commands: Command[] = [
   styleSet,
   tokenList,
   tokenSet,
+  designList,
+  designUses,
   selectionGet,
   frameList,
   frameAdd,

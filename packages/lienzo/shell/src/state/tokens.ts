@@ -71,6 +71,14 @@ export function themesOf(token: TokenData): TokenData[] {
   return all.filter(({ theme, file }) => theme !== undefined && homeOf(file) === token);
 }
 
+// Every token with the value it has in a theme, or without one.
+export const tokensIn = (theme?: string): TokenData[] =>
+  theme === undefined
+    ? tokens()
+    : tokens().map(
+        (token) => themesOf(token).findLast((candidate) => candidate.theme === theme) ?? token,
+      );
+
 // The themes a frame on the canvas shows that give the token no value, each as
 // the key `placeOf` reads: a key keeps its row while the files change.
 export function missingFor(token: TokenData): string[] {

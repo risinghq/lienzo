@@ -1,5 +1,5 @@
 import { X } from "lucide";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { IconButton } from "../parts/IconButton.tsx";
 import { stepBack } from "../state/edits.ts";
 import { showNote } from "../state/notes.ts";
@@ -44,6 +44,17 @@ export function Notice() {
                   </button>
                 )}
               </Show>
+              <For each={shown().tokens?.names ?? []}>
+                {(name) => (
+                  <button
+                    type="button"
+                    class={`ml-3 ${onInk}`}
+                    onClick={() => shown().tokens?.use(name)}
+                  >
+                    Use {name}
+                  </button>
+                )}
+              </For>
               <Show when={shown().handoff} keyed>
                 {(text) => <Handoff text={text} at={shown().at} />}
               </Show>

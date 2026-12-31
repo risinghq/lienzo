@@ -94,6 +94,10 @@ const ROUTE_FILE =
 // files.
 const AROUND_PAGES = /(^|\/)(layouts\/.*\.(vue|astro)|(app|error)\.vue|(app|\+.*)\.svelte)$/i;
 
+// Whether the file can hold components of the project, and not a page or a test.
+export const isPlaceable = (file: string) =>
+  ![NOT_PARTS, ROUTE_FILE, AROUND_PAGES].some((one) => one.test(file));
+
 export const componentList: Command = {
   name: "component.list",
   does: "Lists the components the project's JSX, Vue, Svelte and Astro files export, which element.insert can place. `missing` names the required props lienzo cannot make up.",
@@ -102,9 +106,7 @@ export const componentList: Command = {
 
   async run(project): Promise<Result> {
     const modules = modulesOf(project);
-    const files = (await sourceFiles(project.root, ...TEMPLATES)).filter(
-      (file) => ![NOT_PARTS, ROUTE_FILE, AROUND_PAGES].some((one) => one.test(file)),
-    );
+    const files = (await sourceFiles(project.root, ...TEMPLATES)).filter(isPlaceable);
 
     const listed = await Promise.all(
       files.map(async (file): Promise<InsertableData[]> => {
