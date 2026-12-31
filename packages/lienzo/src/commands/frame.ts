@@ -3,9 +3,9 @@ import path from "node:path";
 import { z } from "zod";
 import { CONFIG, withFrame, withoutFrame, type NewFrame } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
-import { settingsFile, settingsText } from "../project/settings.ts";
+import { loadConfig, settingsFile, settingsText } from "../project/settings.ts";
 import { step, type Step } from "../project/step.ts";
-import type { Result } from "../protocol.ts";
+import type { FlowData, Result } from "../protocol.ts";
 import { parseAddress } from "../source/location.ts";
 import type { Patch } from "../source/patch.ts";
 import { need, type Command } from "./command.ts";
@@ -43,6 +43,37 @@ function withAddresses(project: Project, steps: Step[], ids: boolean): Promise<S
     }),
   );
 }
+
+// The steps as the dev server's pages find them. A place that holds no element
+// any more stays as it is, and the page then goes by what the element said.
+function forPages(project: Project, steps: Step[]): Promise<Step[]> {
+  return Promise.all(
+    steps.map(async (one) => {
+      const [found] = await withAddresses(project, [one], true).catch(() => [one]);
+
+      return found!;
+    }),
+  );
+}
+
+export const flowList: Command = {
+  name: "flow.list",
+  does: "Lists the project's saved flows: the frames of its settings that have steps, each with its page path, size and steps.",
+  params: {},
+  reads: true,
+  async run(project) {
+    const { frames } = await loadConfig(project.root);
+    const flows = frames.filter(({ steps }) => steps.length > 0);
+    const data: FlowData[] = await Promise.all(
+      flows.map(async ({ id, path, width, height, steps }) => ({
+        ...{ id, path, width, height },
+        steps: await forPages(project, steps),
+      })),
+    );
+
+    return { ok: true, changed: [], data };
+  },
+};
 
 export const frameAdd: Command = {
   name: "frame.add",

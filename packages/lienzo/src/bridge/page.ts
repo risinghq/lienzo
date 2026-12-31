@@ -4,7 +4,7 @@ import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { computedOf } from "./computed.ts";
-import { isInState, requestsOf, wireData } from "./data.ts";
+import { requestsOf, wireData } from "./data.ts";
 import { dragsIn } from "./drag.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
@@ -15,6 +15,8 @@ import { matchedBy } from "./matched.ts";
 import { pointerIn } from "./pointer.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { whenDrawn } from "./drawn.ts";
+import { playFlow } from "./play.ts";
+import { windowState } from "./window-state.ts";
 import { record } from "./record.ts";
 import { reveal } from "./reveal.ts";
 import { sizingsOf } from "./sizing.ts";
@@ -648,7 +650,7 @@ Object.defineProperty(window, HAS_BRIDGE, { value: true, configurable: true });
 if (document.currentScript?.hasAttribute(EARLY)) document.currentScript.remove();
 
 // A page drawn for a picture is in no frame, and can be in a state too.
-if (parent !== window || isInState()) wireData();
+if (parent !== window || windowState()) wireData();
 
 if (parent !== window) {
   wireStill();
@@ -661,3 +663,7 @@ if (parent !== window) {
   variations.refresh();
   notify();
 }
+
+void playFlow((step) => {
+  if (parent !== window) tell("stopped", { step });
+});

@@ -1,5 +1,6 @@
 import type { Step } from "../project/step.ts";
 import { ATTRIBUTE } from "../protocol.ts";
+import { saysOf } from "./target.ts";
 
 // The keys a flow presses. Typing is a fill, so it is not listed here.
 const KEYS = new Set(["Enter", "Escape", "Tab"]);
@@ -22,11 +23,12 @@ export function record(told: (step: Step) => void) {
 
   // The stamp, and the element's index among those with it when more than one
   // has it, which is the only time a replay needs an index.
-  function where(node: Element): { at: string; nth?: number } {
+  function where(node: Element): Pick<Step, "at" | "nth" | "says"> {
     const at = node.getAttribute(ATTRIBUTE) ?? "";
     const all = [...document.querySelectorAll(`[${ATTRIBUTE}="${CSS.escape(at)}"]`)];
+    const says = saysOf(node);
 
-    return all.length > 1 ? { at, nth: all.indexOf(node) } : { at };
+    return all.length > 1 ? { at, nth: all.indexOf(node), says } : { at, says };
   }
 
   function typed() {

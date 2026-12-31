@@ -1,6 +1,8 @@
 // What the canvas and the dev server say to each other. The canvas imports
 // only this file from the server's side.
 
+import type { Flow } from "./project/step.ts";
+
 export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;
 
@@ -255,11 +257,36 @@ export type DataState = { as: DataKind; of: string[] };
 // which is what a page can show empty.
 export type PageRequests = { of: string[]; hasLists: boolean };
 
-// The window of a page in a state is named this and the state's JSON.
-export const DATA_NAME = "lienzo:data:";
+// How far a page got in the flow it plays. `done` counts the steps it took.
+// `isOver` is set after the last one, and when a step finds no element.
+export type WindowPlay = Pick<Flow, "path" | "steps"> & { done: number; isOver: boolean };
 
-export const windowName = (data: DataState | undefined) =>
-  data ? `${DATA_NAME}${JSON.stringify(data)}` : "";
+// The state a page is opened in. `run` tells one opening from the next.
+export type WindowState = { data?: DataState; play?: WindowPlay; run?: string };
+
+// The window of a page in a state is named this and the state's JSON.
+export const STATE_NAME = "lienzo:";
+
+export const nameOfState = (state: WindowState) => `${STATE_NAME}${JSON.stringify(state)}`;
+
+export function stateNamed(name: string): WindowState | null {
+  if (!name.startsWith(STATE_NAME)) return null;
+
+  try {
+    return JSON.parse(name.slice(STATE_NAME.length)) as WindowState;
+  } catch {
+    return null;
+  }
+}
+
+// The name for the window of a page that shows a view, empty for a page as it is.
+export function windowName({ data, flow }: Pick<PageView, "data" | "flow">): string {
+  if (!data && !flow) return "";
+
+  const play = flow && { path: flow.path, steps: flow.steps, done: 0, isOver: false };
+
+  return nameOfState({ data, play });
+}
 
 // What a page marks in its performance timeline each time a request is failed.
 export const FAILED_MARK = "lienzo:failed";
@@ -275,11 +302,18 @@ export type FrameData = {
   shows?: ShownVersion;
   theme?: PageTheme;
   data?: DataState;
+  flow?: Flow;
 };
 
 // What a frame shows, apart from which frame it is. Two frames with one view
 // have one picture.
-export type PageView = Pick<FrameData, "path" | "width" | "height" | "shows" | "theme" | "data">;
+export type PageView = Pick<
+  FrameData,
+  "path" | "width" | "height" | "shows" | "theme" | "data" | "flow"
+>;
+
+// One row of `flow.list`: a saved flow, and the size it was saved at.
+export type FlowData = Flow & { width: number; height: number };
 
 // One row of what `frame.states` returns: a frame that shows the page in
 // another state, and what that state is.

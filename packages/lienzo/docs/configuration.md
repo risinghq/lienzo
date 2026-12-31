@@ -56,7 +56,7 @@ the state they leave:
   "id": "cart-open",
   "path": "/",
   "steps": [
-    { "do": "click", "at": "src/Cart.tsx:12:5" },
+    { "do": "click", "at": "src/Cart.tsx:12:5", "says": "button Open cart" },
     { "do": "fill", "at": "src/Search.tsx:8:7", "value": "tea" },
     { "do": "press", "at": "src/Search.tsx:8:7", "key": "Enter" },
     { "do": "click", "at": "src/Item.tsx:4:10", "nth": 1 }
@@ -69,8 +69,14 @@ the element's location in the source, `file:line:column`, because a frame is
 also drawn from builds and fresh checkouts, which know no ids. A location that
 matches no element, or several, fails the frame. A component rendered in a list
 gives all its elements one location, and `nth` picks one by its index among them
-in document order, counting from 0. The canvas's "Flow" tab records these steps;
-see [Canvas](canvas.md#flows).
+in document order, counting from 0.
+
+`says` is optional: the element's tag, then its `aria-label`, its placeholder or
+the first 60 characters of its text. When the location holds an element that
+says something else, the one element that says this is taken. With neither, an
+element of the same tag at the location is taken, since its own text may be what
+was edited. The canvas's "Flow" tab records these steps; see
+[Canvas](canvas.md#flows).
 
 Each `env` entry holds a `description` of the value and, optionally, a `docs`
 URL that says where to get it. The values stay out of the file. Locally they

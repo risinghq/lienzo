@@ -123,6 +123,12 @@ the same way. The state lists the requests it applies to, because a page that
 fails its first request never makes the ones after it, so it could not find them
 itself.
 
+A frame that shows a saved flow carries the steps the same way, and
+[play.ts](../src/bridge/play.ts) plays them once the page has loaded. The name
+also holds how many steps are done, so a flow goes on in the page that one of
+its steps opened. A reload starts it again. The browser that draws pictures
+reads from the name when the flow is over.
+
 ### The people at a canvas
 
 [people.ts](../src/serve/people.ts) knows who has a canvas open, on the same

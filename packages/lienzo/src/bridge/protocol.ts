@@ -240,6 +240,8 @@ export type Events = {
   files: null;
   // How far the middle button dragged since the last notice, in screen px.
   pan: { dx: number; dy: number };
+  // The flow it plays found no element for a step, counted from 1.
+  stopped: { step: number };
 };
 
 export type Call = {

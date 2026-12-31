@@ -515,12 +515,15 @@ directory. It takes the page's opening animations to their end, and draws the
 page at the top, not as the canvas has scrolled it. A frame that shows a
 version, which `frame.list` names in `shows`, is drawn around that version.
 
-`frame.states` opens the page with its data loading, empty and failed, in the
-other theme and at the other screen sizes, with up to six sibling stories when
-the page is a story. A second call opens only what is missing. `frame.list`
-gives such a frame a `data` with the state in `as` and the requests it applies
-to in `of`. [Every state of a page](canvas.md#every-state-of-a-page) says how a
-state is made and which pages have none.
+`frame.states` opens the page with its data loading, empty and failed, after
+each saved [flow](#flows), in the other theme and at the other screen sizes,
+with up to six sibling stories when the page is a story. A second call opens
+only what is missing. `frame.list` gives a frame whose data is held a `data`,
+with the state in `as` and the requests it applies to in `of`. It gives one that
+plays a flow a `flow`, with its `id`, `path` and `steps`. `frame.screenshot`
+refuses to draw a flow that stops before its end, and names the step.
+[Every state of a page](canvas.md#every-state-of-a-page) says how a state is
+made and which pages have none.
 
 `variation.open` reads the versions from the page, so write them in the source
 first, as siblings after the element:
@@ -554,6 +557,8 @@ It removes the other versions from the file, and `data-lienzo-variation`,
 `frame.add` writes a frame to the project's
 [settings](configuration.md#where-the-settings-are). The canvas's "Flow" tab
 calls it with the steps it recorded. `frame.remove --id ID` takes a frame away.
+`flow.list` lists the frames that have steps, each with its `id`, `path`,
+`width`, `height` and `steps`.
 
 | Parameter | Required | Meaning                                                      |
 | --------- | -------- | ------------------------------------------------------------ |

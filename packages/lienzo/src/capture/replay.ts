@@ -1,4 +1,5 @@
-import { capture, launch, type Frame } from "./capture.ts";
+import { launch } from "./browser.ts";
+import { capture, type Frame } from "./capture.ts";
 import { hashOf } from "./manifest.ts";
 
 // Plays a frame on a page that is served, twice, in fresh pages. A flow is

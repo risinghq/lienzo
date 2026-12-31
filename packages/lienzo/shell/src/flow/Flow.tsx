@@ -21,6 +21,7 @@ import {
   setRecording,
   steps,
 } from "../state/recorder.ts";
+import { openFlow } from "../state/states.ts";
 
 function StepText(props: { step: Step }) {
   const place = createPlace(() => props.step.at);
@@ -33,7 +34,7 @@ export function Flow() {
   const [name, setName] = createSignal("");
   const [problem, setProblem] = createSignal<string>();
   const [saving, setSaving] = createSignal(false);
-  const [saved, setSaved] = createSignal<string>();
+  const [saved, setSaved] = createSignal<{ id: string; frame: string }>();
   const frame = () => frames.find((one) => one.id === (recording() ?? chosen() ?? frames[0]?.id));
 
   async function record(target: Frame, on: boolean) {
@@ -72,7 +73,7 @@ export function Flow() {
 
     if (result.ok) {
       setName("");
-      setSaved(id);
+      setSaved({ id, frame: target.id });
       clearSteps();
     } else setProblem(result.reason);
   }
@@ -177,7 +178,16 @@ export function Flow() {
 
       <div role="status">
         <Show when={saved()}>
-          {(id) => <Done>Saved as {id()}. Its frame plays the steps.</Done>}
+          {(flow) => (
+            <>
+              <Done>Saved as {flow().id}. Its frame plays the steps.</Done>
+              <div class="px-3 py-3">
+                <Button onClick={() => void openFlow(flow().id, flow().frame)}>
+                  Open its frame
+                </Button>
+              </div>
+            </>
+          )}
         </Show>
       </div>
     </Show>
