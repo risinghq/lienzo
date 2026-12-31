@@ -75,13 +75,22 @@ test.each([
   expect(await installOf(root)).toEqual({ command, cwd: root });
 });
 
-test("a workspace app installs at the workspace's lockfile", async () => {
-  const root = await repoWith({ "bun.lock": "", "sites/linear/package.json": "{}" });
+test("a workspace app installs its own packages and the root's, at the lockfile", async () => {
+  const root = await repoWith({
+    "package.json": JSON.stringify({ workspaces: ["sites/*"] }),
+    "sites/linear/package.json": JSON.stringify({ name: "linear" }),
+    "examples/one/package.json": JSON.stringify({ name: "one" }),
+  });
+  await Bun.$`bun install --lockfile-only`.cwd(root).quiet();
 
+  const command = "bun install --frozen-lockfile";
   expect(await installOf(path.join(root, "sites", "linear"))).toEqual({
-    command: "bun install --frozen-lockfile",
+    command: `${command} --filter ./ --filter ./sites/linear`,
     cwd: root,
   });
+
+  // A folder the lockfile does not know gets everything the root has.
+  expect(await installOf(path.join(root, "examples", "one"))).toEqual({ command, cwd: root });
 });
 
 test("a lockfile above the repository is not the project's", async () => {
