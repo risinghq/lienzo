@@ -19,6 +19,7 @@ import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { whenDrawn } from "./drawn.ts";
 import { playFlow } from "./play.ts";
 import { windowState } from "./window-state.ts";
+import { hearProblems } from "./problems.ts";
 import { record } from "./record.ts";
 import { reveal } from "./reveal.ts";
 import { sizingsOf } from "./sizing.ts";
@@ -688,6 +689,7 @@ if (parent !== window) {
   wire();
   hideScrollbars();
   tell("ready", null);
+  hearProblems((text) => tell("problem", { text, path: location.pathname }));
   tellScroll();
   window.addEventListener("scroll", tellScroll, { passive: true });
   whenDrawn(() => tell("drawn", null));

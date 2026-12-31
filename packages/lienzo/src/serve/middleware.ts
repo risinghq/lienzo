@@ -36,6 +36,7 @@ import {
   MCP,
   PICTURE_DRAWN,
   PICTURES_REFUSED,
+  PROBLEMS,
   type PageView,
   type ProjectInfo,
   type Result,
@@ -43,6 +44,7 @@ import {
 import { canvases, streamTo } from "./canvases.ts";
 import { SCHEME } from "./env.ts";
 import { framePictures, type Visitor } from "./frame-pictures.ts";
+import { isSeen, journal } from "./journal.ts";
 import { people, presenceIn } from "./people.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
@@ -215,6 +217,7 @@ export function middleware(
     refused: (canvas) => open.tell(canvas, PICTURES_REFUSED, null),
   });
   const open = canvases(held, pictures.leave);
+  const kept = journal((problems) => open.tellAll(PROBLEMS, problems));
   const present = people();
   const files = sources(open.changed);
   const served: Project = {
@@ -223,6 +226,7 @@ export function middleware(
     follow: files.follow,
     ask: open.ask,
     session: past.session,
+    problems: kept.list,
   };
 
   // An edit reads a file, then writes it, and undo checks the file against
@@ -270,7 +274,12 @@ export function middleware(
       },
     };
     const task = async () => {
+      const from = performance.now();
       const result = await run(recording, name, given);
+      kept.ran(name, performance.now() - from, {
+        reads: isRead(name) || isBeside(name),
+        refused: result.ok ? undefined : result.reason,
+      });
       if (agent !== undefined && made.length > 0) {
         open.tellAll(AGENT_EDITED, editOf(project, agent, given, made));
       }
@@ -344,6 +353,7 @@ export function middleware(
         return;
       }
       open.connect(response, canvas);
+      open.tell(canvas, PROBLEMS, kept.list());
       present.join(canvas, response);
       // A stylesheet that does not load is reported by the edit that needs it.
       if (project.tailwind) void warmDesign(project).catch(() => {});
@@ -390,7 +400,34 @@ export function middleware(
       return sendContent(response, image);
     }
 
+    if (route === "trace") {
+      return sendJson(response, kept.since(Number(queryOf(request).get("after") ?? 0)));
+    }
+
     if (request.method !== "POST") return sendStatus(response, 405);
+
+    if (route === "seen") {
+      const seen = await jsonOf(request);
+      if (!Array.isArray(seen) || !seen.every(isSeen)) {
+        return sendStatus(response, 400, "the body is a list of what the canvas saw");
+      }
+      for (const one of seen) kept.see(one);
+
+      return sendStatus(response, 204);
+    }
+
+    if (route === "problems/clear") {
+      kept.clear();
+      return sendStatus(response, 204);
+    }
+
+    if (route === "problems/report") {
+      const { words } = await bodyOf(request);
+      if (typeof words !== "string") return sendStatus(response, 400, "words is a string");
+      kept.report(words);
+
+      return sendStatus(response, 204);
+    }
 
     if (route === "person") {
       const { canvas, ...said } = await bodyOf(request);

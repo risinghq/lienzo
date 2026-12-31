@@ -30,6 +30,9 @@ class FakeContainer {
 
   // What the canvas holds, or null when the repository commits its own.
   settings: unknown = null;
+
+  // What the session's server answers of how lienzo did.
+  trace: unknown = { steps: [], entries: [] };
   started = 0;
   stopped = 0;
   scheduled: string[] = [];
@@ -45,6 +48,8 @@ class FakeContainer {
   async containerFetch(request: Request, port: number) {
     const { pathname } = new URL(request.url);
     this.reached.push(`${request.method} ${port} ${pathname}`);
+
+    if (pathname === "/trace") return Response.json(this.trace);
 
     return pathname === "/settings"
       ? Response.json({ ok: true, settings: this.settings })
@@ -82,6 +87,8 @@ const command = () => new Request("http://localhost:8080/__lienzo/api/edit", { m
 // The project's own fetch, or the dev client's liveness ping.
 const poll = () =>
   new Request("http://localhost:8080/api/status", { headers: { "sec-fetch-mode": "cors" } });
+// What an open tab tells of its pages.
+const seen = () => new Request("http://localhost:8080/__lienzo/api/seen", { method: "POST" });
 const stream = () =>
   new Request("http://localhost:8080/__lienzo/events", {
     headers: { accept: "text/event-stream" },
@@ -122,6 +129,7 @@ test("an open tab's streams and polling do not keep an idle session running", as
   await runner.fetch(stream());
   await runner.fetch(socket());
   await runner.fetch(poll());
+  await runner.fetch(seen());
 
   advance(SESSION_IDLE_SECONDS / 2 - 60);
   await runChecks(runner);
@@ -207,6 +215,40 @@ test("the frames drawn in a session are kept in its project, each minute and at 
   await runner.end();
   expect(await framesOf()).toEqual(["/about"]);
   expect((await findProject(db, id))!.config.dev).toBe(project.config.dev);
+});
+
+test("how lienzo did in a session is checked, kept once, and for 30 days", async () => {
+  const eventsOf = async () => {
+    const kept = await db
+      .prepare("SELECT kind, name, at, ms FROM events WHERE session = ? ORDER BY at, n")
+      .bind(session)
+      .all();
+
+    return kept.results;
+  };
+  const install = { name: "install", at: now, ms: 900 };
+  const edit = { n: 1, at: now + 1, kind: "shown", name: "edit", ms: 40 };
+  const ofTheFuture = { n: 2, at: now * 2, kind: "command", name: "text.set", ms: 5 };
+
+  await runner.fetch(start());
+  runner.trace = {
+    steps: [install],
+    entries: [edit, null, { ...edit, kind: "other" }, { ...edit, at: "x" }],
+  };
+  advance(60);
+  await runChecks(runner);
+  runner.trace = { steps: [install], entries: [ofTheFuture] };
+  await runner.end();
+
+  expect(await eventsOf()).toEqual([
+    { kind: "start", name: "install", at: install.at, ms: 900 },
+    { kind: "shown", name: "edit", at: edit.at, ms: 40 },
+    { kind: "command", name: "text.set", at: now, ms: 5 },
+  ]);
+
+  advance(31 * 24 * 3600);
+  await runner.onStop();
+  expect(await eventsOf()).toEqual([]);
 });
 
 test("nothing starts a stopped session again, since its clone is gone", async () => {

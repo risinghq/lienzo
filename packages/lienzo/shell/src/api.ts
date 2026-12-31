@@ -4,6 +4,7 @@ import type {
   Presence,
   ProjectInfo,
   Result,
+  Seen,
   WantedPictures,
   WantedStepPicture,
   WhereData,
@@ -30,6 +31,9 @@ export type RouteBody = {
   pictures: WantedPictures;
   "step-picture": WantedStepPicture;
   person: { canvas: string } & Presence;
+  seen: Seen[];
+  "problems/clear": object;
+  "problems/report": { words: string };
   agents: object;
   "agents/start": { name: string };
   "agents/stop": object;
@@ -128,6 +132,19 @@ export const say = (canvas: string, presence: Presence) =>
     () => {},
     () => {},
   );
+
+// Posts to a route that answers with a status alone, and says whether it took it.
+const posted = (route: string, body: unknown): Promise<boolean> =>
+  request(route, { method: "POST", body: JSON.stringify(body) }).then(
+    ({ ok }) => ok,
+    () => false,
+  );
+
+export const sendSeen = (seen: Seen[]) => posted("seen", seen);
+
+export const clearProblems = () => posted("problems/clear", {});
+
+export const reportProblems = (words: string) => posted("problems/report", { words });
 
 export const start = (name: string) => post("agents/start", { name });
 

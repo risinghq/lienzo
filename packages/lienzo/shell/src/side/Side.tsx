@@ -8,6 +8,7 @@ import {
   Route,
   SquarePlus,
   SwatchBook,
+  TriangleAlert,
 } from "lucide";
 import { For, Show, type Component } from "solid-js";
 import { Dynamic } from "@solidjs/web";
@@ -25,7 +26,9 @@ import mark from "../parts/mark.svg";
 import { unresolved } from "../state/notes.ts";
 import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel.ts";
 import { info } from "../state/project.ts";
-import { inSession, source } from "../state/source.ts";
+import { Problems } from "../problems/Problems.tsx";
+import { problems } from "../state/problems.ts";
+import { inSession, isHosted, source } from "../state/source.ts";
 import { stories } from "../state/stories.ts";
 import { Stories } from "../stories/Stories.tsx";
 import { Tokens } from "../tokens/Tokens.tsx";
@@ -39,11 +42,16 @@ const PANELS: Record<PanelId, { label: string; icon: IconNode; view: Component }
   notes: { label: "Notes", icon: MessageSquare, view: Notes },
   changes: { label: "Changes", icon: GitCompare, view: Changes },
   history: { label: "History", icon: HistoryIcon, view: History },
+  problems: { label: "Problems", icon: TriangleAlert, view: Problems },
 };
 
 function Tab(props: { id: PanelId }) {
   const part = () => PANELS[props.id];
-  const waiting = () => (props.id === "notes" ? unresolved().length : 0);
+  const waiting = () => {
+    if (props.id === "notes") return unresolved().length;
+
+    return props.id === "problems" ? problems().length : 0;
+  };
 
   return (
     <TipButton
@@ -57,7 +65,12 @@ function Tab(props: { id: PanelId }) {
       <Icon icon={part().icon} size={15} />
 
       <Show when={waiting() > 0}>
-        <span class="absolute -top-1 right-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-agent px-1 text-[10px] leading-none font-medium text-on-accent">
+        <span
+          class={[
+            "absolute -top-1 right-0 grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-medium",
+            props.id === "problems" ? "bg-removed text-panel" : "bg-agent text-on-accent",
+          ]}
+        >
           {waiting()}
         </span>
       </Show>
@@ -70,6 +83,10 @@ export function Side() {
     if (id === "stories") return stories().length > 0;
     // A viewer sees the page as it is now, and no source.
     if (id === "history") return source === "live";
+    // It stays while it is open, so that clearing the list does not take it away.
+    if (id === "problems") {
+      return source === "live" && (isHosted || problems().length > 0 || panel() === id);
+    }
 
     return true;
   };

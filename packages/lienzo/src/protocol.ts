@@ -88,6 +88,41 @@ export type AgentEdit = { agent: string; at: string[] };
 export const AGENTS_WORKING = "agents-working";
 export type AgentWork = { note: number; agent: string; doing: string };
 
+// The event that tells a canvas every problem the dev server knows of.
+export const PROBLEMS = "problems";
+
+// Something that went wrong: in the project's server, in a page of it or in the
+// canvas. `where` is the path of the page. `count` is how often it came, and
+// `last` when.
+export type Problem = {
+  id: number;
+  from: "server" | "page" | "canvas";
+  text: string;
+  where?: string;
+  count: number;
+  last: number;
+};
+
+// The route where a canvas says, in order, what it saw: a problem, that a frame
+// loaded its page afresh, or how many ms passed until an edit showed. An open
+// tab posts here by itself.
+export const SEEN = `${API}seen`;
+export type Seen =
+  | { problem: Pick<Problem, "from" | "text" | "where"> & { frame?: string } }
+  | { fresh: string }
+  | { shown: number };
+
+// One entry of the trace a dev server keeps of how lienzo itself does, numbered
+// from 1. `name` is the command, or where the problem came from.
+export type TraceEntry = {
+  n: number;
+  at: number;
+  kind: "command" | "read" | "shown" | "problem" | "report";
+  name: string;
+  ms?: number;
+  text?: string;
+};
+
 // The event that tells a canvas who else is at one, all of them, and the event
 // that tells what one of them does now.
 export const PEOPLE = "people";

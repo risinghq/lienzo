@@ -255,6 +255,8 @@ export type Events = {
   pan: { dx: number; dy: number };
   // The flow it plays found no element for a step, counted from 1.
   stopped: { step: number };
+  // Something went wrong on the page at this path.
+  problem: { text: string; path: string };
 };
 
 export type Call = {

@@ -1,10 +1,14 @@
 import { onSettled } from "solid-js";
 import { Button } from "./parts/Button.tsx";
+import { canvasFailed } from "./state/problems.ts";
 
 // What stands in for the canvas when drawing it fails. Edits are in the files
 // already, so nothing is lost by loading it again.
 export function Broken(props: { why: unknown }) {
-  onSettled(() => console.error(props.why));
+  onSettled(() => {
+    console.error(props.why);
+    canvasFailed(props.why);
+  });
 
   return (
     <main class="grid h-dvh place-content-center gap-3 p-6 text-center">

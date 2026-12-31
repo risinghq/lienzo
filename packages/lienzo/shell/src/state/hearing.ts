@@ -14,6 +14,7 @@ import { setNotice } from "./notice.ts";
 import { dragged } from "./pageDrag.ts";
 import { askPointer, followPeople, pointedIn } from "./people.ts";
 import { pointerAt } from "./point.ts";
+import { saw } from "./problems.ts";
 import { addStep, recording } from "./recorder.ts";
 import { isReady, setReady } from "./ready.ts";
 import { setScroll } from "./scrolls.ts";
@@ -80,6 +81,7 @@ function heard(frame: string, notice: Notice) {
   const data = notice.data as Events[typeof event];
 
   if (event === "ready") {
+    saw({ fresh: frame });
     setReady(frame, false);
     forgetWriting(frame);
     track(frame, true);
@@ -98,6 +100,11 @@ function heard(frame: string, notice: Notice) {
     setReady(frame, true);
     awoke(frame);
     askAgain(frame);
+  }
+
+  if (event === "problem") {
+    const { text, path } = data as Events["problem"];
+    saw({ problem: { from: "page", text, where: path, frame } });
   }
 
   if (event === "variations") setDrawn(frame, data as Events["variations"]);

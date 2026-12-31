@@ -4,11 +4,13 @@ import path from "node:path";
 import { runner, type Agents, type Runner } from "../attend/runner.ts";
 import { announce, ensureVacant } from "../client/running.ts";
 import { CONFIG } from "../project/config.ts";
+import { stackNamed } from "../project/detect.ts";
 import { packed, type Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
-import { BASE } from "../protocol.ts";
+import { BASE, SEEN, type Seen } from "../protocol.ts";
 import { openHub } from "./channel.ts";
 import { CANVAS, DEV, OWN_VITE, PORT, PROJECT, SCHEME } from "./env.ts";
+import { hearErrors } from "./errors.ts";
 import { middleware } from "./middleware.ts";
 import { hookedNode } from "./next/node.ts";
 
@@ -254,13 +256,42 @@ const NOTICE = 30_000;
 // killed: a script may run other commands beside its server.
 const CLOSING = 4_000;
 
+// How long the last output of a server that ended gets to arrive.
+const LAST_WORDS = 500;
+
 // The shell's exit code for a command it did not find.
 const NOT_FOUND = 127;
 
-function endedEarly(code: number): Error {
+// `said` is what the server wrote last. The terminal shows it already, so it is
+// the cause, for someone who has no terminal.
+function endedEarly(code: number, said: string): Error {
   const hint = code === NOT_FOUND ? "; install the project's packages first" : "";
 
-  return new Error(`the dev server exited with code ${code} before serving ${BASE}${hint}`);
+  return new Error(`the dev server exited with code ${code} before serving ${BASE}${hint}`, {
+    cause: said,
+  });
+}
+
+// The folders below that hold an app of a framework lienzo knows.
+async function appsBelow(root: string): Promise<string[]> {
+  const found: string[] = [];
+  for await (const manifest of new Bun.Glob("{*,*/*}/package.json").scan({ cwd: root })) {
+    if (manifest.includes("node_modules")) continue;
+    const text = await Bun.file(path.join(root, manifest)).text();
+    if (stackNamed(text)) found.push(path.dirname(manifest));
+  }
+
+  return found.sort();
+}
+
+// Vite serves any folder, and a blank page for one that holds no site.
+async function ensureSite(root: string) {
+  const site = new Bun.Glob("{index.html,vite.config.*}");
+  for await (const _ of site.scan({ cwd: root })) return;
+
+  const apps = await appsBelow(root);
+  const hint = apps.length > 0 ? `; run lienzo in ${apps.join(" or ")}` : "";
+  throw new Error(`${root} has no dev script, index.html or Vite config${hint}`);
 }
 
 // The server runs in the project's root, as `vite dev` does, because a
@@ -292,14 +323,27 @@ async function serve(
   const child = Bun.spawn(command, {
     cwd,
     env: { ...process.env, ...envOf(project, heard, port) },
-    stdio: ["inherit", "inherit", "inherit"],
+    stdio: ["inherit", "inherit", "pipe"],
   });
 
-  void child.exited.then((code) => {
+  // Another process may not trust the certificate of a site on https, so it
+  // reaches the canvas on lienzo's own server.
+  const api = async () => new URL(BASE, canvas?.address ?? (await listening.promise)).href;
+  const errors = hearErrors(child.stderr, (text) => {
+    const seen: Seen[] = [{ problem: { from: "server", text } }];
+    void api()
+      .then((base) => fetch(new URL(SEEN, base), { method: "POST", body: JSON.stringify(seen) }))
+      .catch(() => {});
+  });
+
+  void child.exited.then(async (code) => {
     canvas?.server.close();
     void node?.remove();
     hub?.close();
-    listening.reject(endedEarly(code));
+    // What it wrote last may still be on its way. A process it left behind can
+    // hold the output open.
+    await Promise.race([errors.ended, Bun.sleep(LAST_WORDS)]);
+    listening.reject(endedEarly(code, errors.last()));
   });
 
   // `dev` never hangs: a server lienzo cannot reach within the bound fails
@@ -335,10 +379,7 @@ async function serve(
 
   let withdraw: () => Promise<void>;
   try {
-    // Another process may not trust the certificate of a site on https, so it
-    // reaches the canvas on lienzo's own server.
-    const api = canvas && new URL(BASE, canvas.address).href;
-    withdraw = await announce(project.root, canvasUrl, api);
+    withdraw = await announce(project.root, canvasUrl, canvas && (await api()));
   } catch (error) {
     await close();
     throw error;
@@ -372,5 +413,8 @@ export async function dev(project: Project, port?: number, wait = WAIT): Promise
   }
   await ensureVacant(root);
 
-  return serve(project, serverOf(script.text, await needsOf(root)), script, port, wait);
+  const server = serverOf(script.text, await needsOf(root));
+  if (server === "config") await ensureSite(root);
+
+  return serve(project, server, script, port, wait);
 }

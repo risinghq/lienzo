@@ -27,6 +27,8 @@ export const login = held?.login;
 export const signIn = held?.signIn;
 export const gitName = held?.name;
 
+export const isHosted = held?.session === true;
+
 // The owner sees a session inside its page, which draws Share and Propose over
 // the top right corner. Someone with a link opens the canvas alone.
-export const inSession = held?.session === true && window.parent !== window;
+export const inSession = isHosted && window.parent !== window;

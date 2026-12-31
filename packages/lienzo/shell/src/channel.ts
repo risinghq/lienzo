@@ -8,11 +8,13 @@ import {
   PERSON,
   PICTURE_DRAWN,
   PICTURES_REFUSED,
+  PROBLEMS,
   type AgentEdit,
   type AgentWork,
   type FrameData,
   type FramePicture,
   type Person,
+  type Problem,
   type Question,
   type Result,
   type SelectionData,
@@ -25,6 +27,7 @@ import { ask } from "./state/bridge.ts";
 import { setIsRefused } from "./state/live.ts";
 import { introduce, setOthers, setPerson } from "./state/people.ts";
 import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
+import { setProblems } from "./state/problems.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
 import { openStates } from "./state/states.ts";
@@ -109,6 +112,10 @@ function hearProject(events: EventSource) {
   events.addEventListener(FILES_CHANGED, () => void bumpRevision());
 
   events.addEventListener(HISTORY_CHANGED, stepsChanged);
+
+  events.addEventListener(PROBLEMS, ({ data }: MessageEvent<string>) =>
+    setProblems(JSON.parse(data) as Problem[]),
+  );
 
   events.addEventListener(AGENT_EDITED, ({ data }: MessageEvent<string>) =>
     showEdit(JSON.parse(data) as AgentEdit),
