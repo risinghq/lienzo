@@ -3,8 +3,6 @@
 @import "tailwindcss" source("./");
 @import "@risinghq/ui/theme/tokens.css";
 @import "@risinghq/ui/theme/motion.css";
-@import "@risinghq/ui/theme/feedback.css";
-@import "@risinghq/ui/theme/elements.css";
 @import "@fontsource-variable/geist/wght.css";
 @import "@fontsource-variable/geist-mono/wght.css";
 
