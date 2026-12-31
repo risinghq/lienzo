@@ -21,6 +21,10 @@ const trusting = (command: string) =>
 
 const HOSTS = ["github.com", "codeload.github.com", "registry.npmjs.org", "registry.yarnpkg.com"];
 
+// A session also runs the project's server, which may read files a repository
+// publishes. This host only answers reads.
+const SESSION_HOSTS = [...HOSTS, "raw.githubusercontent.com"];
+
 // One container per job. It builds untrusted code, so it holds no secret, has
 // no network but the package registry and the repository host, and sleeps soon.
 export class JobRunner extends Container {
@@ -64,7 +68,8 @@ const isUse = (request: Request) => {
   return pathname.startsWith(BASE) || pathname.startsWith(CONTROL);
 };
 
-// One container per authoring session, under the same limits as a job.
+// One container per authoring session, under the same limits as a job, but for
+// the hosts it may reach.
 //
 // The library never lets a container sleep while a request is in flight, and
 // an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
@@ -76,7 +81,7 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   sleepAfter = SESSION_IDLE_SECONDS;
   enableInternet = false;
   interceptHttps = true;
-  allowedHosts = HOSTS;
+  allowedHosts = SESSION_HOSTS;
   entrypoint = ["sh", "-c", trusting("lienzo session --work /work")];
   lastUse = Date.now();
   // Aborts when the links issued so far are revoked.

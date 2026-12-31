@@ -9,6 +9,7 @@ import { createAnswer } from "../state/answer.ts";
 import { ask } from "../state/bridge.ts";
 import { duplicateSelected, removeSelected } from "../state/edits.ts";
 import { pageChanges } from "../state/layers.ts";
+import { linkedPage, openLink } from "../state/open-page.ts";
 import { selection, type Target } from "../state/selection.ts";
 
 // `tag` is undefined until the source is read.
@@ -60,6 +61,18 @@ export function Heading(props: { target: Target; tag: string | undefined }) {
       <div class="font-mono text-small break-all text-muted">
         <Place at={props.target.at} />
       </div>
+
+      <Show when={linkedPage()}>
+        {(page) => (
+          <div class="mt-2 pr-1">
+            <button type="button" class="button w-full" onClick={openLink}>
+              <span class="truncate">
+                Open <span class="font-mono">{page()}</span>
+              </span>
+            </button>
+          </div>
+        )}
+      </Show>
 
       <Show when={repeats() > 1}>
         <p class="mt-1.5 text-small text-muted">

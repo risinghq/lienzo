@@ -159,6 +159,35 @@ test("adds a property the rule lacks as its last declaration", () => {
   }
 });
 
+test("sets a side in the shorthand that states it, in as few values as say it", () => {
+  const cases: [string, string, string, string][] = [
+    ["padding: 8px 12px", "padding-left", "20px", "padding: 8px 12px 8px 20px"],
+    ["padding: 8px 12px 8px 20px", "padding-right", "20px", "padding: 8px 20px"],
+    ["padding: 4px 8px 4px 4px", "padding-right", "4px", "padding: 4px"],
+    ["margin: 0 auto", "margin-top", "1rem", "margin: 1rem auto 0"],
+    [
+      "padding: calc(1px + (2px * 3)) var(--x)",
+      "padding-bottom",
+      "0",
+      "padding: calc(1px + (2px * 3)) var(--x) 0",
+    ],
+    // One value that may hold several, and a longhand that would win.
+    ["padding: var(--x)", "padding-top", "1px", "padding: var(--x); padding-top: 1px"],
+    [
+      "padding: 1px; padding-inline: 2px",
+      "padding-left",
+      "3px",
+      "padding: 1px; padding-inline: 2px; padding-left: 3px",
+    ],
+  ];
+
+  for (const [before, property, value, after] of cases) {
+    const patch = patchRule("a.css", `.a { ${before} }`, ".a", property, value);
+
+    expect({ before, patch }).toEqual({ before, patch: { ok: true, code: `.a { ${after} }` } });
+  }
+});
+
 test("an empty value removes the declaration, and no other byte", () => {
   const cases: [string, Parameters<typeof set>, string, string][] = [
     ["the first", [".card", "padding", ""], "\n  padding: 4px;", ""],

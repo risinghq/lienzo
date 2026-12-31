@@ -10,21 +10,23 @@ const REACH = 5;
 export type Pulled = {
   scale: number;
   values: Values;
-  // The values after a move of `by` page pixels.
-  after: (by: { x: number; y: number }, pull: (property: string) => Pull) => Values;
+  // The values after a move of `by` page pixels. `alone` while Alt is held.
+  after: (by: { x: number; y: number }, pull: (property: string) => Pull, alone: boolean) => Values;
 };
 
-export function pullTo(from: Pointer, to: Pointer, freely: boolean, { scale, after }: Pulled) {
+type Held = { freely: boolean; alone: boolean };
+
+export function pullTo(from: Pointer, to: Pointer, held: Held, { scale, after }: Pulled) {
   const by = {
     x: (to.clientX - from.clientX) / scale,
     y: (to.clientY - from.clientY) / scale,
   };
   const pull = (property: string) =>
-    freely
+    held.freely
       ? { step: 1, snaps: [], reach: 0 }
       : { step: 4, snaps: snapValues(property), reach: REACH / scale };
 
-  dragTo(after(by, pull));
+  dragTo(after(by, pull, held.alone), held.alone || undefined);
 }
 
 // The sides that place an element, moved together.

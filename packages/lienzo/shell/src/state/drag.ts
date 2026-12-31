@@ -3,7 +3,8 @@ import type { Result } from "../../../src/protocol.ts";
 import { ask } from "./bridge.ts";
 import { applyTogether } from "./edits.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
-import { addresses, selection, type Target } from "./selection.ts";
+import { isAlone, reachOf } from "./alike.ts";
+import { selection, type Target } from "./selection.ts";
 import { setNotice } from "./notice.ts";
 import { besideSize } from "./sizing.ts";
 import { readSpacing } from "./spacing.ts";
@@ -14,7 +15,8 @@ export type Values = Record<string, number>;
 export type Drag = { target: Target; values: Values };
 
 // A drag and the preview that shows it in the page.
-type Held = Drag & { preview: number };
+// `alone` keeps it to the selection, and off the elements like it.
+type Held = Drag & { preview: number; alone: boolean };
 
 // Set from the press until the page shows the written values, so the canvas
 // draws the dragged ones for the whole of that time. A new drag can start
@@ -48,7 +50,7 @@ export function startDrag(start: Drag): boolean {
   if (isDragging()) return false;
 
   from = start.values;
-  setDrag({ ...start, preview: newPreview() });
+  setDrag({ ...start, preview: newPreview(), alone: isAlone() });
   void findSnaps(start);
 
   return true;
@@ -66,13 +68,14 @@ function previewOf({ preview, target, values }: Held): Preview {
   return { id: preview, target, styles: { ...besideSize(target.at, styles), ...styles } };
 }
 
-export function dragTo(values: Values) {
+export function dragTo(values: Values, alone = isAlone()) {
   const now = drag();
-  if (!now || !isDragging() || changed(values, now.values).length === 0) return;
+  if (!now || !isDragging()) return;
+  if (now.alone === alone && changed(values, now.values).length === 0) return;
 
-  const next = { ...now, values };
+  const next = { ...now, values, alone };
   setDrag(next);
-  show(previewOf(next), addresses());
+  show(previewOf(next), reachOf(Object.keys(values), alone));
 }
 
 export function letGo() {
@@ -95,7 +98,9 @@ export async function drop() {
   const moved = changed(now.values, from);
   from = undefined;
   const result =
-    moved.length > 0 ? await setStyles(inPixels(moved)).catch(() => undefined) : undefined;
+    moved.length > 0
+      ? await setStyles(inPixels(moved), now.alone).catch(() => undefined)
+      : undefined;
 
   await finish(now, result);
 }

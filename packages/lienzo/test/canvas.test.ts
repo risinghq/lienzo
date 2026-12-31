@@ -823,7 +823,7 @@ test("a token picked for a property is written by name, in a class and in a rule
 
   await open("padding-top");
   await menu("padding-top").getByRole("menuitemradio", { name: "gutter" }).click();
-  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-gutter"));
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 py-gutter"));
   await framesShow("#save", "paddingTop", "24px");
 
   await open("padding-top");
@@ -1101,7 +1101,7 @@ test("in the wide frame, a style field opens an @media block for a rule that has
   await sourceBecomes(
     original.replace(
       "\n}\n\n.narrow",
-      "\n}\n\n@media (min-width: 1280px) {\n  .card {\n    padding-top: 14px;\n  }\n}\n\n.narrow",
+      "\n}\n\n@media (min-width: 1280px) {\n  .card {\n    padding-top: 14px;\n    padding-bottom: 14px;\n  }\n}\n\n.narrow",
     ),
     stylesheet,
   );
@@ -1326,7 +1326,7 @@ test("a style field in the wide frame writes the theme's class from its breakpoi
 
   // The phone frame keeps 8px. Each frame is read once it has taken the update.
   await framesShow("#save", "paddingTop", "8px", "20px");
-  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 xl:pt-5"));
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 xl:py-5"));
   await page.waitForFunction(
     () =>
       document.querySelector<HTMLInputElement>("[data-inspector] input[name=style-padding-top]")
@@ -1370,7 +1370,7 @@ test("a typed value shows in the frame before its edit is answered, and goes if 
   expect(await source()).toBe(before);
 
   answer.resolve();
-  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-7"));
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 py-7"));
   await page.unroute(runs);
   expect(await padding()).toBe("28px");
 
@@ -1387,7 +1387,7 @@ test("a typed value shows in the frame before its edit is answered, and goes if 
 
   const undo = page.getByRole("button", { name: "Undo" });
   await undo.click();
-  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 pt-5"));
+  await sourceBecomes(before.replace("text-white md:p-3", "text-white md:p-3 py-5"));
   await undo.click();
   await sourceBecomes(before);
   await framesShow("#save", "paddingTop", "8px");
@@ -1429,7 +1429,7 @@ test("a dragged padding handle shows in the frame at once and writes source on r
   await dragDown(handle, 8);
   await paddingBecomes("16px");
   await page.mouse.up();
-  await sourceBecomes(before.replace("p-2 text-white md:p-3", "p-2 text-white md:p-3 pt-4"));
+  await sourceBecomes(before.replace("p-2 text-white md:p-3", "p-2 text-white md:p-3 py-4"));
   await inspector().locator("input[name=style-padding-top]").waitFor();
   expect(await padding()).toBe("16px");
 
@@ -1458,7 +1458,7 @@ test("a drag shows on every selected element and writes them as one undo step", 
 
   await page.mouse.up();
   await sourceBecomes(
-    before.replace("md:p-3", "md:p-3 pt-4").replace(`"text-brand"`, `"text-brand pt-4"`),
+    before.replace("md:p-3", "md:p-3 py-4").replace(`"text-brand"`, `"text-brand py-4"`),
   );
   await alsoSelected().waitFor();
 

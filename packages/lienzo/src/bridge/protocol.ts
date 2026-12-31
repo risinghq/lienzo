@@ -33,7 +33,8 @@ export type Rect = { x: number; y: number; width: number; height: number };
 // draw there, or the box of the element it would go into.
 export type Landing = { to: string; place: "before" | "after" | "inside"; mark: Rect };
 
-// `others` are the boxes of the other selected nodes. `marks` are those of the
+// `others` are the boxes of the other selected nodes, and `alike` of the ones an
+// edit of the selected one also changes. `marks` are those of the
 // nodes with a note or an agent at work, of the ones this page draws. `scroll`
 // is how far the page was scrolled then.
 export type Boxes = {
@@ -41,6 +42,7 @@ export type Boxes = {
   hover: Box | null;
   selected: Box | null;
   others: Box[];
+  alike: Box[];
   marks: { ref: Ref; box: Box }[];
   gaps: Gap[];
   guides: Guide[];
@@ -138,7 +140,13 @@ export type Methods = {
   // The components around the node, the nearest first.
   components: { params: { ref: Ref }; result: Usage[] };
   track: {
-    params: { hover: Ref | null; selected: Ref | null; others: Ref[]; marks: Ref[] };
+    params: {
+      hover: Ref | null;
+      selected: Ref | null;
+      others: Ref[];
+      alike: Ref[];
+      marks: Ref[];
+    };
     result: null;
   };
   // The chords the canvas acts on now, as `chordOf` writes them. The page does
@@ -148,6 +156,11 @@ export type Methods = {
   requests: { params: Record<string, never>; result: PageRequests };
   // The addresses on the page's own site that it links to.
   links: { params: Record<string, never>; result: string[] };
+  // The one of them that a click on the node would open.
+  linkAt: { params: { ref: Ref }; result: string | null };
+  // The stamped elements that do the same job as the node and look like it, one
+  // for each place in the source.
+  alike: { params: { ref: Ref }; result: Ref[] };
   // Scrolls the page until the node shows, and says where it is then.
   reveal: { params: { ref: Ref }; result: Box | null };
   // While on, the page acts on clicks and keys as it does for a visitor, and

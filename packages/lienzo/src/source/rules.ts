@@ -9,6 +9,7 @@ import type { StyleBlock } from "./language.ts";
 import { offsetOf, positionOf, positionsIn } from "./location.ts";
 import type { Patch } from "./patch.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import { shorthandOf, withSide } from "./sides.ts";
 import { unitOf } from "./structure.ts";
 
 export type Property = { property: string; value: string };
@@ -297,9 +298,34 @@ function without(source: string, { block }: Placed, { source: place }: Declarati
     .toString();
 }
 
-// Overwrites the value of a property in the rule, or adds the property as the
-// rule's last declaration when the rule does not declare it. An empty value
-// removes the property.
+// The shorthand of the rule that sets this side, and its value with the side
+// changed. Nothing when a longhand after it, such as `padding-inline`, may set
+// the side again.
+function inShorthand(
+  rule: Rule,
+  property: string,
+  value: string,
+): { held: Declaration; value: string } | undefined {
+  const named = shorthandOf(property);
+  if (!named) return undefined;
+
+  const { shorthand, side } = named;
+  const declarations = declarationsOf(rule);
+  const place = declarations.findLastIndex(({ prop }) => same(prop, shorthand));
+  const held = declarations[place];
+  if (!held) return undefined;
+
+  const logical = new RegExp(`^${shorthand}-(inline|block)`, "i");
+  if (declarations.slice(place).some(({ prop }) => logical.test(prop))) return undefined;
+
+  const next = withSide(valueOf(held).value, side, value);
+
+  return next === undefined ? undefined : { held, value: next };
+}
+
+// Overwrites the value of a property in the rule, or its side in the shorthand
+// that states it, or else adds the property as the rule's last declaration. An
+// empty value removes the property.
 export function patchRule(
   file: string,
   source: string,
@@ -326,9 +352,11 @@ export function patchRule(
   const out = new MagicString(source);
   const { start, css } = found.block;
 
-  if (held) {
-    const span = valueOf(held);
-    out.overwrite(start + span.start, start + span.end, next);
+  const stated = held ? { held, value: next } : inShorthand(found.rule, name, next);
+
+  if (stated) {
+    const span = valueOf(stated.held);
+    out.overwrite(start + span.start, start + span.end, stated.value);
   } else {
     const { at, insert } = addition(css, found.rule, `${name}: ${next}`);
     out.appendLeft(start + at, insert);

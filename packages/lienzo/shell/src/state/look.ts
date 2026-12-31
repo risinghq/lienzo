@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import type { StyleDeclaration } from "../../../src/protocol.ts";
 import { setNotice, type Edit } from "./notice.ts";
-import { detailOf, type Detail } from "./read.ts";
+import { detailOf, type Detail, type Styled } from "./read.ts";
 import { selected } from "./selection.ts";
 import { writeSelection } from "./writing.ts";
 import { restingRules } from "./written.ts";
@@ -60,7 +60,7 @@ export async function copyStyle() {
   setNotice("Style copied, without its size, margin and position.");
 }
 
-function editsTo({ at, style }: Detail, { utilities, declarations }: Look): (Edit | undefined)[] {
+function editsTo({ at, style }: Styled, { utilities, declarations }: Look): (Edit | undefined)[] {
   if (!style) return [undefined];
   if (style.source === "tailwind" && utilities) {
     return utilities.map((name) => ({ name: "class.set", params: { at, class: name } }));

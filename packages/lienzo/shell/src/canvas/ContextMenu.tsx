@@ -8,6 +8,7 @@ import { setHovered, setSelected } from "../state/selection.ts";
 
 const GROUPS: Record<Opened["on"], ActionId[][]> = {
   element: [
+    ["openLink"],
     ["copy", "cut", "paste", "pasteInside", "duplicate"],
     ["copyStyle", "pasteStyle"],
     ["parent", "earlier", "later", "wrap", "fitSelection"],

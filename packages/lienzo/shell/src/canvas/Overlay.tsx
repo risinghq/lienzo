@@ -47,11 +47,12 @@ function boxOf(target: Target | undefined, kind: "hover" | "selected"): Box | un
   return target && clipped(target.frame, boxesOf(target.frame)?.[kind]);
 }
 
-function otherBoxes(): Box[] {
+// Beside the selected one, in its frame.
+function boxesBeside(kind: "others" | "alike"): Box[] {
   const frame = selected()?.frame;
   if (frame === undefined) return [];
 
-  return (boxesOf(frame)?.others ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
+  return (boxesOf(frame)?.[kind] ?? []).flatMap((inner) => clipped(frame, inner) ?? []);
 }
 
 function clipped(
@@ -163,11 +164,16 @@ function shownSizes(target: Target): Sizes | undefined {
   const dragged = drag();
   if (!sizes || !dragged || !isSame(dragged.target, target)) return sizes;
 
-  const spot = draggedSpot();
-  if (!spot) return { ...sizes, insets: dragged.values };
+  const spots = HANDLES.filter((spot) => propertyOf(spot) in dragged.values);
+  if (spots.length === 0) return { ...sizes, insets: dragged.values };
 
-  const { kind, side } = spot;
-  return { ...sizes, [kind]: { ...sizes[kind], [side]: dragged.values[propertyOf(spot)] } };
+  return spots.reduce<Sizes>(
+    (shown, spot) => ({
+      ...shown,
+      [spot.kind]: { ...shown[spot.kind], [spot.side]: dragged.values[propertyOf(spot)] },
+    }),
+    sizes,
+  );
 }
 
 function bandsOf(target: Target | undefined): Bands | undefined {
@@ -282,6 +288,7 @@ export function Overlay() {
   const [hoverBox, setHoverBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [selectBox, setSelectBox] = createSignal<Box | undefined>(undefined, { equals: same });
   const [others, setOthers] = createSignal<Box[]>([], { equals: sameAll });
+  const [likes, setLikes] = createSignal<Box[]>([], { equals: sameAll });
 
   const [bands, setBands] = createSignal<Bands | undefined>(undefined, { equals: sameValue });
   const [measured, setMeasured] = createSignal<Measurement | undefined>(undefined, {
@@ -298,7 +305,8 @@ export function Overlay() {
     const isLeft = sweep()?.adds === false;
     setHoverBox(isWriting() ? undefined : boxOf(hovered(), "hover"));
     setSelectBox(isLeft ? undefined : boxOf(selected(), "selected"));
-    setOthers([...(isLeft ? [] : otherBoxes()), ...touchedBoxes()]);
+    setOthers([...(isLeft ? [] : boxesBeside("others")), ...touchedBoxes()]);
+    setLikes(sweep() || isWriting() || drag()?.alone ? [] : boxesBeside("alike"));
     setSweepShown(sweepBox());
     const distances = measurement();
     setMeasured(distances);
@@ -372,6 +380,16 @@ export function Overlay() {
           <div
             class="absolute outline outline-2 outline-accent"
             data-also-selected
+            style={place(box)}
+          />
+        )}
+      </For>
+
+      <For each={likes()}>
+        {(box) => (
+          <div
+            class="absolute outline outline-1 outline-accent outline-dashed"
+            data-alike
             style={place(box)}
           />
         )}

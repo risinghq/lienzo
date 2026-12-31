@@ -39,7 +39,8 @@ test("a style field opens an @media block in the plain rule it names, and undo t
   await field.fill("20px");
   await field.blur();
 
-  const block = "@media (min-width: 1280px) {\n  .card {\n    padding-top: 20px;\n  }\n}\n";
+  const block =
+    "@media (min-width: 1280px) {\n  .card {\n    padding-top: 20px;\n    padding-bottom: 20px;\n  }\n}\n";
   const start = ".card {\n  padding: 8px;\n}\n";
   await until(async () => (await Bun.file(file).text()) !== before);
   expect(await Bun.file(file).text()).toBe(before.replace(start, `${start}\n${block}`));

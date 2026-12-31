@@ -1,12 +1,20 @@
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Insets } from "../../../src/bridge/protocol.ts";
+import { evenly, facing } from "../state/alike.ts";
 import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
 import { selectAt } from "../state/pick.ts";
 import { selected } from "../state/selection.ts";
 import { onCanvasWheel } from "../state/view.ts";
 import { byInsets, pullTo, type Pulled } from "./pulling.ts";
-import { draggedValue, HANDLES, isVertical, propertyOf, type Handle } from "./spacing.ts";
+import {
+  draggedValue,
+  HANDLES,
+  isVertical,
+  propertyOf,
+  type Handle,
+  type Pull,
+} from "./spacing.ts";
 
 const HIT = 10;
 const BAR = 3;
@@ -26,7 +34,8 @@ function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled, copy =
   const move = (moved: PointerEvent) => {
     const far = Math.hypot(moved.clientX - event.clientX, moved.clientY - event.clientY);
     moving ||= far >= SLACK;
-    if (moving) pullTo(event, moved, moved.ctrlKey || moved.metaKey, pulled);
+    const held = { freely: moved.ctrlKey || moved.metaKey, alone: moved.altKey };
+    if (moving) pullTo(event, moved, held, pulled);
   };
   const end = (finish: (ended: PointerEvent) => Promise<void>) => (ended: PointerEvent) => {
     listening.abort();
@@ -47,6 +56,7 @@ function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled, copy =
   surface.addEventListener("pointercancel", end(cancelDrag), { signal });
 }
 
+const ALONE = "Hold Alt to change only this side of this element.";
 const FREELY = "Hold Ctrl or ⌘ for steps of 1 px and no snapping.";
 
 // Beside the element and not over it: a click inside has to reach what it holds.
@@ -84,13 +94,28 @@ export function Grip(props: {
 export function Handles(props: { handles: Handle[]; scale: number; surface: HTMLElement }) {
   function pressHandle(event: PointerEvent, handle: Handle) {
     const property = propertyOf(handle);
+    const across = facing(property);
+    const pair = evenly(property);
+    const both = (value: number) => Object.fromEntries(pair.map((one) => [one, value]));
+
+    // Where the page lines something up holds for one side that moves, and not
+    // for two. A side on its own is drawn to the value across from it.
+    function pullOf(found: Pull, alone: boolean): Pull {
+      if (found.reach === 0) return found;
+      if (pair.length > 1 && !alone) return { ...found, snaps: [] };
+
+      return across ? { ...found, snaps: [...found.snaps, across.value] } : found;
+    }
 
     press(event, props.surface, {
       scale: props.scale,
-      values: { [property]: handle.value },
-      after: ({ x, y }, pull) => ({
-        [property]: draggedValue(handle, isVertical(handle.side) ? y : x, pull(property)),
-      }),
+      values: both(handle.value),
+      after: ({ x, y }, pull, alone) => {
+        const by = isVertical(handle.side) ? y : x;
+        const value = draggedValue(handle, by, pullOf(pull(property), alone));
+
+        return alone ? { ...both(handle.value), [property]: value } : both(value);
+      },
     });
   }
 
@@ -114,7 +139,7 @@ export function Handles(props: { handles: Handle[]; scale: number; surface: HTML
                   { "cursor-ns-resize": vertical, "cursor-ew-resize": !vertical },
                 ]}
                 data-handle={property}
-                title={`Drag to set ${property}. ${FREELY}`}
+                title={`Drag to set ${evenly(property).join(" and ")}. ${kind === "size" ? "" : `${ALONE} `}${FREELY}`}
                 style={{
                   left: `${handle().x}px`,
                   top: `${handle().y}px`,

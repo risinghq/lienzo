@@ -3,7 +3,7 @@ import { linksOf } from "../../../src/bridge/links.ts";
 import type { PageData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
 import { ask } from "./bridge.ts";
-import { documents, frames } from "./frames.ts";
+import { documents, frames, type Frame } from "./frames.ts";
 import { stories, storyPath } from "./stories.ts";
 
 // A page of the project that a frame can open. `label` is what a person knows
@@ -59,7 +59,8 @@ export function parameterOf(address: string): string | undefined {
 // first parameter is in it.
 export type Example = { address: string; start: number; end: number };
 
-function exampleIn(addresses: string[], route: string): Example | undefined {
+// The addresses that a route serves, with the value of each parameter as a group.
+function servedBy(route: string): RegExp {
   const pattern = withoutSlash(route)
     .split(/(\[\[?[^/\]]*\]\]?)/)
     .map((part) => {
@@ -67,7 +68,36 @@ function exampleIn(addresses: string[], route: string): Example | undefined {
       return part.includes("...") ? "(.+)" : "([^/]+)";
     })
     .join("");
-  const served = new RegExp(`^${pattern}/?$`, "d");
+
+  return new RegExp(`^${pattern}/?$`, "d");
+}
+
+// The pages as a person thinks of a site: one for each route, however many
+// addresses it serves.
+export function sitePages(): string[] {
+  const open = routes()
+    .filter((path) => parameterOf(path))
+    .map(servedBy);
+
+  return pages()
+    .map(({ path }) => path)
+    .filter((path) => parameterOf(path) || !open.some((route) => route.test(pathIn(path))));
+}
+
+const pathIn = (address: string) => address.split(/[?#]/)[0]!;
+
+// The frame on the canvas that shows the page, or one that the route serves.
+export function frameOn(page: string): Frame | undefined {
+  const served = parameterOf(page) ? servedBy(page) : undefined;
+
+  return frames.find(({ path }) => {
+    const shown = pathIn(path);
+    return served ? served.test(shown) : withoutSlash(shown) === withoutSlash(pathIn(page));
+  });
+}
+
+function exampleIn(addresses: string[], route: string): Example | undefined {
+  const served = servedBy(route);
 
   for (const address of addresses) {
     const value = parameterOf(address) ? undefined : served.exec(address)?.indices?.[1];

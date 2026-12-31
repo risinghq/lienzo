@@ -1,6 +1,7 @@
 import { createEffect, untrack } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import { marks } from "./agents.ts";
+import { alike, isAlone } from "./alike.ts";
 import { tell } from "./bridge.ts";
 import { boxesOf, setBoxes } from "./boxes.ts";
 import { documents } from "./frames.ts";
@@ -18,6 +19,7 @@ export function track(frame: string, again = false) {
     others: selection()
       .slice(0, -1)
       .flatMap((target) => refOf(target, frame) ?? []),
+    alike: isAlone() ? [] : alike().flatMap((target) => refOf(target, frame) ?? []),
     marks: marks(),
   }));
 
@@ -45,6 +47,7 @@ export function untrackFrame(frame: string) {
     hover: null,
     selected: null,
     others: [],
+    alike: [],
     marks,
     gaps: [],
     guides: [],
@@ -58,13 +61,13 @@ export function followSelection() {
     () => {
       for (const frame of documents.keys()) {
         const last = untrack(() => boxesOf(frame));
-        if (last) setBoxes(frame, { ...last, selected: null, others: [] });
+        if (last) setBoxes(frame, { ...last, selected: null, others: [], alike: [] });
       }
     },
     { defer: true },
   );
 
-  const followed = () => [hovered(), selection(), marks()];
+  const followed = () => [hovered(), selection(), alike(), isAlone(), marks()];
   createEffect(followed, () => {
     for (const frame of documents.keys()) track(frame);
   });

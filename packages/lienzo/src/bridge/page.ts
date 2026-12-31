@@ -1,4 +1,5 @@
 import { ATTRIBUTE, EARLY, HAS_BRIDGE, VARIATION, VERSION } from "../protocol.ts";
+import { alikeTo } from "./alike.ts";
 import { arrangedAs } from "./arranged.ts";
 import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
@@ -10,7 +11,7 @@ import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
 import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
-import { linksOf } from "./links.ts";
+import { linkAt, linksOf } from "./links.ts";
 import { matchedBy } from "./matched.ts";
 import { serverDrawn } from "./next.ts";
 import { pointerIn } from "./pointer.ts";
@@ -234,7 +235,13 @@ function boxOf(node: Element | null | undefined): Box | null {
 // reflow and hot reload on their own, so they are measured every animation
 // frame while a node is tracked, instead of on a list of events that could
 // miss one.
-let tracked: Methods["track"]["params"] = { hover: null, selected: null, others: [], marks: [] };
+let tracked: Methods["track"]["params"] = {
+  hover: null,
+  selected: null,
+  others: [],
+  alike: [],
+  marks: [],
+};
 let last: string | null = null;
 let measuring = false;
 
@@ -245,6 +252,7 @@ function measure() {
     hover: boxOf(tracked.hover && nodeOf(tracked.hover)),
     selected: boxOf(selected),
     others: tracked.others.flatMap((ref) => boxOf(nodeOf(ref)) ?? []),
+    alike: tracked.alike.flatMap((ref) => boxOf(nodeOf(ref)) ?? []),
     marks: tracked.marks.flatMap((ref) => {
       const box = boxOf(nodeOf(ref));
       return box ? { ref, box } : [];
@@ -342,6 +350,23 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
   track,
   requests: () => requestsOf(),
   links: () => linksOf(),
+  linkAt: ({ ref }) => {
+    const node = nodeOf(ref);
+
+    return node ? linkAt(node) : null;
+  },
+  alike: ({ ref }) => {
+    const node = nodeOf(ref);
+    if (!node || ref.at === UNSTAMPED) return [];
+
+    const byPlace = new Map<string, Ref>();
+    for (const found of alikeTo(node)) {
+      const at = found.getAttribute(ATTRIBUTE);
+      if (at && at !== ref.at && !byPlace.has(at)) byPlace.set(at, refOf(found)!);
+    }
+
+    return [...byPlace.values()];
+  },
   reveal: ({ ref }) => {
     const node = nodeOf(ref);
     if (node) reveal(node);

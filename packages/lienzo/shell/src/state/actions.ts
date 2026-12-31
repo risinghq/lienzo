@@ -26,6 +26,7 @@ import { setIsSearchingLayers } from "./layers.ts";
 import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
 import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
+import { linkedPage, openLink } from "./open-page.ts";
 import { setIsFinding } from "./palette.ts";
 import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
 import { recording } from "./recorder.ts";
@@ -117,6 +118,12 @@ export const ACTIONS = {
     keys: ["Enter"],
     can: hasFrames,
     run: enterFrame,
+  },
+  openLink: {
+    label: "Open the linked page",
+    group: "Selection",
+    can: () => linkedPage() !== undefined,
+    run: openLink,
   },
   next: {
     label: "Select the next sibling",
