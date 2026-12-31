@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { grantUrl } from "../src/claims.ts";
 import { issueToken, recordSession, signUp } from "../src/db.ts";
-import { grantUrl } from "../src/hosts.ts";
 import { migrate } from "./d1.ts";
 
 // Revoking the links of a hosted session, through the Worker and the object

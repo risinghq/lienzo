@@ -606,7 +606,7 @@ edit finds it again.
 
 `agent` names the agent that has a taken note, as its MCP client calls itself,
 and is `null` for any other note. A message with `"guest": true` came through a
-share.
+share, and `from` is its writer's GitHub login when they signed in.
 
 `note.add` also takes `versions`, from 1 to 3, to ask for versions of the
 element to choose from, and `place`, which is `before`, `after` or `inside`, to

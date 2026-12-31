@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import type { Person } from "../../../src/protocol.ts";
 import { TextField } from "../parts/TextField.tsx";
 import { colorOf, goTo, name, nameOf, others, placeOf, rename } from "../state/people.ts";
+import { login, signIn } from "../state/source.ts";
 import styles from "./People.module.css";
 
 const EDGE = 8;
@@ -23,7 +24,7 @@ const initialsOf = (name: string) =>
 function Face(props: { person: Person }) {
   return (
     <span class={styles.face} style={{ "--person": colorOf(props.person) }} aria-hidden="true">
-      {initialsOf(nameOf(props.person))}
+      {initialsOf(props.person.name || nameOf(props.person))}
     </span>
   );
 }
@@ -51,6 +52,30 @@ function Row(props: { person: Person; close(): void }) {
       <span class={styles.name}>{nameOf(props.person)}</span>
       <span class={styles.place}>{place()?.path ?? "Not on a page"}</span>
     </button>
+  );
+}
+
+// A login is GitHub's to change, so only someone without one writes a name.
+function You() {
+  if (login) return <p class={styles.you}>You are @{login}</p>;
+
+  return (
+    <div class={styles.you}>
+      <label class={styles.field}>
+        <span>Your name</span>
+        <TextField
+          value={name()}
+          maxlength={40}
+          onChange={(event) => rename(event.currentTarget.value)}
+        />
+      </label>
+
+      <Show when={signIn}>
+        <a class={styles.signIn} href={signIn}>
+          Sign in with GitHub
+        </a>
+      </Show>
+    </div>
   );
 }
 
@@ -101,14 +126,7 @@ function List() {
         onKeyDown={(event) => event.stopPropagation()}
         onKeyUp={(event) => event.stopPropagation()}
       >
-        <label class={styles.you}>
-          <span>Your name</span>
-          <TextField
-            value={name()}
-            maxlength={40}
-            onChange={(event) => rename(event.currentTarget.value)}
-          />
-        </label>
+        <You />
 
         <For each={others()} keyed={({ id }) => id}>
           {(person) => <Row person={person()} close={close} />}
@@ -118,10 +136,20 @@ function List() {
   );
 }
 
-// The other people at the canvas. Nothing while there are none.
+// The other people at the canvas. While there are none, a guest can still put
+// their name to the notes they leave.
 export function People() {
   return (
-    <Show when={others().length > 0}>
+    <Show
+      when={others().length > 0}
+      fallback={
+        <Show when={signIn}>
+          <a class={styles.alone} href={signIn}>
+            Sign in
+          </a>
+        </Show>
+      }
+    >
       <List />
     </Show>
   );

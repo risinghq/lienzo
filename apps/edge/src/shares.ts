@@ -1,8 +1,9 @@
 import { identify, type AccountEnv } from "./accounts.ts";
 import { BASE } from "@risinghq/lienzo/protocol";
+import { grantUrl } from "./claims.ts";
 import { hostOwnedBy, randomHex, recordSession, revokeHost, shareById } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
-import { agentAccess, grantUrl } from "./hosts.ts";
+import { agentAccess } from "./hosts.ts";
 import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
 

@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { caller, fromHere, owner, page, reader, service } from "./access.ts";
+import { caller, fromHere, owner, page, reader, service, unframed } from "./access.ts";
 import { cliConfig, exchange, type AccountEnv } from "./accounts.ts";
 import {
   keepBlob,
@@ -12,6 +12,7 @@ import {
 } from "./captures.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { serveSession, sessionOf } from "./hosts.ts";
+import { JOIN, joinOnly, joinPage } from "./join.ts";
 import { finishLogin, logout, startLogin } from "./login.ts";
 import {
   addRepository,
@@ -66,7 +67,7 @@ export type Env = AccountEnv & {
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.use(fromHere);
+app.use(fromHere, unframed);
 
 // The pages and files of apps/site.
 const site = (c: Context<{ Bindings: Env }>) => c.env.SITE.fetch(c.req.raw);
@@ -76,7 +77,10 @@ for (const path of ["/", "/canvas", "/agents", "/start", "/assets/*", "/playgrou
 
 // Signing in, in a browser and from `lienzo login`, which has no token yet.
 app.get("/_cloud/login", (c) => startLogin(c.req.raw, c.env, c.req.query("next") ?? null));
-app.get("/_cloud/callback", (c) => finishLogin(c.req.raw, c.env));
+app.get("/_cloud/callback", (c) =>
+  finishLogin(c.req.raw, c.env, (login, next) => joinOnly(c.env, c.req.raw, login, next)),
+);
+app.get(JOIN, (c) => joinPage(c.env, c.req.raw));
 app.get("/cli", (c) => cliConfig(c.env));
 app.post("/cli/token", (c) => exchange(c.req.raw, c.env));
 

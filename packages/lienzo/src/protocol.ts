@@ -67,6 +67,12 @@ export const NOTE = "x-lienzo-note";
 // is told from what the developer does.
 export const GUEST = "x-lienzo-guest";
 
+// The header the edge puts on each request of a person: "@" and the GitHub login
+// it verified, or BY_LINK for someone who only followed a link. A dev server
+// that a browser reaches without the edge gets none.
+export const WHO = "x-lienzo-who";
+export const BY_LINK = "link";
+
 // The event that tells a canvas which agents listen for notes, by name.
 export const AGENTS_LISTENING = "agents-listening";
 
@@ -94,13 +100,17 @@ export const SAY = `${API}person`;
 export type PersonOn = { path: string; width: number; ref: { at: string; index: number } };
 
 // `pointer` is a point of the element, from 0 to 1 across its box and down it.
-// `name` is empty for someone who gave none.
+// `name` is the GitHub login of someone signed in, or else what they wrote, which
+// is empty for someone who gave none.
 export type Presence = {
   name: string;
   pointer: (PersonOn & { x: number; y: number }) | null;
   selected: PersonOn | null;
 };
-export type Person = Presence & { id: number };
+
+// `guest` marks someone who came by a link and did not sign in, so nobody
+// verified their name.
+export type Person = Presence & { id: number; guest?: true };
 
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
@@ -393,7 +403,8 @@ export type NoteArea = { x: number; y: number; width: number; height: number };
 // The page a note's elements were seen on, and its size in px.
 export type NotePage = { path: string; width: number; height: number };
 
-// `guest` marks a message that came through a share. `images` are file names
+// `guest` marks a message that came through a share. `from` is the GitHub login of
+// the person who wrote it, when they signed in. `images` are file names
 // under `api/picture/`, as `api/image` answered them, and `files` are names under
 // `api/file/`, as `api/file` answered them.
 export type NoteMessage = {
@@ -401,6 +412,7 @@ export type NoteMessage = {
   text: string;
   time: number;
   guest?: true;
+  from?: string;
   images?: string[];
   files?: string[];
 };

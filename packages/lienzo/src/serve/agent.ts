@@ -2,7 +2,16 @@ import type { IncomingMessage } from "node:http";
 import { idOf } from "../project/address.ts";
 import { perFile } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
-import { ACTOR, AGENT, GUEST, NOTE, type AgentEdit } from "../protocol.ts";
+import {
+  ACTOR,
+  AGENT,
+  BY_LINK,
+  GUEST,
+  NOTE,
+  WHO,
+  type AgentEdit,
+  type Person,
+} from "../protocol.ts";
 import { fileOf } from "../source/location.ts";
 
 const UNNAMED = "Agent";
@@ -35,6 +44,21 @@ export function agentOf({ headers }: IncomingMessage): string | undefined {
 
 // Whether a share relayed the request, for a guest.
 export const isGuest = ({ headers }: IncomingMessage) => headers[GUEST] !== undefined;
+
+// The GitHub login of the person who sent it, which the edge verified.
+export function accountOf({ headers }: IncomingMessage): string | undefined {
+  const who = String(headers[WHO] ?? "");
+
+  return who.startsWith("@") ? who.slice(1) : undefined;
+}
+
+// What is known of the person besides what they say of themselves.
+export function vouchedFor(request: IncomingMessage): Partial<Pick<Person, "name" | "guest">> {
+  const name = accountOf(request);
+  if (name !== undefined) return { name };
+
+  return request.headers[WHO] === BY_LINK || isGuest(request) ? { guest: true } : {};
+}
 
 // The note that lienzo started the agent on, or undefined for a person, a guest
 // and an agent that a person runs.

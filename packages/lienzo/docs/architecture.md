@@ -112,6 +112,12 @@ A canvas is known to the server by its secret id, and to the others by a number.
 A viewer opens the stream with `viewer`: it gets these two events alone, and is
 no canvas that a question goes to.
 
+The edge says who sends each request in `x-lienzo-who`: `@` and a GitHub login
+it verified, or `link` for someone who only followed a link. The server puts the
+login over whatever name the shell posts, and marks the others with `guest`
+([agent.ts](../src/serve/agent.ts)). A dev server reached without the edge gets
+no such header, and `api/role` then gives the shell git's `user.name`.
+
 A pointer crosses screens as an element and a share of its box
 ([pointer.ts](../src/bridge/pointer.ts)). The shell that gets it asks its own
 page for the box of that element, as it does for a note's pin. The shell

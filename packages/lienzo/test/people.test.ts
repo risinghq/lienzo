@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Locator, Page } from "playwright-core";
+import { BY_LINK, ROLE, WHO } from "../src/protocol.ts";
 import { openCanvas, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
@@ -15,10 +16,15 @@ beforeAll(async () => {
     .browser()!
     .newContext({
       viewport: { width: 1100, height: 800 },
+      extraHTTPHeaders: { [WHO]: BY_LINK },
     });
   ben = await context.newPage();
   ben.setDefaultTimeout(20_000);
-  await ben.goto(`${ana.url()}?name=Ben`);
+  // The edge answers for the role on a canvas that someone opens by a link.
+  await ben.route(`**${ROLE}`, (route) =>
+    route.fulfill({ json: { role: "editor", signIn: "/__lz/sign-in" } }),
+  );
+  await ben.goto(ana.url());
   await ana.getByRole("button", { name: "People, 1 here with you" }).waitFor();
   await ben.getByRole("button", { name: "People, 1 here with you" }).waitFor();
 }, 60_000);
@@ -37,7 +43,7 @@ async function middleOf(element: Locator) {
 test("a pointer shows on the same element of the other screen, at its own zoom", async () => {
   await wide(ben).locator("#save").hover();
   const pointer = ana.locator("[data-person-pointer]");
-  await pointer.getByText("Ben").waitFor();
+  await pointer.getByText(/^Guest \d$/).waitFor();
 
   const there = await middleOf(wide(ana).locator("#save"));
   await until(async () => {
@@ -46,7 +52,7 @@ test("a pointer shows on the same element of the other screen, at its own zoom",
   });
 }, 30_000);
 
-test("a person's selection shows, and their name can be changed", async () => {
+test("a person's selection shows, and a guest's own name stays marked until they sign in", async () => {
   await wide(ben).locator("#save").click();
   await ana.locator("[data-person-selection]").waitFor();
 
@@ -55,7 +61,15 @@ test("a person's selection shows, and their name can be changed", async () => {
   await ben.keyboard.press("Enter");
 
   await ana.getByRole("button", { name: "People, 1 here with you" }).click();
-  await ana.getByRole("button", { name: "Go to Benita" }).waitFor();
+  await ana.getByRole("button", { name: "Go to Benita (guest)" }).waitFor();
+
+  // The login the edge vouches for goes over the name the canvas sends.
+  await ben.context().setExtraHTTPHeaders({ [WHO]: "@ben" });
+  await ben.keyboard.press("Escape");
+  await wide(ben)
+    .locator("#save")
+    .hover({ position: { x: 2, y: 2 } });
+  await ana.getByRole("button", { name: "Go to ben", exact: true }).waitFor();
 }, 30_000);
 
 test("a person who leaves is gone from the canvas", async () => {

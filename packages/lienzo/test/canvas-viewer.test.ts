@@ -81,7 +81,7 @@ test("an editor and a viewer see where the other points", async () => {
   const editor = await browser.newPage();
   await editor.goto(running.canvas);
   const save = (of: Page) => of.frameLocator("iframe").first().locator("#save");
-  const pointer = (of: Page) => of.locator("[data-person-pointer]").getByText("Person");
+  const pointer = (of: Page) => of.locator("[data-person-pointer]").getByText(/\S/);
 
   for (const one of [editor, page]) await one.getByRole("button", { name: /^People/ }).waitFor();
   await save(page).hover();

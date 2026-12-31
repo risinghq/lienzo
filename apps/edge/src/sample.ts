@@ -1,5 +1,5 @@
+import { grantUrl } from "./claims.ts";
 import { sessionById } from "./db.ts";
-import { grantUrl } from "./hosts.ts";
 import { SAMPLE_OWNER, startSession, type SessionEnv } from "./sessions.ts";
 import { showNotice } from "./views/opening.tsx";
 
