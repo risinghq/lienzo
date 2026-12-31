@@ -1,4 +1,5 @@
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
+import { nameOfState, stateNamed } from "../protocol.ts";
 
 // How long Chrome stays open after a drawing. An agent looks, edits and looks
 // again, and a start costs it more than the drawing does.
@@ -145,11 +146,22 @@ export async function sharedContext(site: string, { cookies, storage }: SignedIn
 export type Shared = Awaited<ReturnType<typeof sharedContext>>;
 
 // Has the pages this tab opens find this name on their window before any script
-// of theirs runs, until it is disposed of. A tab keeps the last name it had.
-export const nameWindow = (page: Page, name: string) =>
-  page.addInitScript((given) => {
-    if (window === window.top) window.name = given;
-  }, name);
+// of theirs runs, until it is disposed of. A tab keeps the last name it had. A
+// page writes how far its flow got into the name, so one that already carries
+// this `run` is left alone.
+export function nameWindow(page: Page, name: string) {
+  const run = crypto.randomUUID();
+  const state = stateNamed(name);
+  const given = state ? nameOfState({ ...state, run }) : name;
+
+  return page.addInitScript(
+    (named) => {
+      const isNamed = window.name.includes(named.run);
+      if (window === window.top && !isNamed) window.name = named.given;
+    },
+    { given, run },
+  );
+}
 
 // A page and how to look at it. `name` is its window's.
 export type View = { url: string; name?: string; options: BrowserContextOptions };

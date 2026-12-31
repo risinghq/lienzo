@@ -49,6 +49,13 @@ test("a recorded flow saves as a frame, and a taken name is refused with its rea
   expect(frame.path).toBe("/");
   expect(frame.steps.map((step) => step.do)).toEqual(["click", "click"]);
 
+  await page.getByRole("button", { name: "Open its frame" }).click();
+  const opened = page.locator("[data-frame]").filter({
+    has: page.locator("[data-frame-name]", { hasText: "twice" }),
+  });
+  const played = opened.locator("iframe").contentFrame().locator("#save");
+  await played.getByText("Saved 2").waitFor();
+
   await page.getByRole("button", { name: "Record" }).click();
   await phone().locator("#save").click();
   expect(await stepsBecome(1)).toHaveLength(1);

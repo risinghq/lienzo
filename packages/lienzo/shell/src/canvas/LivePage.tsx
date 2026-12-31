@@ -68,8 +68,8 @@ export function LivePage(props: { frame: Frame; onLoad(): void }) {
     { defer: true },
   );
 
-  // The page reads the state of its data from its window's name as it loads.
-  const name = createMemo(() => windowName(props.frame.data));
+  // The page reads the state it opens in from its window's name as it loads.
+  const name = createMemo(() => windowName(props.frame));
   createEffect(
     name,
     (now) => {

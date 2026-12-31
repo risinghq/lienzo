@@ -1,5 +1,5 @@
-import os from "node:os";
-import { chromium, type Browser, type Page } from "playwright-core";
+import type { Browser, ElementHandle, Locator, Page } from "playwright-core";
+import { saysOf, targetOf } from "../bridge/target.ts";
 import type { Step } from "../project/step.ts";
 
 export type Frame = {
@@ -36,39 +36,38 @@ const SETTLED = `(async () => {
 const STAMPED = `[...new Set([...document.querySelectorAll("[data-lz]")]
   .map((element) => element.getAttribute("data-lz").replace(/:\\d+:\\d+$/, "")))].sort()`;
 
-// Performs one step on the element its stamp names. A stamp that matches no
-// element, or several, fails the frame: a flow that cannot find its target
-// would otherwise capture the wrong state.
-async function act(page: Page, frame: string, step: Step): Promise<void> {
-  const all = page.locator(`[data-lz="${step.at}"]`);
+// The element of a step that holds what its element says, which finds it after
+// its lines moved.
+async function saying(page: Page, step: Step): Promise<ElementHandle> {
+  const handle = await page.evaluateHandle(
+    `(() => { ${saysOf}; ${targetOf}; return targetOf("data-lz", ${JSON.stringify(step)}); })()`,
+  );
+  const found = handle.asElement();
+  if (!found) throw new Error(`${step.at} is not "${step.says}", and no one other element is`);
+
+  return found;
+}
+
+// The one element a step's stamp names, by its index when it names several.
+async function stamped(page: Page, { at, nth }: Step): Promise<Locator> {
+  const all = page.locator(`[data-lz="${at}"]`);
   const found = await all.count();
-  if (step.nth === undefined && found !== 1) {
-    throw new Error(`frame "${frame}": ${step.at} matches ${found} elements`);
-  }
-  if (step.nth !== undefined && step.nth >= found) {
-    throw new Error(`frame "${frame}": ${step.at} has no element ${step.nth} of ${found}`);
-  }
-  const target = step.nth === undefined ? all : all.nth(step.nth);
+  if (nth === undefined && found !== 1) throw new Error(`${at} matches ${found} elements`);
+  if (nth !== undefined && nth >= found) throw new Error(`${at} has no element ${nth} of ${found}`);
+
+  return nth === undefined ? all : all.nth(nth);
+}
+
+// Performs one step. One that finds no element, or several, fails the frame: a
+// flow that cannot find its target would otherwise capture the wrong state.
+async function act(page: Page, step: Step): Promise<void> {
+  const target = step.says === undefined ? await stamped(page, step) : await saying(page, step);
 
   if (step.do === "click") await target.click();
   else if (step.do === "hover") await target.hover();
   else if (step.do === "fill") await target.fill(step.value);
   else if (step.do === "press") await target.press(step.key);
   await page.evaluate(SETTLED);
-}
-
-// The browser every capture runs in. It rasterizes in software: Chrome's GPU
-// raster moves an antialiased edge by one level between two loads of the same
-// page, which fails a determinism check for no change a person made.
-export function launch(): Promise<Browser> {
-  return chromium.launch({
-    channel: "chrome",
-    args: ["--use-gl=angle", "--use-angle=swiftshader"],
-  });
-}
-
-export async function rendererOf(browser: Browser): Promise<string> {
-  return `chrome-${browser.version()}/${os.platform()}-${os.arch()}`;
 }
 
 // Draws each frame of a served build in a fresh page of one browser. A frame
@@ -109,8 +108,8 @@ export async function capture(browser: Browser, site: string, frames: Frame[]): 
 
       await page.evaluate(SETTLED);
       for (const [index, step] of frame.steps.entries()) {
-        await act(page, frame.id, step).catch((error: Error) => {
-          throw new Error(`step ${index + 1} of ${error.message}`);
+        await act(page, step).catch((error: Error) => {
+          throw new Error(`step ${index + 1} of frame "${frame.id}": ${error.message}`);
         });
       }
       const png = await page.screenshot({ animations: "disabled", caret: "hide" });

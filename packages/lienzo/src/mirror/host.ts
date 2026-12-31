@@ -1,5 +1,5 @@
 import type { Browser, Page } from "playwright-core";
-import { launch } from "../capture/capture.ts";
+import { launch } from "../capture/browser.ts";
 import { observerScript } from "./script.ts";
 import type { Delivery, Order } from "./transport.ts";
 

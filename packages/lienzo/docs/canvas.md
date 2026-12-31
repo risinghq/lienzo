@@ -94,8 +94,9 @@ answers its questions and reports hover, clicks, keys and wheel by
 
 "Open every state" in the card of a selected frame opens the page's other states
 around it, in one step of the history. The frame's own row gets the page while
-its data loads, with no data, and after its requests fail. A story gets up to
-six sibling stories there too. The row below gets the page in the other theme
+its data loads, with no data, and after its requests fail. Each [flow](#flows)
+saved for the page gets a frame there, at the size it was saved at, and a story
+gets up to six sibling stories. The row below gets the page in the other theme
 and at the other screen sizes. A state that is open already is not opened again.
 
 They are the running page, so an edit in one changes the source and shows in all
@@ -661,13 +662,28 @@ The "Flow" tab records a flow and saves it as a frame with
 4. Name the flow and press "Save as frame".
 
 A step names its element by its place in the source, with `nth` only when one
-tag draws several elements. Typing is one `fill` with the field's final value.
-Hovering is not recorded, and a `<select>` is not supported.
+tag draws several elements. It also keeps what the element says, which finds it
+once an edit has moved its lines. Typing is one `fill` with the field's final
+value. Hovering is not recorded, and a `<select>` is not supported.
 
 The save runs [`frame.add`](commands.md#flows), which plays the flow twice and
 refuses one that fails to find a target or draws differently each time. It can
 take some seconds, and the button says so. When the flow is refused, the tab
 shows the reason, and the list stays for you to fix.
+
+"Open its frame" then opens the flow beside its page, and "Open every state"
+opens all the flows of a page. Such a frame loads the page, plays the steps and
+stays as the last one left it. Its elements are edited like any others. When a
+step finds no element within 5 seconds, the frame stops there and a notice names
+the step.
+
+- The steps play each time the page loads and each time its picture is drawn, so
+  save a flow that can be repeated. One that places an order places many.
+- The frames share one browser session. A flow that signs in signs in the others
+  too.
+- A `hover` reaches the page's scripts, not a `:hover` rule in its CSS.
+- A frame keeps the steps it was opened with. After you save a flow again, close
+  its frame and open it anew.
 
 ## Changes
 

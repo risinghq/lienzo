@@ -46,7 +46,7 @@ async function selection(): Promise<Result> {
 }
 
 function frameList(): Result {
-  const data: FrameData[] = frames.map(({ id, path, width, height, shows, theme, data }) => ({
+  const data: FrameData[] = frames.map(({ id, path, width, height, shows, theme, data, flow }) => ({
     id,
     path,
     url: new URL(path, location.origin).href,
@@ -55,6 +55,7 @@ function frameList(): Result {
     shows,
     theme: themeOf({ theme }),
     data,
+    flow,
   }));
 
   return { ok: true, changed: [], data };

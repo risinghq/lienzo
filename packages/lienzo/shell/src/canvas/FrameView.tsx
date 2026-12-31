@@ -99,9 +99,9 @@ export function FrameView(props: { frame: Frame }) {
 
   // What sets the frame apart from another of the same page and size.
   const stateName = () => {
-    const { data, theme } = props.frame;
+    const { data, flow, theme } = props.frame;
 
-    return [data && DATA_NAMES[data.as], theme].filter(Boolean).join(", ");
+    return [flow?.id, data && DATA_NAMES[data.as], theme].filter(Boolean).join(", ");
   };
 
   return (

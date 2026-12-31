@@ -9,6 +9,8 @@ import {
   VARIATION,
   VERSION,
   FAILED_MARK,
+  HAS_BRIDGE,
+  STATE_NAME,
   windowName,
   type DataState,
   type FrameData,
@@ -16,7 +18,9 @@ import {
   type NoteElement,
   type PageView,
   type ShownVersion,
+  type WindowState,
 } from "../protocol.ts";
+import type { Flow } from "../project/step.ts";
 import { fileOf } from "../source/location.ts";
 import type { Page } from "playwright-core";
 import { nameWindow, withPage, type View } from "./chrome.ts";
@@ -35,14 +39,15 @@ type Framed = {
   height: number;
   theme?: FrameData["theme"];
   data?: DataState;
+  flow?: Flow;
   // Whether the page may be one that was opened ahead.
   mayBeAhead?: boolean;
 };
 
 // A page at a size, as every drawing of it opens it.
-export const viewOf = ({ url, width, height, theme, data }: Omit<Framed, "id">): View => ({
+export const viewOf = ({ url, width, height, theme, data, flow }: Omit<Framed, "id">): View => ({
   url,
-  name: windowName(data),
+  name: windowName({ data, flow }),
   options: { viewport: { width, height }, colorScheme: theme?.scheme },
 });
 
@@ -214,10 +219,15 @@ async function shotsOf(
   frame: Framed,
   draw: (page: Page, shoot: (name?: string) => Promise<string>) => Promise<string[]>,
 ): Promise<string[]> {
-  const { id, theme, data, mayBeAhead } = frame;
+  const { id, theme, data, flow, mayBeAhead } = frame;
   await mkdir(SCREENSHOTS, { recursive: true });
 
   async function shots(page: Page) {
+    if (flow) {
+      const requests = requestsOf(page);
+      const problem = await playedOut(page, requests, flow).finally(requests.stop);
+      if (problem) throw new Error(problem);
+    }
     if (data) {
       await page.waitForLoadState("networkidle", { timeout: ASKING_MS }).catch(() => {});
       await givesUp(page, data);
@@ -313,6 +323,36 @@ async function givesUp(page: Page, { as }: DataState) {
   await page.evaluate(settle);
 }
 
+// How long a page may take for the steps of its flow.
+const PLAYING_MS = 20_000;
+
+// Runs in the page. How many steps its flow took, once it is over.
+function stepsTaken(prefix: string): { done: number } | null {
+  if (!window.name.startsWith(prefix)) return null;
+  const { play } = JSON.parse(window.name.slice(prefix.length)) as WindowState;
+
+  return play?.isOver ? { done: play.done } : null;
+}
+
+// Waits until a page has played its flow and shows what the last step left,
+// which can be another page. Returns what kept the flow from its end, if
+// anything did.
+async function playedOut(page: Page, requests: Requests, flow: Flow): Promise<string | undefined> {
+  const hasBridge = await page.evaluate((mark) => mark in window, HAS_BRIDGE).catch(() => true);
+  if (!hasBridge) return `the page cannot play flow "${flow.id}": lienzo's script is not in it`;
+
+  const taken = await page
+    .waitForFunction(stepsTaken, STATE_NAME, { timeout: PLAYING_MS, polling: 100 })
+    .then((handle) => handle.jsonValue())
+    .catch(() => null);
+  await comesToRest(page, requests);
+
+  if (!taken) return `flow "${flow.id}" did not end in ${PLAYING_MS / 1000} seconds`;
+  if (taken.done === flow.steps.length) return undefined;
+
+  return `flow "${flow.id}" stopped at step ${taken.done + 1}: its element is not on the page`;
+}
+
 // Runs in the page. The addresses of its elements.
 const addressesIn = (attribute: string) => [
   ...new Set(
@@ -322,15 +362,17 @@ const addressesIn = (attribute: string) => [
 
 // Draws a page for a frame that does not run it. Returns what the page used:
 // the paths it asked its server for, and the files its elements are written in.
-export async function drawView(page: Page, url: string, { theme, shows, data }: PageView) {
+export async function drawView(page: Page, url: string, { theme, shows, data, flow }: PageView) {
   const requests = requestsOf(page);
-  const naming = await nameWindow(page, windowName(data));
+  const naming = await nameWindow(page, windowName({ data, flow }));
 
   try {
     // The page this tab drew before may have had a scheme of its own.
     await page.emulateMedia({ colorScheme: theme?.scheme ?? null });
     await page.goto(url, { waitUntil: "load" });
     await comesToRest(page, requests);
+    // One that stops is drawn where it stopped, as the frame shows it live.
+    if (flow) await playedOut(page, requests, flow);
     if (data) await givesUp(page, data);
 
     if (theme) await page.evaluate(markRoot, theme);

@@ -1,10 +1,5 @@
-import {
-  DATA_NAME,
-  FAILED_MARK,
-  type DataKind,
-  type DataState,
-  type PageRequests,
-} from "../protocol.ts";
+import { FAILED_MARK, type DataKind, type PageRequests } from "../protocol.ts";
+import { windowState } from "./window-state.ts";
 
 // Shows a page in one state of its data: still loading, with none, or failed.
 //
@@ -96,30 +91,25 @@ function ended() {
   lastAt = performance.now();
 }
 
-// The requests a state applies to: those that bring lists when any does, since
-// the others are mostly the session and the settings around the page.
-export async function requestsOf(): Promise<PageRequests> {
+// Waits until the page has its answers and asks for nothing more.
+export async function requestsSettle() {
   const until = performance.now() + SETTLE_MS;
   const isSettled = () => underWay === 0 && performance.now() - lastAt > QUIET_MS;
   while (!isSettled() && performance.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+}
+
+// The requests a state applies to: those that bring lists when any does, since
+// the others are mostly the session and the settings around the page.
+export async function requestsOf(): Promise<PageRequests> {
+  await requestsSettle();
 
   const names = [...answered.keys()];
   const lists = names.filter((name) => answered.get(name));
   if (lists.length > 0) return { of: lists, hasLists: true };
 
   return { of: names.filter((name) => !name.endsWith(".json")), hasLists: false };
-}
-
-function stateIn(name: string): DataState | null {
-  if (!name.startsWith(DATA_NAME)) return null;
-
-  try {
-    return JSON.parse(name.slice(DATA_NAME.length)) as DataState;
-  } catch {
-    return null;
-  }
 }
 
 // A request that nothing answers, until the page gives up on it.
@@ -302,12 +292,10 @@ function wrapRequests(kindOf: KindOf) {
 }
 
 export function wireData() {
-  const state = stateIn(window.name);
+  const state = windowState()?.data;
   const named = new Set(state?.of);
   const kindOf = (name: string | null) => (state && name && named.has(name) ? state.as : null);
 
   wrapFetch(kindOf);
   wrapRequests(kindOf);
 }
-
-export const isInState = () => stateIn(window.name) !== null;

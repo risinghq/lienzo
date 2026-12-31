@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
-import { launch } from "../src/capture/capture.ts";
+import { launch } from "../src/capture/browser.ts";
 import { MirrorHost } from "../src/mirror/host.ts";
 import { MIRROR_PATH } from "../src/mirror/transport.ts";
 import { loadProject } from "../src/project/project.ts";

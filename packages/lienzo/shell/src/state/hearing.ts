@@ -10,6 +10,7 @@ import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { setNotice } from "./notice.ts";
 import { dragged } from "./pageDrag.ts";
 import { askPointer, followPeople, pointedIn } from "./people.ts";
 import { pointerAt } from "./point.ts";
@@ -102,6 +103,12 @@ function heard(frame: string, notice: Notice) {
   if (event === "variations") setDrawn(frame, data as Events["variations"]);
 
   if (event === "step") addStep(data as Events["step"]);
+
+  if (event === "stopped") {
+    const { step } = data as Events["stopped"];
+    const flow = frames.find(({ id }) => id === frame)?.flow;
+    if (flow) setNotice(`“${flow.id}” stopped at step ${step}: its element is not on the page.`);
+  }
 
   if (event === "writing") began(frame, data as Events["writing"]);
 

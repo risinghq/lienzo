@@ -1,3 +1,4 @@
+import type { Flow } from "../../../src/project/step.ts";
 import type { DataState, ShownVersion } from "../../../src/protocol.ts";
 import type { Guides } from "./canvas-guides.ts";
 
@@ -12,6 +13,7 @@ export type Frame = {
   of?: string;
   theme?: string;
   data?: DataState;
+  flow?: Flow;
   // The frames its open versions pushed right, which come back once they close.
   aside?: Pushed[];
   guides?: Guides;
