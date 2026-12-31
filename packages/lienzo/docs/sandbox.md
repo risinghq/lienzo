@@ -34,6 +34,12 @@ workspace's root ([install.ts](../src/sandbox/install.ts)):
 | `package-lock.json`           | `npm ci`                        |
 | `pnpm-lock.yaml`, `yarn.lock` | refused; set `install`          |
 
+When `bun.lock` lists the project's folder as a workspace, the install takes
+only that workspace, the ones it depends on, and the root
+(`--filter ./ --filter ./sites/linear`). In lienzo's own repository, that is 5 s
+in place of 24. A project that imports a package it does not declare, which only
+another workspace brings, needs `"install": "bun install --frozen-lockfile"`.
+
 An `install` in the settings replaces the lockfile's command and runs with
 `sh -c` in the lockfile's folder, or in `--root` when there is no lockfile. It
 is the command that makes a fresh clone ready to run, so a project that also

@@ -94,12 +94,27 @@ const AUTHOR = {
   GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z",
 };
 
-// A fresh clone of the repository under `work`, checked out at the commit.
+// The repository's address without the token it may carry. A path has none.
+function withoutToken(repo: string): string {
+  if (!URL.canParse(repo)) return repo;
+
+  const url = new URL(repo);
+  url.username = "";
+  url.password = "";
+
+  return url.href;
+}
+
+// A fresh checkout of the repository at the commit, under `work`. It holds that
+// one commit and no history. The project's own code can read the folder, so
+// git is never told to keep the token.
 export async function cloneAt(work: string, repo: string, sha: string): Promise<string> {
   await mkdir(work, { recursive: true });
   const dir = await mkdtemp(path.join(work, "job-"));
   try {
-    await exec(work, ["git", "clone", "-q", "--no-checkout", repo, dir]);
+    await exec(dir, ["git", "init", "-q"]);
+    await exec(dir, ["git", "remote", "add", "origin", withoutToken(repo)]);
+    await exec(dir, ["git", "fetch", "-q", "--depth=1", "--no-write-fetch-head", repo, sha]);
     await exec(dir, ["git", "checkout", "-q", "--detach", sha]);
   } catch (error) {
     await rm(dir, { recursive: true, force: true });
