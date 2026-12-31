@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { BASE } from "../../protocol.ts";
 import { CANVAS } from "../env.ts";
 import { allowFraming } from "../framing.ts";
+import { addBridge } from "./early.ts";
 
 // Loaded with `node --import` into each process of `next dev`, which passes
 // NODE_OPTIONS on to the server it forks. Next's server gets lienzo's loader
@@ -79,6 +80,7 @@ http.Server.prototype.emit = function (this: http.Server, event: string, ...args
       return true;
     }
     allowFraming(response);
+    addBridge(request, response);
   }
 
   return emit.call(this, event, ...args);

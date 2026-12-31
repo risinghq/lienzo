@@ -144,12 +144,19 @@ export async function sharedContext(site: string, { cookies, storage }: SignedIn
 
 export type Shared = Awaited<ReturnType<typeof sharedContext>>;
 
-// A page and how to look at it.
-export type View = { url: string; options: BrowserContextOptions };
+// Has the pages this tab opens find this name on their window before any script
+// of theirs runs, until it is disposed of. A tab keeps the last name it had.
+export const nameWindow = (page: Page, name: string) =>
+  page.addInitScript((given) => {
+    if (window === window.top) window.name = given;
+  }, name);
+
+// A page and how to look at it. `name` is its window's.
+export type View = { url: string; name?: string; options: BrowserContextOptions };
 
 // Opens a page in a context of its own, which shares no storage with the one
 // before it. `loaded` rejects when the page does not load.
-function openTab({ url, options }: View) {
+function openTab({ url, name, options }: View) {
   const { opened, close } = openContext(options);
   let isCurrent = true;
 
@@ -162,6 +169,7 @@ function openTab({ url, options }: View) {
         if (performance.now() > greeted) isCurrent = false;
       }),
     );
+    if (name) await nameWindow(page, name);
     await page.goto(url, { waitUntil: "load" });
     greeted = performance.now() + GREETING_MS;
 
@@ -180,7 +188,7 @@ type Tab = ReturnType<typeof openTab>;
 
 let ahead: { key: string; tab: Tab; late: ReturnType<typeof setTimeout> } | undefined;
 
-const keyOf = ({ url, options }: View) => JSON.stringify([url, options]);
+const keyOf = ({ url, name, options }: View) => JSON.stringify([url, name, options]);
 
 function dropAhead() {
   if (!ahead) return;

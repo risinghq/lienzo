@@ -27,6 +27,7 @@ import { introduce, setOthers, setPerson } from "./state/people.ts";
 import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
+import { openStates } from "./state/states.ts";
 import { stepsChanged } from "./state/steps.ts";
 import { themeOf } from "./state/tokens.ts";
 import { openVariation } from "./state/variations.ts";
@@ -45,7 +46,7 @@ async function selection(): Promise<Result> {
 }
 
 function frameList(): Result {
-  const data: FrameData[] = frames.map(({ id, path, width, height, shows, theme }) => ({
+  const data: FrameData[] = frames.map(({ id, path, width, height, shows, theme, data }) => ({
     id,
     path,
     url: new URL(path, location.origin).href,
@@ -53,6 +54,7 @@ function frameList(): Result {
     height,
     shows,
     theme: themeOf({ theme }),
+    data,
   }));
 
   return { ok: true, changed: [], data };
@@ -62,6 +64,7 @@ const ANSWERS: Record<Question["name"], (about: string) => Result | Promise<Resu
   selection,
   frames: frameList,
   variation: openVariation,
+  states: openStates,
 };
 
 const isViewer = source === "snapshot";

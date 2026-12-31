@@ -1,7 +1,7 @@
 import type { Project } from "../project/project.ts";
 import { clipped } from "../project/title.ts";
 import type { Result } from "../protocol.ts";
-import { frameList, frameScreenshot, selectionGet } from "./canvas.ts";
+import { frameList, frameScreenshot, frameStates, selectionGet } from "./canvas.ts";
 import { frameAdd, frameRemove } from "./frame.ts";
 import { historyCompare, historyList, historyName, historyReturn, historyShow } from "./history.ts";
 import { changeCommit, changeList, changePropose } from "./change.ts";
@@ -92,6 +92,7 @@ export const commands: Command[] = [
   frameAdd,
   frameRemove,
   frameScreenshot,
+  frameStates,
   variationOpen,
   variationKeep,
   noteAdd,

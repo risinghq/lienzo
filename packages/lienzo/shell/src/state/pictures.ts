@@ -26,9 +26,9 @@ const heard = new Set<string>();
 const [openings, setOpenings] = createSignal(0);
 
 export function viewOf(frame: Frame): PageView {
-  const { path, width, height, shows } = frame;
+  const { path, width, height, shows, data } = frame;
 
-  return { path, width, height, shows, theme: themeOf(frame) };
+  return { path, width, height, shows, theme: themeOf(frame), data };
 }
 
 const nameOf = (frame: Frame) => JSON.stringify(viewOf(frame));

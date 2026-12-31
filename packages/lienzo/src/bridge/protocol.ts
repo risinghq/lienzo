@@ -3,7 +3,7 @@
 // canvas never reads the page's document: it asks the bridge.
 
 import type { Step } from "../project/step.ts";
-import type { PageTheme, PlacesData, ShownVersion } from "../protocol.ts";
+import type { PageRequests, PageTheme, PlacesData, ShownVersion } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";
 
@@ -144,6 +144,8 @@ export type Methods = {
   // The chords the canvas acts on now, as `chordOf` writes them. The page does
   // nothing of its own on them.
   keys: { params: { chords: string[] }; result: null };
+  // The requests for data the page made, once those on their way are answered.
+  requests: { params: Record<string, never>; result: PageRequests };
   // The addresses on the page's own site that it links to.
   links: { params: Record<string, never>; result: string[] };
   // Scrolls the page until the node shows, and says where it is then.

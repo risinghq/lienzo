@@ -18,6 +18,7 @@ import {
   API,
   BASE,
   BRIDGE,
+  DATA_KINDS,
   HISTORY_CHANGED,
   MCP,
   PICTURE_DRAWN,
@@ -127,9 +128,10 @@ const isSide = (side: unknown) => Number.isInteger(side) && Number(side) > 0;
 
 // Whether it is a page of the site, at a size a frame can have.
 function isViewOf(site: string, view: unknown): view is PageView {
-  const { path, width, height } = (view ?? {}) as Partial<PageView>;
+  const { path, width, height, data } = (view ?? {}) as Partial<PageView>;
   if (typeof path !== "string" || !isSide(width) || !isSide(height)) return false;
   if (width! > LARGEST_SIDE || height! > LARGEST_SIDE) return false;
+  if (data && !(DATA_KINDS.includes(data.as) && Array.isArray(data.of))) return false;
 
   return URL.parse(path, site)?.origin === new URL(site).origin;
 }

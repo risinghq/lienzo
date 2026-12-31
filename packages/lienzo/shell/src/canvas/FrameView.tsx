@@ -10,6 +10,7 @@ import { forget } from "../state/hearing.ts";
 import { isLive } from "../state/live.ts";
 import { pictureOf } from "../state/pictures.ts";
 import { isReady } from "../state/ready.ts";
+import { DATA_NAMES } from "../state/states.ts";
 import { pastOn } from "../state/steps.ts";
 import { restedZoom } from "../state/tier.ts";
 import { view } from "../state/view.ts";
@@ -96,6 +97,13 @@ function Surface(props: { frame: Frame }) {
 export function FrameView(props: { frame: Frame }) {
   const isSelected = () => selectedFrames().includes(props.frame.id);
 
+  // What sets the frame apart from another of the same page and size.
+  const stateName = () => {
+    const { data, theme } = props.frame;
+
+    return [data && DATA_NAMES[data.as], theme].filter(Boolean).join(", ");
+  };
+
   return (
     <div
       class={`${styles.frame} group`}
@@ -128,6 +136,9 @@ export function FrameView(props: { frame: Frame }) {
             }}
           >
             <span class={styles.path}>{props.frame.path}</span>{" "}
+            <Show when={stateName()}>
+              <span class={styles.state}>{stateName()}</span>
+            </Show>{" "}
             <span class={styles.size}>
               {props.frame.width} × {props.frame.height}
             </span>

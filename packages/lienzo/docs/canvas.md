@@ -82,13 +82,42 @@ just loaded gets three seconds to settle first. Everything plays again above
 
 - An element that has `will-change: transform` in the page's own CSS can look
   soft after you zoom in, until you pass 25%.
-- A page whose server does not run the Vite plugin gets the bridge after its own
+- A page that neither Vite nor Next serves gets the bridge after its own
   scripts, so a library that kept `requestAnimationFrame` as it loaded is not
   held.
 
 The canvas does not read a frame's DOM. A script in the page, the bridge,
 answers its questions and reports hover, clicks, keys and wheel by
 `postMessage`, so a frame can be served from another origin.
+
+### Every state of a page
+
+"Open every state" in the card of a selected frame opens the page's other states
+around it, in one step of the history. The frame's own row gets the page while
+its data loads, with no data, and after its requests fail. A story gets up to
+six sibling stories there too. The row below gets the page in the other theme
+and at the other screen sizes. A state that is open already is not opened again.
+
+They are the running page, so an edit in one changes the source and shows in all
+of them. "Data" in the card puts any frame in a state, or back "as it is".
+
+The state applies to the requests the page made with `fetch` or
+`XMLHttpRequest`. When some brought lists, only those are held, so the page
+keeps its session and its settings:
+
+- Loading: the request is never answered.
+- Empty: the project's server answers, and every list in the JSON is emptied and
+  every count of one set to zero.
+- Error: the request gets a 500 without reaching the server. A library that
+  tries again first, as TanStack Query does for about seven seconds, shows its
+  loading state until it gives up.
+
+A state changes nothing in the project, but these have none to open:
+
+- Data that the server puts in the page before it is sent.
+- Requests from a service worker, a WebSocket or an event stream.
+- Pages that neither Vite nor Next serves, whose requests leave before the
+  canvas can hold them.
 
 ### Rulers and guides
 

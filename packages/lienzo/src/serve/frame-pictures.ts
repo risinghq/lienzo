@@ -53,8 +53,8 @@ type Heard = {
 const hashOf = (value: string | Uint8Array, length: number) =>
   createHash("sha256").update(value).digest("hex").slice(0, length);
 
-const keyOf = ({ path, width, height, theme, shows }: PageView, who: Who) =>
-  hashOf(JSON.stringify([who, path, width, height, theme, shows]), 32);
+const keyOf = ({ path, width, height, theme, shows, data }: PageView, who: Who) =>
+  hashOf(JSON.stringify([who, path, width, height, theme, shows, data]), 32);
 
 // A server's root can be a folder of the project or hold it, so either path may
 // be the longer one.
