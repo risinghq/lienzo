@@ -1,5 +1,6 @@
 import type { ElementData } from "../../../src/protocol.ts";
 import { read } from "../api.ts";
+import { following, reachOf } from "./alike.ts";
 import { createAnswer } from "./answer.ts";
 import { apply, applyTogether, revision } from "./edits.ts";
 import { detail } from "./read.ts";
@@ -53,8 +54,10 @@ function write(name: "class.set" | "class.remove", places: string[], className: 
 
 export const addClass = (name: string) => write("class.set", addresses(), name);
 
-export function removeClass(name: string) {
-  const holding = stated().filter(({ classes }) => classes?.includes(name));
+// `followers` lose it too, where they state it.
+export async function removeClass(name: string, followers: string[] = []) {
+  const known = [...stated(), ...(await Promise.all(followers.map(statedAt)))];
+  const holding = known.filter(({ classes }) => classes?.includes(name));
 
   return write(
     "class.remove",
@@ -79,5 +82,13 @@ export function classInEffect(names: string[]): { name: string; stated: string }
   return found.at(-1);
 }
 
-export const addClassAtReach = (name: string) =>
-  addClass(under(reachedVariants().at(-1) ?? "", name));
+// A step of a scale, which states this property. The elements that keep the
+// shape of the selected one take it too.
+export const addStep = (name: string, property: string) =>
+  write("class.set", reachOf([property]), under(reachedVariants().at(-1) ?? "", name));
+
+export const removeStep = (name: string, property: string) =>
+  removeClass(
+    name,
+    following([property]).map(({ at }) => at),
+  );

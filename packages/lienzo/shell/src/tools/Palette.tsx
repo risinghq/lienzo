@@ -2,19 +2,17 @@ import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js"
 import { rowsOf } from "../layers/rows.ts";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { readyActions, written, type Action } from "../state/actions.ts";
-import { addFrame, frames } from "../state/frames.ts";
+import { frames } from "../state/frames.ts";
 import { framesToSearch, readLayers, type Layer } from "../state/layers.ts";
-import { findPages, pages, parameterOf, setAsked } from "../state/pages.ts";
+import { openPage } from "../state/open-page.ts";
+import { findPages, pages } from "../state/pages.ts";
 import { isFinding, setIsFinding } from "../state/palette.ts";
 import { goTo as goToPerson, nameOf, others, placeOf } from "../state/people.ts";
 import { reveal } from "../state/reveal.ts";
 import { select, type Target } from "../state/selection.ts";
-import { STILL_BELOW_ZOOM } from "../state/tier.ts";
 import { fitFrames } from "../state/view.ts";
 
 type Row = Pick<Action, "label" | "keys" | "run"> & { group: string };
-
-const PAGE_WIDTH = 1280;
 
 // Past these a person types one more word.
 const MOST_LAYERS = 50;
@@ -35,18 +33,11 @@ const toPeople = (): Row[] =>
       run: () => void goToPerson(person),
     }));
 
-function openPage(path: string) {
-  if (parameterOf(path)) return void setAsked(path);
-
-  const added = addFrame(path, PAGE_WIDTH);
-  queueMicrotask(() => fitFrames([added], STILL_BELOW_ZOOM));
-}
-
 const toOpen = (): Row[] =>
   pages().map(({ label, path }) => ({
     label: `Open ${label}`,
     group: "Page",
-    run: () => openPage(path),
+    run: () => void openPage(path),
   }));
 
 function goToLayer(target: Target) {

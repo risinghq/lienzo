@@ -1,12 +1,15 @@
-import { Blend, PaintBucket as Fill, SquareRoundCorner as Radius } from "lucide";
+import { Blend, Link2 as Evenly, PaintBucket as Fill, SquareRoundCorner as Radius } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
+import { IconButton } from "../parts/IconButton.tsx";
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Field } from "../parts/Field.tsx";
+import { alike, areSidesApart, setSidesApart } from "../state/alike.ts";
 import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
 import { narrowReach, sharedRule } from "../state/writing.ts";
 import { AddProperty } from "./AddProperty.tsx";
+import { Alike } from "./Alike.tsx";
 import { Border } from "./Border.tsx";
 import { holdsBoxes, Layout } from "./Layout.tsx";
 import type { Look } from "./look.ts";
@@ -61,9 +64,12 @@ export function Style(props: { isWritable: boolean; look: Look }) {
 
   return (
     <div data-style>
-      <Show when={props.isWritable && (sharedRule() ?? narrowReach())}>
+      <Show when={props.isWritable && (sharedRule() ?? narrowReach() ?? alike().length > 0)}>
         <div class="grid gap-2 border-b border-line p-3">
           <Show when={sharedRule()}>{(rule) => <Writes {...rule()} />}</Show>
+          <Show when={alike().length > 0}>
+            <Alike count={alike().length} />
+          </Show>
           <Show when={narrowReach()}>{(label) => <Reach narrow={label()} />}</Show>
         </div>
       </Show>
@@ -96,6 +102,15 @@ export function Style(props: { isWritable: boolean; look: Look }) {
           <Space look={look} />
         ),
         scales.padding,
+        () => (
+          <IconButton
+            icon={Evenly}
+            label="Keep equal sides equal"
+            class="aria-pressed:bg-transparent aria-pressed:text-accent-ink"
+            aria-pressed={areSidesApart() ? "false" : "true"}
+            onClick={() => setSidesApart(!areSidesApart())}
+          />
+        ),
       )}
       {group(
         "Text",

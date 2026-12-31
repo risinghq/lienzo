@@ -27,13 +27,16 @@ export type Detail = {
   style?: StyleData;
 };
 
+// What an edit of a style needs to know of an element.
+export type Styled = Pick<Detail, "at" | "rules" | "style">;
+
 async function moduleRuleOf(at: string): Promise<RuleData[]> {
   const result = await read("rule.get", { at });
 
   return result.ok ? [result.data as RuleData] : [];
 }
 
-async function styleOf(at: string): Promise<StyleData | undefined> {
+export async function styleOf(at: string): Promise<StyleData | undefined> {
   const result = await read("style.get", { at });
 
   return result.ok ? (result.data as StyleData) : undefined;
@@ -74,13 +77,22 @@ async function pageRulesOf(target: Target): Promise<Applied<RuleData>> {
   return await rulesOf(applied ?? []);
 }
 
+// Whether the source names what styles the element. In a Tailwind project one
+// whose classes are all hand-written takes its style from their rules, and a
+// utility beside them would lose to a rule outside every layer.
+function isStated(data: ElementData, style: StyleData | undefined): boolean {
+  if (!style) return false;
+  if (style.source === "rule") return style.by !== "selector";
+
+  return !data.classes || style.utilities.length > 0;
+}
+
 function detailFrom({ at, data, module, style }: Read, page: Applied<RuleData>): Detail {
   const unseen = module.filter((rule) => !page.own.some((one) => sameRule(one, rule)));
   const rules = [...page.own, ...unseen];
 
   // The page knows every rule that reaches the element, and the source some.
-  const isStated = style && !(style.source === "rule" && style.by === "selector");
-  const found = isStated ? style : (plainStyle(rules) ?? style);
+  const found = isStated(data, style) ? style : (plainStyle(rules) ?? style);
 
   return { at, data, rules, generated: page.generated, style: found };
 }

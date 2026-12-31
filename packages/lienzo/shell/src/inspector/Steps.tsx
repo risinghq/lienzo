@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { addClassAtReach, classInEffect, removeClass } from "../state/classes.ts";
+import { addStep, classInEffect, removeStep } from "../state/classes.ts";
 import type { Scale } from "./scales.ts";
 
 // The steps of a scale in a row. The one in effect is pressed, and pressing it
@@ -10,7 +10,8 @@ export function Steps(props: { scale: Scale }) {
 
   function press(name: string) {
     const held = current();
-    void (held?.name === name ? removeClass(held.stated) : addClassAtReach(name));
+    const { property } = props.scale;
+    void (held?.name === name ? removeStep(held.stated, property) : addStep(name, property));
   }
 
   return (

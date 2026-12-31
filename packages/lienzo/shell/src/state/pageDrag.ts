@@ -34,7 +34,8 @@ function moveFreely([target, ...others]: Target[], from: Pointer): Following | u
   if (!startDrag({ target, values: pulled.values })) return undefined;
 
   return {
-    move: (pointer, { freely }) => isDragging() && pullTo(from, pointer, freely, pulled),
+    move: (pointer, { freely }) =>
+      isDragging() && pullTo(from, pointer, { freely, alone: false }, pulled),
     end: (copies) => (copies ? dropCopy() : drop()),
     cancel: cancelDrag,
   };

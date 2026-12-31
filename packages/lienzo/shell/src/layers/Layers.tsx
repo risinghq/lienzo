@@ -4,6 +4,7 @@ import { frames } from "../state/frames.ts";
 import { keyOf, knowsLayers, layerFrame, layersOf, pathTo } from "../state/layers.ts";
 import { selected } from "../state/selection.ts";
 import { source } from "../state/source.ts";
+import { Pages } from "./Pages.tsx";
 import { rowsOf, type RowData } from "./rows.ts";
 import { Search } from "./Search.tsx";
 import { Tree } from "./Tree.tsx";
@@ -61,9 +62,11 @@ export function Layers() {
 
   return (
     <div data-layers class="flex h-full flex-col">
+      <Pages />
+
       <Show when={frame()}>
         {(shown) => (
-          <p class="shrink-0 px-3 pb-2 text-small text-muted">
+          <p class="shrink-0 px-3 py-2 text-small text-muted">
             <span class="font-mono">{shown().path}</span> at {shown().width} px
           </p>
         )}

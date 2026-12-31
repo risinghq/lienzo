@@ -5,8 +5,16 @@ import { frames } from "./frames.ts";
 import { sameRule } from "./matched.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
-import { detail, detailOf, type Detail } from "./read.ts";
-import { addresses, chosenReach, selected, selection, setChosenReach } from "./selection.ts";
+import { detail, detailOf, styleOf, type Styled } from "./read.ts";
+import { evenly, following, isAlone, reachOf } from "./alike.ts";
+import {
+  addresses,
+  chosenReach,
+  selected,
+  selection,
+  setChosenReach,
+  type Target,
+} from "./selection.ts";
 import { besideSize, sizingOf, type Size } from "./sizing.ts";
 
 function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
@@ -14,14 +22,14 @@ function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | un
 }
 
 // Every selected element is in one frame, so one width holds for all of them.
-function breakpointOf(known: Detail | undefined): Breakpoint | undefined {
+function breakpointOf(known: Styled | undefined): Breakpoint | undefined {
   const frame = frames.find((candidate) => candidate.id === selected()?.frame);
   const style = known?.style;
 
   return style && frame ? breakpointAt(style.breakpoints, frame.width) : undefined;
 }
 
-function heldCondition(known: Detail | undefined): string | undefined {
+function heldCondition(known: Styled | undefined): string | undefined {
   const { style, rules = [] } = known ?? {};
   if (style?.source !== "rule") return undefined;
 
@@ -35,7 +43,7 @@ function heldCondition(known: Detail | undefined): string | undefined {
 
 // Until the user chooses, a rule with no `@media` of its own is edited for every
 // screen, so that a block is added to the stylesheet only on request.
-function reachesEverywhere(known: Detail | undefined): boolean {
+function reachesEverywhere(known: Styled | undefined): boolean {
   const chosen = chosenReach();
   if (chosen && chosen.at === selected()?.at) return chosen.everywhere;
 
@@ -61,7 +69,7 @@ export function narrowReach(): string | undefined {
 
 // The Tailwind variants that hold where the style fields write, narrowest
 // first. They write under the last one.
-export function reachedVariants(known = detail()): string[] {
+export function reachedVariants(known: Styled | undefined = detail()): string[] {
   const reached = reachesEverywhere(known) ? undefined : breakpointOf(known);
   const breakpoints = known?.style?.breakpoints ?? [];
   const held = breakpoints.filter(({ width }) => reached !== undefined && width <= reached.width);
@@ -78,7 +86,7 @@ export function sharedRule(): { selector: string; file: string } | undefined {
 
 export const writable = () => detail()?.style !== undefined;
 
-function styleEdit(known: Detail | undefined, property: string, value: string): Edit | undefined {
+function styleEdit(known: Styled | undefined, property: string, value: string): Edit | undefined {
   if (!known?.style) return undefined;
 
   const { at, style } = known;
@@ -99,7 +107,7 @@ function styleEdit(known: Detail | undefined, property: string, value: string): 
 
 // Whether the source states it exactly where the style fields write, so that
 // taking it away does something.
-export function isStatedHere(property: string, known = detail()): boolean {
+export function isStatedHere(property: string, known: Styled | undefined = detail()): boolean {
   const style = known?.style;
   if (style?.source !== "tailwind") return statedStyle(property, known) !== undefined;
 
@@ -108,7 +116,10 @@ export function isStatedHere(property: string, known = detail()): boolean {
   return style.declarations.some((one) => one.property === property && one.variant === variant);
 }
 
-export function statedStyle(property: string, known = detail()): string | undefined {
+export function statedStyle(
+  property: string,
+  known: Styled | undefined = detail(),
+): string | undefined {
   const style = known?.style;
   if (!style) return undefined;
 
@@ -147,14 +158,27 @@ function together(edits: Edit[]): Edit[] {
   ];
 }
 
-// Writes the edits that `editsOf` gives for each selected element. However many
-// there are, one undo takes them all back.
+// Those whose classes say how they look. One that takes its style from a rule
+// may share it with elements that are not like the selected one. Classes are in
+// the source, so the rules of the page are not read for them.
+async function classesOf(targets: Target[]): Promise<Styled[]> {
+  const known = await Promise.all(
+    targets.map(async ({ at }) => ({ at, rules: [], style: await styleOf(at) })),
+  );
+
+  return known.filter(({ style }) => style?.source === "tailwind");
+}
+
+// Writes the edits that `editsOf` gives for each selected element and for the
+// ones that follow it. However many there are, one undo takes them all back.
 export async function writeSelection(
-  editsOf: (known: Detail | undefined) => (Edit | undefined)[],
+  editsOf: (known: Styled | undefined) => (Edit | undefined)[],
+  followers: Target[] = [],
 ): Promise<Result | undefined> {
   const targets = addresses().flatMap((at) => selection().find((one) => one.at === at) ?? []);
   const several = targets.length > 1;
-  const known = several ? await Promise.all(targets.map(detailOf)) : [detail()];
+  const chosen = several ? await Promise.all(targets.map(detailOf)) : [detail()];
+  const known = [...chosen, ...(await classesOf(followers))];
   const edits = known.flatMap(editsOf);
 
   if (!edits.every(isEdit)) {
@@ -176,7 +200,7 @@ const AT_REST: Record<string, string> = { width: "auto", height: "auto", flex: "
 
 // The styles as an element that states some of them needs them: a size back at
 // rest takes away what the source states, and `flex` its longhands with it.
-function settled(known: Detail | undefined, styles: Record<string, string>) {
+function settled(known: Styled | undefined, styles: Record<string, string>) {
   const longhands = ["flex-grow", "flex-basis"].filter(
     (longhand) => "flex" in styles && isStatedHere(longhand, known),
   );
@@ -195,8 +219,33 @@ function settled(known: Detail | undefined, styles: Record<string, string>) {
   );
 }
 
-const editsTo = (known: Detail | undefined, styles: Record<string, string>) =>
-  settled(known, styles).map(([property, value]) => styleEdit(known, property, value));
+const AXES = [
+  { both: "padding-inline", one: "padding-left", other: "padding-right" },
+  { both: "padding-block", one: "padding-top", other: "padding-bottom" },
+];
+
+// Two equal sides as the one class people write for them: `px-6`, and not
+// `pl-6 pr-6`.
+function byAxis(known: Styled | undefined, styles: Record<string, string>) {
+  if (known?.style?.source !== "tailwind") return styles;
+
+  const written = { ...styles };
+  for (const { both, one, other } of AXES) {
+    const value = written[one];
+    if (!value || value !== written[other]) continue;
+
+    delete written[one];
+    delete written[other];
+    written[both] = value;
+  }
+
+  return written;
+}
+
+const editsTo = (known: Styled | undefined, styles: Record<string, string>) =>
+  settled(known, byAxis(known, styles)).map(([property, value]) =>
+    styleEdit(known, property, value),
+  );
 
 const withSize = (at: string, styles: Record<string, string>) => ({
   ...besideSize(at, styles),
@@ -204,8 +253,11 @@ const withSize = (at: string, styles: Record<string, string>) => ({
 });
 
 // By property.
-export const setStyles = (styles: Record<string, string>) =>
-  writeSelection((known) => editsTo(known, known ? withSize(known.at, styles) : styles));
+export const setStyles = (styles: Record<string, string>, alone = isAlone()) =>
+  writeSelection(
+    (known) => editsTo(known, known ? withSize(known.at, styles) : styles),
+    following(Object.keys(styles), alone),
+  );
 
 // Gives every selected element its width or its height another way, each as its
 // own parent needs it.
@@ -230,11 +282,11 @@ function tryDeclaration(
   property: string,
   write: (value: string) => Promise<Result | undefined>,
   stylesOf = (value: string): Record<string, string> => ({ [property]: value }),
+  edited = addresses(),
 ) {
   const target = selected();
   if (!target) return undefined;
 
-  const edited = addresses();
   const id = newPreview();
   const showing = (value: string) => ({
     id,
@@ -288,11 +340,14 @@ const besideRings = (value: string) => ({
 export function tryStyle(property: string) {
   if (!writable()) return undefined;
   const isComposed = property === "box-shadow" && detail()?.style?.source === "tailwind";
+  const properties = evenly(property);
+  const stylesOf = (value: string) => Object.fromEntries(properties.map((one) => [one, value]));
 
   return tryDeclaration(
     property,
-    (value) => setStyles({ [property]: value }),
-    isComposed ? besideRings : undefined,
+    (value) => setStyles(stylesOf(value)),
+    isComposed ? besideRings : stylesOf,
+    reachOf(properties),
   );
 }
 
