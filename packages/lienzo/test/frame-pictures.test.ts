@@ -67,6 +67,24 @@ test("a click on a picture starts the page and selects what is there", async () 
   await target.frameLocator("iframe").getByText("Redrawn").waitFor();
 }, 30_000);
 
+test("a page far from the view is drawn once the view comes to it", async () => {
+  const far = page.locator('[data-frame="page-9"]');
+  await page.evaluate(() => {
+    const frames = JSON.parse(localStorage.getItem("lienzo.frames")!) as { id: string }[];
+    const moved = frames.map((frame) =>
+      // A path of its own, so that no picture of it is kept.
+      frame.id === "page-9" ? { ...frame, path: "/?far", x: 20_000, y: 0 } : frame,
+    );
+    localStorage.setItem("lienzo.frames", JSON.stringify(moved));
+  });
+  const asked = page.waitForRequest((request) => request.url().endsWith("/api/pictures"));
+  await page.reload();
+  expect((await asked).postData()).not.toContain("?far");
+
+  await page.keyboard.press("Shift+1");
+  await far.locator("[data-frame-picture], iframe").first().waitFor();
+}, 30_000);
+
 test("a canvas that posts again before the first answer hears of no failed page", async () => {
   // It never answers, so no page is drawn and none fails while this runs.
   const site = Bun.serve({ port: 0, idleTimeout: 0, fetch: () => new Promise<Response>(() => {}) });

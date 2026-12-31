@@ -38,17 +38,24 @@ export function farFromMiddle(box: FrameBox): number {
   return Math.hypot(across, down);
 }
 
-function isInside(box: FrameBox, { x, y, zoom }: View): boolean {
+// Whether a view shows some of a frame, or would after a move of `beyond`
+// windows to any side.
+function isInside(box: FrameBox, { x, y, zoom }: View, beyond = 0): boolean {
   const left = x + box.x * zoom;
   const top = y + box.y * zoom;
+  const across = window.innerWidth * beyond;
+  const down = window.innerHeight * beyond;
 
   return (
-    left < window.innerWidth &&
-    top < window.innerHeight &&
-    left + box.width * zoom > 0 &&
-    top + box.height * zoom > 0
+    left < window.innerWidth + across &&
+    top < window.innerHeight + down &&
+    left + box.width * zoom > -across &&
+    top + box.height * zoom > -down
   );
 }
+
+// Whether a frame is in view or a short move away from it.
+export const isNear = (box: FrameBox) => isInside(box, rested() ?? view(), 0.5);
 
 // The frames that can be worked on where they are, the nearest first.
 function inReach(): string[] {

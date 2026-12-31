@@ -3,7 +3,7 @@ import type { FramePicture, PageView } from "../../../src/protocol.ts";
 import { wantPictures } from "../api.ts";
 import { urlOf } from "../server.ts";
 import { frames, type Frame } from "./frames.ts";
-import { farFromMiddle, hasSleepers, isLive, setIsRefused } from "./live.ts";
+import { farFromMiddle, hasSleepers, isLive, isNear, setIsRefused } from "./live.ts";
 import { themeOf } from "./tokens.ts";
 
 // Names this canvas to the server, which tells it alone of its pictures. Two
@@ -17,9 +17,9 @@ const QUIET_MS = 300;
 const [keys, setKeys] = createSignal(new Map<string, string>());
 const [versions, setVersions] = createStore<Record<string, string | null>>({});
 
-// The keys told of since the stream opened. An answer can arrive after a
-// picture drawn later than it.
-const heard = new Set<string>();
+// When each key was last told of. An answer can arrive after a picture drawn
+// later than it.
+const heard = new Map<string, number>();
 
 // Counts the times the stream opened. The server forgets a canvas when its
 // stream closes.
@@ -42,13 +42,10 @@ export function pictureOf(frame: Frame): string | null | undefined {
   return version ? urlOf(`frame/${key}?${version}`) : version;
 }
 
-export function streamOpened() {
-  heard.clear();
-  setOpenings((count) => count + 1);
-}
+export const streamOpened = () => void setOpenings((count) => count + 1);
 
 export function pictureDrawn({ key, version }: FramePicture) {
-  heard.add(key);
+  heard.set(key, performance.now());
   setVersions((draft) => {
     draft[key] = version;
   });
@@ -60,6 +57,7 @@ export const siteStorage = () =>
 
 async function want(views: string[]) {
   const wanted = views.map((view) => JSON.parse(view) as PageView);
+  const askedAt = performance.now();
   // One that fails is sent again when the stream is back.
   const answer = await wantPictures({ canvas, views: wanted, storage: siteStorage() }).catch(
     () => [],
@@ -68,7 +66,8 @@ async function want(views: string[]) {
 
   setVersions((draft) => {
     for (const { key, version } of answer) {
-      if (version !== null && !heard.has(key)) draft[key] = version;
+      const isOlder = (heard.get(key) ?? -Infinity) > askedAt;
+      if (version !== null && !isOlder) draft[key] = version;
     }
   });
   setKeys(
@@ -78,12 +77,14 @@ async function want(views: string[]) {
 
 // The views to have pictures of, once each: first those of the frames without a
 // page, from the middle of the screen out. A frame that runs needs one ready
-// for when it stops.
+// for when it stops, and one far from the view needs none until it comes near.
 function wantedViews(): string[] {
   if (!hasSleepers()) return [];
 
   const rank = (frame: Frame) => (isLive(frame.id) ? 1e9 : 0) + farFromMiddle(frame);
-  const ordered = frames.toSorted((one, other) => rank(one) - rank(other));
+  const ordered = frames
+    .filter((frame) => isLive(frame.id) || isNear(frame))
+    .toSorted((one, other) => rank(one) - rank(other));
 
   return [...new Set(ordered.map(nameOf))];
 }
