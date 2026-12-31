@@ -115,6 +115,11 @@
   text-overflow: ellipsis;
 }
 
+.state {
+  flex-shrink: 0;
+  text-transform: capitalize;
+}
+
 .size {
   flex-shrink: 0;
   font-weight: 400;

@@ -21,7 +21,7 @@ const GROUPS: Record<Opened["on"], ActionId[][]> = {
     ["bare", "find"],
   ],
   frame: [
-    ["page", "duplicate"],
+    ["page", "duplicate", "states"],
     ["undo", "redo"],
     ["saveFrame", "tidy", "fitSelection"],
     ["remove"],

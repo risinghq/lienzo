@@ -8,6 +8,9 @@ import {
   ATTRIBUTE,
   VARIATION,
   VERSION,
+  FAILED_MARK,
+  windowName,
+  type DataState,
   type FrameData,
   type NoteArea,
   type NoteElement,
@@ -16,7 +19,7 @@ import {
 } from "../protocol.ts";
 import { fileOf } from "../source/location.ts";
 import type { Page } from "playwright-core";
-import { withPage, type View } from "./chrome.ts";
+import { nameWindow, withPage, type View } from "./chrome.ts";
 import { requestsOf, type Requests } from "./requests.ts";
 
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
@@ -31,13 +34,15 @@ type Framed = {
   width: number;
   height: number;
   theme?: FrameData["theme"];
+  data?: DataState;
   // Whether the page may be one that was opened ahead.
   mayBeAhead?: boolean;
 };
 
 // A page at a size, as every drawing of it opens it.
-export const viewOf = ({ url, width, height, theme }: Omit<Framed, "id">): View => ({
+export const viewOf = ({ url, width, height, theme, data }: Omit<Framed, "id">): View => ({
   url,
+  name: windowName(data),
   options: { viewport: { width, height }, colorScheme: theme?.scheme },
 });
 
@@ -209,10 +214,14 @@ async function shotsOf(
   frame: Framed,
   draw: (page: Page, shoot: (name?: string) => Promise<string>) => Promise<string[]>,
 ): Promise<string[]> {
-  const { id, theme, mayBeAhead } = frame;
+  const { id, theme, data, mayBeAhead } = frame;
   await mkdir(SCREENSHOTS, { recursive: true });
 
   async function shots(page: Page) {
+    if (data) {
+      await page.waitForLoadState("networkidle", { timeout: ASKING_MS }).catch(() => {});
+      await givesUp(page, data);
+    }
     if (theme) await page.evaluate(markRoot, theme);
 
     return draw(page, async (name) => {
@@ -275,6 +284,35 @@ async function comesToRest(page: Page, { asked, answered }: Requests) {
   }
 }
 
+// Runs in the page. Whether it has stopped trying a request that fails. A
+// library tries again after a second, then after twice as long each time.
+function hasGivenUp(mark: string) {
+  const FIRST = 1_200;
+  const LONGEST = 4_500;
+  const tries = performance.getEntriesByName(mark).map(({ startTime }) => startTime);
+  const last = tries.at(-1);
+  if (last === undefined) return true;
+
+  const before = tries.findLast((at) => last - at > 500);
+  const next = before === undefined ? FIRST : Math.min(LONGEST, 2.3 * (last - before));
+
+  return performance.now() - last > next;
+}
+
+// How long a page may go on trying a request that fails.
+const TRYING_MS = 12_000;
+
+// Waits until a page whose requests fail says so. Until then many show the same
+// as while they load.
+async function givesUp(page: Page, { as }: DataState) {
+  if (as !== "error") return;
+
+  await page
+    .waitForFunction(hasGivenUp, FAILED_MARK, { timeout: TRYING_MS, polling: 100 })
+    .catch(() => {});
+  await page.evaluate(settle);
+}
+
 // Runs in the page. The addresses of its elements.
 const addressesIn = (attribute: string) => [
   ...new Set(
@@ -284,14 +322,16 @@ const addressesIn = (attribute: string) => [
 
 // Draws a page for a frame that does not run it. Returns what the page used:
 // the paths it asked its server for, and the files its elements are written in.
-export async function drawView(page: Page, url: string, { theme, shows }: PageView) {
+export async function drawView(page: Page, url: string, { theme, shows, data }: PageView) {
   const requests = requestsOf(page);
+  const naming = await nameWindow(page, windowName(data));
 
   try {
     // The page this tab drew before may have had a scheme of its own.
     await page.emulateMedia({ colorScheme: theme?.scheme ?? null });
     await page.goto(url, { waitUntil: "load" });
     await comesToRest(page, requests);
+    if (data) await givesUp(page, data);
 
     if (theme) await page.evaluate(markRoot, theme);
     if (shows) await show(page, shows);
@@ -303,6 +343,7 @@ export async function drawView(page: Page, url: string, { theme, shows }: PageVi
     return { png, uses: [...servedBy(url, requests), ...new Set(files.map((file) => `/${file}`))] };
   } finally {
     requests.stop();
+    await naming.dispose().catch(() => {});
   }
 }
 

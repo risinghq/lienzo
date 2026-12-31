@@ -1,4 +1,4 @@
-import type { ShownVersion } from "../../../src/protocol.ts";
+import type { DataState, ShownVersion } from "../../../src/protocol.ts";
 import type { Guides } from "./canvas-guides.ts";
 
 export type Frame = {
@@ -11,12 +11,14 @@ export type Frame = {
   shows?: ShownVersion;
   of?: string;
   theme?: string;
+  data?: DataState;
   // The frames its open versions pushed right, which come back once they close.
   aside?: Pushed[];
   guides?: Guides;
 };
 
 type Pushed = { id: string; from: number; to: number };
+export type NewFrame = Omit<Frame, "id" | "x" | "y" | "of" | "aside" | "guides">;
 export type FramePlace = Pick<Frame, "id"> & Partial<Frame>;
 export type FrameSize = { width?: number; height?: number };
 
@@ -159,6 +161,34 @@ export function openBeside(list: Frame[], origin: string, versions: ShownVersion
     insertAfter(list, origin, { id, path, theme, shows, of: origin, width, height, x, y });
   }
   pushAside(list, from);
+}
+
+// Opens frames in rows around the origin: the first row goes on to its right,
+// and the others start below it. What stood there moves aside.
+export function openBlock(list: Frame[], origin: string, [beside = [], ...below]: NewFrame[][]) {
+  const from = list.find(({ id }) => id === origin);
+  if (!from) return;
+
+  const block = [from];
+
+  function add(row: NewFrame[], left: number, y: number) {
+    let x = left;
+    for (const view of row) {
+      const frame = { ...view, id: crypto.randomUUID(), x, y };
+      list.push(frame);
+      block.push(frame);
+      x += view.width + FRAME_GAP;
+    }
+  }
+
+  add(beside, from.x + from.width + FRAME_GAP, from.y);
+  for (const row of below) {
+    const { y, height } = frameBounds(block);
+    add(row, from.x, y + height + FRAME_GAP * 2);
+  }
+
+  pushAway(list, block, "x");
+  pushAway(list, block, "y");
 }
 
 const sized = (length: number) => Math.round(Math.min(8_000, Math.max(120, length)));

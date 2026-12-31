@@ -1,5 +1,5 @@
 import { createEffect, createMemo, onCleanup, untrack } from "solid-js";
-import { BRIDGE, type ShownVersion } from "../../../src/protocol.ts";
+import { BRIDGE, HAS_BRIDGE, windowName, type ShownVersion } from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
 import { documents, type Frame } from "../state/frames.ts";
@@ -25,7 +25,9 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
     const page = iframe.contentDocument;
     if (!page?.head) return;
 
-    if (!page.querySelector(`script[${MARK}]`)) addScript(page, BRIDGE, false, MARK);
+    const hasBridge =
+      HAS_BRIDGE in iframe.contentWindow! || page.querySelector(`script[${MARK}]`) !== null;
+    if (!hasBridge) addScript(page, BRIDGE, false, MARK);
     if (client !== null && !page.querySelector(`script[src="${client}"]`)) {
       addScript(page, client, true);
     }
@@ -66,6 +68,17 @@ export function LivePage(props: { frame: Frame; onLoad(): void }) {
     { defer: true },
   );
 
+  // The page reads the state of its data from its window's name as it loads.
+  const name = createMemo(() => windowName(props.frame.data));
+  createEffect(
+    name,
+    (now) => {
+      iframe.name = now;
+      if (source === "live") iframe.src = pageAt(props.frame.path);
+    },
+    { defer: true },
+  );
+
   onCleanup(() => {
     stopWatching?.();
     documents.delete(id);
@@ -80,6 +93,7 @@ export function LivePage(props: { frame: Frame; onLoad(): void }) {
         documents.set(id, element);
         stopWatching = tier.watch(element);
       }}
+      name={untrack(name)}
       title={`${props.frame.path} ${props.frame.width}`}
       src={source === "live" ? pageAt(props.frame.path) : undefined}
       srcdoc={source === "snapshot" ? blankPage() : undefined}

@@ -1,9 +1,10 @@
-import { ATTRIBUTE, VARIATION, VERSION } from "../protocol.ts";
+import { ATTRIBUTE, EARLY, HAS_BRIDGE, VARIATION, VERSION } from "../protocol.ts";
 import { arrangedAs } from "./arranged.ts";
 import { coveredBy, holderOf, touchedBy } from "./area.ts";
 import { chordOf } from "./chord.ts";
 import { componentsOf, drawnBy } from "./components.ts";
 import { computedOf } from "./computed.ts";
+import { isInState, requestsOf, wireData } from "./data.ts";
 import { dragsIn } from "./drag.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
@@ -331,6 +332,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
     return node ? componentsOf(node) : [];
   },
   track,
+  requests: () => requestsOf(),
   links: () => linksOf(),
   reveal: ({ ref }) => {
     const node = nodeOf(ref);
@@ -641,6 +643,12 @@ function hideScrollbars() {
   sheet.replaceSync("html { scrollbar-width: none }");
   document.adoptedStyleSheets.push(sheet);
 }
+
+Object.defineProperty(window, HAS_BRIDGE, { value: true, configurable: true });
+if (document.currentScript?.hasAttribute(EARLY)) document.currentScript.remove();
+
+// A page drawn for a picture is in no frame, and can be in a state too.
+if (parent !== window || isInState()) wireData();
 
 if (parent !== window) {
   wireStill();

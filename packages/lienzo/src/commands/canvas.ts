@@ -35,9 +35,17 @@ export const selectionGet: Command = {
 
 export const frameList: Command = {
   name: "frame.list",
-  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height, the theme it shows when it has one of its own, and the version it shows when variation.open opened it.",
+  does: "Lists the frames of the open canvas: each one's id, page path, page URL, width and height, the theme it shows when it has one of its own, the version it shows when variation.open opened it, and the state its data is held in when it has one.",
   params: {},
   run: (project) => asked(project, "frames"),
+};
+
+export const frameStates: Command = {
+  name: "frame.states",
+  does: "Opens the page of a frame in every state beside it: with its data still loading, empty and failed, in the other theme and at the other screen sizes, and a story's sibling stories. The states come from the running page, whose own requests are held, emptied or failed; no file changes. Returns the frame that shows each: draw them with frame.screenshot. A page that gets its data on the server has no loading, empty or error state here.",
+  params: { frame: "the frame's id, as frame.list or selection.get gives it" },
+  beside: true,
+  run: async (project, params) => asked(project, "states", need(params, "frame")),
 };
 
 export const frameScreenshot: Command = {

@@ -109,6 +109,20 @@ the frame's `url` in headless Chrome
 ([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
 address of its own for the site.
 
+### The state of a page's data
+
+A frame can hold its page's data loading, empty or failed.
+[data.ts](../src/bridge/data.ts) wraps `fetch` and `XMLHttpRequest` in the page,
+so it must run before the page's scripts. The Vite plugin puts the bridge first
+in the page, and [early.ts](../src/serve/next/early.ts) does so for Next.
+
+The state travels in the window's name. The page can read that at once, before
+any message from the canvas, it stays when the page reloads, and it leaves the
+address the page sees alone. The browser that draws pictures names its window
+the same way. The state lists the requests it applies to, because a page that
+fails its first request never makes the ones after it, so it could not find them
+itself.
+
 ### The people at a canvas
 
 [people.ts](../src/serve/people.ts) knows who has a canvas open, on the same

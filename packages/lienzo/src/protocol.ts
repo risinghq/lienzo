@@ -115,6 +115,12 @@ export type Person = Presence & { id: number; guest?: true };
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 
+// On the script's tag when a server put it in the page, ahead of the page's own
+// scripts. It takes the tag out, which the page's framework did not draw, and
+// sets this property on the window, so the canvas does not add another.
+export const EARLY = "data-lienzo-early";
+export const HAS_BRIDGE = "__lienzoBridge";
+
 // How a class edit reached the source: in the class list the source states, or
 // in a string argument of a class helper such as `cn(...)`.
 export type Rung = "literal" | "helper";
@@ -214,8 +220,13 @@ export type StyleData =
     };
 
 // What the dev server asks the open canvas, on its event stream. The canvas
-// posts its answer, a Result, with the id. `about` is the variation's name.
-export type Question = { id: string; name: "selection" | "frames" | "variation"; about?: string };
+// posts its answer, a Result, with the id. `about` is the variation's name, or
+// the id of the frame to open the states of.
+export type Question = {
+  id: string;
+  name: "selection" | "frames" | "variation" | "states";
+  about?: string;
+};
 
 // The event the dev server sends a canvas when a file a command read changes.
 export const FILES_CHANGED = "files";
@@ -234,6 +245,25 @@ export type PageTheme = {
   classes: Record<string, boolean>;
 };
 
+// The state a page's data is held in. `of` names the requests it applies to, as
+// `GET /api/orders`, without their queries. The rest are answered as always.
+export const DATA_KINDS = ["loading", "empty", "error"] as const;
+export type DataKind = (typeof DATA_KINDS)[number];
+export type DataState = { as: DataKind; of: string[] };
+
+// The requests of a page to hold in a state, and whether any brought a list,
+// which is what a page can show empty.
+export type PageRequests = { of: string[]; hasLists: boolean };
+
+// The window of a page in a state is named this and the state's JSON.
+export const DATA_NAME = "lienzo:data:";
+
+export const windowName = (data: DataState | undefined) =>
+  data ? `${DATA_NAME}${JSON.stringify(data)}` : "";
+
+// What a page marks in its performance timeline each time a request is failed.
+export const FAILED_MARK = "lienzo:failed";
+
 // One row of `frame.list`: a page of the site, drawn at a device size, in px.
 // `url` is the page on the origin the canvas serves it from.
 export type FrameData = {
@@ -244,11 +274,16 @@ export type FrameData = {
   height: number;
   shows?: ShownVersion;
   theme?: PageTheme;
+  data?: DataState;
 };
 
 // What a frame shows, apart from which frame it is. Two frames with one view
 // have one picture.
-export type PageView = Pick<FrameData, "path" | "width" | "height" | "shows" | "theme">;
+export type PageView = Pick<FrameData, "path" | "width" | "height" | "shows" | "theme" | "data">;
+
+// One row of what `frame.states` returns: a frame that shows the page in
+// another state, and what that state is.
+export type StateFrame = { frame: string; state: string };
 
 // The views a canvas shows, the ones to draw first ahead. `canvas` is the id it
 // opened its event stream with, and `storage` what the site's pages keep in the

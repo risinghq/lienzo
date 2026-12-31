@@ -4,6 +4,7 @@ import {
   CornerDownRight,
   Download,
   Laptop,
+  Layers,
   LayoutGrid,
   Monitor,
   Scan,
@@ -12,6 +13,7 @@ import {
   Trash,
 } from "lucide";
 import { createMemo, For, Show } from "solid-js";
+import { DATA_KINDS } from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Choices } from "../parts/Choices.tsx";
 import { Field } from "../parts/Field.tsx";
@@ -24,6 +26,8 @@ import { ACTIONS, isReady, keysOf } from "../state/actions.ts";
 import { frames, setThemes, trySides, writeSide, type Side } from "../state/frames.ts";
 import { SCREENS } from "../state/screens.ts";
 import { selectedFrames } from "../state/selection.ts";
+import { source } from "../state/source.ts";
+import { setData } from "../state/states.ts";
 import { themeChoices } from "../state/tokens.ts";
 
 const ICONS = { Phone: Smartphone, Tablet, Laptop, Desktop: Monitor };
@@ -155,6 +159,31 @@ function Theme() {
   );
 }
 
+const AS_IT_IS = "as it is";
+
+// Which state the page's data is held in.
+function Data() {
+  const state = () => shared((frame) => frame.data?.as ?? AS_IT_IS);
+
+  return (
+    <Field label="Data">
+      <Pick
+        name="frame-data"
+        label="Data"
+        choices={[AS_IT_IS, ...DATA_KINDS]}
+        value={state() ?? ""}
+        isMixed={state() === undefined}
+        set={(name) =>
+          void setData(
+            selectedFrames(),
+            DATA_KINDS.find((kind) => kind === name),
+          )
+        }
+      />
+    </Field>
+  );
+}
+
 // What the selected frames show, and what can change in them.
 export function FrameCard() {
   const several = createMemo(() => chosen().length > 1);
@@ -165,9 +194,18 @@ export function FrameCard() {
       <Heading />
       <Size />
       <Theme />
+      <Show when={source === "live"}>
+        <Data />
+      </Show>
 
       <Show when={hasActions()}>
-        <div class="p-3">
+        <div class="grid gap-1.5 p-3">
+          <Show when={isReady(ACTIONS.states)}>
+            <Button class="w-full" onClick={() => void ACTIONS.states.run()}>
+              <Icon icon={Layers} size={14} />
+              Open every state
+            </Button>
+          </Show>
           <Show
             when={several()}
             fallback={

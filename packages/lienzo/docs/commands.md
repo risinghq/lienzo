@@ -490,6 +490,7 @@ it. The dev server asks the canvas and waits up to 5 seconds for its answer.
 | `selection.get`    | none       | Reads the selection: its `frame`, its element's `at`, the `index` of its node and the `count` of nodes.     |
 | `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px, and its `theme`. |
 | `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and theme and writes a PNG. `data.file` is its path.             |
+| `frame.states`     | `frame`    | Opens the frame's page in every state beside it. `data` lists each `state` and its `frame`.                 |
 | `variation.open`   | `name`     | Opens each version of an element in its own frame. `data` lists each `version` and its `frame`.             |
 
 ```sh
@@ -513,6 +514,13 @@ installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
 directory. It takes the page's opening animations to their end, and draws the
 page at the top, not as the canvas has scrolled it. A frame that shows a
 version, which `frame.list` names in `shows`, is drawn around that version.
+
+`frame.states` opens the page with its data loading, empty and failed, in the
+other theme and at the other screen sizes, with up to six sibling stories when
+the page is a story. A second call opens only what is missing. `frame.list`
+gives such a frame a `data` with the state in `as` and the requests it applies
+to in `of`. [Every state of a page](canvas.md#every-state-of-a-page) says how a
+state is made and which pages have none.
 
 `variation.open` reads the versions from the page, so write them in the source
 first, as siblings after the element:

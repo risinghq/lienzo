@@ -31,6 +31,7 @@ import { recording } from "./recorder.ts";
 import { addresses, isGone, selected, selectedFrames, setSelected } from "./selection.ts";
 import { hasRulers, showRulers } from "./rulers.ts";
 import { source } from "./source.ts";
+import { canOpenStates, openSelectedStates } from "./states.ts";
 import { backToNow, shown } from "./steps.ts";
 import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
@@ -223,6 +224,12 @@ export const ACTIONS = {
 
   fit: { label: "Zoom to fit every frame", group: "View", keys: ["Shift+1"], run: fit },
   tidy: { label: "Tidy frames", group: "View", can: () => frames.length > 0, run: tidyFrames },
+  states: {
+    label: "Open every state of the page",
+    group: "View",
+    can: () => source === "live" && canOpenStates(),
+    run: openSelectedStates,
+  },
   saveFrame: {
     label: "Save a picture of the frame (PNG)",
     group: "View",
