@@ -1,7 +1,7 @@
 import { Swap, SwapItem } from "@risinghq/ui/solid/feedback";
-import { Spinner } from "@risinghq/ui/solid/elements";
 import { omit, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { Spinner } from "./Spinner.tsx";
 
 type Props = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   // The one thing a panel is for.
@@ -33,7 +33,7 @@ export function Button(props: Props) {
         <Swap value={props.busy ? "busy" : "rest"}>
           <SwapItem value="rest">{props.children}</SwapItem>
           <SwapItem value="busy">
-            <Spinner aria-hidden="true" />
+            <Spinner />
             <span class="sr-only">{props.busy}</span>
           </SwapItem>
         </Swap>

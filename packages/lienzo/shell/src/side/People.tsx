@@ -19,8 +19,8 @@ const initialsOf = (name: string) =>
 
 // The name stands beside it, or in the label of the button that holds it.
 //
-// The Avatar of the ui package brings the stylesheet of all its components,
-// which draws a border around every button of the shell.
+// It has the colour of the person's pointer on the canvas, which the Avatar of
+// the ui package has no place for.
 function Face(props: { person: Person }) {
   return (
     <span class={styles.face} style={{ "--person": colorOf(props.person) }} aria-hidden="true">

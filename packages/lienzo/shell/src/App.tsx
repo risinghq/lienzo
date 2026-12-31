@@ -7,7 +7,6 @@ import { People } from "./canvas/People.tsx";
 import { Rulers } from "./canvas/Rulers.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
-import { Tooltips } from "./parts/Tooltip.tsx";
 import { Side } from "./side/Side.tsx";
 import { isBare } from "./state/panel.ts";
 import { hasRulers, RULER } from "./state/rulers.ts";
@@ -42,7 +41,6 @@ export function App() {
       <Notice />
       <Palette />
       <ContextMenu />
-      <Tooltips />
     </>
   );
 }

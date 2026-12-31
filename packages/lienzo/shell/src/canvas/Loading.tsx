@@ -1,5 +1,5 @@
-import { Spinner } from "@risinghq/ui/solid/elements";
 import { Show } from "solid-js";
+import { Spinner } from "../parts/Spinner.tsx";
 import { view } from "../state/view.ts";
 import styles from "./Loading.module.css";
 
@@ -10,7 +10,7 @@ export function Loading(props: { path: string; hasFailed: boolean }) {
     <div class={styles.loading} data-frame-loading={props.hasFailed ? undefined : ""}>
       <span class={`${styles.text} text-small`} style={{ transform: `scale(${1 / view().zoom})` }}>
         <Show when={!props.hasFailed} fallback={`${props.path} did not load`}>
-          <Spinner aria-hidden="true" />
+          <Spinner />
           Loading {props.path}
         </Show>
       </span>
