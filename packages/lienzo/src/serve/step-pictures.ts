@@ -20,7 +20,7 @@ async function draw({ visitor: { site, signedIn }, view }: Wanted): Promise<Uint
   try {
     const url = new URL(view.path, site).href;
 
-    return (await context.withPage((page) => drawView(page, url, view))).png;
+    return (await context.withPage(view, (page) => drawView(page, url, view))).png;
   } finally {
     await context.close();
   }

@@ -17,6 +17,7 @@ import {
 import { fileOf } from "../source/location.ts";
 import type { Page } from "playwright-core";
 import { withPage, type View } from "./chrome.ts";
+import { requestsOf, type Requests } from "./requests.ts";
 
 // Every screenshot goes here. An MCP reply attaches no image from elsewhere.
 export const SCREENSHOTS = path.join(os.tmpdir(), "lienzo", "screenshots");
@@ -245,8 +246,34 @@ export async function screenshot(frame: Framed, marked: Marked = { refs: [] }): 
   return file!;
 }
 
-// How long what a page asks for after it loaded may take to arrive.
+// How long a page may go on asking for more once it shows something.
 const ASKING_MS = 3_000;
+
+// Waits until a page shows what it will show. An app draws nothing until its
+// scripts ran, and often asks for data after that, so the load alone does not
+// say so. A dev server can also reload a page it has just served, which ends
+// what runs in it. A page that stays empty, or asks without end, is taken as it
+// is.
+async function comesToRest(page: Page, { asked, answered }: Requests) {
+  const shows = () =>
+    page.waitForFunction(holdsSomething, undefined, { timeout: EMPTY_MS }).catch(() => {});
+
+  await shows();
+  const end = performance.now() + ASKING_MS;
+  while (!page.isClosed()) {
+    await Promise.race([answered(), Bun.sleep(Math.max(0, end - performance.now()))]);
+
+    const before = asked.length;
+    const hasSettled = await page.evaluate(settle).then(
+      () => true,
+      () => false,
+    );
+    const isAtRest = hasSettled && asked.length === before;
+    if (isAtRest || performance.now() > end) return;
+
+    await shows();
+  }
+}
 
 // Runs in the page. The addresses of its elements.
 const addressesIn = (attribute: string) => [
@@ -257,32 +284,34 @@ const addressesIn = (attribute: string) => [
 
 // Draws a page for a frame that does not run it. Returns what the page used:
 // the paths it asked its server for, and the files its elements are written in.
-// An app draws nothing until its scripts ran, and often asks for data after
-// that, so the load alone does not say that the page is there.
-export async function drawView(page: Page, url: string, view: PageView) {
-  const { width, height, theme, shows } = view;
-  const { origin } = new URL(url);
-  const asked = new Set<string>();
-  page.on("request", (request) => {
-    const to = new URL(request.url());
-    if (to.origin === origin && !to.pathname.includes("/node_modules/")) asked.add(to.pathname);
-  });
+export async function drawView(page: Page, url: string, { theme, shows }: PageView) {
+  const requests = requestsOf(page);
 
-  await page.setViewportSize({ width, height });
-  if (theme?.scheme) await page.emulateMedia({ colorScheme: theme.scheme });
-  await page.goto(url, { waitUntil: "load" });
-  // A page that stays empty, or asks without end, is drawn as it is.
-  await page.waitForFunction(holdsSomething, undefined, { timeout: EMPTY_MS }).catch(() => {});
-  await page.waitForLoadState("networkidle", { timeout: ASKING_MS }).catch(() => {});
+  try {
+    // The page this tab drew before may have had a scheme of its own.
+    await page.emulateMedia({ colorScheme: theme?.scheme ?? null });
+    await page.goto(url, { waitUntil: "load" });
+    await comesToRest(page, requests);
 
-  if (theme) await page.evaluate(markRoot, theme);
-  if (shows) await show(page, shows);
-  await page.evaluate(settle);
+    if (theme) await page.evaluate(markRoot, theme);
+    if (shows) await show(page, shows);
+    if (theme || shows) await page.evaluate(settle);
 
-  const png = await page.screenshot();
-  const files = (await page.evaluate(addressesIn, ATTRIBUTE)).map(fileOf);
+    const png = await page.screenshot();
+    const files = (await page.evaluate(addressesIn, ATTRIBUTE)).map((address) => fileOf(address));
 
-  return { png, uses: [...asked, ...new Set(files.map((file) => `/${file}`))] };
+    return { png, uses: [...servedBy(url, requests), ...new Set(files.map((file) => `/${file}`))] };
+  } finally {
+    requests.stop();
+  }
+}
+
+// The paths of the site that a page asked for, without its packages.
+function servedBy(site: string, { asked }: Requests): Set<string> {
+  const { origin } = new URL(site);
+  const own = asked.filter((to) => to.origin === origin && !to.pathname.includes("/node_modules/"));
+
+  return new Set(own.map(({ pathname }) => pathname));
 }
 
 // Draws a page once around each version, in order, from a single load.

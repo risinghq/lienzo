@@ -3,6 +3,7 @@
 // can all be drawn again, so nothing here has to survive.
 import { createHash } from "node:crypto";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { differing, snapshot } from "../project/snapshot.ts";
 import { stateFolder } from "../project/state.ts";
@@ -11,8 +12,9 @@ import { followProject } from "./changes.ts";
 import { sharedContext, type Shared, type SignedIn } from "./chrome.ts";
 import { drawView } from "./screenshot.ts";
 
-// How many pages load at once. More only share the same processors.
-const LANES = 2;
+// How many pages load at once. Each keeps about one processor busy, and one is
+// left for the canvas that the person moves meanwhile.
+const LANES = Math.min(4, Math.max(2, os.availableParallelism() - 1));
 
 // How long the project stays quiet before the pages are drawn again that a
 // change may reach, for one in a file that no page is known to use.
@@ -238,7 +240,7 @@ export function framePictures(root: string, heard: Heard) {
     if (!context) return refuse();
 
     try {
-      const { png, uses } = await context.withPage((page) => drawView(page, url, view));
+      const { png, uses } = await context.withPage(view, (page) => drawView(page, url, view));
       await keep(one, from, png, uses);
     } catch {
       // The next one opens a new Chrome when this one has died.

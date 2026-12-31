@@ -68,6 +68,12 @@ export type SignedIn = { cookies: string; storage: Record<string, string> };
 // How long one page of a shared context may take to load and be drawn.
 const SHARED_PAGE_MS = 30_000;
 
+// How many tabs of a shared context wait for another page of their size. Each
+// still runs the page it drew.
+const MOST_FREE = 4;
+
+type Size = { width: number; height: number };
+
 // A context for many pages of one site, which share what the browser cached and
 // load in less time for it. The site knows them as the person.
 export async function sharedContext(site: string, { cookies, storage }: SignedIn) {
@@ -91,14 +97,45 @@ export async function sharedContext(site: string, { cookies, storage }: SignedIn
     await context.addCookies([named]).catch(() => {});
   }
 
-  async function withPage<Drawn>(draw: (page: Page) => Promise<Drawn>): Promise<Drawn> {
+  // A tab that drew one page draws the next in about two thirds of the time a
+  // new tab takes: its process has started and knows the site's scripts. It keeps
+  // its size, since Chrome can draw a tab that grew as tiles of what it held.
+  const free: Page[] = [];
+
+  async function open({ width, height }: Size): Promise<Page> {
+    const at = free.findIndex((page) => {
+      const size = page.viewportSize();
+      return size?.width === width && size.height === height;
+    });
+    if (at >= 0) return free.splice(at, 1)[0]!;
+
     const page = await context.newPage();
-    const late = setTimeout(() => void page.close().catch(() => {}), SHARED_PAGE_MS);
+    await page.setViewportSize({ width, height });
+
+    return page;
+  }
+
+  function keep(page: Page) {
+    free.push(page);
+    if (free.length > MOST_FREE) void free.shift()!.close();
+  }
+
+  async function withPage<Drawn>(size: Size, draw: (page: Page) => Promise<Drawn>): Promise<Drawn> {
+    const page = await open(size);
+    const drop = () => page.close().catch(() => {});
+    const late = setTimeout(() => void drop(), SHARED_PAGE_MS);
+
     try {
-      return await draw(page);
+      const drawn = await draw(page);
+      // The next page must open as it would in a tab of its own.
+      await page.evaluate(() => sessionStorage.clear()).then(() => keep(page), drop);
+
+      return drawn;
+    } catch (error) {
+      await drop();
+      throw error;
     } finally {
       clearTimeout(late);
-      await page.close().catch(() => {});
     }
   }
 
