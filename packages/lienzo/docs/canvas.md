@@ -57,10 +57,14 @@ menu returns to "system theme".
 On a canvas of more than eight frames, up to eight run their page and the others
 show a picture of it. The ones that run are those you work in, then those in
 view nearest the middle. Click a picture, or rest the pointer on it, and its
-page starts. When a file changes, the pages that use it are drawn again. If no
-page is known to use the file, every page is, once the project has been quiet
-for five seconds. A picture older than an hour is drawn again when you next open
-the canvas.
+page starts.
+
+Only the pages in view, or less than half a window away from it, are drawn. The
+others are drawn when you move to them, and keep their picture from then on.
+When a file changes, the pages near the view that use it are drawn again. If no
+page is known to use the file, every page near the view is, once the project has
+been quiet for five seconds. A picture older than an hour is drawn again when it
+next comes near.
 
 - A page that stops loses what only it held: how far it was scrolled, an open
   menu, text typed in a form.

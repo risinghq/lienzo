@@ -237,6 +237,8 @@ hold:
 - A key names a view: a path, a size, a theme, a version, and who looks. A
   version names the bytes of its picture. So the browser keeps an address for
   good, and a new picture has a new address.
+- A canvas posts the views near its window each time the window rests, so a
+  hundred pages cost no more to open than the few in view.
 - A canvas hears of the pictures of the views it last posted, by its id, on its
   own event stream. When the stream closes, its views are forgotten. With no
   canvas left, nothing is drawn or watched.
