@@ -479,6 +479,27 @@ bun src/cli.ts token.set --root ../your-project --name --color-brand --value '#f
 
 Pass `file` when more than one stylesheet declares the token.
 
+## The design system
+
+| Command       | Parameters | Does                                                                      |
+| ------------- | ---------- | ------------------------------------------------------------------------- |
+| `design.list` | none       | Lists the tokens and the components, each with how many places use it.    |
+| `design.uses` | `key`      | Lists the places that use one: the file, the line, and the element there. |
+
+The components are the project's own and those its files draw from a package.
+`key` is a token's name, or a component's `key` from `design.list`, since two
+components can share a name.
+
+A place uses a token when it names the variable or carries a Tailwind class that
+reads it. An element counts once, however many of its classes read the token.
+Tests and type declarations are not read. A class that the code builds from
+pieces, as `` `text-${tone}` ``, is not found, so a token listed with no uses
+can still have one.
+
+A use in an element has its address in `at`, for the commands that take one. A
+use outside an element has `within` only: the selector of the CSS rule, or the
+class or variable written there.
+
 ## The open canvas
 
 These commands read what only the canvas knows, so an agent can act on what the

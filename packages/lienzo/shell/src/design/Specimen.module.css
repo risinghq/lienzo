@@ -1,0 +1,45 @@
+.colours,
+.stage {
+  display: flex;
+  height: calc(var(--spacing) * 12);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.colours {
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  background: repeating-conic-gradient(#fff 0% 25%, #ccc 0% 50%) 0 0 / 12px 12px;
+}
+
+.colours > span {
+  flex: 1;
+  box-shadow: inherit;
+}
+
+.stage {
+  align-items: center;
+  padding-inline: calc(var(--spacing) * 3);
+  background: var(--color-raised);
+}
+
+.length {
+  height: calc(var(--spacing) * 3);
+  max-width: 100%;
+  border-radius: 1px;
+  background: var(--color-accent);
+}
+
+.corner,
+.shadow {
+  width: calc(var(--spacing) * 14);
+  height: calc(var(--spacing) * 7);
+  background: var(--color-panel);
+}
+
+.corner {
+  border: 1.5px solid var(--color-muted);
+}
+
+.text {
+  line-height: 1;
+}

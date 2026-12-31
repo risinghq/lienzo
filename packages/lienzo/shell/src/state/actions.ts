@@ -1,6 +1,7 @@
 import { createMemo } from "solid-js";
 import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
+import { setIsDesigning } from "./design.ts";
 import { cancelDrag, isDragging } from "./drag.ts";
 import {
   apply,
@@ -303,6 +304,11 @@ export const ACTIONS = {
   },
   insert: opens("insert", "Open Insert"),
   tokens: opens("tokens", "Open Tokens"),
+  design: {
+    label: "Open the design system",
+    group: "Panels",
+    run: () => setIsDesigning(true),
+  },
   notes: opens("notes", "Open Notes"),
   changes: opens("changes", "Open Changes"),
   history: { ...opens("history", "Open History"), can: () => source === "live" },

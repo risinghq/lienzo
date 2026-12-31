@@ -1,10 +1,12 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { TokenData } from "../../../src/protocol.ts";
+import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
+import { setIsDesigning } from "../state/design.ts";
 import { apply } from "../state/edits.ts";
 import {
   missingFor,
@@ -13,6 +15,7 @@ import {
   readTokensAgain,
   themesOf,
   tokens,
+  tokensIn,
   tokensProblem,
 } from "../state/tokens.ts";
 import { groupsOf, orderOf } from "./groups.ts";
@@ -20,16 +23,11 @@ import { labelOf, themeLabel } from "./names.ts";
 import { choiceOf } from "./themes.ts";
 import { fitting } from "./fits.ts";
 
-function coloursFor(name: string, theme?: string) {
-  const values = tokens().map(
-    (token) => themesOf(token).findLast((candidate) => candidate.theme === theme) ?? token,
-  );
-
-  return fitting(
-    values.filter((token) => token.name !== name),
+const coloursFor = (name: string, theme?: string) =>
+  fitting(
+    tokensIn(theme).filter((token) => token.name !== name),
     "color",
   );
-}
 
 function Value(props: { token: TokenData; label: string; children?: JSX.Element }) {
   const theme = () => props.token.theme;
@@ -75,7 +73,8 @@ function Missing(props: { token: TokenData; place: string }) {
   );
 }
 
-function Row(props: { token: TokenData }) {
+// A token's value and the one of each theme, to set.
+export function TokenRow(props: { token: TokenData }) {
   const [adding, setAdding] = createSignal(false);
   const missing = () => missingFor(props.token);
   const names = () => [...new Set(missing().map((key) => choiceOf(placeOf(key)?.theme ?? "")))];
@@ -118,6 +117,11 @@ export function Tokens() {
 
   return (
     <div data-tokens>
+      <div class="px-3 pb-3">
+        <Button class="w-full" onClick={() => setIsDesigning(true)}>
+          Open the design system
+        </Button>
+      </div>
       <Show when={tokensProblem()}>
         {(why) => <Problem what="The tokens" why={why()} retry={readTokensAgain} />}
       </Show>
@@ -132,7 +136,7 @@ export function Tokens() {
         <For each={orderOf(groups())}>
           {(group) => (
             <Field label={group}>
-              <For each={held(group)}>{(token) => <Row token={token} />}</For>
+              <For each={held(group)}>{(token) => <TokenRow token={token} />}</For>
             </Field>
           )}
         </For>

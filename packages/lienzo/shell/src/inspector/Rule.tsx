@@ -8,6 +8,7 @@ import { setNotice } from "../state/notice.ts";
 import { tokens } from "../state/tokens.ts";
 import { tryRule } from "../state/writing.ts";
 import { fitting } from "../tokens/fits.ts";
+import { offering, offeringAfter } from "../tokens/offer.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";
 
 type Set = (property: string, value: string) => Promise<Result>;
@@ -81,10 +82,10 @@ export function Rule(props: { rule: RuleData; background?: string }) {
             label={property}
             property={property}
             value={valueOf(property)}
-            set={(value) => set(property, value)}
+            set={offering(property, (value) => set(property, value))}
             colorTokens={fitting(tokens(), "color")}
             background={property === "color" ? props.background : undefined}
-            attempt={() => tryRule(props.rule, property)}
+            attempt={() => offeringAfter(property, tryRule(props.rule, property))}
           >
             <TokenPicker
               property={property}

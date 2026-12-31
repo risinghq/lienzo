@@ -3,6 +3,7 @@ import { ValueField } from "../parts/ValueField.tsx";
 import { setStyle, tryStyle } from "../state/writing.ts";
 import { tokens } from "../state/tokens.ts";
 import { fitting } from "../tokens/fits.ts";
+import { offering, offeringAfter } from "../tokens/offer.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";
 import type { Look } from "./look.ts";
 import { labelFor, type Edited } from "./properties.ts";
@@ -25,8 +26,8 @@ export function Value(props: { of: Edited; look: Look; sign?: JSX.Element; bare?
       }
       sign={props.sign}
       bare={props.bare}
-      set={set}
-      attempt={() => tryStyle(props.of)}
+      set={(value) => offering(props.of, set)(value)}
+      attempt={() => offeringAfter(props.of, tryStyle(props.of))}
       colorTokens={fitting(tokens(), "color")}
       background={props.of === "color" ? props.look.background() : undefined}
     >
