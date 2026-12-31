@@ -17,7 +17,7 @@ import {
   type NoteData,
   type Result,
 } from "../src/protocol.ts";
-import { agentHeaders } from "../src/serve/agent.ts";
+import { agentHeaders } from "../src/client/agent.ts";
 import { middleware } from "../src/serve/middleware.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "attend-"));

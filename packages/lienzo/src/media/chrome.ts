@@ -50,7 +50,10 @@ function close() {
 function openContext(options: BrowserContextOptions) {
   clearTimeout(idle);
   tabs++;
-  const opened = running().then((browser) => browser.newContext(options));
+  // It draws only the developer's own site, whose certificate may be self-signed.
+  const opened = running().then((browser) =>
+    browser.newContext({ ...options, ignoreHTTPSErrors: true }),
+  );
   let closing: Promise<void> | undefined;
 
   async function closeOnce() {

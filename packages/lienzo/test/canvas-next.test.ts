@@ -10,6 +10,33 @@ beforeAll(async () => {
 
 afterAll(() => canvas?.close(), 20_000);
 
+// Only Next's server knows which tag of a server component drew a node.
+test("a component dragged onto a server component's page is drawn and outlined", async () => {
+  const { page, root } = canvas;
+  const file = path.join(root, "app/page.tsx");
+  const before = await Bun.file(file).text();
+  const frame = page.frameLocator("iframe").first();
+
+  await page.getByRole("tab", { name: "Insert" }).click();
+  await page.locator("[data-insert] button", { hasText: "app/Card.tsx" }).hover();
+  await page.mouse.down();
+  const title = (await frame.locator("#title").boundingBox())!;
+  await page.mouse.move(title.x + title.width / 2, title.y + title.height - 2, { steps: 5 });
+  await page.locator("[data-landing]").getByText("app/page.tsx").waitFor();
+  await page.mouse.up();
+
+  const second = frame.locator("#card").nth(1);
+  await second.waitFor();
+  expect(await Bun.file(file).text()).toBe(before.replace("</h1>\n", "</h1>\n      <Card />\n"));
+  await page.locator("[data-selection]", { hasText: /^section / }).waitFor();
+  const outline = (await page.locator("[data-selection]").first().boundingBox())!;
+  const lower = (await second.boundingBox())!;
+  expect(outline.y).toBeLessThan(lower.y);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await second.waitFor({ state: "detached" });
+}, 60_000);
+
 // `#card` is a client component's element, which Fast Refresh updates in
 // place when its file changes, with no client the canvas adds.
 test("a class added to a Next client component's element lands in source and in the frame", async () => {

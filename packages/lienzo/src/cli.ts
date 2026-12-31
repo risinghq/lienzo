@@ -22,10 +22,10 @@ import { sandbox } from "./sandbox/sandbox.ts";
 import { sessionServer } from "./session/session.ts";
 import { build } from "./serve/build.ts";
 import { dev, type Running } from "./serve/dev.ts";
-import { fileIn } from "./serve/files.ts";
-import { imageIn } from "./serve/images.ts";
+import { fileIn } from "./media/files.ts";
+import { imageIn } from "./media/images.ts";
 import { serve } from "./serve/mcp.ts";
-import { fileOn, imageOn, runCommand, runOn } from "./serve/running.ts";
+import { fileOn, imageOn, runCommand, runOn } from "./client/running.ts";
 
 function usage(): string {
   const listed = commands.flatMap((command) => [

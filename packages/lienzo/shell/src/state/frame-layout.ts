@@ -1,4 +1,4 @@
-import type { Flow } from "../../../src/project/step.ts";
+import type { Flow } from "../../../src/step.ts";
 import type { DataState, ShownVersion } from "../../../src/protocol.ts";
 import type { Guides } from "./canvas-guides.ts";
 

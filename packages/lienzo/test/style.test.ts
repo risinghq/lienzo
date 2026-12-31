@@ -146,7 +146,9 @@ test("a theme variable becomes its utility, and either replaces the other", asyn
     return result.ok && result.data;
   };
 
-  expect(await set("margin-top", "4px")).toEqual({ class: "mt-1" });
+  // `mt-gutter` is as long, and the scale's own step wins.
+  expect(await set("margin-top", "24px")).toEqual({ class: "mt-6" });
+  expect(await set("margin-top", "-4px")).toEqual({ class: "-mt-1" });
   expect(await set("margin-top", "var(--spacing-gutter)")).toEqual({ class: "mt-gutter" });
   expect(await file("Page.tsx")).toContain(`[scroll-snap-type:x_mandatory] mt-gutter"`);
   await set("margin-top", "8px");

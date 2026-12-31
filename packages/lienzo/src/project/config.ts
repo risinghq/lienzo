@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { step } from "./step.ts";
+import { step } from "../step.ts";
 
 export const CONFIG = "lienzo.json";
 

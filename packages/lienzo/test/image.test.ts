@@ -6,8 +6,8 @@ import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject, type Project } from "../src/project/project.ts";
 import type { ImageData, ImagesData } from "../src/protocol.ts";
-import { keepFile } from "../src/serve/files.ts";
-import { keepImage } from "../src/serve/images.ts";
+import { keepFile } from "../src/media/files.ts";
+import { keepImage } from "../src/media/images.ts";
 
 const top = path.resolve(import.meta.dir, "..", ".tmp", `image-${process.pid}`);
 

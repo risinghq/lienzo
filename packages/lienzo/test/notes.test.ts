@@ -6,8 +6,8 @@ import { run } from "../src/commands/registry.ts";
 import { history } from "../src/project/history.ts";
 import { loadProject, type Actor, type Project } from "../src/project/project.ts";
 import type { NoteData, TakenData } from "../src/protocol.ts";
-import { keepFile } from "../src/serve/files.ts";
-import { keepImage } from "../src/serve/images.ts";
+import { keepFile } from "../src/media/files.ts";
+import { keepImage } from "../src/media/images.ts";
 
 const folder = await mkdtemp(path.join(tmpdir(), "notes-"));
 afterAll(() => rm(folder, { recursive: true, force: true }));

@@ -223,18 +223,45 @@ const SIZED: Record<string, string> = {
   "max-width": "max-w",
   "min-height": "min-h",
   "max-height": "max-h",
+  padding: "p",
+  "padding-inline": "px",
+  "padding-block": "py",
+  "padding-top": "pt",
+  "padding-right": "pr",
+  "padding-bottom": "pb",
+  "padding-left": "pl",
+  margin: "m",
+  "margin-inline": "mx",
+  "margin-block": "my",
+  "margin-top": "mt",
+  "margin-right": "mr",
+  "margin-bottom": "mb",
+  "margin-left": "ml",
+  gap: "gap",
+  "column-gap": "gap-x",
+  "row-gap": "gap-y",
+  inset: "inset",
+  top: "top",
+  right: "right",
+  bottom: "bottom",
+  left: "left",
 };
 
+// The part of a step Tailwind's spacing scale goes down to: `p-1.25`.
+const QUARTER = 4;
+
 // Tailwind names no utility for a length that two of them give: `320px` is
-// `w-80` and `w-xs`. The step of the spacing scale is the one people write.
+// `w-80` and `w-xs`, and `24px` is `pt-6` and the `pt-gutter` of a theme with
+// that length. The step of the spacing scale is the one people write.
 function sizeUtility(design: DesignSystem, root: string, value: string): string {
   const unit = pixels(design.resolveThemeValue("--spacing") ?? "");
   const wanted = pixels(value);
   const step = unit && wanted !== undefined ? wanted / unit : undefined;
+  if (step === undefined || !Number.isInteger(step * QUARTER)) {
+    return `${root}-[${arbitrary(value)}]`;
+  }
 
-  return step !== undefined && Number.isInteger(step)
-    ? `${root}-${step}`
-    : `${root}-[${arbitrary(value)}]`;
+  return step < 0 ? `-${root}-${-step}` : `${root}-${step}`;
 }
 
 // The theme's text size of a length, as its variable: `60px` is
@@ -352,7 +379,7 @@ export function withoutProperty(
 }
 
 function pixels(length: string): number | undefined {
-  const match = /^([\d.]+)(px|rem)$/.exec(length.trim());
+  const match = /^(-?[\d.]+)(px|rem)$/.exec(length.trim());
   if (!match) return undefined;
 
   return Number(match[1]) * (match[2] === "rem" ? REM : 1);

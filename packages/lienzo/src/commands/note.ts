@@ -24,10 +24,10 @@ import {
   type StyleData,
   type TakenData,
 } from "../protocol.ts";
-import { fileIn } from "../serve/files.ts";
-import { isKept } from "../serve/images.ts";
-import { urlOf } from "../serve/pictures.ts";
-import { screenshot, versionShots } from "../serve/screenshot.ts";
+import { fileIn } from "../media/files.ts";
+import { isKept } from "../media/images.ts";
+import { urlOf } from "../media/pictures.ts";
+import { screenshot, versionShots } from "../media/screenshot.ts";
 import { asked } from "./canvas.ts";
 import { need, type Command, type Params } from "./command.ts";
 import { elementGet } from "./element.ts";

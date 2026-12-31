@@ -1,3 +1,4 @@
+import type { Stack } from "../source/stack.ts";
 import type { Config } from "./config.ts";
 import { isParameterized, routesOf } from "./routes.ts";
 
@@ -5,9 +6,6 @@ import { isParameterized, routesOf } from "./routes.ts";
 // The CLI reads the disk and the edge reads the GitHub contents API, so both
 // preselect from the same answer.
 export type Read = (file: string) => Promise<string | undefined>;
-
-export const STACKS = ["vite", "next", "astro", "nuxt", "sveltekit"] as const;
-export type Stack = (typeof STACKS)[number];
 
 // The package that names each stack, in the order a manifest is tested: a Next
 // or Nuxt project also depends on packages a bare Vite one does.

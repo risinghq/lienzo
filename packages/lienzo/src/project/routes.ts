@@ -1,4 +1,5 @@
-import type { Read, Stack } from "./detect.ts";
+import type { Stack } from "../source/stack.ts";
+import type { Read } from "./detect.ts";
 
 // One page a file router serves. A part of `path` in brackets, as in
 // `/house/[id]`, is a parameter, so the page has no address until it has a

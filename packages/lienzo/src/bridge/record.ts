@@ -1,4 +1,4 @@
-import type { Step } from "../project/step.ts";
+import type { Step } from "../step.ts";
 import { ATTRIBUTE } from "../protocol.ts";
 import { saysOf } from "./target.ts";
 

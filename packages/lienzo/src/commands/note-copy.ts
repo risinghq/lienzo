@@ -1,8 +1,8 @@
 import { readNote } from "../project/notes.ts";
 import type { Project } from "../project/project.ts";
 import { calledOf, type NoteMessage } from "../protocol.ts";
-import { fileIn } from "../serve/files.ts";
-import { pictureFile } from "../serve/pictures.ts";
+import { fileIn } from "../media/files.ts";
+import { pictureFile } from "../media/pictures.ts";
 import { refuse } from "../source/refusal.ts";
 import { need, type Command } from "./command.ts";
 import { extensionOf, pathIn } from "./copy.ts";

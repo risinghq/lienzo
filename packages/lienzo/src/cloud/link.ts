@@ -1,6 +1,7 @@
 import { parseConfig } from "../project/config.ts";
 import { detect, folders, type Detected, type Read } from "../project/detect.ts";
 import type { Credentials } from "./credentials.ts";
+import { postToEdge } from "./edge.ts";
 
 export type Checkout = {
   // OWNER/NAME of the `origin` remote, or undefined when it is not on GitHub.
@@ -57,11 +58,8 @@ export async function link(
   if (!checkout.repo) throw new Error("the `origin` remote is not a GitHub repository");
   const config = configOf(checkout, choice);
 
-  const response = await fetcher(`${credentials.edge}/projects`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${credentials.token}` },
-    body: JSON.stringify({ repo: checkout.repo, root: choice.root, config }),
-  });
+  const project = { repo: checkout.repo, root: choice.root, config };
+  const response = await postToEdge(credentials, "/projects", project, fetcher);
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
 
   return ((await response.json()) as { url: string }).url;

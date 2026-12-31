@@ -1,6 +1,6 @@
+import { screenshot, versionShots } from "../media/screenshot.ts";
 import type { Project } from "../project/project.ts";
 import type { FrameData, Question, Result, SelectionData } from "../protocol.ts";
-import { screenshot, versionShots } from "../serve/screenshot.ts";
 import { need, type Command } from "./command.ts";
 import { addressed } from "./file.ts";
 

@@ -2,7 +2,7 @@
 // `postMessage`. The page may sit on another origin than the canvas, so the
 // canvas never reads the page's document: it asks the bridge.
 
-import type { Step } from "../project/step.ts";
+import type { Step } from "../step.ts";
 import type { PageRequests, PageTheme, PlacesData, ShownVersion } from "../protocol.ts";
 
 export const CHANNEL = "lienzo";

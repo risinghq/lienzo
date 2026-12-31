@@ -1,3 +1,4 @@
+import { postToEdge } from "../cloud/edge.ts";
 import { MirrorHost } from "../mirror/host.ts";
 import type { Order } from "../mirror/transport.ts";
 import type { Approve } from "./consent.ts";
@@ -27,12 +28,7 @@ const RETRY_LIMIT = 10_000;
 // each request the edge relays from `site`. The link is the edge's answer.
 // A dropped socket is opened again until `close`.
 export async function share(options: Options): Promise<Shared> {
-  const call = options.fetch ?? fetch;
-  const registered = await call(new URL("/shares", options.edge), {
-    method: "POST",
-    headers: { authorization: `Bearer ${options.token}` },
-    body: JSON.stringify({ name: options.name }),
-  });
+  const registered = await postToEdge(options, "/shares", { name: options.name }, options.fetch);
   if (!registered.ok)
     throw new Error(`${options.edge} refused the share: ${await registered.text()}`);
   const { id, link, connect } = (await registered.json()) as {
