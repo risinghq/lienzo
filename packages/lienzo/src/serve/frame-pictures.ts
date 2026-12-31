@@ -5,12 +5,12 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { sharedContext, type Shared, type SignedIn } from "../media/chrome.ts";
+import { drawView } from "../media/screenshot.ts";
 import { differing, snapshot } from "../project/snapshot.ts";
 import { stateFolder } from "../project/state.ts";
 import type { FramePicture, PageView } from "../protocol.ts";
 import { followProject } from "./changes.ts";
-import { sharedContext, type Shared, type SignedIn } from "./chrome.ts";
-import { drawView } from "./screenshot.ts";
 
 // How many pages load at once. Each keeps about one processor busy, and one is
 // left for the canvas that the person moves meanwhile.

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { CONFIG, withFrame, withoutFrame, type NewFrame } from "../project/config.ts";
 import type { Project } from "../project/project.ts";
 import { loadConfig, settingsFile, settingsText } from "../project/settings.ts";
-import { step, type Step } from "../project/step.ts";
+import { step, type Step } from "../step.ts";
 import type { FlowData, Result } from "../protocol.ts";
 import { parseAddress } from "../source/location.ts";
 import type { Patch } from "../source/patch.ts";

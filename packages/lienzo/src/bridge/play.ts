@@ -1,4 +1,4 @@
-import type { Step } from "../project/step.ts";
+import type { Step } from "../step.ts";
 import { ATTRIBUTE, type WindowPlay } from "../protocol.ts";
 import { requestsSettle } from "./data.ts";
 import { targetOf } from "./target.ts";

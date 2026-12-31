@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { openAhead, withPage } from "../src/serve/chrome.ts";
+import { openAhead, withPage } from "../src/media/chrome.ts";
 
 // Stands in for a dev server: it counts the loads of its page, says which one
 // each was, and can tell the open pages that a file changed.

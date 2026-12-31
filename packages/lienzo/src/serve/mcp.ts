@@ -4,14 +4,14 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import { agentNamed } from "../client/agent.ts";
 import type { Command, Params } from "../commands/command.ts";
 import { noteTake } from "../commands/note.ts";
 import { commands } from "../commands/registry.ts";
+import { filesFor } from "../media/files.ts";
+import { attachedTo, imageFrom, type Block, type Image } from "../media/images.ts";
+import { SCREENSHOTS } from "../media/screenshot.ts";
 import { COMMITTING, type Result, type TakenData } from "../protocol.ts";
-import { agentNamed } from "./agent.ts";
-import { filesFor } from "./files.ts";
-import { attachedTo, imageFrom, type Block, type Image } from "./images.ts";
-import { SCREENSHOTS } from "./screenshot.ts";
 
 // Where the calls run. `agent` is the name of the client that calls, and
 // `image` and `file` read one that a note names.

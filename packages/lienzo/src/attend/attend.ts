@@ -1,9 +1,9 @@
+import { agentHeaders } from "../client/agent.ts";
+import { fileOn, imageOn, runOn } from "../client/running.ts";
 import type { Params } from "../commands/command.ts";
+import { filesFor } from "../media/files.ts";
+import { attachedTo } from "../media/images.ts";
 import { API, waitsForAgent, type NoteData, type TakenData } from "../protocol.ts";
-import { agentHeaders } from "../serve/agent.ts";
-import { filesFor } from "../serve/files.ts";
-import { attachedTo } from "../serve/images.ts";
-import { fileOn, imageOn, runOn } from "../serve/running.ts";
 import { fileOf } from "../source/location.ts";
 import type { Launch } from "./agents.ts";
 import { doingOf } from "./doing.ts";

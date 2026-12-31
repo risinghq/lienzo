@@ -5,6 +5,25 @@ server, or beside Next's server, and reads and writes source. The shell is a
 Solid app in the browser that draws the canvas. They share one file,
 [protocol.ts](../src/protocol.ts).
 
+## The folders of the server side
+
+A folder of `src` imports from its own row and the rows below, never from above:
+
+| Folder                                                 | Holds                                                                |
+| ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `cli.ts`, `share`, `session`, `mirror`, `job`, `bench` | The programs a person or the edge starts.                            |
+| `capture`, `sandbox`                                   | Pictures of a branch, and the room a job runs in.                    |
+| `serve`                                                | The dev server with the canvas, its API and the MCP server.          |
+| `attend`                                               | The agent that works on notes.                                       |
+| `client`                                               | How another process finds a running canvas and runs a command on it. |
+| `commands`                                             | Each command, from its parameters to its change.                     |
+| `media`                                                | The browser that draws pages, and the images and files of notes.     |
+| `bridge`                                               | What runs in a framed page.                                          |
+| `cloud`                                                | Signing in to the edge and linking a project to it.                  |
+| `project`                                              | One project: its settings, history, notes and ids.                   |
+| `source`                                               | Reading and patching text in each language. It knows of no project.  |
+| `protocol.ts`, `step.ts`                               | The shapes that the shell and the server side share.                 |
+
 ## One edit, end to end
 
 1. `lienzo dev` loads the project and starts its Vite with one plugin added
@@ -82,7 +101,7 @@ Solid app in the browser that draws the canvas. They share one file,
 
 The CLI ([cli.ts](../src/cli.ts)) and the MCP server
 ([mcp.ts](../src/serve/mcp.ts)) enter at step 6 with the same registry.
-[running.ts](../src/serve/running.ts) owns the file in which `dev` names the
+[running.ts](../src/client/running.ts) owns the file in which `dev` names the
 canvas of a root. When one is named, the CLI and the MCP server post the command
 to that canvas's API instead, so the edit joins its undo history. `--canvas URL`
 names a canvas on another machine, such as a hosted session, and skips the local
@@ -91,12 +110,14 @@ project.
 The middleware also sets the project's `site`, the origin of each request it
 runs. [story.ts](../src/commands/story.ts) fetches Storybook's `index.json` from
 it, so `story.list` reads the stories the running `storybook dev` serves, not a
-guess at its config. lienzo does not render stories: a story frame is
-Storybook's own preview page, and the preload stamps it like any Vite page.
-[source/story.ts](../src/source/story.ts) edits a story's args in the stories
-file, so Storybook's own hot reload redraws the frame. It reads only the
-literals of the story's own `args` object. Storybook gives those precedence over
-`meta`'s args, so each is the value the frame renders.
+guess at its config. It fetches nothing for a project that does not declare
+Storybook, because Next would spend seconds building its 404 page. lienzo does
+not render stories: a story frame is Storybook's own preview page, and the
+preload stamps it like any Vite page. [source/story.ts](../src/source/story.ts)
+edits a story's args in the stories file, so Storybook's own hot reload redraws
+the frame. It reads only the literals of the story's own `args` object.
+Storybook gives those precedence over `meta`'s args, so each is the value the
+frame renders.
 
 A command that reads the canvas, such as `selection.get`, asks it through the
 project's `ask`, which only the middleware sets.
@@ -106,7 +127,7 @@ project's `ask`, which only the middleware sets.
 `api/answer`. Two open canvases hold two selections, so a question to more than
 one is refused, not guessed. `frame.screenshot` asks for the frames and draws
 the frame's `url` in headless Chrome
-([screenshot.ts](../src/serve/screenshot.ts)), so the dev server needs no
+([screenshot.ts](../src/media/screenshot.ts)), so the dev server needs no
 address of its own for the site.
 
 ### The state of a page's data
@@ -147,7 +168,7 @@ no canvas that a question goes to.
 The edge says who sends each request in `x-lienzo-who`: `@` and a GitHub login
 it verified, or `link` for someone who only followed a link. The server puts the
 login over whatever name the shell posts, and marks the others with `guest`
-([agent.ts](../src/serve/agent.ts)). A dev server reached without the edge gets
+([agent.ts](../src/client/agent.ts)). A dev server reached without the edge gets
 no such header, and `api/role` then gives the shell git's `user.name`.
 
 A pointer crosses screens as an element and a share of its box
@@ -280,7 +301,7 @@ A note keeps the id of each of its elements
 A screenshot takes seconds and writes no source, so its command is marked
 `beside` and runs outside the queue that holds the edits in order. The dev
 server keeps Chrome open for a minute after a drawing
-([chrome.ts](../src/serve/chrome.ts)), because an agent looks, edits and looks
+([chrome.ts](../src/media/chrome.ts)), because an agent looks, edits and looks
 again. Each drawing gets a context of its own, so it shares no storage with the
 one before. Loading the page is most of a drawing, and an agent's first one
 holds up its prompt. So the shell posts to `api/expect` when a person goes to
@@ -338,18 +359,18 @@ with the agent's word last: the runner stops an agent whose note is open, and
 starts none until a person's message is last.
 
 The runner also has the server draw the note's elements before and after the
-work ([pictures.ts](../src/serve/pictures.ts)). The prompt waits for the first
+work ([pictures.ts](../src/media/pictures.ts)). The prompt waits for the first
 picture and carries it, so the agent sees the element and cannot change it
 before it is drawn. The note names its pictures, and taking it again after it
 was done drops them. A note that asks for versions keeps no pictures, since its
 versions open in frames, and its prompt carries the page with the elements
 outlined, as `note.screenshot` draws it. The images a person adds to a message
-are files in the same folder ([images.ts](../src/serve/images.ts)), and the
+are files in the same folder ([images.ts](../src/media/images.ts)), and the
 message holds their names. The prompt and the answer to `note.take` carry the
 images themselves, since an agent may have no access to that folder.
 
 A PDF or a text that a person adds goes the same way, but the agent gets a copy
-on its own machine ([files.ts](../src/serve/files.ts)), because a file can be
+on its own machine ([files.ts](../src/media/files.ts)), because a file can be
 too long for a prompt and the canvas can be on another machine. Each copy has a
 folder to itself. The runner opens those folders to the agent's session
 ([session.ts](../src/attend/session.ts)) and allows reads of those files and no
@@ -375,7 +396,7 @@ which a browser would otherwise send to a dev server on localhost.
 The canvas outlines what an agent works on
 ([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's
 name, and the event stream tells every canvas which elements an agent's command
-edited. The name is the MCP client's own ([agent.ts](../src/serve/agent.ts)).
+edited. The name is the MCP client's own ([agent.ts](../src/client/agent.ts)).
 The HTTP endpoint keeps no session and so never hears it, and reads the product
 in the user agent instead.
 
@@ -596,7 +617,10 @@ symbol on props a server component hands to a client one. For a tag a server
 component wrote, React keeps the stack of the call, and
 [next.ts](../src/bridge/next.ts) asks the dev server's
 `__nextjs_original-stack-frames` where that is in the source. That answer is a
-location, which every command takes too.
+location, which every command takes too. To outline what such a tag drew, the
+bridge needs the other way round: it asks once where the tag's address and every
+stack on the page are, keeps the stacks that match, and asks again only when
+other tags draw the page.
 
 [components.ts](../src/bridge/components.ts) reads the tags over the selected
 node, the nearest first: from the React fibers
@@ -626,9 +650,6 @@ The gaps:
 - React 18 with the classic JSX transform, or with another library's JSX
   runtime, copies the props without the mark, so the inspector shows no
   component there.
-- The page only knows a tag that a Next server component wrote through its
-  stack, so a frame does not outline what that tag drew when the tag itself is
-  selected, as it is after `element.insert`.
 
 ## Nuxt
 
@@ -667,11 +688,18 @@ The gaps:
 
 Next bundles with Turbopack or webpack, not Vite, and runs under Node. `dev`
 runs the project's own Next CLI with `node`, with the options of a `next dev`
-script, and with [hook.ts](../src/serve/next/hook.ts) in `NODE_OPTIONS` as an
-`--import`. `next dev` passes `NODE_OPTIONS` on to the server it forks, so the
-hook runs in that server too. A script with other commands around `next dev`
-runs whole, with the same hook and the port in `PORT`. Every Node process of the
-script loads the hook, which leaves the servers that are not Next's alone.
+script, and with [hook.ts](../src/serve/next/hook.ts) loaded by `--import`. A
+script with other commands around `next dev` runs whole, with the same hook and
+the port in `PORT`. Every Node process of the script loads the hook, which
+leaves the servers that are not Next's alone.
+
+The hook gets in two ways, since a project may drop either. `NODE_OPTIONS` holds
+it, and a script that sets its own `NODE_OPTIONS` loses that one. The first
+`node` on the script's `PATH` is a small one that adds the hook
+([node.ts](../src/serve/next/node.ts)), and Yarn puts its own before it. Next
+keeps one value for each Node option when it forks its server, so a project's
+own `--import` would push the hook out. The hook therefore takes itself out of
+the options Next sees, and adds itself to each fork.
 
 The hook changes Next in two places:
 
@@ -686,11 +714,13 @@ The hook changes Next in two places:
   under `experimental.turbo` before 15.3. Next 14 gets the webpack rule alone:
   its trial Turbopack cannot run the loader, so the hook takes `--turbo` out of
   the command and says so.
-- It patches `http.Server`'s `emit`. A request under `/__lienzo/` goes to a
-  server inside `dev`'s own Bun process, which runs
+- It patches the `emit` of `http.Server`, and of `https.Server` for
+  `--experimental-https`. A request under `/__lienzo/` goes to a server inside
+  `dev`'s own Bun process, which runs
   [middleware.ts](../src/serve/middleware.ts), before Next sees it. When Next's
   server listens, the hook posts its address to that server, which is how `dev`
-  learns the site.
+  learns the site. The CLI and the MCP server post to that server directly,
+  because they may not trust the certificate of a site on https.
 
 Next's pages carry Fast Refresh, so the middleware reports no `client` for the
 shell to add. A client component updates in place; a server component's page
@@ -702,13 +732,8 @@ what it imports run under Node, so they use no Bun API. Node strips no types
 under `node_modules`, so `bun run build` bundles the hook, the wrapper and the
 loader as JavaScript into `dist/next`, and `dev` always runs that bundle.
 
-The gaps:
-
-- A `NODE_OPTIONS` with its own `--import` loses one of the two: Next keeps one
-  value for each option when it forks its server.
-- A script that sets its own `NODE_OPTIONS` before `next dev` drops the hook,
-  and gets no canvas.
-- `--experimental-https` serves the pages over a server the hook does not patch.
+The gap: a script that Yarn runs and that sets its own `NODE_OPTIONS` drops both
+ways in, and gets no canvas.
 
 ## The data
 

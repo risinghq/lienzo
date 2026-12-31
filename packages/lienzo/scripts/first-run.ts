@@ -154,7 +154,10 @@ export async function firstRun(lienzo: string, root: string, picture: string): P
   try {
     const canvas = await server.canvas();
     browser = await chromium.launch({ channel: "chrome" });
-    page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page = await browser.newPage({
+      viewport: { width: 1400, height: 900 },
+      ignoreHTTPSErrors: true,
+    });
     await page.goto(canvas);
 
     const frame = await stampedFrame(page);

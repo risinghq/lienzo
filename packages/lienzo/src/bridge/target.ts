@@ -1,4 +1,4 @@
-import type { Step } from "../project/step.ts";
+import type { Step } from "../step.ts";
 
 // `capture` sends the source of both functions to pages that have no bridge, so
 // neither uses anything from outside but the other.

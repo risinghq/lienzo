@@ -20,8 +20,9 @@ import {
   type ShownVersion,
   type WindowState,
 } from "../protocol.ts";
-import type { Flow } from "../project/step.ts";
+import type { Region } from "../project/notes.ts";
 import { fileOf } from "../source/location.ts";
+import type { Flow } from "../step.ts";
 import type { Page } from "playwright-core";
 import { nameWindow, withPage, type View } from "./chrome.ts";
 import { requestsOf, type Requests } from "./requests.ts";
@@ -56,9 +57,6 @@ type Refs = Pick<NoteElement, "at" | "index">[];
 // What to draw a page around: some elements, or an area that the first of them
 // holds.
 export type Marked = { refs: Refs; area?: NoteArea };
-
-// A part of a page: a box in the window once the page is scrolled to `top`.
-export type Region = { x: number; y: number; width: number; height: number; top: number };
 
 // How long a picture may take. An agent waits for it.
 const PICTURE_MS = 12_000;

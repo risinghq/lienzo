@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { saveCredentials } from "../src/cloud/credentials.ts";
-import { announce, canvasOf, runOn } from "../src/serve/running.ts";
+import { announce, canvasOf, runOn } from "../src/client/running.ts";
 
 const repo = path.resolve(import.meta.dir, "..");
 const runtime = path.join(repo, ".tmp", `running-${process.pid}`);

@@ -2,14 +2,15 @@ import type { Subprocess } from "bun";
 import http from "node:http";
 import path from "node:path";
 import { runner, type Agents, type Runner } from "../attend/runner.ts";
+import { announce, ensureVacant } from "../client/running.ts";
 import { CONFIG } from "../project/config.ts";
 import { packed, type Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
 import { openHub } from "./channel.ts";
-import { CANVAS, DEV, OWN_VITE, PORT, PROJECT } from "./env.ts";
+import { CANVAS, DEV, OWN_VITE, PORT, PROJECT, SCHEME } from "./env.ts";
 import { middleware } from "./middleware.ts";
-import { announce, ensureVacant } from "./running.ts";
+import { hookedNode } from "./next/node.ts";
 
 // A dev server with lienzo added. `exited` settles when the server has stopped
 // and its agent with it, with the server's exit code.
@@ -169,7 +170,7 @@ function joined(...options: (string | undefined)[]): string {
 // updates off under "test" or "production", and the frames would never reload.
 function envOf(
   project: Project,
-  heard: { canvas: string } | { hub: string },
+  heard: { canvas: string; node: string } | { hub: string },
   port?: number,
 ): Record<string, string> {
   const common = {
@@ -189,7 +190,10 @@ function envOf(
     ...common,
     ...(port === undefined ? {} : { PORT: String(port) }),
     [CANVAS]: heard.canvas,
+    // Two ways in for the hook. A script that sets its own NODE_OPTIONS drops
+    // the first, and Yarn, which puts its own `node` on the PATH, the second.
     NODE_OPTIONS: joined(process.env.NODE_OPTIONS, `--import=${HOOK}`),
+    PATH: [heard.node, process.env.PATH].join(path.delimiter),
   };
 }
 
@@ -209,10 +213,20 @@ async function textOf(request: http.IncomingMessage): Promise<string> {
 // Next's pages carry their own client, which reloads them.
 async function canvasServer(project: Project, agents: Agents, listening: (site: string) => void) {
   const answer = middleware(project, null, { agents });
+  let site: URL | undefined;
+
   const server = http.createServer(async (request, response) => {
     if (request.method === "POST" && request.url === LISTENING) {
-      listening((JSON.parse(await textOf(request)) as { site: string }).site);
+      const told = (JSON.parse(await textOf(request)) as { site: string }).site;
+      site = new URL(told);
+      listening(told);
       return response.end();
+    }
+
+    // A command comes here directly, and what it draws is on the site.
+    if (site && request.headers.host === new URL(address).host) {
+      request.headers.host = site.host;
+      request.headers[SCHEME] = site.protocol.slice(0, -1);
     }
 
     return answer(request, response, () => {
@@ -223,8 +237,9 @@ async function canvasServer(project: Project, agents: Agents, listening: (site: 
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
+  const address = `http://127.0.0.1:${port}/`;
 
-  return { server, address: `http://127.0.0.1:${port}/` };
+  return { server, address };
 }
 
 const isRunning = ({ exitCode, signalCode }: Subprocess) =>
@@ -269,8 +284,9 @@ async function serve(
   });
   const canvas =
     server === "next" ? await canvasServer(project, agents, listening.resolve) : undefined;
+  const node = canvas && (await hookedNode(HOOK));
   const hub = canvas ? undefined : openHub(agents, listening.resolve);
-  const heard = canvas ? { canvas: canvas.address } : { hub: hub!.address };
+  const heard = canvas ? { canvas: canvas.address, node: node!.folder } : { hub: hub!.address };
 
   const { command, cwd } = await commandOf(server, project.root, script, port);
   const child = Bun.spawn(command, {
@@ -281,6 +297,7 @@ async function serve(
 
   void child.exited.then((code) => {
     canvas?.server.close();
+    void node?.remove();
     hub?.close();
     listening.reject(endedEarly(code));
   });
@@ -318,7 +335,10 @@ async function serve(
 
   let withdraw: () => Promise<void>;
   try {
-    withdraw = await announce(project.root, canvasUrl);
+    // Another process may not trust the certificate of a site on https, so it
+    // reaches the canvas on lienzo's own server.
+    const api = canvas && new URL(BASE, canvas.address).href;
+    withdraw = await announce(project.root, canvasUrl, api);
   } catch (error) {
     await close();
     throw error;

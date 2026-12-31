@@ -12,6 +12,7 @@ import { insetsOf } from "./insets.ts";
 import { carry, landingAt } from "./landing.ts";
 import { linksOf } from "./links.ts";
 import { matchedBy } from "./matched.ts";
+import { serverDrawn } from "./next.ts";
 import { pointerIn } from "./pointer.ts";
 import { endPreview, isPreviewing, preview } from "./preview.ts";
 import { whenDrawn } from "./drawn.ts";
@@ -70,10 +71,15 @@ const domNodes = () => [...document.body.querySelectorAll("*")];
 const drawn = new Map<string, Element[]>();
 
 function drawnAt(at: string): Element[] {
-  const held = drawn.get(at) ?? drawnBy(at, document.body.querySelectorAll("*"));
-  drawn.set(at, held);
+  const held = drawn.get(at);
+  if (held) return held;
 
-  return held;
+  const nodes = domNodes();
+  const marked = drawnBy(at, nodes);
+  const found = marked.length > 0 ? marked : serverDrawn(at, nodes, () => drawn.delete(at));
+  drawn.set(at, found);
+
+  return found;
 }
 
 function nodesOf(at: string): Element[] {

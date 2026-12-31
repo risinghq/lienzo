@@ -1,5 +1,5 @@
-import type { Stack } from "../project/detect.ts";
 import { refuse, type Refusal } from "./refusal.ts";
+import type { Stack } from "./stack.ts";
 
 export type NewFile = { ok: true; file: string; code: string };
 

@@ -134,6 +134,22 @@ test("link offers the folder the person stands in, else the first one with a sta
   expect(sent.config.output).toBe("out");
 });
 
+const gone = () => Promise.reject(new Error("ENOTFOUND"));
+const page = { status: 404, headers: { "content-type": "text/html" } };
+
+test.each([
+  ["does not answer", gone],
+  ["does not know your sign-in", async () => new Response("unauthorized", { status: 401 })],
+  ["no lienzo runs at https://old.test", async () => new Response("<h1>Parked</h1>", page)],
+])("a saved sign-in the edge does not take says to sign in again: %s", async (reason, answer) => {
+  const credentials = { edge: "https://old.test", token: "lz_t", login: "ana" };
+  const here = checkout("web");
+  const linked = link(credentials, here, await choose(here), answer as unknown as typeof fetch);
+
+  await expect(linked).rejects.toThrow(reason);
+  await expect(linked).rejects.toThrow("run `lienzo login`");
+});
+
 test("link sends the settings kept on this machine, none that the folder commits, and refuses what lienzo rejects", async () => {
   const { calls, handler } = fake([]);
   const credentials = { edge: "https://edge.test", token: "lz_t", login: "ana" };

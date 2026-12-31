@@ -2,7 +2,7 @@ import { MotionList, Shimmer } from "@risinghq/ui/solid/feedback";
 import { ArrowDown, ArrowUp, Circle, Square, X } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
 import { createSignal, flush, For, Show } from "solid-js";
-import type { Step } from "../../../src/project/step.ts";
+import type { Step } from "../../../src/step.ts";
 import { Button } from "../parts/Button.tsx";
 import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";

@@ -10,6 +10,12 @@ const VARIABLE = /(?<![\w-])--[a-zA-Z][\w-]*/g;
 // `--gap: 4px`, `"--gap": 4` and `[--gap:4px]` set the variable.
 const SETS = /^["']?\s*:/;
 
+// In `wide ? "--gap" : "--tight"` the string is a value, not a key.
+const CHOSEN = /\?\s*["']$/;
+
+// How far back to look for the `?`, past a line break and its indent.
+const BEFORE = 80;
+
 const QUOTED = /"[^"]*"|'[^'\n]*'|`[^`]*`/g;
 const APPLIED = /@apply\s[^;}]*/g;
 const WORD = /[^\s"'`,;{}]+/g;
@@ -22,8 +28,11 @@ export const readingsIn = held((file, source) => ({
 
 // Every place that names a variable without setting it.
 function variablesIn(source: string): Reading[] {
+  const isSet = (start: number, end: number) =>
+    SETS.test(source.slice(end)) && !CHOSEN.test(source.slice(Math.max(0, start - BEFORE), start));
+
   return [...source.matchAll(VARIABLE)]
-    .filter(({ 0: name, index }) => !SETS.test(source.slice(index + name.length)))
+    .filter(({ 0: name, index }) => !isSet(index, index + name.length))
     .map(({ 0: name, index }) => ({ name, offset: index }));
 }
 

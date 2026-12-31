@@ -1,7 +1,7 @@
 // What the canvas and the dev server say to each other. The canvas imports
 // only this file from the server's side.
 
-import type { Flow } from "./project/step.ts";
+import type { Flow } from "./step.ts";
 
 export const BASE = "/__lienzo/";
 export const API = `${BASE}api/`;

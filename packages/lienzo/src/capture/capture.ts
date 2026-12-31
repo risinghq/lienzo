@@ -1,6 +1,6 @@
 import type { Browser, ElementHandle, Locator, Page } from "playwright-core";
 import { saysOf, targetOf } from "../bridge/target.ts";
-import type { Step } from "../project/step.ts";
+import type { Step } from "../step.ts";
 
 export type Frame = {
   id: string;

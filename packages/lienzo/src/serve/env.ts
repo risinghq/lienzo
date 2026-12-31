@@ -12,6 +12,10 @@ export const BUILD = "LIENZO_BUILD";
 // and its API, for a framework whose server runs under Node.
 export const CANVAS = "LIENZO_CANVAS";
 
+// The header that tells that server the scheme of the site a request was sent
+// to, since every request reaches it over plain http.
+export const SCHEME = "x-lienzo-scheme";
+
 // The address of the socket `dev` hears the process that runs Vite on.
 export const DEV = "LIENZO_DEV";
 

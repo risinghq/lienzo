@@ -1,5 +1,5 @@
 import { createSignal, createStore } from "solid-js";
-import type { Step } from "../../../src/project/step.ts";
+import type { Step } from "../../../src/step.ts";
 
 export const [recording, setRecording] = createSignal<string>();
 export const [steps, setSteps] = createStore<Step[]>([]);

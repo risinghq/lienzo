@@ -1,11 +1,11 @@
 // Draws how the page looked after a step, for the history. A canvas asks once
 // its edits rest, and says which view it was worked in. Only the last step can
 // be drawn, since the files have moved on from the others.
+import { sharedContext } from "../media/chrome.ts";
+import { drawView } from "../media/screenshot.ts";
 import type { LogFile } from "../project/log-file.ts";
 import type { PageView } from "../protocol.ts";
-import { sharedContext } from "./chrome.ts";
 import type { Visitor, Who } from "./frame-pictures.ts";
-import { drawView } from "./screenshot.ts";
 
 type Wanted = { visitor: Visitor; view: PageView };
 

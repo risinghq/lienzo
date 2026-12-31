@@ -1,7 +1,6 @@
 import { mkdir, rename } from "node:fs/promises";
 import path from "node:path";
 import type { NoteData, NoteElement, NoteMessage } from "../protocol.ts";
-import type { Region } from "../serve/screenshot.ts";
 import { fileOf, offsetOf } from "../source/location.ts";
 import { addressesIn, idOf, locate } from "./address.ts";
 import type { About, Project } from "./project.ts";
@@ -16,6 +15,9 @@ import {
   restartTurn,
   type Turn,
 } from "./turn.ts";
+
+// A part of a page: a box in the window once the page is scrolled to `top`.
+export type Region = { x: number; y: number; width: number; height: number; top: number };
 
 type Pictures = { before: string; region: Region; after?: string };
 

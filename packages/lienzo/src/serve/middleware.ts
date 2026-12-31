@@ -1,7 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Agents } from "../attend/runner.ts";
+import {
+  accountOf,
+  agentOf,
+  clientOf,
+  editOf,
+  isGuest,
+  noteOf,
+  vouchedFor,
+} from "../client/agent.ts";
 import { isBeside, isRead, run, titleOf } from "../commands/registry.ts";
+import { fileIn, keepFile, LARGEST_FILE_MB } from "../media/files.ts";
+import { imageIn, keepImage, LARGEST_MB } from "../media/images.ts";
+import { drawNote, expectNote, pictureFile } from "../media/pictures.ts";
 import { userName } from "../project/git.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
@@ -12,7 +24,7 @@ import { warmDesign } from "../project/design.ts";
 import type { Change, Project } from "../project/project.ts";
 import { serial } from "../project/serial.ts";
 import { snapshot } from "../project/snapshot.ts";
-import { flow as flowShape } from "../project/step.ts";
+import { flow as flowShape } from "../step.ts";
 import { bridgeScript } from "../bridge/script.ts";
 import {
   AGENT_EDITED,
@@ -28,13 +40,10 @@ import {
   type ProjectInfo,
   type Result,
 } from "../protocol.ts";
-import { accountOf, agentOf, clientOf, editOf, isGuest, noteOf, vouchedFor } from "./agent.ts";
 import { canvases, streamTo } from "./canvases.ts";
-import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
+import { SCHEME } from "./env.ts";
 import { framePictures, type Visitor } from "./frame-pictures.ts";
-import { imageIn, keepImage, LARGEST_MB } from "./images.ts";
 import { people, presenceIn } from "./people.ts";
-import { drawNote, expectNote, pictureFile } from "./pictures.ts";
 import { serveHttp } from "./mcp.ts";
 import { sources } from "./sources.ts";
 import { stepPictures } from "./step-pictures.ts";
@@ -89,9 +98,10 @@ function sendStatus(response: ServerResponse, status: number, text = "") {
 }
 
 function siteOf(request: IncomingMessage) {
-  const encrypted = "encrypted" in request.socket && request.socket.encrypted === true;
+  const isEncrypted = "encrypted" in request.socket && request.socket.encrypted === true;
+  const scheme = isEncrypted || request.headers[SCHEME] === "https" ? "https" : "http";
 
-  return `${encrypted ? "https" : "http"}://${request.headers.host}/`;
+  return `${scheme}://${request.headers.host}/`;
 }
 
 const HERE = ["localhost", "127.0.0.1", "[::1]"];

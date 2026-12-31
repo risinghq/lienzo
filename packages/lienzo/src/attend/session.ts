@@ -9,8 +9,8 @@ import {
   type SessionUpdate,
   type ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
-import type { Given } from "../serve/files.ts";
-import { imageFrom, type Block } from "../serve/images.ts";
+import type { Given } from "../media/files.ts";
+import { imageFrom, type Block } from "../media/images.ts";
 import type { Launch } from "./agents.ts";
 import { permit } from "./permission.ts";
 
