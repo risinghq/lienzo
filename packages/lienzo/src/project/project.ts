@@ -120,6 +120,10 @@ export type Project = {
   // The origin that served the request, ending in "/". Absent outside a dev
   // server.
   site?: string;
+
+  // The path the site is served under, ending in "/". Absent where the dev
+  // server does not say it, as under Next, and outside one.
+  base?: string;
 };
 
 // What lienzo reads of a package.json.

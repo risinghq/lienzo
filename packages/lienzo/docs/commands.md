@@ -138,12 +138,12 @@ id.
 | `component.get`       | `at`                   | Reads the props a component's tag states and the ones it takes.    |
 | `component.set`       | `at`, `name`, `value?` | Sets a prop of a component's tag, or takes it out without `value`. |
 
-| Command        | Parameters                             | Does                                                               |
-| -------------- | -------------------------------------- | ------------------------------------------------------------------ |
-| `image.list`   |                                        | Lists the project's images, and the folder where a new one goes.   |
-| `image.get`    | `at`                                   | Reads the file an `<img>` shows and its alternative text.          |
-| `image.insert` | `at`, `place`, `file`, `alt?`, `name?` | Adds an `<img>` that shows `file` before, after or inside it.      |
-| `image.set`    | `at`, `file?`, `alt?`, `name?`         | Shows another file in an `<img>`, or changes its alternative text. |
+| Command        | Parameters                             | Does                                                             |
+| -------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `image.list`   |                                        | Lists the project's images, and the folder where a new one goes. |
+| `image.get`    | `at`                                   | Reads the file an image shows and its alternative text.          |
+| `image.insert` | `at`, `place`, `file`, `alt?`, `name?` | Adds an image that shows `file` before, after or inside it.      |
+| `image.set`    | `at`, `file?`, `alt?`, `name?`         | Shows another file in an image, or changes its alternative text. |
 
 ## Text
 
@@ -417,8 +417,31 @@ change the file.
 
 `name` is for the canvas: it sent the image to the server before, and the
 command copies it to `file`. `/__lienzo/api/asset/<path>` returns an image of
-the project, with its path from the root encoded. Neither command follows the
-`base` of the Vite config, or writes the `Image` component of Next or Astro.
+the project, with its path from the root encoded.
+
+### Image components
+
+`image.get` and `image.set` also take the default export of `next/image` and
+`next/legacy/image`, and `Image` and `Picture` of `astro:assets`. `image.insert`
+writes `Image` where a file of the project already imports that module, and an
+`<img>` otherwise, since Next refuses to draw the component under some settings.
+An image whose file states no size always gets an `<img>`.
+
+The component takes an import whole, as `src={hero}`, and reads the size from
+it. An address tells it no size, so the tag then gets `width` and `height`,
+unless it states `fill`, `inferSize` or spreads its props. `sizes` stays. In
+Next, `blurDataURL` goes with the old file, and so does `placeholder="blur"`
+when Next makes no preview of the new one.
+
+### A site under a base
+
+On the dev server, an image in `public` follows the `base` of Astro or Vite. An
+Astro file states the whole address, as `/docs/cup.png`. A `.vue` file states
+`/cup.png`, to which its compiler adds the base. Any other file imports
+`/cup.png`, and Vite adds the base to what the import gives.
+
+A command from a terminal does not know the base and writes `/cup.png`. The
+`basePath` of Next is not followed.
 
 ## Tokens
 
@@ -1019,7 +1042,7 @@ A command refuses instead of guessing. The reasons:
 | `tag` is void, such as `hr`, so it has no content to wrap the element.                                                                   | `element.wrap`                                                                                          |
 | `place` is `inside`, and the element it goes in is a component or has no closing tag.                                                    | `element.move`, `element.insert`                                                                        |
 | `place` is not `before`, `after` or `inside`.                                                                                            | `element.insert`, `element.paste`                                                                       |
-| The element is not an `<img>`, stands in a `<picture>`, spreads its props, or code works out its `src` or `alt`.                         | `image.set`                                                                                             |
+| The element is no image, stands in a `<picture>`, spreads its props, or code works out its `src` or `alt`.                               | `image.set`                                                                                             |
 | `file` is not an image of the project.                                                                                                   | `image.insert`, `image.set`                                                                             |
 | `name` is given and `file` exists, is outside the project or has another extension, or the call is one of several.                       | `image.insert`, `image.set`                                                                             |
 | `name` is an SVG and the command came through a share.                                                                                   | `image.insert`, `image.set`                                                                             |

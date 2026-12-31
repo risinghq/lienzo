@@ -1,5 +1,6 @@
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
+import { imageTagsOf, type ImageTag } from "../image-tag.ts";
 import type { Attribute, Element, Span } from "../language.ts";
 import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
@@ -148,8 +149,13 @@ function parse(file: string, source: string): Node {
   return program as unknown as Node;
 }
 
-// Every JSX element under the node, in source order.
-export function elementsOf(source: string, root: Node): Element[] {
+// Every JSX element under the node, in source order. `images` holds the names
+// the file gives to a framework's image component.
+export function elementsOf(
+  source: string,
+  root: Node,
+  images: Map<string, ImageTag> = new Map(),
+): Element[] {
   const found: Element[] = [];
   const containers = new Map<Node, number>();
   let lists = 0;
@@ -176,7 +182,7 @@ export function elementsOf(source: string, root: Node): Element[] {
 
     if (node.type === "JSXElement") {
       const read = element(source, node, containers.get(node), inside);
-      if (read) found.push(read);
+      if (read) found.push({ ...read, image: images.get(read.name) });
     }
 
     const own = givenBy(node);
@@ -198,7 +204,9 @@ export function elementsOf(source: string, root: Node): Element[] {
 
 // Every JSX element in the file, in source order. Throws on a syntax error.
 export function elements(file: string, source: string): Element[] {
-  return elementsOf(source, parse(file, source));
+  const program = parse(file, source);
+
+  return elementsOf(source, program, imageTagsOf(program));
 }
 
 export function strings(file: string, source: string): Named[] {

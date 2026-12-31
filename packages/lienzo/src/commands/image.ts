@@ -2,27 +2,26 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { imageSize } from "image-size";
 import { locate } from "../project/address.ts";
-import { sourceFiles } from "../project/files.ts";
-import { imageAt, imagesOf, isImage, publicFolder } from "../project/images.ts";
-import { manifestOf, needsOf, type Change, type Project } from "../project/project.ts";
+import { imageAt, imagesOf, isImage } from "../project/images.ts";
+import type { Change, Project } from "../project/project.ts";
 import { calledOf, type ImageData, type Result } from "../protocol.ts";
 import { fileIn } from "../serve/files.ts";
 import { isKept } from "../serve/images.ts";
 import { pictureFile } from "../serve/pictures.ts";
 import type { Module } from "../source/component.ts";
-import { familyOf } from "../source/family.ts";
-import { patchAlt, patchImage, quoted, sourceNamed, type Size } from "../source/image.ts";
+import { patchAlt, patchImage, quoted, sideIn, sourceNamed, type Size } from "../source/image.ts";
 import { insertTag, type Spot } from "../source/insert.ts";
-import { importedNames, type Import } from "../source/jsx/import.ts";
+import type { Import } from "../source/jsx/import.ts";
+import { tagAt } from "../source/language.ts";
 import { fileOf } from "../source/location.ts";
-import { namesIn } from "../source/names.ts";
 import type { Patch } from "../source/patch.ts";
 import { refuse } from "../source/refusal.ts";
 import { AT, need, type Command } from "./command.ts";
 import { extensionOf, pathIn } from "./copy.ts";
 import { copyIn, editFile } from "./file.ts";
-import { addImport, specifierFor } from "./imports.ts";
-import { modulesOf, type Modules } from "./modules.ts";
+import { addImport } from "./imports.ts";
+import { modulesOf } from "./modules.ts";
+import { componentFor, fileAt, hasWord, importedImages, referenceTo } from "./reference.ts";
 import { withStyle } from "./styled.ts";
 
 const FILE = "the image's path from the root, as image.list gives it";
@@ -30,8 +29,6 @@ const NAME =
   "an image kept by the canvas, to copy to `file` first. The project must not have that file yet";
 
 const ALT = "what the image shows, for someone who cannot see it";
-
-const TEMPLATES = [".tsx", ".jsx", ".ts", ".vue", ".svelte", ".astro"];
 
 // A large photo shrinks to the room it has. Tailwind's own reset does this.
 const FITS = [
@@ -125,85 +122,15 @@ async function sizeOf(image: Blob): Promise<Size | undefined> {
   }
 }
 
-// Words JavaScript keeps, of those a file is likely to be called.
-const RESERVED = new Set(["class", "default", "export", "function", "import", "new", "package"]);
-
-// A name for the import of an image: `heroLarge` for `hero-large.png`.
-function nameFor(file: string, isTaken: (name: string) => boolean): string {
-  const words = path.parse(file).name.match(/[A-Za-z0-9]+/g) ?? [];
-  const joined = words
-    .map((word, at) => (at === 0 ? word[0]!.toLowerCase() : word[0]!.toUpperCase()) + word.slice(1))
-    .join("");
-  const isName = /^[a-z]/.test(joined);
-  const name = isName ? joined + (RESERVED.has(joined) ? "Image" : "") : `image${joined}`;
-  if (!isTaken(name)) return name;
-
-  let count = 2;
-  while (isTaken(`${name}${count}`)) count++;
-
-  return `${name}${count}`;
-}
-
-// How a file names an image: `src` is the attribute as code, and `wanted` the
-// import to add for it.
-type Reference = { src: string; wanted?: Import };
-
-async function importedAs(modules: Modules, into: Module, file: string) {
-  for (const one of importedNames(into.program)) {
-    if (one.exported !== "default") continue;
-    if ((await modules.locate(into.file, one.from)) === file) return one.name;
+function importing(into: Module, patch: Patch, ...wanted: (Import | undefined)[]): Patch {
+  let done = patch;
+  for (const one of wanted) {
+    if (!done.ok) return done;
+    if (one) done = addImport(into.file, { code: done.code, select: done.select! }, one, into);
   }
 
-  return undefined;
+  return done;
 }
-
-const beside = (target: string, file: string) => {
-  const relative = path.posix.relative(path.posix.dirname(target), file);
-
-  return relative.startsWith(".") ? relative : `./${relative}`;
-};
-
-// The site serves its public folder as it is, so an image there is named by its
-// address. Any other is imported, and the build then gives it an address.
-async function referenceTo(
-  project: Project,
-  modules: Modules,
-  into: Module,
-  file: string,
-): Promise<Reference> {
-  const served = `${await publicFolder(project.root)}/`;
-  if (file.startsWith(served)) return { src: `src="/${encodeURI(file.slice(served.length))}"` };
-  // Vue's compiler turns a relative address into an import.
-  if (familyOf(into.file) === "vue") return { src: `src="${beside(into.file, file)}"` };
-
-  // These two import an image as a record of its address and size.
-  const needs = needsOf(await manifestOf(project.root));
-  const isRecord = "next" in needs || "astro" in needs;
-  const srcOf = (name: string) => `src={${isRecord ? `${name}.src` : name}}`;
-
-  const present = await importedAs(modules, into, file);
-  if (present) return { src: srcOf(present) };
-
-  const used = namesIn([into.program]);
-  const name = nameFor(file, (one) => used.has(one) || hasWord(into.source, one));
-  const from = await specifierFor(
-    modules,
-    await sourceFiles(project.root, ...TEMPLATES),
-    into,
-    file,
-  );
-
-  return { src: srcOf(name), wanted: { from, exported: "default", name } };
-}
-
-// Also in a template, which the script's own names leave out.
-const hasWord = (source: string, name: string) =>
-  new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`).test(source);
-
-const importing = (into: Module, patch: Patch, wanted: Import | undefined): Patch =>
-  patch.ok && wanted
-    ? addImport(into.file, { code: patch.code, select: patch.select! }, wanted, into)
-    : patch;
 
 const SPOTS: Spot[] = ["before", "after", "inside"];
 
@@ -212,21 +139,31 @@ type New = { at: string; spot: Spot; file: string; alt: string };
 async function insertImage(project: Project, image: Blob, { at, spot, file, alt }: New) {
   const modules = modulesOf(project);
   const into = await modules.open(fileOf(at));
-  const { src, wanted } = await referenceTo(project, modules, into, file);
   const size = await sizeOf(image);
 
-  const isJsx = familyOf(into.file) === "jsx";
-  const number = (name: string, value: number) =>
-    isJsx ? `${name}={${value}}` : `${name}="${value}"`;
-  const sides = size ? ` ${number("width", size.width)} ${number("height", size.height)}` : "";
-  const write = (held: Project, attributes: string) =>
+  // A component needs the size of its image, from an import or from its sides.
+  const component = size && (await componentFor(project, into));
+  const { picture, wanted } = await referenceTo(project, modules, into, file, {
+    component: component !== undefined,
+  });
+
+  const attributes = [picture.src, `alt=${quoted(alt)}`];
+  if (size && (!component || picture.isAddress)) {
+    attributes.push(
+      sideIn(into.file, "width", size.width),
+      sideIn(into.file, "height", size.height),
+    );
+  }
+  const opening = `<${component?.name ?? "img"} ${attributes.join(" ")}`;
+
+  const write = (held: Project, style: string) =>
     editFile(
       held,
       into.file,
       (source) => {
-        const tag = `<img ${src} alt=${quoted(alt)}${sides}${attributes} />`;
+        const added = insertTag(source, locate(held, at, source), `${opening}${style} />`, spot);
 
-        return importing(into, insertTag(source, locate(held, at, source), tag, spot), wanted);
+        return importing(into, added, component?.wanted, wanted);
       },
       [at],
     );
@@ -241,7 +178,7 @@ async function insertImage(project: Project, image: Blob, { at, spot, file, alt 
 export const imageInsert: Command = {
   name: "image.insert",
   title: ({ file = "" }) => `Insert ${path.basename(file)}`,
-  does: "Adds an <img> that shows an image of the project, next to an element or as its last child, and returns its location as `at`. It gets the image's import and its size.",
+  does: "Adds an image of the project next to an element or as its last child, and returns its location as `at`. It is an <img>, or the image component of Next or Astro where the project uses it. It gets the imports it needs and its size.",
   params: { at: AT, place: SPOTS.join(", "), file: FILE },
   optional: { alt: ALT, name: NAME },
 
@@ -281,17 +218,6 @@ function dropping(patch: Patch, name: string | undefined): Patch {
   return { ...patch, code, select };
 }
 
-// The images a file imports, by the name it gives each.
-async function importedImages(modules: Modules, into: Module): Promise<Map<string, string>> {
-  const images = new Map<string, string>();
-  for (const { from, exported, name } of importedNames(into.program)) {
-    const file = exported === "default" ? await modules.locate(into.file, from) : undefined;
-    if (file && isImage(file)) images.set(name, file);
-  }
-
-  return images;
-}
-
 const describeImage = (project: Project, at: string, alt: string) =>
   editFile(project, fileOf(at), (source) => patchAlt(source, locate(project, at, source), alt), [
     at,
@@ -304,10 +230,14 @@ async function setImage(
 ) {
   const modules = modulesOf(project);
   const into = await modules.open(fileOf(at));
-  const { src, wanted } = await referenceTo(project, modules, into, file);
-  const size = await sizeOf(image);
+  const tag = tagAt(into.source, locate(project, at, into.source));
+  if (!tag.ok) return tag;
 
-  const images = await importedImages(modules, into);
+  const { picture, wanted } = await referenceTo(project, modules, into, file, {
+    component: tag.image && tag.name !== "img",
+  });
+  const size = await sizeOf(image);
+  const images = await importedImages(project, modules, into);
 
   return editFile(
     project,
@@ -318,7 +248,7 @@ async function setImage(
       if (described && !described.ok) return described;
 
       const before = described?.code ?? source;
-      const patch = patchImage(before, place, { src, size }, (name) => images.has(name));
+      const patch = patchImage(before, place, { ...picture, size }, (name) => images.has(name));
 
       return dropping(importing(into, patch, wanted), sourceNamed(source, place).name);
     },
@@ -326,18 +256,9 @@ async function setImage(
   );
 }
 
-// The project's file at an address that a file states.
-async function fileAt(project: Project, modules: Modules, into: Module, address: string) {
-  if (!/^\/(?!\/)/.test(address)) return modules.locate(into.file, address);
-
-  const [pathname = ""] = address.split(/[?#]/);
-
-  return (await publicFolder(project.root)) + decodeURI(pathname);
-}
-
 export const imageGet: Command = {
   name: "image.get",
-  does: "Reads which image of the project an <img> shows, as `file`, or null when it is none of them, and its alternative text as `alt`, or null when it states none. `fixed` says why image.set cannot change it.",
+  does: "Reads which image of the project an <img> or an image component of Next or Astro shows, as `file`, or null when it is none of them, and its alternative text as `alt`, or null when it states none. `fixed` says why image.set cannot change it.",
   params: { at: AT },
   reads: true,
 
@@ -346,7 +267,7 @@ export const imageGet: Command = {
     const modules = modulesOf(project);
     const into = await modules.open(fileOf(at));
     const place = locate(project, at, into.source);
-    const images = await importedImages(modules, into);
+    const images = await importedImages(project, modules, into);
 
     const trial = patchImage(into.source, place, { src: `src=""` }, (name) => images.has(name));
     const { address, name = "", alt } = sourceNamed(into.source, place);
@@ -367,7 +288,7 @@ export const imageGet: Command = {
 export const imageSet: Command = {
   name: "image.set",
   title: ({ file }) => (file ? `Show ${path.basename(file)}` : "Describe an image"),
-  does: "Shows another image of the project in an <img>, or states what it shows. Its width stays, and its height follows the new image's shape.",
+  does: "Shows another image of the project in an <img> or an image component of Next or Astro, or states what it shows. Its width stays, and its height follows the new image's shape.",
   params: { at: AT },
   optional: { file: FILE, name: NAME, alt: ALT },
 

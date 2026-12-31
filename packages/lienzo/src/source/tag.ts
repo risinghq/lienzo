@@ -88,6 +88,7 @@ export function tagOf(
   return {
     ok: true,
     name: element.name,
+    image: element.name === "img" || element.image !== undefined,
     text: VOID.has(element.name)
       ? refuse(`<${element.name}> has no content`)
       : text

@@ -2,6 +2,7 @@ import path from "node:path";
 import { astro } from "./astro/astro.ts";
 import type { MemberName } from "./estree.ts";
 import { held } from "./held.ts";
+import type { ImageTag } from "./image-tag.ts";
 import { jsx } from "./jsx/jsx.ts";
 import { offsetOf, type Location } from "./location.ts";
 import type { Named, Piece } from "./pieces.ts";
@@ -46,6 +47,9 @@ export type Tag = {
 
   // The tag as the source writes it: `button`, `Card`, `Menu.Item`.
   name: string;
+
+  // Whether it draws one `<img>`: that tag, or a framework's component for it.
+  image: boolean;
 
   // The text between the tags, whitespace included.
   text: Stated | Refusal;
@@ -107,6 +111,9 @@ export type Element = {
   // An element the browser draws, as opposed to a component or a tag the
   // framework consumes.
   host: boolean;
+
+  // Set for a framework's image component, which draws one `<img>`.
+  image?: ImageTag;
 
   attributes: Attribute[];
   spread: boolean;

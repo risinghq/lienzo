@@ -1,4 +1,5 @@
 import { decodeHTMLAttribute } from "entities";
+import { familyOf } from "./family.ts";
 import { elementAt, type Attribute, type Element } from "./language.ts";
 import type { Location } from "./location.ts";
 import type { Patch } from "./patch.ts";
@@ -7,15 +8,33 @@ import { splice, type Put } from "./splice.ts";
 
 export type Size = { width: number; height: number };
 
-// What an `<img>` takes from its file: the `src` attribute as code, and the
-// file's own size where it states one.
-export type Picture = { src: string; size?: Size };
+// What an image's tag takes from its file.
+export type Picture = {
+  // The `src` attribute as code.
+  src: string;
 
-// Other files the browser may choose over `src`.
+  // The file's own size, where it states one.
+  size?: Size;
+
+  // Whether `src` is an address, which tells an image component no size.
+  isAddress?: boolean;
+
+  // Whether Next makes a blurred preview of it.
+  blurs?: boolean;
+};
+
+// Other files the browser may choose over the `src` of an `<img>`. A component
+// makes its own, and its `sizes` says how large the page shows the image.
 const CHOICES = new Set(["srcset", "srcSet", "sizes"]);
 
 const named = ({ attributes }: Element, name: string) =>
   attributes.find((attribute) => attribute.name === name);
+
+const isImageTag = ({ name, image }: Element) => name === "img" || image !== undefined;
+
+// A side of an image in pixels, as an attribute.
+export const sideIn = (file: string, name: keyof Size, pixels: number) =>
+  familyOf(file) === "jsx" ? `${name}={${pixels}}` : `${name}="${pixels}"`;
 
 // The number an attribute states, as `width="400"` or `width={400}`.
 function numberOf(source: string, attribute: Attribute | undefined): number | undefined {
@@ -38,6 +57,58 @@ function heightPut(source: string, element: Element, size: Size | undefined): Pu
   const after = Math.round((width * size.height) / size.width);
 
   return [{ start, end, text: source.slice(start, end).replace(String(before), String(after)) }];
+}
+
+// Whether a component takes its size from somewhere other than its sides.
+const isSized = (element: Element) =>
+  element.spread ||
+  named(element, "fill") !== undefined ||
+  named(element, "inferSize") !== undefined ||
+  named(element, "layout")?.value?.literal === "fill";
+
+// The sides a component must state beside an address, and does not yet: both, or
+// the one that follows from the other.
+function missingSides(
+  source: string,
+  file: string,
+  element: Element,
+  { size, isAddress }: Picture,
+): { ok: true; sides: string[] } | Refusal {
+  const width = named(element, "width");
+  const height = named(element, "height");
+  const isComplete = !isAddress || !element.image || isSized(element) || (width && height);
+  if (isComplete) return { ok: true, sides: [] };
+  if (!size) return refuse(`the file states no size, which <${element.name}> needs`);
+
+  if (!width && !height) {
+    return {
+      ok: true,
+      sides: [sideIn(file, "width", size.width), sideIn(file, "height", size.height)],
+    };
+  }
+
+  const stated = numberOf(source, width ?? height);
+  if (stated === undefined) {
+    return refuse(`code works out one side of this <${element.name}>, which needs both`);
+  }
+
+  const side = width
+    ? sideIn(file, "height", Math.round((stated * size.height) / size.width))
+    : sideIn(file, "width", Math.round((stated * size.width) / size.height));
+
+  return { ok: true, sides: [side] };
+}
+
+// The attributes that speak of the old file only.
+function outdated({ name, image, attributes }: Element, { blurs }: Picture): Attribute[] {
+  if (name === "img") return attributes.filter((one) => CHOICES.has(one.name));
+  if (image !== "next") return [];
+
+  return attributes.filter(
+    (one) =>
+      one.name === "blurDataURL" ||
+      (one.name === "placeholder" && one.value?.literal === "blur" && !blurs),
+  );
 }
 
 const isIn = (inner: Element, outer: Element) =>
@@ -65,7 +136,7 @@ const textOf = (attribute: Attribute | undefined) =>
     ? undefined
     : decodeHTMLAttribute(attribute.value.literal);
 
-// What an `<img>` states: its `src` as an address or the name of an import, and
+// What an image's tag states: its `src` as an address or the name of an import, and
 // its `alt`.
 export function sourceNamed(
   source: string,
@@ -92,18 +163,19 @@ const ENTITIES: Record<string, string> = {
 // A text as the value of an attribute, in every template language.
 export const quoted = (text: string) => `"${text.replace(/["&{}]/g, (one) => ENTITIES[one]!)}"`;
 
-// States what an `<img>` shows, for someone who cannot see it.
+// States what an image shows, for someone who cannot see it.
 export function patchAlt(source: string, at: Location, alt: string): Patch {
   const found = elementAt(source, at);
   if (!found.ok) return found;
 
   const { element } = found;
-  if (element.name !== "img") return refuse(`<${element.name}> is not an <img>`);
+  const { name } = element;
+  if (!isImageTag(element)) return refuse(`<${name}> is not an <img>`);
   const old = named(element, "alt");
   if (old?.value && old.value.literal === undefined) {
-    return refuse("code works out the alt of this <img>, so its text is not written here");
+    return refuse(`code works out the alt of this <${name}>, so its text is not written here`);
   }
-  if (!old && element.spread) return refuse("<img> spreads props that may set its alt");
+  if (!old && element.spread) return refuse(`<${name}> spreads props that may set its alt`);
 
   const put = old
     ? { start: old.start, end: old.end, text: `alt=${quoted(alt)}` }
@@ -113,19 +185,21 @@ export function patchAlt(source: string, at: Location, alt: string): Patch {
 }
 
 function wrongWith(element: Element, elements: Element[]): Refusal | undefined {
-  if (element.name !== "img") return refuse(`<${element.name}> is not an <img>`);
+  if (!isImageTag(element)) return refuse(`<${element.name}> is not an <img>`);
   if (elements.some((one) => one.name === "picture" && isIn(element, one))) {
-    return refuse("the <picture> around this <img> names other files, which would still show");
+    return refuse(
+      `the <picture> around this <${element.name}> names other files, which would still show`,
+    );
   }
 
   return undefined;
 }
 
-// Shows another picture in an `<img>`, which stays selected.
+// Shows another picture in an image's tag, which stays selected.
 export function patchImage(
   source: string,
   at: Location,
-  { src, size }: Picture,
+  picture: Picture,
   isImage: (name: string) => boolean,
 ): Patch {
   const found = elementAt(source, at);
@@ -137,17 +211,26 @@ export function patchImage(
 
   const old = named(element, "src");
   if (old && computed(source, old, isImage)) {
-    return refuse("code works out the src of this <img>, so its file is not written here");
+    return refuse(
+      `code works out the src of this <${element.name}>, so its file is not written here`,
+    );
   }
-  if (!old && element.spread) return refuse("<img> spreads props that may set its src");
+  if (!old && element.spread) {
+    return refuse(`<${element.name}> spreads props that may set its src`);
+  }
 
+  const missing = missingSides(source, at.file, element, picture);
+  if (!missing.ok) return missing;
+
+  const text = [picture.src, ...missing.sides].join(" ");
   const put = old
-    ? { start: old.start, end: old.end, text: src }
-    : { start: element.nameEnd, end: element.nameEnd, text: ` ${src}` };
-  const cuts = element.attributes
-    .filter(({ name }) => CHOICES.has(name))
-    .map(({ start, end }) => ({ start: source.slice(0, start).trimEnd().length, end }));
-  const { code } = splice(source, cuts, [put, ...heightPut(source, element, size)]);
+    ? { start: old.start, end: old.end, text }
+    : { start: element.nameEnd, end: element.nameEnd, text: ` ${text}` };
+  const cuts = outdated(element, picture).map(({ start, end }) => ({
+    start: source.slice(0, start).trimEnd().length,
+    end,
+  }));
+  const { code } = splice(source, cuts, [put, ...heightPut(source, element, picture.size)]);
 
   return { ok: true, code, select: [element.start] };
 }
