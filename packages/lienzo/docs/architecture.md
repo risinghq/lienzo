@@ -642,12 +642,21 @@ The module, [uncached.ts](../src/serve/uncached.ts), removes the `cache`, `swr`
 and `isr` route rules before Nitro starts. Nitro serves a cached route from a
 cache that an edit does not invalidate, so the frame would keep the old page.
 
+Nuxt Content and Nuxt Studio bring `nuxt-component-meta`, which keeps a file
+with every component's props and reads a component again with TypeScript on each
+edit, before Vite sends the update.
+[component-meta.ts](../src/serve/component-meta.ts) removes that step, which can
+take seconds. The file holds a hash of each component, so the next start reads
+the ones that changed.
+
 Nuxt creates two Vite servers and one of them never finishes `close()`, so the
 preload exits two seconds after `dev` asks it to close.
 
 The gaps:
 
 - Nuxt runs under Bun. Server code that fails under Bun fails in `dev`.
+- With `nuxt-component-meta`, a page that lists a component's props shows a prop
+  you add only after `dev` starts again.
 - A component in a layer outside the app's root is not stamped, because its file
   is outside the project.
 - A page hydrates after it shows. An edit made before then leaves the frame with
@@ -664,7 +673,7 @@ hook runs in that server too. A script with other commands around `next dev`
 runs whole, with the same hook and the port in `PORT`. Every Node process of the
 script loads the hook, which leaves the servers that are not Next's alone.
 
-The hook does two things:
+The hook changes Next in two places:
 
 - It appends one line to Next's `server/config.js`, which replaces `loadConfig`
   with [config.ts](../src/serve/next/config.ts)'s wrapper. In the dev server's
@@ -674,7 +683,9 @@ The hook does two things:
   project's own rules and `webpack` function stay. The loader stamps a file as
   the Vite plugin does. The shape and place of a Turbopack rule depend on Next's
   version, which the line passes: a list from 16, nested conditions before it,
-  under `experimental.turbo` before 15.3. Next 14 gets the webpack rule alone.
+  under `experimental.turbo` before 15.3. Next 14 gets the webpack rule alone:
+  its trial Turbopack cannot run the loader, so the hook takes `--turbo` out of
+  the command and says so.
 - It patches `http.Server`'s `emit`. A request under `/__lienzo/` goes to a
   server inside `dev`'s own Bun process, which runs
   [middleware.ts](../src/serve/middleware.ts), before Next sees it. When Next's

@@ -31,8 +31,8 @@ and the canvas. Your repository needs no package, file or config for it. It
 serves the script named `dev`, or the one the [settings](docs/configuration.md)
 name, as it is written, with its flags and the commands around it. It runs under
 Bun, or under Node for a Next project. A project with no such script gets the
-dev server of Next, Nuxt or Vite, whichever it uses. On Next 14, run `next dev`
-without `--turbo`: with it the pages show, but lienzo cannot edit them.
+dev server of Next, Nuxt or Vite, whichever it uses. On Next 14 lienzo leaves
+out `--turbo`, whose pages it cannot edit, and the server runs on webpack.
 
 The canvas shows your pages in frames, so while `dev` runs lienzo drops the
 headers by which a site forbids that: `X-Frame-Options` and
