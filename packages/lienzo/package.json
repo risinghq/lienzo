@@ -13,7 +13,7 @@
   },
   "files": [
     "src",
-    "dist/shell"
+    "dist"
   ],
   "type": "module",
   "exports": {
@@ -30,7 +30,9 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build --config shell/vite.config.ts --logLevel warn",
+    "build": "bun run build:shell && bun run build:next",
+    "build:shell": "vite build --config shell/vite.config.ts --logLevel warn",
+    "build:next": "bun build src/serve/next/hook.ts src/serve/next/config.ts src/serve/next/loader.ts --target=node --packages=external --outdir=dist/next",
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p shell && tsc --noEmit -p fixture/solid",
     "test": "bun test"

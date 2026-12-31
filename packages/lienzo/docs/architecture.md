@@ -652,8 +652,9 @@ refreshes. `dev` closes Next with SIGTERM, which `next dev` passes to its
 server.
 
 Turbopack runs a webpack loader in a Node process of its own. The loader and
-what it imports run under Node, with Node's type stripping, so they use no Bun
-API and no TypeScript syntax that Node cannot strip.
+what it imports run under Node, so they use no Bun API. Node strips no types
+under `node_modules`, so `bun run build` bundles the hook, the wrapper and the
+loader as JavaScript into `dist/next`, and `dev` always runs that bundle.
 
 The gaps:
 
@@ -661,8 +662,6 @@ The gaps:
   value for each option when it forks its server.
 - A script that sets its own `NODE_OPTIONS` before `next dev` drops the hook,
   and gets no canvas.
-- Node strips no types under `node_modules`, so lienzo must run from its own
-  checkout, not as an installed package.
 - `--experimental-https` serves the pages over a server the hook does not patch.
 
 ## The data

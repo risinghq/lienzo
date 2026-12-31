@@ -92,7 +92,7 @@ async function needsOf(root: string): Promise<Record<string, string>> {
 const PRELOAD = path.join(import.meta.dir, "preload.ts");
 const VITE = path.join(import.meta.dir, "vite.ts");
 const NUXT = path.join(import.meta.dir, "nuxt.ts");
-const HOOK = path.join(import.meta.dir, "next", "hook.ts");
+const HOOK = path.resolve(import.meta.dir, "../../dist/next/hook.js");
 
 // The entry of the Nuxt CLI the project's Nuxt depends on.
 function nuxtCliOf(root: string): string {

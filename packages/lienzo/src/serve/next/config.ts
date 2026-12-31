@@ -8,7 +8,7 @@ import type { Options } from "./loader.ts";
 // Turbopack and for webpack, whichever the project runs. The project's own
 // rules and webpack function stay and run after lienzo's loader.
 
-const LOADER = fileURLToPath(new URL("./loader.ts", import.meta.url));
+const LOADER = fileURLToPath(new URL("./loader.js", import.meta.url));
 
 // Next's name for the phase of `next dev`.
 const DEVELOPMENT = "phase-development-server";
