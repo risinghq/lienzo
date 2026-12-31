@@ -744,6 +744,12 @@ bun src/cli.ts change.commit --root ../your-project --message 'site: pad the sav
 
 A file lienzo wrote and then undid back to the last commit is not listed.
 
+## Problems
+
+| Command        | Parameters | What it does                                                                                      |
+| -------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| `problem.list` |            | Lists what went wrong in the dev server, the open pages and the canvas, with where and how often. |
+
 ## History
 
 The history commands list the steps that changed files and return to one of

@@ -5,6 +5,7 @@ import { frames } from "./frames.ts";
 import { sameRule } from "./matched.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
+import { saw } from "./problems.ts";
 import { detail, detailOf, styleOf, type Styled } from "./read.ts";
 import { evenly, following, isAlone, reachOf } from "./alike.ts";
 import {
@@ -304,6 +305,7 @@ function tryDeclaration(
     // The page keeps showing it until the edit is there: on a shared canvas
     // that takes a second or more.
     async keep(value: string): Promise<Result | undefined> {
+      const kept = performance.now();
       trial.show(value);
 
       let result: Result | undefined;
@@ -312,6 +314,7 @@ function tryDeclaration(
       } finally {
         await endPreview(showing(value), result);
       }
+      if (result?.ok) saw({ shown: performance.now() - kept });
 
       return result;
     },

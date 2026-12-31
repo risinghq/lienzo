@@ -4,6 +4,7 @@ import { ask } from "./bridge.ts";
 import { applyTogether } from "./edits.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { isAlone, reachOf } from "./alike.ts";
+import { saw } from "./problems.ts";
 import { selection, type Target } from "./selection.ts";
 import { setNotice } from "./notice.ts";
 import { besideSize } from "./sizing.ts";
@@ -97,12 +98,14 @@ export async function drop() {
 
   const moved = changed(now.values, from);
   from = undefined;
+  const dropped = performance.now();
   const result =
     moved.length > 0
       ? await setStyles(inPixels(moved), now.alone).catch(() => undefined)
       : undefined;
 
   await finish(now, result);
+  if (result?.ok) saw({ shown: performance.now() - dropped });
 }
 
 // Leaves the element where it was and puts a copy of it where the drag ended.

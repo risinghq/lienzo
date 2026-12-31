@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { PageView, Question, Result, StepData } from "../protocol.ts";
+import type { PageView, Problem, Question, Result, StepData } from "../protocol.ts";
 import { languageOf, type ClassAttribute } from "../source/language.ts";
 import type { Holds } from "./holds.ts";
 import { identity, type Identity } from "./identity.ts";
@@ -115,6 +115,10 @@ export type Project = {
 
   // Absent outside a dev server.
   session?: Session;
+
+  // What went wrong in the server, its pages and the canvas, the last first.
+  // Absent outside a dev server.
+  problems?: () => Problem[];
 
   // The view that was drawn after a step, by the step, of the pictures this
   // caller may see. Absent outside a dev server.

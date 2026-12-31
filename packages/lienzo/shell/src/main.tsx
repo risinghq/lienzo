@@ -8,7 +8,9 @@ import { listen } from "./channel.ts";
 import { followAnswers } from "./state/answers.ts";
 import { connect } from "./state/hearing.ts";
 import { dropGone } from "./state/places.ts";
+import { hearFailures } from "./state/problems.ts";
 
+hearFailures();
 render(
   () => (
     <Errored fallback={(error) => <Broken why={error()} />}>

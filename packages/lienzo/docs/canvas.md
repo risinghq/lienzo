@@ -585,13 +585,14 @@ Neither changes the source, so nothing reaches Changes.
 ## Layers
 
 The panel on the left has eight tabs: "Layers", "Insert", "Tokens", "Stories",
-"Flow", "Notes", "Changes" and "History". "Layers" shows the page of the
-selected element's frame, the last selected frame, or the first frame, as a
-tree. A row is one element that a source tag drew, with its tag and its first
-words. The outermost element of a component carries the component's name, and
-the tooltip of a row its `file:line:column`. Nodes that no tag of the project
-drew, such as a library component's own markup, are left out, and their children
-move up to the nearest drawn element.
+"Flow", "Notes", "Changes" and "History". A ninth, ["Problems"](#problems),
+comes when something goes wrong. "Layers" shows the page of the selected
+element's frame, the last selected frame, or the first frame, as a tree. A row
+is one element that a source tag drew, with its tag and its first words. The
+outermost element of a component carries the component's name, and the tooltip
+of a row its `file:line:column`. Nodes that no tag of the project drew, such as
+a library component's own markup, are left out, and their children move up to
+the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -745,6 +746,22 @@ changed are written. A change made to them outside lienzo goes too. A return is
 a step of its own, so undo takes it back, with that change.
 
 A visitor who can only view the canvas has no "History" tab.
+
+## Problems
+
+The "Problems" tab lists what went wrong, newest first: an error of the
+project's dev server, an error of the canvas itself, and on each open page a
+script that failed, an unhandled rejection, a `console.error`, a request
+answered with 400 or more, a file of another site that did not load, and what
+the page's security policy blocked. Each has its page, its time and how often it
+came. "Copy" copies one, to paste to an agent. An agent reads the list with
+[`problem.list`](commands.md#problems).
+
+A page's problems go when its frame loads again. "Clear the list" empties it.
+
+On your own machine the list stays there. In a hosted session the tab is always
+there, and has a form that sends your words and the list to the people who make
+lienzo ([what a session keeps](cloud.md#what-a-session-keeps)).
 
 ## Notes
 

@@ -65,6 +65,14 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
     }
     expect(opened).toHaveLength(1);
     expect(await (await call("/step")).json()).toEqual({ step: "serve" });
+    const timed = { at: expect.any(Number), ms: expect.any(Number) };
+    expect(await (await call("/trace")).json()).toEqual({
+      steps: [
+        { name: "clone", ...timed },
+        { name: "serve", ...timed },
+      ],
+      entries: [],
+    });
     expect((await call("/start", { repo: origin, sha: "b".repeat(40) })).status).toBe(409);
 
     // An edit to a tracked file and a new file both reach the proposal.

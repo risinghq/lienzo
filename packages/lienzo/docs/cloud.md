@@ -146,6 +146,19 @@ join the session's undo history ([commands.md](commands.md#mcp)).
 A session container gets no secrets. It clones the repository with a token that
 reads that one repository's contents.
 
+### What a session keeps
+
+For 30 days the service keeps how lienzo did in a session: how long the clone,
+the install, the dev server's start and each command took, how long an edit took
+to show, that something went wrong and where in lienzo's own code, and why a
+command was refused, without the names and paths in the reason. It keeps no text
+of the project, except what you send with "Send" in the canvas's
+["Problems"](canvas.md#problems) tab: your words and the problems listed there.
+
+`bun run timeline` in `apps/edge` lists the last sessions, and with a session's
+label it shows each event of that one. `lienzo dev` on your own machine sends
+nothing.
+
 ## Share a dev server
 
 `lienzo dev --share 1` opens the running dev server to a designer. It needs

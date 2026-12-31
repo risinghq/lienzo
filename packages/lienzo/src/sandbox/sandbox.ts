@@ -11,7 +11,7 @@ export function missingEnv(names: string[], env = process.env): string[] {
   return names.filter((name) => env[name] === undefined);
 }
 
-// The lines of a failed install's stderr a reason carries: a hosted session's
+// The lines of a failed command's stderr a reason carries: a hosted session's
 // stderr is a container log nobody reads, and the reason is what the person sees.
 const REASON_LINES = 15;
 
@@ -31,10 +31,22 @@ async function install(root: string, configured?: string): Promise<void> {
   }
 
   const code = await child.exited;
-  if (code === 0) return;
+  if (code !== 0) throw new Error(withLast(`${command} exited with code ${code}`, stderr));
+}
 
+function withLast(reason: string, stderr: string): string {
   const tail = stderr.trim().split("\n").slice(-REASON_LINES).join("\n");
-  throw new Error(`${command} exited with code ${code}${tail ? `:\n${tail}` : ""}`);
+
+  return tail ? `${reason}:\n${tail}` : reason;
+}
+
+async function serve(project: Project): Promise<Running> {
+  try {
+    return await dev(project);
+  } catch (error) {
+    if (!(error instanceof Error) || typeof error.cause !== "string") throw error;
+    throw new Error(withLast(error.message, error.cause), { cause: error });
+  }
 }
 
 // What a hosted session runs in its container, in a clone of the project's
@@ -54,7 +66,7 @@ export async function sandbox(
   await install(project.root, config.install);
 
   report("serve");
-  const running = await dev(project);
+  const running = await serve(project);
   try {
     return { running, forwarded: await forward(port, new URL(running.site)) };
   } catch (error) {

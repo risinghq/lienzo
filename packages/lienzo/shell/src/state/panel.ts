@@ -8,7 +8,8 @@ export type PanelId =
   | "flow"
   | "notes"
   | "changes"
-  | "history";
+  | "history"
+  | "problems";
 
 // Below it the side card would cover the page a person works on.
 export const NARROW = 768;

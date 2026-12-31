@@ -1,11 +1,12 @@
 import { Container } from "@cloudflare/containers";
-import { BASE } from "@risinghq/lienzo/protocol";
+import { BASE, SEEN } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { CONTROL, SESSION_ID, START } from "./control.ts";
 import { saveFrames } from "./db.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
+import { dropOldEvents, eventsIn, saveEvents } from "./events.ts";
 import { recordEnd, report } from "./hours.ts";
 import { openUntil } from "./streams.ts";
 
@@ -48,7 +49,10 @@ export class JobRunner extends Container {
 
 export const SESSION_IDLE_SECONDS = 30 * 60;
 const IDLE_CHECK_SECONDS = 60;
-const SETTINGS_WAIT_MS = 3000;
+const CONTROL_WAIT_MS = 3000;
+
+// The number of the newest event of the session that is saved.
+const LAST_EVENT = "last-event";
 
 // A request held open for its whole life: the canvas's event stream, the
 // mirror's socket, the dev server's hot-reload socket.
@@ -58,12 +62,13 @@ const isStream = (request: Request) =>
 
 // A request someone made: a page or frame loading, a canvas or agent command.
 // The rest come on their own from an open tab: the project's own polling,
-// assets, and the dev client's liveness ping.
+// assets, the dev client's liveness ping, and the problems a page tells of.
 const isUse = (request: Request) => {
   if (isStream(request)) return false;
   if (request.headers.get("sec-fetch-mode") === "navigate") return true;
 
   const { pathname } = new URL(request.url);
+  if (pathname === SEEN) return false;
 
   return pathname.startsWith(BASE) || pathname.startsWith(CONTROL);
 };
@@ -95,7 +100,7 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     if (!this.ctx.container?.running) return;
 
     const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
-    const [mayRun] = await Promise.all([this.reportHours(), this.keepFrames()]);
+    const [mayRun] = await Promise.all([this.reportHours(), this.keepFrames(), this.keepEvents()]);
     if (isIdle || !mayRun) await this.stop();
 
     // A container that is slow to stop is asked again.
@@ -120,11 +125,39 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   override async onStop(): Promise<void> {
     const id = await this.ctx.storage.get<string>(SESSION_ID);
     if (id !== undefined) await recordEnd(this.env.DB, id, Date.now());
+    await dropOldEvents(this.env.DB, Date.now());
   }
 
   async end(): Promise<void> {
-    if (this.ctx.container?.running) await this.keepFrames();
+    if (this.ctx.container?.running) await Promise.all([this.keepFrames(), this.keepEvents()]);
     await this.stop();
+  }
+
+  private askControl(path: string): Promise<Response> {
+    const asked = new Request(`http://session${path}`, {
+      signal: AbortSignal.timeout(CONTROL_WAIT_MS),
+    });
+
+    return this.containerFetch(asked, 8081);
+  }
+
+  // Saves how lienzo did since the last time, since the container forgets it.
+  private async keepEvents(): Promise<void> {
+    const { storage } = this.ctx;
+    const id = await storage.get<string>(SESSION_ID);
+    if (id === undefined) return;
+
+    try {
+      const after = (await storage.get<number>(LAST_EVENT)) ?? 0;
+      const answer = await this.askControl(`/trace?after=${after}`);
+      if (!answer.ok) return;
+
+      const { events, last } = eventsIn(await answer.json(), Date.now());
+      await saveEvents(this.env.DB, id, events);
+      if (last > after) await storage.put(LAST_EVENT, last);
+    } catch (error) {
+      console.error("the session's events were not saved", error);
+    }
   }
 
   // Saves the frames the canvas holds in the project it was opened from, since
@@ -135,10 +168,7 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     if (id === undefined) return;
 
     try {
-      const asked = new Request("http://session/settings", {
-        signal: AbortSignal.timeout(SETTINGS_WAIT_MS),
-      });
-      const answer = await this.containerFetch(asked, 8081);
+      const answer = await this.askControl("/settings");
       if (!answer.ok) return;
 
       const { settings } = (await answer.json()) as { settings: unknown };
