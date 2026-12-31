@@ -13,20 +13,21 @@ The root runs oxlint and oxfmt over the whole repository: `bun run lint`,
 `bun run format` and `bun run format:check`. The commands below run in
 `packages/lienzo`.
 
-| Command                                    | Does                                                         |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `bun run build`                            | Builds the shell into `dist/shell`. `dev` serves that build. |
-| `bun run typecheck`                        | Typechecks `src`, `shell` and the React and Solid fixtures.  |
-| `bun run test`                             | Runs the tests.                                              |
-| `bun src/cli.ts dev --root fixture/react`  | Opens the canvas on the React fixture.                       |
-| `bun src/cli.ts dev --root fixture/solid`  | Opens the canvas on the Solid fixture.                       |
-| `bun src/cli.ts dev --root fixture/svelte` | Opens the canvas on the Svelte fixture.                      |
-| `bun src/cli.ts dev --root fixture/vue`    | Opens the canvas on the Vue fixture.                         |
-| `bun src/cli.ts dev --root fixture/nuxt`   | Opens the canvas on the Nuxt fixture.                        |
-| `bun src/cli.ts dev --root fixture/next`   | Opens the canvas on the Next fixture.                        |
-| `bun src/cli.ts dev --root fixture/astro`  | Opens the canvas on the Astro fixture.                       |
+| Command                                    | Does                                                        |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `bun run build`                            | Builds the shell and the Next hook into `dist`, for `dev`.  |
+| `bun run typecheck`                        | Typechecks `src`, `shell` and the React and Solid fixtures. |
+| `bun run test`                             | Runs the tests.                                             |
+| `bun src/cli.ts dev --root fixture/react`  | Opens the canvas on the React fixture.                      |
+| `bun src/cli.ts dev --root fixture/solid`  | Opens the canvas on the Solid fixture.                      |
+| `bun src/cli.ts dev --root fixture/svelte` | Opens the canvas on the Svelte fixture.                     |
+| `bun src/cli.ts dev --root fixture/vue`    | Opens the canvas on the Vue fixture.                        |
+| `bun src/cli.ts dev --root fixture/nuxt`   | Opens the canvas on the Nuxt fixture.                       |
+| `bun src/cli.ts dev --root fixture/next`   | Opens the canvas on the Next fixture.                       |
+| `bun src/cli.ts dev --root fixture/astro`  | Opens the canvas on the Astro fixture.                      |
 
-Rebuild the shell after a change under `shell/`.
+Run `bun run build:shell` after a change under `shell/`, and
+`bun run build:next` after a change to `src/serve/next/` or what it imports.
 
 ## Work on the site
 

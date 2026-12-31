@@ -39,7 +39,7 @@ function usage(): string {
     "  --canvas  runs a command, or serves mcp, on the canvas at URL (a session's /__lienzo/ page) instead of this project",
     "",
     "  dev  Starts the project's dev server and the canvas. [--share 1] also opens it to a designer at a link on the edge.",
-    "      --port  port to listen on",
+    "      [--port]  port to listen on",
     "      [--agent]  claude, codex or the command of another ACP agent, started on each note left on the canvas",
     "  bench  Opens frames of a page on the canvas, pans and zooms, and prints the frame rate and the work the browser did.",
     "      [--frames]  frames to open, 12 by default",
@@ -74,6 +74,23 @@ function usage(): string {
     "      [--note]  with --canvas, the note the agent was started on, which holds the files it writes",
     ...listed,
   ].join("\n");
+}
+
+// A command's own lines of the usage: its name, then its flags, set deeper.
+function usageOf(name: string): string {
+  const lines = usage().split("\n");
+  const start = lines.findIndex((line) => line.startsWith(`  ${name}  `));
+  if (start < 0) throw new Error(`no command "${name}"; lienzo help lists them`);
+
+  const length = lines.slice(start + 1).findIndex((line) => !line.startsWith("      "));
+  const end = length < 0 ? lines.length : start + 1 + length;
+
+  return [lines[0], "", ...lines.slice(start, end)].join("\n");
+}
+
+// Whether help stands where a flag's name does: a flag's value can be any text.
+function asksHelp(args: string[]): boolean {
+  return args.some((arg, index) => index % 2 === 0 && (arg === "--help" || arg === "-h"));
 }
 
 function flagsOf(args: string[]): Record<string, string> {
@@ -126,8 +143,13 @@ function closeOnSignal(running: Running) {
 async function main(): Promise<number> {
   const [name, ...rest] = process.argv.slice(2);
 
-  if (!name || name === "help" || name === "--help") {
+  if (!name || name === "help" || name === "--help" || name === "-h") {
     console.log(usage());
+    return 0;
+  }
+
+  if (asksHelp(rest)) {
+    console.log(usageOf(name));
     return 0;
   }
 

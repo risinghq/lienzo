@@ -8,8 +8,11 @@ import { CANVAS } from "../env.ts";
 // NODE_OPTIONS on to the server it forks. Next's server gets lienzo's loader
 // in the config it loads, forwards the canvas and its API to lienzo's own
 // server, and tells that server the address it listens on.
+//
+// This file, config.ts and loader.ts run as the JavaScript `bun run build`
+// writes to dist/next, side by side: Node refuses TypeScript in node_modules.
 
-const CONFIG = fileURLToPath(new URL("./config.ts", import.meta.url));
+const CONFIG = fileURLToPath(new URL("./config.js", import.meta.url));
 
 // The module of Next that loads a project's config. It exports `loadConfig`
 // through a getter, so a new value of the binding is what Next's server gets.

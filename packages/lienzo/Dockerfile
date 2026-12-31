@@ -30,7 +30,7 @@ COPY package.json bun.lock ./
 COPY packages/lienzo/package.json packages/lienzo/
 RUN bun install --frozen-lockfile --production
 COPY packages/lienzo/src packages/lienzo/src
-COPY --from=build /lienzo/packages/lienzo/dist/shell packages/lienzo/dist/shell
+COPY --from=build /lienzo/packages/lienzo/dist packages/lienzo/dist
 RUN ln -s /lienzo/packages/lienzo/src/cli.ts /usr/local/bin/lienzo
 RUN install -d -o node /work
 

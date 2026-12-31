@@ -38,12 +38,19 @@ jobs:
             exit 1
           fi
 
-      - name: Publish to npm
+      - name: Pack
         working-directory: packages/lienzo
+        run: bun pm pack --filename "$RUNNER_TEMP/lienzo.tgz"
+
+      - name: Run the packed file on a new project of each framework
+        working-directory: packages/lienzo
+        run: bun scripts/packed.ts "$RUNNER_TEMP/lienzo.tgz"
+
+      - name: Publish the packed file to npm
         run: |
-          version=$(jq -r .version package.json)
+          version=$(jq -r .version packages/lienzo/package.json)
           if npm view "@risinghq/lienzo@$version" version > /dev/null 2>&1; then
             echo "@risinghq/lienzo@$version is already on npm"
           else
-            npm publish --access public
+            npm publish "$RUNNER_TEMP/lienzo.tgz" --access public
           fi
