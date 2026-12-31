@@ -8,6 +8,7 @@ import type { Frame } from "./frame-layout.ts";
 import { canvas } from "./pictures.ts";
 import { reveal } from "./reveal.ts";
 import { selected } from "./selection.ts";
+import { gitName, login } from "./source.ts";
 import { STILL_BELOW_ZOOM } from "./tier.ts";
 import { fitFrames } from "./view.ts";
 
@@ -21,7 +22,11 @@ export { others, setOthers };
 export const setPerson = (person: Person) =>
   setOthers((list) => list.map((one) => (one.id === person.id ? person : one)));
 
-export const nameOf = ({ id, name }: Person) => name || `Person ${id}`;
+export function nameOf({ id, name, guest }: Person): string {
+  if (guest) return name ? `${name} (guest)` : `Guest ${id}`;
+
+  return name || `Person ${id}`;
+}
 
 // Away from the blue of the selection and the green of the agents.
 const HUES = [350, 45, 300, 135, 215, 90];
@@ -29,10 +34,8 @@ const HUES = [350, 45, 300, 135, 215, 90];
 // As dark as white text on it needs.
 export const colorOf = ({ id }: Person) => `oklch(50% 0.17 ${HUES[(id - 1) % HUES.length]})`;
 
-// The page of a session opens the canvas with the name its owner signed in as.
-const givenName = () => new URLSearchParams(location.search).get("name");
-
-const [name, setName] = createSignal(localStorage.getItem(KEY) ?? givenName() ?? "");
+// The server puts the login of someone signed in over any name sent here.
+const [name, setName] = createSignal(login ?? localStorage.getItem(KEY) ?? gitName ?? "");
 export { name };
 
 export function rename(next: string) {

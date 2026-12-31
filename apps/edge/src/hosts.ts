@@ -1,13 +1,15 @@
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { ACTOR, MCP, ROLE, SAY } from "@risinghq/lienzo/protocol";
+import { ACTOR, BY_LINK, MCP, ROLE, SAY, WHO } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
+import { ENTER, isFor, openClaim, sealClaim, type Claim, type Host } from "./claims.ts";
 import { CONTROL } from "./control.ts";
 import { sessionByLabel, type Kind } from "./db.ts";
 import { hasEnded } from "./ended.ts";
 import { EPOCH } from "./epoch.ts";
+import { joinUrl } from "./join.ts";
 import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
-import { cookieOf, localPath, open, seal } from "./session.ts";
+import { cookieOf, localPath } from "./session.ts";
 import { showEnded } from "./views/opening.tsx";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
@@ -15,45 +17,16 @@ import { showEnded } from "./views/opening.tsx";
 // same domain may look alike.
 const LABEL = /^[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/;
 
-const ENTER = "/__lz/enter";
 const COOKIE = "__Host-lz-session";
-const GRANT_SECONDS = 60;
 const COOKIE_SECONDS = 8 * 60 * 60;
 const AGENT_PATH = "/__lz/agent";
 const AGENT_SECONDS = 8 * 60 * 60;
+const SIGN_IN = "/__lz/sign-in";
 const READS = ["GET", "HEAD"];
-
-// What a claim lets its holder do on a host. An editor runs commands. A viewer
-// only reads. An agent reaches the MCP endpoint and nothing else.
-export type Role = "editor" | "viewer" | "agent";
-
-const ROLES: readonly string[] = ["editor", "viewer", "agent"];
-
-type Host = { label: string; epoch: number };
 
 type Session = Host & { id: string; kind: Kind; owner: string | null };
 
-const claim = (kind: string, host: Host, role: Role) =>
-  `${kind}:${host.label}:${role}:${host.epoch}`;
-
-// A claim used on many requests also names the object behind the host, so none
-// of them has to ask the registry for it.
-const lastingClaim = (kind: string, session: Session, role: Role) =>
-  `${claim(kind, session, role)}:${session.kind}:${session.id}`;
-
-// The role a sealed claim of `kind` grants on `host`. A claim for another
-// host, or issued before the host's last revocation, grants none.
-async function roleOf(
-  secret: string,
-  sealed: string,
-  kind: string,
-  host: Host,
-): Promise<Role | undefined> {
-  const [found, label, role, epoch] = ((await open(secret, sealed)) ?? "").split(":");
-  if (found !== kind || label !== host.label || Number(epoch) !== host.epoch) return undefined;
-
-  return ROLES.includes(role!) ? (role as Role) : undefined;
-}
+const objectOf = ({ kind, id }: Session) => ({ kind, id });
 
 export type HostEnv = AccountEnv & {
   SESSIONS: DurableObjectNamespace;
@@ -62,7 +35,7 @@ export type HostEnv = AccountEnv & {
 };
 
 // The edge answers these itself, so no object behind the host checks their epoch.
-const ANSWERED_HERE = [ENTER, ROLE, AGENT_PATH];
+const ANSWERED_HERE = [ENTER, ROLE, AGENT_PATH, SIGN_IN];
 
 // The session a request's host names: from the claim the request carries, or
 // from the registry when it carries none. The object behind the host refuses a
@@ -88,33 +61,37 @@ async function claimedSession(
   const sealed = token ?? cookieOf(request, COOKIE);
   if (!env.SESSION_SECRET || sealed === undefined) return undefined;
 
-  const opened = (await open(env.SESSION_SECRET, sealed)) ?? "";
-  const [use, label, , epoch, kind, id] = opened.split(":");
-  if (use !== (token === undefined ? "host" : "agent") || label !== host || !id) return undefined;
+  const claim = await openClaim(env.SESSION_SECRET, token === undefined ? "host" : "agent", sealed);
+  if (!claim?.object || claim.label !== host) return undefined;
 
-  return { label, epoch: Number(epoch), kind: kind as Kind, id, owner: null };
+  return { label: claim.label, epoch: claim.epoch, ...claim.object, owner: null };
 }
 
-// A link that opens `label` once for whoever follows it, for a minute. The
-// signed-in shell puts it in the frame it shows.
-export function grantUrl(
-  secret: string,
-  host: Host,
-  role: Role,
-  domain: string,
-  canvas: string,
-  now = Date.now(),
-  seconds = GRANT_SECONDS,
-): Promise<string> {
-  const { label } = host;
+// Follows a grant link: the host's own cookie takes its place.
+async function enter(secret: string, session: Session, { searchParams }: URL): Promise<Response> {
+  const grant = await openClaim(secret, "enter", searchParams.get("grant") ?? "");
+  if (!grant || !isFor(grant, session) || grant.role === "agent") {
+    return refuse(403, "this link expired");
+  }
 
-  return seal(secret, claim("enter", host, role), seconds, now).then((grant) => {
-    const url = new URL(`https://${label}.${domain}${ENTER}`);
-    url.searchParams.set("grant", grant);
-    url.searchParams.set("next", canvas);
+  const lasting: Claim = { ...grant, object: objectOf(session) };
+  const cookie = await sealClaim(secret, "host", lasting, COOKIE_SECONDS);
 
-    return url.toString();
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: localPath(searchParams.get("next")),
+      "set-cookie": `${COOKIE}=${cookie}; Max-Age=${COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    },
   });
+}
+
+// The claim of the browser's cookie, when it opens this host.
+async function heldClaim(secret: string, request: Request, host: Host): Promise<Claim | undefined> {
+  const sealed = cookieOf(request, COOKIE);
+  const claim = sealed === undefined ? undefined : await openClaim(secret, "host", sealed);
+
+  return claim && isFor(claim, host) ? claim : undefined;
 }
 
 // A session host's dev server runs the project's own code, so the edge asks
@@ -133,27 +110,14 @@ export async function serveSession(
   // Only the edge calls a session's control server, through `askSession`.
   if (url.pathname.startsWith(CONTROL)) return refuse(403, "the control server is not public");
 
-  if (url.pathname === ENTER) {
-    const role = await roleOf(secret, url.searchParams.get("grant") ?? "", "enter", session);
-    if (role !== "editor" && role !== "viewer") return refuse(403, "this link expired");
-
-    const cookie = await seal(secret, lastingClaim("host", session, role), COOKIE_SECONDS);
-
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: localPath(url.searchParams.get("next")),
-        "set-cookie": `${COOKIE}=${cookie}; Max-Age=${COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-      },
-    });
-  }
+  if (url.pathname === ENTER) return enter(secret, session, url);
 
   const headers = new Headers(request.headers);
   headers.delete(DEVELOPER);
+  headers.delete(WHO);
   headers.set(EPOCH, String(session.epoch));
 
-  const sealed = cookieOf(request, COOKIE);
-  const held = sealed === undefined ? undefined : await roleOf(secret, sealed, "host", session);
+  const held = await heldClaim(secret, request, session);
   const agent = await holdsAgentToken(secret, request, session);
   const isUpgrade = request.headers.get("upgrade") !== null;
 
@@ -169,12 +133,13 @@ export async function serveSession(
 
     // A viewer reads the page and cannot send a command, whatever the path. They
     // only say where they point, for the others at the canvas.
+    const isViewer = held?.role === "viewer";
     const says = request.method === "POST" && url.pathname === SAY;
-    if (held === "viewer" && !READS.includes(request.method) && !says) {
+    if (isViewer && !READS.includes(request.method) && !says) {
       return refuse(403, "a viewer cannot change anything");
     }
-    if (held === "viewer" && url.pathname === MCP) return refuse(403, "a viewer has no agent");
-    if (held === "viewer" && isUpgrade && url.pathname !== MIRROR_PATH) {
+    if (isViewer && url.pathname === MCP) return refuse(403, "a viewer has no agent");
+    if (isViewer && isUpgrade && url.pathname !== MIRROR_PATH) {
       return refuse(403, "a viewer opens no socket of the page");
     }
 
@@ -190,8 +155,24 @@ export async function serveSession(
     // mcp` sends its commands as an agent's.
     if (held) headers.delete(ACTOR);
 
+    const login = held ? held.login : owner;
+    headers.set(WHO, login ? `@${login}` : BY_LINK);
+    const canSignIn = !login && env.UI_HOST !== undefined;
+
     if (url.pathname === ROLE) {
-      return Response.json({ role: held ?? "editor", session: session.kind === "session" });
+      return Response.json({
+        role: held?.role ?? "editor",
+        session: session.kind === "session",
+        login,
+        signIn: canSignIn ? SIGN_IN : undefined,
+      });
+    }
+
+    // Only a claim with no login signs in, or a claim could renew itself.
+    if (url.pathname === SIGN_IN) {
+      if (!held || !canSignIn) return refuse(403, "there is nothing to sign in to");
+
+      return Response.redirect(await joinUrl(secret, `https://${env.UI_HOST}`, held), 302);
     }
 
     if (url.pathname === AGENT_PATH) {
@@ -228,14 +209,17 @@ const agentToken = (request: Request) =>
 
 async function holdsAgentToken(secret: string, request: Request, host: Host) {
   const token = agentToken(request);
+  const claim = token === undefined ? undefined : await openClaim(secret, "agent", token);
 
-  return token !== undefined && (await roleOf(secret, token, "agent", host)) === "agent";
+  return claim !== undefined && isFor(claim, host);
 }
 
 // What an agent needs to work on a host: the MCP address and a token that opens
 // that address alone, for hours and for this host only.
 export async function agentAccess(secret: string, host: string, session: Session) {
-  const token = await seal(secret, lastingClaim("agent", session, "agent"), AGENT_SECONDS);
+  const { label, epoch } = session;
+  const claim: Claim = { label, epoch, role: "agent", object: objectOf(session) };
+  const token = await sealClaim(secret, "agent", claim, AGENT_SECONDS);
 
   return { mcp: `https://${host}${MCP}`, token: `lza_${token}` };
 }

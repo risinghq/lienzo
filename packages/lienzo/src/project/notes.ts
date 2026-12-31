@@ -32,12 +32,16 @@ type Book = { next: number; notes: Stored[] };
 export type Words = Pick<NoteMessage, "text" | "images" | "files">;
 
 // A message as the one who runs the command writes it.
-function messageOf({ by = "human", guest }: Project, { text, images, files }: Words): NoteMessage {
+function messageOf(
+  { by = "human", guest, account }: Project,
+  { text, images, files }: Words,
+): NoteMessage {
   return {
     by,
     text,
     time: Date.now(),
     ...(guest ? { guest: true } : {}),
+    ...(account !== undefined && by === "human" ? { from: account } : {}),
     ...(images?.length ? { images } : {}),
     ...(files?.length ? { files } : {}),
   };

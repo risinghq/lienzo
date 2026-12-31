@@ -45,6 +45,15 @@ export const fromHere = createMiddleware<Reached>(async (c, next) => {
   return next();
 });
 
+// That code could also draw a page of this host in a frame, signed in as the
+// visitor is, and lead their click to one of its buttons.
+export const unframed = createMiddleware<Reached>(async (c, next) => {
+  await next();
+
+  const isPage = c.res.headers.get("content-type")?.startsWith("text/html");
+  if (isPage) c.header("content-security-policy", "frame-ancestors 'self'");
+});
+
 // A page of a signed-in person. It sends a visitor to sign in.
 export const page = createMiddleware<SignedIn>(async (c, next) => {
   const author = await identify(c.req.raw, c.env);

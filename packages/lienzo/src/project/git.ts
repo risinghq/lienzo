@@ -13,6 +13,13 @@ function done(run: Run, failed: string): Done {
   return run.ok ? { ok: true } : { ok: false, reason: run.err || failed };
 }
 
+// The name the developer commits under, or undefined when git has none.
+export async function userName(root: string): Promise<string | undefined> {
+  const told = await git(root, ["config", "user.name"]);
+
+  return (told.ok && told.out.trim()) || undefined;
+}
+
 // Whether the root is in a repository that has a commit to compare with.
 export async function hasHead(root: string): Promise<boolean> {
   return (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"])).ok;

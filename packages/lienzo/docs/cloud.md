@@ -252,6 +252,18 @@ and refuses a request whose cookie or token has an older one. The cookie and the
 token name that object, so the edge forwards their requests without a registry
 lookup.
 
+### The name on a link
+
+The link that a session's page opens carries its owner's GitHub login, and so
+does the cookie that replaces it. A link you send carries none, so whoever
+follows it is a guest. "Sign in with GitHub" in the canvas's list of people
+takes them to `/join` on the service's own host, which asks before it tells the
+canvas who they are. They return with the same role and their login. This needs
+no membership.
+
+The edge tells the dev server who sends each request in `x-lienzo-who`, and
+drops that header from what a browser sends.
+
 ## Who may do what
 
 | Caller              | May                                              |
@@ -272,6 +284,7 @@ sends its cookie.
 
 | Route                          | Does                                                                                          |
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `GET /join?as=<claim>`         | Asks a guest whether the canvas may show their GitHub login.                                  |
 | `GET /cli`                     | Returns the GitHub App's `clientId` for the device flow.                                      |
 | `POST /cli/token`              | Takes `{accessToken, label?}` and returns `{token, login}`.                                   |
 | `POST /projects`               | Takes `{repo, root?, config?}` and returns `{ok, id, url}`.                                   |

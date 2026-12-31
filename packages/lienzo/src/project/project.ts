@@ -88,6 +88,9 @@ export type Project = {
   // developer.
   guest?: boolean;
 
+  // The GitHub login of the person who sent it, when they signed in.
+  account?: string;
+
   // Called with what one edit wrote, one change per file. Undo takes them back
   // together.
   record?: (changes: Change[]) => void;

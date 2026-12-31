@@ -119,8 +119,11 @@ When someone else opens the same canvas, you see where they point and what they
 have selected, each in their own colour with their name. Their faces stand at
 the top of the left panel. Press them to:
 
-- Write the name the others see. In a session you opened it is your GitHub name
-  until you change it. Without a name you are "Person 2".
+- See your name, or write it. Signed in, your name is your GitHub login. On your
+  own machine it starts as git's `user.name`.
+- Sign in with GitHub, when you came by a link. Until then the others see the
+  name you wrote with "(guest)" after it, or "Guest 2". While you are alone,
+  "Sign in" stands where the faces would.
 - Go to a person: the canvas moves to what they point at, and opens the page
   first when it is not on yours. Ctrl K has the same as "Go to" and their name.
 
@@ -130,7 +133,9 @@ of another width. A person with a viewer link is shown too.
 
 - A pointer shows only in a frame whose page runs, not over its picture.
 - Two tabs of yours are two people.
-- Names are what people write. They prove nothing about who someone is.
+- A name marked "(guest)" is only what someone wrote. For everyone else who
+  comes through a link or a session, the name is a GitHub login that lienzo
+  checked.
 - An agent that asks for the selection is refused while two people have the
   canvas open, since it cannot know whose is meant.
 
@@ -714,8 +719,8 @@ the agent worked. A file you edited elsewhere in that time counts as the
 agent's. This needs the project to be in a git repository.
 
 On a shared canvas, everyone with an editor link can leave notes, and your agent
-reads them. A guest's messages say "Guest". Read them before you send an agent
-to do the notes.
+reads them. A message shows its writer's GitHub login, or "Guest" when they did
+not sign in. Read them before you send an agent to do the notes.
 
 ### Start an agent on each note
 

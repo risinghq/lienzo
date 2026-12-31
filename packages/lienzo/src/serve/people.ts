@@ -66,7 +66,7 @@ export function people() {
   }
 
   // A person is in the list from the first time they say where they are.
-  function say(canvas: string, presence: Presence) {
+  function say(canvas: string, presence: Omit<Person, "id">) {
     if (!streams.has(canvas)) return;
 
     const id = numbers.get(canvas) ?? numbers.size + 1;

@@ -1,9 +1,9 @@
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { headOf } from "./branches.ts";
+import { grantUrl } from "./claims.ts";
 import { findProject, sessionById, type SessionRow } from "./db.ts";
 import { formOf } from "./form.ts";
 import { credentialsOf, readToken } from "./github.ts";
-import { grantUrl } from "./hosts.ts";
 import { isOver } from "./hours.ts";
 import { ownProject } from "./projects.ts";
 import { refuse } from "./refuse.ts";
@@ -102,9 +102,8 @@ export async function sessionPage(
 
   const { hostname } = new URL(request.url);
   const domain = hostname.split(".").slice(1).join(".");
-  // The name the others at the canvas see, until its owner writes another.
-  const named = `${canvas}?${new URLSearchParams({ name: author })}`;
-  const frame = await grantUrl(env.SESSION_SECRET, session, "editor", domain, named);
+  const host = { label: session.label, epoch: session.epoch, login: author };
+  const frame = await grantUrl(env.SESSION_SECRET, host, "editor", domain, canvas);
 
   return renderSession({ id, login: author, base, frame, project });
 }

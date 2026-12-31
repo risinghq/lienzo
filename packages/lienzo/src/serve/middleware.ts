@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Agents } from "../attend/runner.ts";
 import { isBeside, isRead, run, titleOf } from "../commands/registry.ts";
+import { userName } from "../project/git.ts";
 import { history } from "../project/history.ts";
 import { holds } from "../project/holds.ts";
 import { imageAt } from "../project/images.ts";
@@ -25,7 +26,7 @@ import {
   type ProjectInfo,
   type Result,
 } from "../protocol.ts";
-import { agentOf, clientOf, editOf, isGuest, noteOf } from "./agent.ts";
+import { accountOf, agentOf, clientOf, editOf, isGuest, noteOf, vouchedFor } from "./agent.ts";
 import { canvases, streamTo } from "./canvases.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "./files.ts";
 import { framePictures, type Visitor } from "./frame-pictures.ts";
@@ -89,6 +90,16 @@ function siteOf(request: IncomingMessage) {
   const encrypted = "encrypted" in request.socket && request.socket.encrypted === true;
 
   return `${encrypted ? "https" : "http"}://${request.headers.host}/`;
+}
+
+const HERE = ["localhost", "127.0.0.1", "[::1]"];
+
+// The developer's name, for a browser on their own machine. One that came over
+// the network or a tunnel is someone else's.
+async function nameFor(request: IncomingMessage, root: string): Promise<string | undefined> {
+  const isHere = HERE.includes(new URL(siteOf(request)).hostname);
+
+  return isHere ? userName(root) : undefined;
 }
 
 const queryOf = (request: IncomingMessage) =>
@@ -236,6 +247,7 @@ export function middleware(
       agent,
       ids,
       guest: isGuest(request),
+      account: accountOf(request),
       pictured: () => looks.viewsFor(whoOf(request)),
       claim,
       record(changes) {
@@ -300,7 +312,9 @@ export function middleware(
       return sendJson(response, info);
     }
 
-    if (route === "role") return sendJson(response, { role: "editor" });
+    if (route === "role") {
+      return sendJson(response, { role: "editor", name: await nameFor(request, project.root) });
+    }
 
     if (route === "events") {
       const canvas = queryOf(request).get("canvas") ?? "";
@@ -366,7 +380,7 @@ export function middleware(
 
     if (route === "person") {
       const { canvas, ...said } = await bodyOf(request);
-      present.say(String(canvas), presenceIn(said));
+      present.say(String(canvas), { ...presenceIn(said), ...vouchedFor(request) });
       return sendStatus(response, 204);
     }
 

@@ -56,7 +56,10 @@ test("a page of another site cannot run a command", async () => {
 });
 
 test("a dev server reached directly lets the canvas edit, without asking the project", async () => {
-  expect(await (await fetch(`${base}role`)).json()).toEqual({ role: "editor" });
+  expect(await (await fetch(`${base}role`)).json()).toMatchObject({ role: "editor" });
+  // Someone on the network is not named after the developer.
+  const visitor = await fetch(`${base}role`, { headers: { host: "192.168.1.5:5173" } });
+  expect(await visitor.json()).toEqual({ role: "editor" });
 });
 
 test("a body that is not a command answers why", async () => {

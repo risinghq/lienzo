@@ -1,6 +1,11 @@
 import { MotionList } from "@risinghq/ui/solid/feedback";
 import { createEffect, createMemo, For, Show } from "solid-js";
-import { waitsForAgent, type NoteData, type NoteElement } from "../../../src/protocol.ts";
+import {
+  waitsForAgent,
+  type NoteData,
+  type NoteElement,
+  type NoteMessage,
+} from "../../../src/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { countOf } from "../parts/count.ts";
 import { Hint } from "../parts/Hint.tsx";
@@ -20,6 +25,7 @@ import {
   stop,
   unresolved,
 } from "../state/notes.ts";
+import { login } from "../state/source.ts";
 import { Agent } from "./Agent.tsx";
 import { AddFile, Attached, DraftAttached } from "./Attached.tsx";
 import { createDraft } from "./draft.ts";
@@ -72,8 +78,16 @@ function Picture(props: { name: string; file: string }) {
   );
 }
 
+// Who wrote a message, when it is another person.
+function writerOf({ by, from, guest }: NoteMessage): string | undefined {
+  if (by === "agent" || (from !== undefined && from === login)) return undefined;
+  if (from !== undefined) return `@${from}`;
+
+  return guest ? "Guest" : undefined;
+}
+
 // What an agent says is set in from the edge, so a thread reads as two sides.
-function Message(props: { message: NoteData["thread"][number] }) {
+function Message(props: { message: NoteMessage }) {
   const isAgent = () => props.message.by === "agent";
 
   return (
@@ -81,8 +95,8 @@ function Message(props: { message: NoteData["thread"][number] }) {
       <Show when={isAgent()}>
         <p class="text-small font-medium text-agent-ink">Agent</p>
       </Show>
-      <Show when={!isAgent() && props.message.guest}>
-        <p class="text-small font-medium text-muted">Guest</p>
+      <Show when={writerOf(props.message)}>
+        {(writer) => <p class="text-small font-medium text-muted">{writer()}</p>}
       </Show>
 
       <p class="break-words whitespace-pre-wrap select-text">{props.message.text}</p>

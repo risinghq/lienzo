@@ -100,9 +100,17 @@ async function redeem(code: string, env: LoginEnv): Promise<string | undefined> 
   return access_token;
 }
 
+// What a person who is no member may still do at `next` with their name, if
+// anything.
+type Unsigned = (login: string, next: string) => Promise<Response | undefined>;
+
 // GET /_cloud/callback: where GitHub sends the browser back. Only a member is
 // signed in here.
-export async function finishLogin(request: Request, env: LoginEnv & MemberEnv): Promise<Response> {
+export async function finishLogin(
+  request: Request,
+  env: LoginEnv & MemberEnv,
+  unsigned: Unsigned,
+): Promise<Response> {
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSION_SECRET) {
     return new Response("no login", { status: 501 });
   }
@@ -115,7 +123,9 @@ export async function finishLogin(request: Request, env: LoginEnv & MemberEnv): 
   const token = await redeem(code, env);
   const person = token && (await enroll(env, token));
   if (!person) return showNoAnswer();
-  if (!person.isMember) return showNotOpen(person.login);
+  if (!person.isMember) {
+    return (await unsigned(person.login, localPath(next))) ?? showNotOpen(person.login);
+  }
 
   const headers = new Headers({ location: localPath(next) });
   for (const [name, value] of [

@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { decode, encode, type Frame } from "@risinghq/lienzo/share/frame";
 import { share, type Shared } from "../../../packages/lienzo/src/share/client.ts";
+import { grantUrl } from "../src/claims.ts";
 import { issueToken, signUp } from "../src/db.ts";
-import { grantUrl } from "../src/hosts.ts";
 import { migrate } from "./d1.ts";
 
 const SECRET = "a session secret";

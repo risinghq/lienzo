@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import { handle, type Env } from "../src/worker.ts";
+import { grantUrl } from "../src/claims.ts";
+import { recordSession } from "../src/db.ts";
 import { localPath, open, seal } from "../src/session.ts";
+import { handle, type Env } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { answerAbout, TEAM } from "./people.ts";
 
@@ -95,6 +97,59 @@ test("a browser without a session is sent to sign in, signs in through GitHub, a
   expect((await propose("__Host-lienzo=forged")).status).toBe(401);
   // A cookie a sibling host planted under the old name is no login.
   expect((await propose(`lienzo=${cookie.slice("__Host-lienzo=".length)}`)).status).toBe(401);
+});
+
+test("a guest of a canvas joins it under the login GitHub gives, membership or not", async () => {
+  const label = await recordSession(env.DB, "site", "c".repeat(32), "ana", Date.now());
+  const host = `https://${label}.ui.test`;
+  const told: (string | null)[] = [];
+  const container = {
+    fetch: async (request: Request) => {
+      told.push(request.headers.get("x-lienzo-who"));
+      return new Response("page");
+    },
+  };
+  const SESSIONS = { idFromName: String, get: () => container } as unknown as Env["SESSIONS"];
+  const visit = (address: string, headers: Record<string, string> = {}) =>
+    handle(new Request(address, { headers }), { ...env, SESSIONS, UI_HOST: "lienzo.ui.test" });
+  const enter = async (link: string) => ({
+    cookie: (await visit(link)).headers.get("set-cookie")!.split(";")[0]!,
+  });
+  const roleOf = async (visitor: { cookie: string }) =>
+    (await visit(`${host}/__lienzo/api/role`, visitor)).json();
+  const signIn = `${host}/__lz/sign-in`;
+
+  const link = await grantUrl("session-secret", { label, epoch: 0 }, "viewer", "ui.test", "/");
+  const guest = await enter(link);
+  expect(await roleOf(guest)).toEqual({ role: "viewer", session: true, signIn: "/__lz/sign-in" });
+
+  // Neither a guest nor a forged claim names anyone.
+  await visit(`${host}/`, { ...guest, "x-lienzo-who": "@ana" });
+  expect(told.splice(0)).toEqual(["link"]);
+  expect((await visit("https://lienzo.ui.test/join?as=forged")).status).toBe(302);
+
+  const join = new URL((await visit(signIn, guest)).headers.get("location")!);
+  expect(join.host).toBe("lienzo.ui.test");
+  const login = new URL((await visit(join.href)).headers.get("location")!);
+  const toGitHub = new URL((await visit(login.href)).headers.get("location")!);
+  const state = toGitHub.searchParams.get("state")!;
+
+  globalThis.fetch = github as unknown as typeof fetch;
+  const asked = await visit(
+    `https://lienzo.ui.test/_cloud/callback?code=zoe&state=${encodeURIComponent(state)}`,
+  );
+  // The canvas runs the project's code, so the page that asks cannot be framed.
+  expect([asked.status, asked.headers.get("set-cookie")]).toEqual([200, null]);
+  expect(asked.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+  const page = await asked.text();
+  expect(page).toContain("Join the canvas as @zoe?");
+
+  const joined = /href="([^"]+__lz\/enter[^"]+)"/.exec(page)![1]!.replaceAll("&amp;", "&");
+  const zoe = await enter(joined);
+  expect(await roleOf(zoe)).toEqual({ role: "viewer", session: true, login: "zoe" });
+  await visit(`${host}/`, zoe);
+  expect(told).toEqual(["@zoe"]);
+  expect((await visit(signIn, zoe)).status).toBe(403);
 });
 
 test("a sign-in that ends elsewhere says why and signs nobody in", async () => {
