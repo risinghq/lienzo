@@ -35,13 +35,14 @@ export default function lienzo(
     return family === "jsx" && project?.classAttribute === "className" ? "react" : undefined;
   };
 
+  const isSolid = (file: string) => familyOf(file) === "jsx" && !usagesIn(file);
+
   // The name a framework gives the file of a component tag when it says where the
   // tag is. Svelte takes the one lienzo sees, and Solid the one under Vite's root.
   const placed = (file: string, id: string) => {
-    const family = familyOf(file);
-    if (family === "svelte") return file;
+    if (familyOf(file) === "svelte") return file;
 
-    return family === "jsx" && !usagesIn(file) ? path.posix.relative(root, id) : undefined;
+    return isSolid(file) ? path.posix.relative(root, id) : undefined;
   };
 
   const plugin: Plugin = {
@@ -105,6 +106,7 @@ export default function lienzo(
         try {
           const stamped = stamp(found.language, relative, code, {
             usages: usagesIn(relative),
+            named: server !== undefined && isSolid(relative),
             address: server && project ? idsIn(project, relative, code) : undefined,
           });
           const name = server && placed(relative, id);

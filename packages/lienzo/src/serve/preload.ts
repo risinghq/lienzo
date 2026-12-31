@@ -3,43 +3,47 @@ import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import { unpacked } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
-import { agentsOfDev } from "./agents-channel.ts";
-import { BUILD, CLOSE, PORT, PROJECT } from "./env.ts";
+import { connectionTo } from "./channel.ts";
+import { BUILD, DEV, PORT, PROJECT } from "./env.ts";
+import { allowFraming } from "./framing.ts";
 import { linkedStyles } from "./linked-styles.ts";
 import lienzo from "./plugin.ts";
 import { react18 } from "./react18.ts";
 import { solid } from "./solid.ts";
 
-// Loaded with `bun --preload` into the process that serves a project's pages:
-// the project's own dev script, or lienzo's `vite.ts`. Every Vite server it
-// creates gets lienzo's plugin, and the HTTP server that serves the plugin's
-// API tells `dev` its address.
-// When `dev` closes, the process closes those servers and exits cleanly.
+// Loaded with `bun --preload` into every Bun process of the project's dev
+// script, or into lienzo's `vite.ts`. Each Vite server such a process creates
+// gets lienzo's plugin, and the HTTP server that serves the plugin's API tells
+// `dev` its address. When `dev` closes, the process closes those servers and
+// exits cleanly.
 
 type Vite = typeof import("vite");
 
 const servers = new Set<ViteDevServer>();
-const agents = process.env[BUILD] ? undefined : agentsOfDev();
 
 // How long the servers get to close before the process exits anyway. One of
 // the two Vite servers Nuxt creates never resolves `close()`.
 const CLOSING = 2_000;
 
-process.on("message", (message) => {
-  if (message !== CLOSE) return;
-
+function stop() {
   const closed = Promise.all([...servers].map((server) => server.close()));
   void Promise.race([closed, Bun.sleep(CLOSING)]).then(() => process.exit(0));
-});
+}
+
+const address = process.env[DEV];
+const dev = address === undefined ? undefined : connectionTo(address, stop);
 
 // The address `dev` prints comes from the HTTP server that answers lienzo's
 // API, not from Vite: a Vite server in middleware mode, as Nuxt's is, has no
 // `httpServer`, and the server that listens may be the framework's own.
 const listen = http.Server.prototype.listen;
 
-if (!process.env[BUILD]) {
+if (dev) {
   http.Server.prototype.listen = function (this: http.Server, ...args: Parameters<typeof listen>) {
     this.once("listening", () => void report(this));
+    this.prependListener("request", (_, response) => {
+      if (servers.size > 0) allowFraming(response);
+    });
     return listen.apply(this, args);
   } as typeof listen;
 }
@@ -58,7 +62,7 @@ async function answers(api: URL): Promise<boolean> {
 
 // A framework may listen before it mounts Vite's middleware: Nuxt shows a
 // loading page while it builds. So the server is asked until it answers or
-// closes, and `dev` stops a process that never answers in its bound.
+// closes. In a process without Vite it is the project's own, and is left alone.
 async function report(server: http.Server) {
   const address = server.address();
   if (typeof address !== "object" || !address) return;
@@ -67,32 +71,37 @@ async function report(server: http.Server) {
   const api = new URL(`${API}project`, site);
 
   while (server.listening) {
-    if (await answers(api)) return void process.send?.({ site });
+    if (servers.size > 0 && (await answers(api))) return dev?.tellSite(site);
 
     await Bun.sleep(250);
   }
 }
 
-// The entry of any copy of Vite, so the project's own copy is the one wrapped.
-const ENTRY = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]index\.js$/;
+// Any copy of Vite, so the project's own copy is the one wrapped. Vite+ ships
+// Vite inside its core package.
+const VITE = String.raw`[\\/]node_modules[\\/](?:vite[\\/]dist|@voidzero-dev[\\/]vite-plus-core[\\/]dist[\\/]vite)[\\/]node[\\/]`;
+const ENTRY = new RegExp(`${VITE}index\\.js$`);
+const CLI = new RegExp(`${VITE}cli\\.js$`);
 
-export async function createServer(vite: Vite, config: InlineConfig = {}) {
+export async function createServer(create: Vite["createServer"], config: InlineConfig = {}) {
   const project = unpacked(process.env[PROJECT]!);
   const port = process.env[PORT];
 
-  const server = await vite.createServer({
+  const server = await create({
     ...config,
     plugins: [
       ...(config.plugins ?? []),
-      lienzo(project, { agents }),
+      lienzo(project, { agents: dev?.agents }),
       linkedStyles(),
       react18(),
       solid(),
     ],
-    server:
-      port === undefined
-        ? config.server
-        : { ...config.server, port: Number(port), strictPort: true },
+    // `dev` prints the canvas's address, which is the one to open.
+    server: {
+      ...config.server,
+      open: false,
+      ...(port === undefined ? {} : { port: Number(port), strictPort: true }),
+    },
   });
 
   // Astro listens on the port of its own config, 4321 unless set, which Vite
@@ -147,18 +156,33 @@ function wrapper(entry: string): string {
     `export * from ${real};`,
     `import * as vite from ${real};`,
     `import { createServer as withLienzo } from ${here};`,
-    `export const createServer = (config) => withLienzo(vite, config);`,
+    `export const createServer = (config) => withLienzo(vite.createServer, config);`,
   ].join("\n");
 }
 
-// Vite's `vite build` command imports `createBuilder` from an inner chunk, not
-// from the entry, so the entry's wrapper never sees it. This rebinds that one
-// import in the CLI module to the stamping version.
-const CLI = /[\\/]node_modules[\\/]vite[\\/]dist[\\/]node[\\/]cli\.js$/;
-const CLI_IMPORT = /\b(\w+) as createBuilder\b/;
+// Vite's own command imports what it runs from inner chunks, not from the entry,
+// so the entry's wrapper never sees it. These rebind that one import in the CLI
+// module: `createServer` to serve, and `createBuilder` to build.
+const SERVE_IMPORT = /\bconst \{ createServer \} = (await import\([^;]*);/;
+const BUILD_IMPORT = /\b(\w+) as createBuilder\b/;
 
-function cli(source: string): string {
-  if (!CLI_IMPORT.test(source))
+function servingCli(source: string): string {
+  if (!SERVE_IMPORT.test(source))
+    throw new Error("lienzo: Vite's CLI no longer imports createServer as expected");
+
+  const here = JSON.stringify(import.meta.path);
+
+  return [
+    `import { createServer as withLienzo } from ${here};`,
+    source.replace(
+      SERVE_IMPORT,
+      "const vite = $1; const createServer = (config) => withLienzo(vite.createServer, config);",
+    ),
+  ].join("\n");
+}
+
+function buildingCli(source: string): string {
+  if (!BUILD_IMPORT.test(source))
     throw new Error("lienzo build: Vite's CLI no longer imports createBuilder as expected");
 
   const here = JSON.stringify(import.meta.path);
@@ -166,7 +190,7 @@ function cli(source: string): string {
   return [
     `import { stamped as lienzoStamped } from ${here};`,
     `const createBuilder = (config, ...rest) => lienzoCreateBuilder(lienzoStamped(config), ...rest);`,
-    source.replace(CLI_IMPORT, "$1 as lienzoCreateBuilder"),
+    source.replace(BUILD_IMPORT, "$1 as lienzoCreateBuilder"),
   ].join("\n");
 }
 
@@ -174,11 +198,10 @@ plugin({
   name: "lienzo",
   setup(build) {
     build.onLoad({ filter: ENTRY }, ({ path }) => ({ loader: "js", contents: wrapper(path) }));
-    if (process.env[BUILD]) {
-      build.onLoad({ filter: CLI }, async ({ path }) => ({
-        loader: "js",
-        contents: cli(await Bun.file(path).text()),
-      }));
-    }
+    const cli = process.env[BUILD] ? buildingCli : servingCli;
+    build.onLoad({ filter: CLI }, async ({ path }) => ({
+      loader: "js",
+      contents: cli(await Bun.file(path).text()),
+    }));
   },
 });

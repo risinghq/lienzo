@@ -6,8 +6,8 @@ import { CONFIG } from "../project/config.ts";
 import { packed, type Project } from "../project/project.ts";
 import { loadConfig } from "../project/settings.ts";
 import { BASE } from "../protocol.ts";
-import { answerFor, type AgentsQuestion } from "./agents-channel.ts";
-import { CANVAS, CLOSE, OWN_VITE, PORT, PROJECT } from "./env.ts";
+import { openHub } from "./channel.ts";
+import { CANVAS, DEV, OWN_VITE, PORT, PROJECT } from "./env.ts";
 import { middleware } from "./middleware.ts";
 import { announce, ensureVacant } from "./running.ts";
 
@@ -21,14 +21,13 @@ export type Running = {
   close(): Promise<void>;
 };
 
-// Where the pages come from: a Vite server `dev` creates from the project's
-// config, the project's own `dev` script, Nuxt's CLI for a project that
-// depends on Nuxt, which often has no `dev` script of its own, or Next's CLI
-// for a project that depends on Next.
+// Where the pages come from: the project's own `dev` script, a Vite server
+// `dev` creates from the config of a project with no script, or the CLI of Nuxt
+// or Next for a project that depends on it.
 export type Server = "config" | "script" | "nuxt" | "next";
 
-// A character that makes a script run more than one command.
-const SHELL = /[;&|<>()`$]/;
+// `nuxt dev` on the project itself, with options or none.
+const ONLY_NUXT_DEV = /^nux[ti]\s+dev(?:\s+-[^;&|<>()`$]*)?$/;
 
 // `next dev` anywhere in a script, and one that is nothing else.
 const NEXT_DEV = /(?:^|\s)next\s+dev(?:\s|$)/;
@@ -40,27 +39,17 @@ const LAST_ASTRO_DEV = /(?:^|[\s;&|])astro\s+dev(?:\s+[^;&|<>()`$]*)?$/;
 
 // How `dev` serves a project, by its `dev` script and its dependencies. With
 // no script, a Nuxt or Next project gets its framework's CLI and any other
-// project gets a Vite server from its config. Vite's own CLI creates its
-// server where the preload cannot reach it, so `dev` creates that server
-// instead, without the script's options. `nuxt dev` forks a child the preload
-// cannot report from, so `dev` runs Nuxt's CLI itself, unforked, also without
-// the script's options. Next runs no Vite, so `next dev` runs under Node with
-// its options and lienzo's hook, which also reaches a `next dev` among other
-// commands. Any other script on another root, or with more than one command,
-// runs as it is.
+// project gets a Vite server from its config. `dev` runs Nuxt's CLI itself, to
+// add lienzo's module to the app. Next runs no Vite, so `next dev` runs under
+// Node with lienzo's hook, which also reaches a `next dev` among other
+// commands. Any other script runs as it is.
 export function serverOf(script: string | undefined, needs: Record<string, string> = {}): Server {
   if (script === undefined) {
     if ("nuxt" in needs) return "nuxt";
     return "next" in needs ? "next" : "config";
   }
 
-  const [command, ...rest] = script.trim().split(/\s+/);
-  const first = rest[0] === "dev" || rest[0] === "serve" ? rest[1] : rest[0];
-  const options = (first === undefined || first.startsWith("-")) && !SHELL.test(script);
-  if (command === "vite" && options) return "config";
-
-  const dev = rest[0] === "dev" && options;
-  if ("nuxt" in needs && (command === "nuxt" || command === "nuxi") && dev) return "nuxt";
+  if ("nuxt" in needs && ONLY_NUXT_DEV.test(script.trim())) return "nuxt";
   if ("next" in needs && NEXT_DEV.test(script)) return "next";
 
   return "script";
@@ -120,14 +109,12 @@ type Script = { name: string; text?: string };
 // What runs, and where: Vite's server from the project's config, or the
 // project's `dev` script, in the project's root; or the project's Nuxt CLI
 // through lienzo's entry, which adds the module that keeps the frame from
-// showing a cached page. `bun run nuxt` would start the CLI without the IPC
-// channel the preload reports on. The CLI runs unforked so the preload runs in
-// the process that creates the Vite server. A Nuxt app in a monorepo runs from
-// the workspace root with the app as Nuxt's root, as the monorepo's scripts
-// run it, because its server code may resolve paths from the cwd. Next's CLI
-// runs under Node, the runtime Next is built for, with the script's options. A
-// script that does more than start Next runs whole, and Next reads the port
-// from its environment.
+// showing a cached page, with the script's options. A Nuxt app in a monorepo
+// runs from the workspace root with the app as Nuxt's root, as the monorepo's
+// scripts run it, because its server code may resolve paths from the cwd.
+// Next's CLI runs under Node, the runtime Next is built for, with the script's
+// options. A script that does more than start Next runs whole, and Next reads
+// the port from its environment.
 async function commandOf(
   server: Server,
   root: string,
@@ -135,6 +122,9 @@ async function commandOf(
   port?: number,
 ): Promise<Command> {
   const ported = port === undefined ? [] : ["--port", String(port)];
+  const text = script.text?.trim();
+  // What follows the framework's name and `dev`.
+  const options = text?.split(/\s+/).slice(2) ?? [];
 
   switch (server) {
     case "config":
@@ -143,17 +133,15 @@ async function commandOf(
       const cwd = await workspaceOf(root);
       const command = ["bun", "--bun", "--no-orphans", NUXT, nuxtCliOf(root)];
       if (cwd !== root) command.push(path.relative(cwd, root));
-      command.push("--no-fork", ...ported);
+      command.push(...options, "--no-fork", ...ported);
 
       return { command, cwd };
     }
     case "next": {
-      const text = (script.text ?? "next dev").trim();
-      if (!ONLY_NEXT_DEV.test(text)) {
+      if (text !== undefined && !ONLY_NEXT_DEV.test(text)) {
         return { command: ["bun", "run", "--no-orphans", script.name], cwd: root };
       }
 
-      const options = text.split(/\s+/).slice(2);
       const cli = Bun.resolveSync("next/dist/bin/next", root);
 
       return { command: ["node", cli, "dev", ...options, ...ported], cwd: root };
@@ -163,7 +151,7 @@ async function commandOf(
       // Astro detaches its dev server and exits when it detects an AI agent in
       // the environment; `--ignore-lock` keeps it in the foreground lienzo owns.
       // `bun run` adds the option at the script's end, so to its last command.
-      if (LAST_ASTRO_DEV.test((script.text ?? "").trim())) command.push("--ignore-lock");
+      if (LAST_ASTRO_DEV.test(text ?? "")) command.push("--ignore-lock");
 
       return { command, cwd: root };
     }
@@ -175,24 +163,32 @@ function joined(...options: (string | undefined)[]): string {
 }
 
 // What the server's process gets in its environment: the project, the port,
-// and what loads lienzo into it. Next's gets the address of lienzo's own
-// server, which answers the canvas for it. The server runs in development
-// whatever NODE_ENV lienzo inherits: Astro turns hot updates off under "test"
-// or "production", and the frames would never reload.
-function envOf(project: Project, port?: number, canvas?: string): Record<string, string> {
+// what loads lienzo into it, and where lienzo hears it: on lienzo's own server
+// for Next, which also answers the canvas for it, or else on a socket. The
+// server runs in development whatever NODE_ENV lienzo inherits: Astro turns hot
+// updates off under "test" or "production", and the frames would never reload.
+function envOf(
+  project: Project,
+  heard: { canvas: string } | { hub: string },
+  port?: number,
+): Record<string, string> {
   const common = {
     NODE_ENV: "development",
     [PROJECT]: packed(project),
     ...(port === undefined ? {} : { [PORT]: String(port) }),
   };
-  if (canvas === undefined) {
-    return { ...common, BUN_OPTIONS: joined(process.env.BUN_OPTIONS, `--preload=${PRELOAD}`) };
+  if ("hub" in heard) {
+    return {
+      ...common,
+      [DEV]: heard.hub,
+      BUN_OPTIONS: joined(process.env.BUN_OPTIONS, `--preload=${PRELOAD}`),
+    };
   }
 
   return {
     ...common,
     ...(port === undefined ? {} : { PORT: String(port) }),
-    [CANVAS]: canvas,
+    [CANVAS]: heard.canvas,
     NODE_OPTIONS: joined(process.env.NODE_OPTIONS, `--import=${HOOK}`),
   };
 }
@@ -234,15 +230,30 @@ async function canvasServer(project: Project, agents: Agents, listening: (site: 
 const isRunning = ({ exitCode, signalCode }: Subprocess) =>
   exitCode === null && signalCode === null;
 
-// How long `dev` waits for the server to report its address.
-const WAIT = 60_000;
+// How long `dev` waits for the server to report its address, and after how long
+// it says that it still waits. A large project's first start takes minutes.
+const WAIT = 300_000;
+const NOTICE = 30_000;
+
+// How long the processes that hear `dev` get to end the script before it is
+// killed: a script may run other commands beside its server.
+const CLOSING = 4_000;
+
+// The shell's exit code for a command it did not find.
+const NOT_FOUND = 127;
+
+function endedEarly(code: number): Error {
+  const hint = code === NOT_FOUND ? "; install the project's packages first" : "";
+
+  return new Error(`the dev server exited with code ${code} before serving ${BASE}${hint}`);
+}
 
 // The server runs in the project's root, as `vite dev` does, because a
 // framework's plugin resolves its peers from there; a Nuxt app in a monorepo
 // is the exception `commandOf` names. A Vite server runs under Bun with the
 // preload that adds lienzo to every Vite server it creates, and reports and asks
-// for agents on the IPC channel. Next's server runs under Node with lienzo's
-// hook, and reports to lienzo's own server.
+// for agents on a socket. Next's server runs under Node with lienzo's hook, and
+// reports to lienzo's own server.
 async function serve(
   project: Project,
   server: Server,
@@ -258,25 +269,20 @@ async function serve(
   });
   const canvas =
     server === "next" ? await canvasServer(project, agents, listening.resolve) : undefined;
-
-  async function hear(message: { site: string } | AgentsQuestion, from: Subprocess) {
-    if ("site" in message) return listening.resolve(message.site);
-
-    const answer = await answerFor(agents, message);
-    if (isRunning(from)) from.send(answer);
-  }
+  const hub = canvas ? undefined : openHub(agents, listening.resolve);
+  const heard = canvas ? { canvas: canvas.address } : { hub: hub!.address };
 
   const { command, cwd } = await commandOf(server, project.root, script, port);
   const child = Bun.spawn(command, {
     cwd,
-    env: { ...process.env, ...envOf(project, port, canvas?.address) },
+    env: { ...process.env, ...envOf(project, heard, port) },
     stdio: ["inherit", "inherit", "inherit"],
-    ...(canvas ? {} : { ipc: hear }),
   });
 
   void child.exited.then((code) => {
     canvas?.server.close();
-    listening.reject(new Error(`the dev server exited with code ${code} before serving ${BASE}`));
+    hub?.close();
+    listening.reject(endedEarly(code));
   });
 
   // `dev` never hangs: a server lienzo cannot reach within the bound fails
@@ -285,18 +291,26 @@ async function serve(
     listening.reject(new Error(`no server serving ${BASE} listened within ${wait / 1000}s`));
     child.kill();
   }, wait);
-  const settle = () => clearTimeout(late);
+  const notice = setTimeout(
+    () => console.log("lienzo: still waiting for the dev server to serve a page"),
+    NOTICE,
+  );
+  const settle = () => {
+    clearTimeout(late);
+    clearTimeout(notice);
+  };
   listening.promise.then(settle, settle);
 
-  // A signal would end a script with an error code, which `bun run` prints.
-  // A stopped server has no channel left to send on. `next dev` stops the
+  // A signal ends a script with an error code, which `bun run` prints, so a
+  // script gets one only when it outlives its servers. `next dev` stops the
   // server it forks when it gets SIGTERM.
   const close = async () => {
-    if (isRunning(child)) {
-      if (canvas) child.kill("SIGTERM");
-      else child.send(CLOSE);
-    }
+    if (canvas && isRunning(child)) child.kill("SIGTERM");
+    hub?.close();
+
+    const killed = setTimeout(() => child.kill("SIGTERM"), CLOSING);
     await child.exited;
+    clearTimeout(killed);
   };
 
   const site = await listening.promise;

@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { BASE } from "../../protocol.ts";
 import { CANVAS } from "../env.ts";
+import { allowFraming } from "../framing.ts";
 
 // Loaded with `node --import` into each process of `next dev`, which passes
 // NODE_OPTIONS on to the server it forks. Next's server gets lienzo's loader
@@ -23,7 +24,8 @@ registerHooks({
     const loaded = nextLoad(url, context);
     if (!url.startsWith("file:") || !LOADS_CONFIG.test(fileURLToPath(url))) return loaded;
 
-    const wrap = `\n;loadConfig = require(${JSON.stringify(CONFIG)}).withLienzo(loadConfig);\n`;
+    const ours = `require(${JSON.stringify(CONFIG)}).withLienzo`;
+    const wrap = `\n;loadConfig = ${ours}(loadConfig, require("../../package.json").version);\n`;
 
     return { ...loaded, source: `${String(loaded.source)}${wrap}` };
   },
@@ -76,6 +78,7 @@ http.Server.prototype.emit = function (this: http.Server, event: string, ...args
       forward(request, response);
       return true;
     }
+    allowFraming(response);
   }
 
   return emit.call(this, event, ...args);

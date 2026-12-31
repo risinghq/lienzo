@@ -12,8 +12,8 @@ export const BUILD = "LIENZO_BUILD";
 // and its API, for a framework whose server runs under Node.
 export const CANVAS = "LIENZO_CANVAS";
 
-// The message that asks the dev script to stop.
-export const CLOSE = "lienzo:close";
+// The address of the socket `dev` hears the process that runs Vite on.
+export const DEV = "LIENZO_DEV";
 
 // Runs lienzo's own Vite entries. In a folder with nothing installed, Bun would
 // otherwise take `vite` from its global cache, at a path the preload does not
