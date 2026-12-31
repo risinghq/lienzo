@@ -14,14 +14,8 @@ const next = { next: "16.0.0" };
 
 test.each([
   { name: "no dev script", script: undefined, server: "config" },
-  { name: "Vite's CLI", script: "vite", server: "config" },
-  { name: "Vite's dev command", script: "vite dev", server: "config" },
-  { name: "Vite's serve command with options", script: "vite serve --port 3000", server: "config" },
-  { name: "Vite's dev command with a flag", script: "  vite dev --host ", server: "config" },
+  { name: "Vite's CLI", script: "vite --mode staging", server: "script" },
   { name: "a script that renders its own pages", script: "bun server.ts", server: "script" },
-  { name: "another Vite command", script: "vite build", server: "script" },
-  { name: "Vite's CLI and another command", script: "vite dev && bun watch.ts", server: "script" },
-  { name: "Vite on another root", script: "vite site", server: "script" },
   { name: "a Nuxt project with no dev script", script: undefined, needs: nuxt, server: "nuxt" },
   { name: "Nuxt's own dev command", script: "nuxt dev", needs: nuxt, server: "nuxt" },
   {
@@ -75,6 +69,34 @@ test("close() resolves on a server that has already stopped", async () => {
 
   await running.close();
   await running.close();
+}, 30_000);
+
+// The shell between `dev` and Vite passes on only the environment, and the
+// command beside Vite outlives it. The mode reaches the page only if Vite's
+// own flags do, and the header would keep the page out of the canvas.
+test("a script that wraps Vite keeps its flags, serves the canvas and stops whole", async () => {
+  const config = `export default {
+    define: { MODE: "import.meta.env.MODE" },
+    server: { headers: { "X-Frame-Options": "DENY", "X-Kept": "yes" } },
+  };\n`;
+  const running = await serveFixture("plain", undefined, {
+    "package.json": JSON.stringify({
+      name: "fixture-plain",
+      type: "module",
+      scripts: { dev: "sh -c 'sleep 600 & vite --mode staging; wait'" },
+    }),
+    "vite.config.js": config,
+    "index.html": `<!doctype html><h1>Hello</h1><p>%MODE%</p>`,
+  });
+
+  try {
+    const response = await fetch(running.site);
+    expect(await response.text()).toContain("<p>staging</p>");
+    expect(response.headers.get("x-kept")).toBe("yes");
+    expect(response.headers.has("x-frame-options")).toBe(false);
+  } finally {
+    await running.close();
+  }
 }, 30_000);
 
 const copies: (() => Promise<void>)[] = [];

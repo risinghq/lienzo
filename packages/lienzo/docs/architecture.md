@@ -11,19 +11,31 @@ Solid app in the browser that draws the canvas. They share one file,
    ([dev.ts](../src/serve/dev.ts), [plugin.ts](../src/serve/plugin.ts)). It runs
    a Bun process in the project's root, with
    [preload.ts](../src/serve/preload.ts) preloaded. The preload replaces Vite's
-   `createServer`, so each server the process creates gets the plugin.
-   `serverOf` picks the process from the project's `dev` script. With none, or
-   with Vite's own command, it runs [vite.ts](../src/serve/vite.ts), which
-   creates Vite's server from the project's config: Vite's command loads
-   `createServer` from a file the preload does not replace. A Nuxt project gets
-   [nuxt.ts](../src/serve/nuxt.ts), which runs the project's own Nuxt CLI; see
-   [Nuxt](#nuxt). A Next project runs no Vite, and gets Next's own CLI under
-   Node with a hook instead; see [Next](#next). Any other script runs as it is:
-   `astro dev` creates Vite's server in that process, so the preload reaches it.
-   The process runs with `NODE_ENV=development` whatever `dev` inherits, because
-   Astro turns hot updates off under `test` or `production`. `dev` prints the
+   `createServer`, so each server the process creates gets the plugin. Vite's
+   own command takes `createServer` from an inner file, so the preload also
+   rewrites that one import in Vite's `cli.js`. `serverOf` picks the process
+   from the project's `dev` script, which runs as it is. With none, it runs
+   [vite.ts](../src/serve/vite.ts), which creates Vite's server from the
+   project's config. A Nuxt project gets [nuxt.ts](../src/serve/nuxt.ts), which
+   runs the project's own Nuxt CLI; see [Nuxt](#nuxt). A Next project runs no
+   Vite, and gets Next's own CLI under Node with a hook instead; see
+   [Next](#next). The process runs with `NODE_ENV=development` whatever `dev`
+   inherits, because Astro turns hot updates off under `test` or `production`.
+
+   A script may start its server through other processes, which pass on only the
+   environment. So the preload runs in every Bun process of the script, and one
+   that serves pages connects to a socket `dev` opened, whose address the
+   environment holds ([channel.ts](../src/serve/channel.ts)). `dev` prints the
    address of the first HTTP server that answers lienzo's API, and stops a
-   process that has none within 60 seconds.
+   script that has none within five minutes. It closes the socket to stop: the
+   process closes its servers and exits, and a script that still runs after four
+   seconds gets SIGTERM.
+
+   A response of the dev server loses the headers that forbid a frame to hold
+   its page ([framing.ts](../src/serve/framing.ts)). The whole content security
+   policy goes, because it also limits what the framed page may load. A policy
+   in a `<meta>` tag stays.
+
 2. The plugin transforms each file a language reads before the framework does.
    [stamp.ts](../src/source/stamp.ts) adds `data-lz="file#key"` to every element
    the language marks as drawn by the browser, so a node on the page names the
@@ -279,11 +291,11 @@ The "Notes" tab or `lienzo dev --agent` starts an agent on each note
 ([attend.ts](../src/attend/attend.ts)). One agent runs at a time, in the `dev`
 process ([runner.ts](../src/attend/runner.ts)), so it goes on when the project's
 server restarts and ends when `dev` does. A Vite server runs in a child process,
-and asks `dev` for the agents over its IPC channel
-([agents-channel.ts](../src/serve/agents-channel.ts)). The agent listens on the
-event stream as a canvas does, takes the note, and runs the agent once with the
-note in the prompt ([session.ts](../src/attend/session.ts)). It talks to every
-agent over the Agent Client Protocol, so one rule answers what an agent may do
+and asks `dev` for the agents over its socket
+([channel.ts](../src/serve/channel.ts)). The agent listens on the event stream
+as a canvas does, takes the note, and runs the agent once with the note in the
+prompt ([session.ts](../src/attend/session.ts)). It talks to every agent over
+the Agent Client Protocol, so one rule answers what an agent may do
 ([permission.ts](../src/attend/permission.ts)). Claude and Codex speak it
 through adapters, which lienzo installs in its cache
 ([adapter.ts](../src/attend/adapter.ts)). They are not dependencies, because
@@ -598,12 +610,11 @@ The gaps:
 
 ## Nuxt
 
-`nuxt dev` forks the process that creates Vite's server, out of the preload's
-reach, so `dev` runs [nuxt.ts](../src/serve/nuxt.ts) instead. It loads the CLI
-of the project's own Nuxt and calls its `runCommand("dev")` unforked, with one
-module added to the config's modules. The CLI's `--extends` would replace the
-app's own layers instead. A Nuxt app in a workspace runs from the workspace
-root, as its scripts run it.
+For a script that is only `nuxt dev`, `dev` runs [nuxt.ts](../src/serve/nuxt.ts)
+with the script's options. It loads the CLI of the project's own Nuxt and calls
+its `runCommand("dev")` unforked, with one module added to the config's modules.
+The CLI's `--extends` would replace the app's own layers instead. A Nuxt app in
+a workspace runs from the workspace root, as its scripts run it.
 
 The module, [uncached.ts](../src/serve/uncached.ts), removes the `cache`, `swr`
 and `isr` route rules before Nitro starts. Nitro serves a cached route from a
@@ -639,7 +650,9 @@ The hook does two things:
   [loader.ts](../src/serve/next/loader.ts), first for `.jsx` and `.tsx` files
   outside `node_modules`, as a Turbopack rule and as a webpack rule. The
   project's own rules and `webpack` function stay. The loader stamps a file as
-  the Vite plugin does.
+  the Vite plugin does. The shape and place of a Turbopack rule depend on Next's
+  version, which the line passes: a list from 16, nested conditions before it,
+  under `experimental.turbo` before 15.3. Next 14 gets the webpack rule alone.
 - It patches `http.Server`'s `emit`. A request under `/__lienzo/` goes to a
   server inside `dev`'s own Bun process, which runs
   [middleware.ts](../src/serve/middleware.ts), before Next sees it. When Next's

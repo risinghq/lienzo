@@ -15,7 +15,7 @@ export type FirstRun = {
 };
 
 type Element = { id: string; tag: string; text: string };
-type Answer = { ok: boolean; changed?: string[]; error?: unknown };
+type Answer = { ok: boolean; changed?: string[]; reason?: string };
 
 const OPEN_MS = 90_000;
 const EDIT_MS = 15_000;
@@ -73,7 +73,7 @@ async function run(lienzo: string, root: string, name: string, params: string[])
   try {
     return JSON.parse(answer) as Answer;
   } catch {
-    return { ok: false, error: error.trim() || answer.trim() };
+    return { ok: false, reason: error.trim() || answer.trim() };
   }
 }
 
@@ -129,7 +129,7 @@ async function firstEdit(lienzo: string, root: string, frame: Frame) {
     for (const { name, params, result } of edits) {
       const answer = await run(lienzo, root, name, ["--at", id, ...params]);
       if (!answer.ok) {
-        refused.push(`${name} <${tag}> "${text.slice(0, 40)}": ${JSON.stringify(answer.error)}`);
+        refused.push(`${name} <${tag}> "${text.slice(0, 40)}": ${answer.reason}`);
         continue;
       }
 
@@ -173,4 +173,16 @@ export async function firstRun(lienzo: string, root: string, picture: string): P
 
   if (seen.failure !== null) seen.failure += `\n${server.output().trim().slice(-2_000)}`;
   return seen;
+}
+
+// Runs on one project and prints what happened.
+if (import.meta.main) {
+  const [lienzo, root, picture] = process.argv.slice(2);
+  if (!lienzo || !root || !picture) {
+    throw new Error("usage: bun scripts/first-run.ts LIENZO ROOT PICTURE.png");
+  }
+
+  const seen = await firstRun(lienzo, root, picture);
+  console.log(JSON.stringify(seen, null, 2));
+  process.exit(seen.failure === null ? 0 : 1);
 }

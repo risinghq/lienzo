@@ -15,7 +15,10 @@ const DEVELOPMENT = "phase-development-server";
 
 const SOURCES = ["*.jsx", "*.tsx"];
 
-type Rule = { condition?: unknown; loaders: unknown[] };
+type Loaders = { condition?: unknown; loaders: unknown[]; as?: string };
+type Conditions = { [condition: string]: Rule };
+type Rule = false | Loaders | Conditions;
+type Rules = Record<string, Rule | unknown[]>;
 
 type WebpackConfig = {
   module: { rules: unknown[] };
@@ -24,7 +27,9 @@ type WebpackConfig = {
 type Webpack = (config: WebpackConfig, context: { isServer: boolean }) => WebpackConfig;
 
 type Config = {
-  turbopack?: { rules?: Record<string, Rule | unknown[]> };
+  turbopack?: { rules?: Rules };
+  // Where the rules were before Next 15.3.
+  experimental?: { turbo?: { rules?: Rules } };
   webpack?: Webpack | null;
 };
 
@@ -39,21 +44,44 @@ function loaderFor(root: string, usages: boolean) {
   return { loader: LOADER, options };
 }
 
-function withLoader(config: Config, root: string): Config {
-  const rules = { ...config.turbopack?.rules };
-
-  // `foreign` is Next's name for node_modules and its own internals.
-  const ours: Rule[] = [
+// From Next 16 a glob takes a list of rules, each with its condition.
+// `foreign` is Next's name for node_modules and its own internals.
+function listed(held: Rule | unknown[] | undefined, root: string): unknown[] {
+  const ours = [
     { condition: { all: [{ not: "foreign" }, "browser"] }, loaders: [loaderFor(root, true)] },
     {
       condition: { all: [{ not: "foreign" }, { not: "browser" }] },
       loaders: [loaderFor(root, false)],
     },
   ];
-  for (const glob of SOURCES) {
-    const held = rules[glob] ?? [];
-    rules[glob] = [...ours, ...(Array.isArray(held) ? held : [held])];
-  }
+
+  return [...ours, ...(Array.isArray(held) ? held : held ? [held] : [])];
+}
+
+// Before Next 16 a glob takes one rule, with a rule in it for each condition.
+// The last of a rule's loaders runs first. A rule of the project's own that
+// has conditions stays alone, since two such rules cannot be joined.
+function nested(held: Rule | unknown[] | undefined, root: string): Rule {
+  const own = Array.isArray(held) ? { loaders: held } : held || { loaders: [] };
+  if (!Array.isArray(own.loaders)) return own;
+
+  const { loaders, ...rest } = own as Loaders;
+  const ours = (usages: boolean) => ({ ...rest, loaders: [...loaders, loaderFor(root, usages)] });
+
+  return { foreign: false, browser: ours(true), default: ours(false) };
+}
+
+function rulesWith(rules: Rules | undefined, root: string, major: number): Rules {
+  const ruleFor = major >= 16 ? listed : nested;
+
+  return {
+    ...rules,
+    ...Object.fromEntries(SOURCES.map((glob) => [glob, ruleFor(rules?.[glob], root)])),
+  };
+}
+
+function withLoader(config: Config, root: string, version: string): Config {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
 
   const webpack: Webpack = (webpackConfig, context) => {
     const out = config.webpack ? config.webpack(webpackConfig, context) : webpackConfig;
@@ -67,17 +95,34 @@ function withLoader(config: Config, root: string): Config {
     return out;
   };
 
+  // The trial Turbopack of Next 14 reads what a loader returns for a `.tsx`
+  // file as plain JavaScript and fails, so its pages stay unmarked.
+  if (major < 15) return { ...config, webpack };
+
+  if (major === 15 && minor < 3) {
+    const turbo = config.experimental?.turbo;
+    const rules = rulesWith(turbo?.rules, root, major);
+
+    return {
+      ...config,
+      experimental: { ...config.experimental, turbo: { ...turbo, rules } },
+      webpack,
+    };
+  }
+
+  const rules = rulesWith(config.turbopack?.rules, root, major);
+
   return { ...config, turbopack: { ...config.turbopack, rules }, webpack };
 }
 
 // Next caches the config it loads and hands it out again, so lienzo's copy is
 // made anew from it each time rather than added to it.
-export function withLienzo(loadConfig: LoadConfig): LoadConfig {
+export function withLienzo(loadConfig: LoadConfig, version: string): LoadConfig {
   const { root } = JSON.parse(process.env[PROJECT]!) as Project;
 
   return async (phase, ...rest) => {
     const config = await loadConfig(phase, ...rest);
 
-    return phase === DEVELOPMENT ? withLoader(config, root) : config;
+    return phase === DEVELOPMENT ? withLoader(config, root, version) : config;
   };
 }

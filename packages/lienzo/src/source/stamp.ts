@@ -67,6 +67,17 @@ function marksOf(
   return [...(image ? [own] : []), ...(usage ? [usage] : [])];
 }
 
+// A component a file exports with no name, which Solid's hot updates pass over:
+// the page would keep showing the code before the edit.
+const NAMELESS = /^export default (?:async )?function(?=\s*\()/gm;
+const NAME = " DefaultExport$";
+
+const namesIn = (source: string): Mark[] =>
+  [...source.matchAll(NAMELESS)].map(({ index, 0: text }) => ({
+    at: index + text.length,
+    text: NAME,
+  }));
+
 // A component's tag where the stamped code holds it, and its address.
 export type Tag = Position & { at: string };
 
@@ -90,6 +101,7 @@ export type Stamped = { code: string; map: SourceMap; tags: () => Tag[] };
 
 // Marks each element the browser draws with its address, so a node on the page
 // leads back to the source that made it, and with `usages` each component.
+// `named` gives a nameless default export a name.
 // Returns nothing for a file with nothing to mark, and throws on a syntax
 // error.
 export function stamp(
@@ -98,12 +110,14 @@ export function stamp(
   source: string,
   {
     usages,
+    named = false,
     address = locationsIn(file, source),
-  }: { usages?: "react" | "vue"; address?: Addresses } = {},
+  }: { usages?: "react" | "vue"; named?: boolean; address?: Addresses } = {},
 ): Stamped | undefined {
   const elements = language.elements(file, source);
   const marks = elements.flatMap((element) => marksOf(element, address, usages));
   if (marks.length === 0) return undefined;
+  if (named) marks.push(...namesIn(source));
 
   const out = new MagicString(source);
   for (const { at, text } of marks) out.appendLeft(at, text);
