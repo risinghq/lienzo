@@ -13,7 +13,7 @@
     "@fontsource/shippori-mincho": "^6.0.1",
     "@noble/hashes": "^2.5.1",
     "@oxc-parser/binding-wasm32-wasip1": "0.160.0",
-    "@risinghq/ui": "^0.0.55",
+    "@risinghq/ui": "^0.0.65",
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.6",
     "@tailwindcss/vite": "^4.3.5",
