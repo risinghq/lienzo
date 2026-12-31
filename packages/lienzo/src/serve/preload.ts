@@ -4,6 +4,7 @@ import type { InlineConfig, ViteDevServer } from "vite";
 import { unpacked } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
 import { connectionTo } from "./channel.ts";
+import { componentMeta } from "./component-meta.ts";
 import { BUILD, DEV, PORT, PROJECT } from "./env.ts";
 import { allowFraming } from "./framing.ts";
 import { linkedStyles } from "./linked-styles.ts";
@@ -94,6 +95,7 @@ export async function createServer(create: Vite["createServer"], config: InlineC
       lienzo(project, { agents: dev?.agents }),
       linkedStyles(),
       react18(),
+      componentMeta(),
       solid(),
     ],
     // `dev` prints the canvas's address, which is the one to open.

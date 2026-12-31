@@ -1,5 +1,6 @@
+import { realpathSync } from "node:fs";
 import http from "node:http";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { BASE } from "../../protocol.ts";
 import { CANVAS } from "../env.ts";
@@ -53,6 +54,25 @@ function forward(request: http.IncomingMessage, response: http.ServerResponse) {
 // A dev script can start other Node servers beside Next's, and every one of
 // them loads this file.
 const isNext = /[\\/]next[\\/]dist[\\/]|[\\/]\.bin[\\/]next$/.test(process.argv[1] ?? "");
+
+// The trial Turbopack of Next 14 reads what a loader returns for a `.tsx` file
+// as plain JavaScript and fails, so nothing on its pages could be edited. Next
+// 14 builds with webpack in any case, so its dev server runs on it too.
+const TRIAL = "--turbo";
+
+function leaveTrialTurbopack() {
+  const at = process.argv.indexOf(TRIAL);
+  if (at < 0) return;
+
+  const next = createRequire(realpathSync(process.argv[1]!));
+  const { version } = next("next/package.json") as { version: string };
+  if (Number.parseInt(version) >= 15) return;
+
+  process.argv.splice(at, 1);
+  console.warn(`lienzo runs Next ${version} without ${TRIAL}, whose pages it cannot edit`);
+}
+
+if (isNext) leaveTrialTurbopack();
 
 function report(server: http.Server) {
   const address = server.address();

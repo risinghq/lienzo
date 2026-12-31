@@ -95,8 +95,7 @@ function withLoader(config: Config, root: string, version: string): Config {
     return out;
   };
 
-  // The trial Turbopack of Next 14 reads what a loader returns for a `.tsx`
-  // file as plain JavaScript and fails, so its pages stay unmarked.
+  // hook.ts keeps Next 14 on webpack.
   if (major < 15) return { ...config, webpack };
 
   if (major === 15 && minor < 3) {
