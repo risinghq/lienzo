@@ -3,6 +3,7 @@ import http from "node:http";
 import type { InlineConfig, ViteDevServer } from "vite";
 import { unpacked } from "../project/project.ts";
 import { API, type ProjectInfo } from "../protocol.ts";
+import { astroStyles } from "./astro-styles.ts";
 import { connectionTo } from "./channel.ts";
 import { componentMeta } from "./component-meta.ts";
 import { BUILD, DEV, PORT, PROJECT } from "./env.ts";
@@ -94,6 +95,7 @@ export async function createServer(create: Vite["createServer"], config: InlineC
       ...(config.plugins ?? []),
       lienzo(project, { agents: dev?.agents }),
       linkedStyles(),
+      astroStyles(),
       react18(),
       componentMeta(),
       solid(),

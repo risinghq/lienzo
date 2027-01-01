@@ -50,6 +50,37 @@ test("a style field opens an @media block in the plain rule it names, and undo t
   await until(async () => (await Bun.file(file).text()) === before);
 }, 30_000);
 
+// Both rules apply to the paragraph, and an edit of the shared `p` would change
+// every paragraph of the site.
+test("a style field writes to the component's own style before a shared stylesheet", async () => {
+  const { page, root } = canvas;
+  const shared = path.join(root, "src/style.css");
+  const card = path.join(root, "src/components/Card.astro");
+  const inspector = page.locator("[data-inspector]");
+  const [sharedBefore, cardBefore] = [await Bun.file(shared).text(), await Bun.file(card).text()];
+
+  const styled = `${cardBefore}\n<style>\n  /* The compiler drops this. */\n  .card p {\n    color: teal;\n  }\n</style>\n`;
+  await save(shared, `${sharedBefore}\np {\n  margin: 0;\n}\n`);
+  await save(card, styled);
+  await canvas.reload();
+
+  await page.frameLocator("iframe").first().locator("#card p").click();
+  await inspector.locator("[data-writes]", { hasText: /^\.card p$/ }).waitFor();
+
+  const field = inspector.locator("input[name=style-padding-left]");
+  await field.fill("12px");
+  await field.blur();
+
+  await until(async () => (await Bun.file(card).text()) !== styled);
+  expect(await Bun.file(card).text()).toBe(
+    styled.replace("teal;\n", "teal;\n    padding-left: 12px;\n    padding-right: 12px;\n"),
+  );
+
+  await save(shared, sharedBefore);
+  await save(card, cardBefore);
+  await canvas.reload();
+}, 30_000);
+
 // `#card` is an Astro component's element, which renders on the server only:
 // Astro reloads the page when the file changes.
 test("a class added to an Astro component's element lands in source and in the frame", async () => {
