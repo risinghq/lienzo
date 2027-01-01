@@ -23,6 +23,7 @@ import { windowState } from "./window-state.ts";
 import { hearProblems } from "./problems.ts";
 import { record } from "./record.ts";
 import { reveal } from "./reveal.ts";
+import { reviewOf } from "./review.ts";
 import { sizingsOf } from "./sizing.ts";
 import { guidesOf, snapsOf } from "./snap.ts";
 import { animationsOf, force, playback, refreshForced, scrub } from "./state.ts";
@@ -369,6 +370,7 @@ const METHODS: { [K in keyof Methods]: (params: Methods[K]["params"]) => unknown
 
     return [...byPlace.values()];
   },
+  review: () => reviewOf(refOf),
   reveal: ({ ref }) => {
     const node = nodeOf(ref);
     if (node) reveal(node);

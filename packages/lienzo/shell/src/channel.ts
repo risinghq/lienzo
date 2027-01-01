@@ -28,6 +28,7 @@ import { setIsRefused } from "./state/live.ts";
 import { introduce, setOthers, setPerson } from "./state/people.ts";
 import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
 import { setProblems } from "./state/problems.ts";
+import { reviewFrame } from "./state/review.ts";
 import { selected } from "./state/selection.ts";
 import { source } from "./state/source.ts";
 import { openStates } from "./state/states.ts";
@@ -69,6 +70,7 @@ const ANSWERS: Record<Question["name"], (about: string) => Result | Promise<Resu
   frames: frameList,
   variation: openVariation,
   states: openStates,
+  review: reviewFrame,
 };
 
 const isViewer = source === "snapshot";

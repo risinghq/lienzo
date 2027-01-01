@@ -512,6 +512,7 @@ it. The dev server asks the canvas and waits up to 5 seconds for its answer.
 | `frame.list`       | none       | Lists the frames, each with its `id`, page `path`, page `url`, `width` and `height` in px, and its `theme`. |
 | `frame.screenshot` | `frame`    | Draws the frame's page at the frame's size and theme and writes a PNG. `data.file` is its path.             |
 | `frame.states`     | `frame`    | Opens the frame's page in every state beside it. `data` lists each `state` and its `frame`.                 |
+| `frame.review`     | `frame`    | Lists what the page gets almost right, each with its `at`, a `rule`, a `text` and the `fix` when one does.  |
 | `variation.open`   | `name`     | Opens each version of an element in its own frame. `data` lists each `version` and its `frame`.             |
 
 ```sh
@@ -535,6 +536,10 @@ installed, and writes the PNG to `lienzo/screenshots/` in the system's temporary
 directory. It takes the page's opening animations to their end, and draws the
 page at the top, not as the canvas has scrolled it. A frame that shows a
 version, which `frame.list` names in `shows`, is drawn around that version.
+
+`frame.review` measures the page as the canvas shows it
+([what it looks for](canvas.md#problems)). A `fix` is a `property` and a `value`
+for `style.set`, and `count` is how many nodes of the element have the fault.
 
 `frame.states` opens the page with its data loading, empty and failed, after
 each saved [flow](#flows), in the other theme and at the other screen sizes,

@@ -6,7 +6,7 @@ import { sameRule } from "./matched.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { endPreview, newPreview, show, type Preview } from "./preview.ts";
 import { saw } from "./problems.ts";
-import { detail, detailOf, styleOf, type Styled } from "./read.ts";
+import { detail, detailOf, styleOf, unreadReason, type Styled } from "./read.ts";
 import { evenly, following, isAlone, reachOf } from "./alike.ts";
 import {
   addresses,
@@ -14,6 +14,7 @@ import {
   selected,
   selection,
   setChosenReach,
+  setSelected,
   type Target,
 } from "./selection.ts";
 import { besideSize, sizingOf, type Size } from "./sizing.ts";
@@ -287,6 +288,22 @@ export const setSizing = (size: Size, way: Sizing) =>
 
     return ways ? editsTo(known, ways[way]) : [undefined];
   });
+
+// Gives an element one style, as its fields in the inspector would.
+export async function fixStyle(target: Target, property: string, value: string) {
+  setSelected(target);
+  const known = await detailOf(target);
+  if (!known) return undefined;
+
+  const edits = editsTo(known, { [property]: value }).filter(isEdit);
+  const [only, ...more] = edits;
+  if (!only) {
+    setNotice(unreadReason() ?? "This element has no style to write.");
+    return undefined;
+  }
+
+  return more.length === 0 ? apply(only.name, only.params) : applyTogether(together(edits));
+}
 
 // The style edits of the selected element, to run on another that has its
 // classes. None when it takes its style from a rule, which both would share.

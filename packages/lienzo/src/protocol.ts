@@ -281,10 +281,10 @@ export type StyleData =
 
 // What the dev server asks the open canvas, on its event stream. The canvas
 // posts its answer, a Result, with the id. `about` is the variation's name, or
-// the id of the frame to open the states of.
+// the id of the frame to open the states of or to review.
 export type Question = {
   id: string;
-  name: "selection" | "frames" | "variation" | "states";
+  name: "selection" | "frames" | "variation" | "states" | "review";
   about?: string;
 };
 

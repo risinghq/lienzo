@@ -586,15 +586,14 @@ Neither changes the source, so nothing reaches Changes.
 
 ## Layers
 
-The panel on the left has eight tabs: "Layers", "Insert", "Tokens", "Stories",
-"Flow", "Notes", "Changes" and "History". A ninth, ["Problems"](#problems),
-comes when something goes wrong. "Layers" shows the page of the selected
-element's frame, the last selected frame, or the first frame, as a tree. A row
-is one element that a source tag drew, with its tag and its first words. The
-outermost element of a component carries the component's name, and the tooltip
-of a row its `file:line:column`. Nodes that no tag of the project drew, such as
-a library component's own markup, are left out, and their children move up to
-the nearest drawn element.
+The panel on the left has nine tabs: "Layers", "Insert", "Tokens", "Stories",
+"Flow", "Notes", "Changes", "History" and ["Problems"](#problems). "Layers"
+shows the page of the selected element's frame, the last selected frame, or the
+first frame, as a tree. A row is one element that a source tag drew, with its
+tag and its first words. The outermost element of a component carries the
+component's name, and the tooltip of a row its `file:line:column`. Nodes that no
+tag of the project drew, such as a library component's own markup, are left out,
+and their children move up to the nearest drawn element.
 
 A page with no stamped element at all shows every element of its body instead,
 dimmed. Such an element can be selected and read: the inspector lists its
@@ -751,7 +750,25 @@ A visitor who can only view the canvas has no "History" tab.
 
 ## Problems
 
-The "Problems" tab lists what went wrong, newest first: an error of the
+The "Problems" tab starts with the design of the page you work on. lienzo
+measures the page as the browser drew it and lists what is almost right:
+
+- Controls side by side of two heights.
+- An item that starts up to 4 px off the edge the others share.
+- One space in a row or a column a little off the others.
+- A corner inside another that does not follow its curve. The inner radius is
+  the outer one less the space between them.
+- A text size or a corner radius used once or twice, next to one the page uses
+  often. A size that the project names in a custom property is not listed.
+- A small label in spaced capitals.
+
+A clear difference is a choice, so it is not listed. Point at a line to outline
+its element, press it to select the element, and press "Fix" to write the style
+that makes it agree. Undo takes the fix back. The list is measured again when
+the page changes, at the width of its frame. An agent reads it with
+[`frame.review`](commands.md#the-open-canvas).
+
+Below it, "Errors" lists what went wrong, newest first: an error of the
 project's dev server, an error of the canvas itself, and on each open page a
 script that failed, an unhandled rejection, a `console.error`, a request
 answered with 400 or more, a file of another site that did not load, and what
@@ -761,9 +778,9 @@ came. "Copy" copies one, to paste to an agent. An agent reads the list with
 
 A page's problems go when its frame loads again. "Clear the list" empties it.
 
-On your own machine the list stays there. In a hosted session the tab is always
-there, and has a form that sends your words and the list to the people who make
-lienzo ([what a session keeps](cloud.md#what-a-session-keeps)).
+On your own machine the list stays there. In a hosted session the tab also has a
+form that sends your words and the list to the people who make lienzo
+([what a session keeps](cloud.md#what-a-session-keeps)).
 
 ## Notes
 

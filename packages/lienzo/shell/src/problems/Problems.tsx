@@ -10,6 +10,7 @@ import { TextArea } from "../parts/TextField.tsx";
 import { setNotice } from "../state/notice.ts";
 import { problems } from "../state/problems.ts";
 import { isHosted } from "../state/source.ts";
+import { Design } from "./Design.tsx";
 
 const PLACES: Record<Problem["from"], string> = {
   server: "Dev server",
@@ -107,6 +108,9 @@ function Report() {
 export function Problems() {
   return (
     <>
+      <Design />
+
+      <h2 class="px-3 pt-4 pb-1.5 text-muted">Errors</h2>
       <Show
         when={problems().length > 0}
         fallback={<Hint>Nothing has gone wrong in this project's pages or its server.</Hint>}
