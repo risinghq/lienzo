@@ -1,4 +1,5 @@
 import { For, onSettled, Show } from "solid-js";
+import { followPress } from "../lib/press.ts";
 import { isDrawing } from "../state/area.ts";
 import { openForCanvas } from "../state/contextMenu.ts";
 import { frames } from "../state/frames.ts";
@@ -17,13 +18,15 @@ import { FrameView } from "./FrameView.tsx";
 import styles from "./Canvas.module.css";
 
 function drag(event: PointerEvent) {
-  const target = event.currentTarget as HTMLElement;
-  const move = (moved: PointerEvent) => pan(moved.movementX, moved.movementY);
-  const stop = () => target.removeEventListener("pointermove", move);
+  // The canvas stays where the pan left it, however that ends.
+  const stay = () => undefined;
 
-  target.setPointerCapture(event.pointerId);
-  target.addEventListener("pointermove", move);
-  target.addEventListener("pointerup", stop, { once: true });
+  followPress(event, event.currentTarget as HTMLElement, {
+    move: (moved) => pan(moved.movementX, moved.movementY),
+    release: stay,
+    cancel: stay,
+    slack: 0,
+  });
 }
 
 export function Canvas() {

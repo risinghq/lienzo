@@ -1,3 +1,4 @@
+import { followPress } from "../lib/press.ts";
 import { endArea, startArea, stopDrawing, stretchArea } from "../state/area.ts";
 
 // Takes the pointer from the pages while the user draws an area on one. The
@@ -7,7 +8,12 @@ export function AreaLayer() {
     // The other buttons are the canvas's, as the middle one that pans.
     if (event.button !== 0 || !startArea(event)) return;
 
-    event.currentTarget.setPointerCapture(event.pointerId);
+    followPress(event, event.currentTarget, {
+      move: stretchArea,
+      release: endArea,
+      cancel: stopDrawing,
+      slack: 0,
+    });
   }
 
   return (
@@ -15,9 +21,6 @@ export function AreaLayer() {
       class="fixed inset-0 z-10 cursor-crosshair touch-none"
       data-area-layer
       onPointerDown={press}
-      onPointerMove={stretchArea}
-      onPointerUp={() => void endArea()}
-      onPointerCancel={stopDrawing}
     />
   );
 }

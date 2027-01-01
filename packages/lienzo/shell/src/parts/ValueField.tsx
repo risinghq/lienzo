@@ -1,5 +1,6 @@
 import { onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { followPress } from "../lib/press.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
 import type { ColorToken } from "./colorValue.ts";
 import { isPicked } from "./colorPreview.ts";
@@ -147,7 +148,6 @@ export function ValueField(props: ValueFieldProps) {
     if (event.button !== 0) return;
     event.preventDefault();
 
-    const handle = event.currentTarget;
     let from = event.clientX;
     let hasMoved = false;
 
@@ -159,14 +159,11 @@ export function ValueField(props: ValueFieldProps) {
       hasMoved = step(steps, moved) || hasMoved;
     };
     const stop = () => {
-      handle.removeEventListener("pointermove", move);
       if (hasMoved) leave();
       else field.select();
     };
 
-    handle.setPointerCapture(event.pointerId);
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("lostpointercapture", stop, { once: true });
+    followPress(event, event.currentTarget, { move, release: stop, cancel: stop, slack: 0 });
   }
 
   const isAmount = () =>

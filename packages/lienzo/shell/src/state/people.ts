@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal } from "solid-js";
 import type { Events, Ref } from "../../../src/bridge/protocol.ts";
 import type { Person, PersonOn, Presence } from "../../../src/protocol.ts";
 import { say } from "../api.ts";
+import { lastOnly } from "../lib/lastOnly.ts";
 import { tell } from "./bridge.ts";
 import { addFrame, documents, frames } from "./frames.ts";
 import type { Frame } from "./frame-layout.ts";
@@ -70,27 +71,14 @@ function presence(): Presence {
   };
 }
 
-let isSaying = false;
-let next: Presence | undefined;
-
 // One request at a time, so a late one never puts an old place over a new one.
-async function sayLatest(latest: Presence) {
-  next = latest;
-  if (isSaying) return;
-  isSaying = true;
-
-  while (next) {
-    const now = next;
-    next = undefined;
-    await say(canvas, now);
-    await new Promise((resolve) => setTimeout(resolve, APART_MS));
-  }
-
-  isSaying = false;
-}
+const told = lastOnly(async (latest: Presence) => {
+  await say(canvas, latest);
+  await new Promise((resolve) => setTimeout(resolve, APART_MS));
+});
 
 // The server lists a canvas once it has said who is at it.
-export const introduce = () => void sayLatest(presence());
+export const introduce = () => told.ask(presence());
 
 const isShared = createMemo(() => others().length > 0);
 
@@ -109,7 +97,7 @@ export function followPeople() {
   createEffect(
     () => (isShared() ? presence() : undefined),
     (now) => {
-      if (now) void sayLatest(now);
+      if (now) told.ask(now);
     },
   );
 }

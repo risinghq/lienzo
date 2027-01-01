@@ -4,7 +4,8 @@ import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { openForFrame } from "../state/contextMenu.ts";
 import { removeFrames, surfaces, type Frame } from "../state/frames.ts";
-import { dragFrame, isFrameDragging } from "../state/frame-drag.ts";
+import { dragFrame } from "../state/frame-drag.ts";
+import { isGesturing } from "../state/gesture.ts";
 import { selectedFrames, selectFrame } from "../state/selection.ts";
 import { forget } from "../state/hearing.ts";
 import { isLive } from "../state/live.ts";
@@ -145,7 +146,7 @@ export function FrameView(props: { frame: Frame }) {
           </button>
         </div>
 
-        <div class={styles.controls} hidden={isFrameDragging()}>
+        <div class={styles.controls} hidden={isGesturing()}>
           <Size frame={props.frame} />
           <button
             type="button"

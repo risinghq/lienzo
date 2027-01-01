@@ -1,8 +1,9 @@
 import { createSignal } from "solid-js";
 import { chordOf } from "../../../src/bridge/chord.ts";
 import type { Key } from "../../../src/bridge/protocol.ts";
-import { actionFor } from "./actions.ts";
+import { ACTIONS, actionFor } from "./actions.ts";
 import { holdsNewest, leftWindow, pasteFrom } from "./clipboard.ts";
+import { isGesturing } from "./gesture.ts";
 import { setCopies } from "./moving.ts";
 
 export const [holding, setHolding] = createSignal(false);
@@ -83,7 +84,7 @@ export function onKeyDown(event: Pressed) {
   if (!action) return;
 
   stop();
-  void action.run();
+  if (!isGesturing() || action === ACTIONS.leave) void action.run();
 }
 
 export function onKeyUp(event: Pick<Key, "key">) {

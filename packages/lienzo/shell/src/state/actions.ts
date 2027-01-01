@@ -2,7 +2,6 @@ import { createMemo } from "solid-js";
 import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
 import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
 import { setIsDesigning } from "./design.ts";
-import { cancelDrag, isDragging } from "./drag.ts";
 import {
   apply,
   naming,
@@ -13,7 +12,7 @@ import {
 } from "./edits.ts";
 import { enter, toParent, toSibling } from "./family.ts";
 import { enterFrame, saveFramePicture } from "./frame-actions.ts";
-import { cancelFrameDrag, isFrameDragging } from "./frame-drag.ts";
+import { cancelGesture, isGesturing } from "./gesture.ts";
 import {
   duplicateFrames,
   frames,
@@ -24,7 +23,6 @@ import {
 import { addGuide, hasGuides, removeGuides } from "./guides.ts";
 import { setIsSearchingLayers } from "./layers.ts";
 import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
-import { cancelMoving, moving } from "./moving.ts";
 import { setNotice } from "./notice.ts";
 import { linkedPage, openLink } from "./open-page.ts";
 import { setIsFinding } from "./palette.ts";
@@ -35,7 +33,6 @@ import { hasRulers, showRulers } from "./rulers.ts";
 import { source } from "./source.ts";
 import { canOpenStates, openSelectedStates } from "./states.ts";
 import { backToNow, shown } from "./steps.ts";
-import { cancelSweep, sweep } from "./sweep.ts";
 import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
 import { wrapSelected } from "./wrapping.ts";
 
@@ -64,11 +61,8 @@ const canDraw = () => recording() === undefined;
 
 function leave() {
   if (shown() !== undefined) backToNow();
-  else if (sweep()) cancelSweep();
-  else if (isFrameDragging()) cancelFrameDrag();
+  else if (isGesturing()) cancelGesture();
   else if (isDrawing()) stopDrawing();
-  else if (moving()) cancelMoving();
-  else if (isDragging()) void cancelDrag();
   else setSelected(undefined);
 }
 
@@ -143,15 +137,7 @@ export const ACTIONS = {
     label: "Clear the selection",
     group: "Selection",
     keys: ["Escape"],
-    can: () =>
-      shown() !== undefined ||
-      sweep() !== undefined ||
-      isDrawing() ||
-      moving() !== undefined ||
-      isDragging() ||
-      isFrameDragging() ||
-      hasSelection() ||
-      isGone(),
+    can: () => shown() !== undefined || isGesturing() || isDrawing() || hasSelection() || isGone(),
     run: leave,
   },
 
