@@ -1,4 +1,5 @@
 import { screenshot, versionShots } from "../media/screenshot.ts";
+import type { ReviewData } from "../bridge/protocol.ts";
 import type { Project } from "../project/project.ts";
 import type { FrameData, Question, Result, SelectionData } from "../protocol.ts";
 import { need, type Command } from "./command.ts";
@@ -46,6 +47,26 @@ export const frameStates: Command = {
   params: { frame: "the frame's id, as frame.list or selection.get gives it" },
   beside: true,
   run: async (project, params) => asked(project, "states", need(params, "frame")),
+};
+
+export const frameReview: Command = {
+  name: "frame.review",
+  does: "Measures a frame's page as it is drawn and lists what is almost right: controls side by side of unequal height, items off the edge the others share, one uneven space in a row, corners that do not follow the corner around them, a text size or radius used once beside a common one, and small labels in spaced capitals. Each has its element's location, what was measured, and the style that fixes it where one does. Review a page after you change it.",
+  params: { frame: "the frame's id, as frame.list or selection.get gives it" },
+  beside: true,
+
+  async run(project, params) {
+    const answer = await asked(project, "review", need(params, "frame"));
+    if (!answer.ok) return answer;
+
+    const data = await Promise.all(
+      (answer.data as ReviewData).map(async (found) =>
+        found.at === "" ? found : { ...found, at: await addressed(project, found.at) },
+      ),
+    );
+
+    return { ...answer, data };
+  },
 };
 
 export const frameScreenshot: Command = {

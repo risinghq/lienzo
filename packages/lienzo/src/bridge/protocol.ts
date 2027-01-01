@@ -33,6 +33,19 @@ export type Rect = { x: number; y: number; width: number; height: number };
 // draw there, or the box of the element it would go into.
 export type Landing = { to: string; place: "before" | "after" | "inside"; mark: Rect };
 
+// A node that is almost like what is around it. `fix` is the style that makes it
+// agree, where one value does. `count` is how many nodes of its element are so.
+export type Finding = {
+  rule: "height" | "line" | "gap" | "corner" | "capitals" | "size" | "radius";
+  ref: Ref;
+  text: string;
+  count: number;
+  fix?: { property: string; value: string };
+};
+
+// What `frame.review` returns.
+export type ReviewData = (Ref & Omit<Finding, "ref">)[];
+
 // `others` are the boxes of the other selected nodes, and `alike` of the ones an
 // edit of the selected one also changes. `marks` are those of the
 // nodes with a note or an agent at work, of the ones this page draws. `scroll`
@@ -161,6 +174,8 @@ export type Methods = {
   // The stamped elements that do the same job as the node and look like it, one
   // for each place in the source.
   alike: { params: { ref: Ref }; result: Ref[] };
+  // What the page gets almost right, as it is laid out now.
+  review: { params: Record<string, never>; result: Finding[] };
   // Scrolls the page until the node shows, and says where it is then.
   reveal: { params: { ref: Ref }; result: Box | null };
   // While on, the page acts on clicks and keys as it does for a visitor, and

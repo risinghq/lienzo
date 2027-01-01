@@ -28,7 +28,7 @@ import { isOpen, panel, setIsOpen, setPanel, type PanelId } from "../state/panel
 import { info } from "../state/project.ts";
 import { Problems } from "../problems/Problems.tsx";
 import { problems } from "../state/problems.ts";
-import { inSession, isHosted, source } from "../state/source.ts";
+import { inSession, source } from "../state/source.ts";
 import { stories } from "../state/stories.ts";
 import { Stories } from "../stories/Stories.tsx";
 import { Tokens } from "../tokens/Tokens.tsx";
@@ -83,10 +83,7 @@ export function Side() {
     if (id === "stories") return stories().length > 0;
     // A viewer sees the page as it is now, and no source.
     if (id === "history") return source === "live";
-    // It stays while it is open, so that clearing the list does not take it away.
-    if (id === "problems") {
-      return source === "live" && (isHosted || problems().length > 0 || panel() === id);
-    }
+    if (id === "problems") return source === "live";
 
     return true;
   };
