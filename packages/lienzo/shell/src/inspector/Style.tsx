@@ -1,13 +1,13 @@
 import { Blend, Link2 as Evenly, PaintBucket as Fill, SquareRoundCorner as Radius } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Field } from "../parts/Field.tsx";
 import { alike, areSidesApart, setSidesApart } from "../state/alike.ts";
 import { sharedClasses } from "../state/classes.ts";
 import { info } from "../state/project.ts";
-import { narrowReach, sharedRule } from "../state/writing.ts";
+import { narrowReach, ofState, sharedRule } from "../state/writing.ts";
 import { AddProperty } from "./AddProperty.tsx";
 import { Alike } from "./Alike.tsx";
 import { Border } from "./Border.tsx";
@@ -31,6 +31,17 @@ function Writes(props: { selector: string; file: string }) {
       <span class="font-mono break-words text-ink" data-writes>
         {props.selector}
       </span>
+    </p>
+  );
+}
+
+const inWords = new Intl.ListFormat("en", { type: "conjunction" });
+
+function InState(props: { properties: string[]; selector: string; file: string }) {
+  return (
+    <p class="text-small text-muted" title={props.file}>
+      Only <span class="font-mono break-words">{props.selector}</span> takes{" "}
+      {inWords.format(props.properties)}
     </p>
   );
 }
@@ -67,6 +78,7 @@ export function Style(props: { isWritable: boolean; look: Look }) {
       <Show when={props.isWritable && (sharedRule() ?? narrowReach() ?? alike().length > 0)}>
         <div class="grid gap-2 border-b border-line p-3">
           <Show when={sharedRule()}>{(rule) => <Writes {...rule()} />}</Show>
+          <For each={ofState()}>{(rule) => <InState {...rule} />}</For>
           <Show when={alike().length > 0}>
             <Alike count={alike().length} />
           </Show>
