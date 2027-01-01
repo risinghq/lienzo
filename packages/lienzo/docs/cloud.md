@@ -156,8 +156,8 @@ of the project, except what you send with "Send" in the canvas's
 ["Problems"](canvas.md#problems) tab: your words and the problems listed there.
 
 `bun run timeline` in `apps/edge` lists the last sessions, and with a session's
-label it shows each event of that one. `lienzo dev` on your own machine sends
-nothing.
+label it shows each event of that one and why it ended. `lienzo dev` on your own
+machine sends nothing.
 
 ## Share a dev server
 
