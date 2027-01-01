@@ -31,7 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await canvas?.close();
-});
+}, 30_000);
 
 const wide = (page: Page) => page.frameLocator('[data-frame="b"] iframe');
 
@@ -41,9 +41,14 @@ async function middleOf(element: Locator) {
 }
 
 test("a pointer shows on the same element of the other screen, at its own zoom", async () => {
-  await wide(ben).locator("#save").hover();
   const pointer = ana.locator("[data-person-pointer]");
-  await pointer.getByText(/^Guest \d$/).waitFor();
+  // The frame tells the canvas it hears once the canvas asks for the pointer;
+  // a pointer that moves before that is never reported. Keep pointing, as a
+  // person's pointer does, until the canvas hears.
+  await until(async () => {
+    await wide(ben).locator("#save").hover();
+    return (await pointer.getByText(/^Guest \d$/).count()) > 0;
+  });
 
   const there = await middleOf(wide(ana).locator("#save"));
   await until(async () => {

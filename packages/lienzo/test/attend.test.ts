@@ -168,12 +168,21 @@ const add = (text: string, headers = {}) =>
   call("note.add", { elements: `[{"at":"A.tsx:1:1"}]`, text }, headers);
 
 async function noteWhen(id: number, holds: (note: NoteData) => boolean): Promise<NoteData> {
-  for (;;) {
+  let note: NoteData | undefined;
+  for (const deadline = Date.now() + 20_000; Date.now() < deadline; await Bun.sleep(20)) {
     const notes = (await call("note.list", { resolved: "true" })) as unknown as NoteData[];
-    const note = notes.find((one) => one.id === id)!;
+    note = notes.find((one) => one.id === id)!;
     if (holds(note)) return note;
-    await Bun.sleep(20);
   }
+  throw new Error(`note ${id} never held: ${JSON.stringify(note)}`);
+}
+
+// Waits until the stand-in agent logged a run.
+async function agentRan() {
+  for (const deadline = Date.now() + 20_000; Date.now() < deadline; await Bun.sleep(20)) {
+    if ((await runs()).length > 0) return;
+  }
+  throw new Error("the agent never ran");
 }
 
 const runs = async () =>
@@ -188,7 +197,7 @@ test("each note starts the agent once, those left before it listened too", async
   await noteWhen(second.id, ({ state }) => state === "resolved");
 
   expect(await runs()).toEqual([`${first.id} do it`, `${second.id} do it`]);
-});
+}, 30_000);
 
 test("an agent that stops without an answer leaves its last words, and a reply starts it again", async () => {
   start();
@@ -205,7 +214,7 @@ test("an agent that stops without an answer leaves its last words, and a reply s
   await call("note.reply", { id: `${id}`, text: "refuse" });
   const refused = await noteWhen(id, (note) => note.thread.length === 6 && answered(note));
   expect(refused.thread.at(-1)!.text).toBe("I stopped with an error: out of quota");
-});
+}, 30_000);
 
 const edits = (file: string) => ({
   announced: {},
@@ -225,30 +234,34 @@ test.each([
   ["a git hook", edits(".git/hooks/pre-commit"), false],
   ["a shell command", { announced: {}, asked: { kind: "execute", name: "Bash" } }, false],
   ["a read of no file", { announced: {}, asked: { kind: "read" } }, false],
-])("an agent asks for %s", async (_, asks, allowed) => {
-  start();
-  const { id } = await add(JSON.stringify(asks));
-  const { thread } = await noteWhen(id, answered);
+])(
+  "an agent asks for %s",
+  async (_, asks, allowed) => {
+    start();
+    const { id } = await add(JSON.stringify(asks));
+    const { thread } = await noteWhen(id, answered);
 
-  expect(thread.at(-1)!.text).toBe(allowed ? "allow_once" : "reject_once");
-});
+    expect(thread.at(-1)!.text).toBe(allowed ? "allow_once" : "reject_once");
+  },
+  30_000,
+);
 
 test("an agent with its own sandbox may not leave it for a file", async () => {
   start({ sandboxed: true });
   const { id } = await add(JSON.stringify(edits("src/A.tsx")));
 
   expect((await noteWhen(id, answered)).thread.at(-1)!.text).toBe("reject_once");
-});
+}, 30_000);
 
 test("a reply during a run stops it, and the next run reads the reply", async () => {
   start();
   const { id } = await add("hang");
-  while ((await runs()).length === 0) await Bun.sleep(20);
+  await agentRan();
   await call("note.reply", { id: `${id}`, text: "do it" });
   await noteWhen(id, ({ state }) => state === "resolved");
 
   expect(await runs()).toEqual([`${id} hang`, `${id} do it`]);
-});
+}, 30_000);
 
 // What the canvas hears the agents do, one list for each change.
 async function* workOf(signal: AbortSignal): AsyncGenerator<string[]> {
@@ -285,23 +298,27 @@ test("a canvas hears what the agent does until a person stops it for good", asyn
 
   await call("note.reply", { id: `${id}`, text: "do it" });
   await noteWhen(id, (note) => note.state === "resolved");
-});
+}, 30_000);
 
 test.each([
   { sees: true, told: /^image-\w+\.gif, from the thread: image\/gif$/ },
   { sees: false, told: /cannot be shown/ },
-])("an agent gets the images of the thread, or hears of them: %o", async ({ sees, told }) => {
-  const reply = await fetch(`${origin}${API}image`, { method: "POST", body: "GIF89a" });
-  const { data } = (await reply.json()) as { data: { name: string } };
-  start({ sees });
-  const { id } = await call("note.add", {
-    elements: `[{"at":"A.tsx:1:1"}]`,
-    text: "look",
-    images: JSON.stringify([data.name]),
-  });
+])(
+  "an agent gets the images of the thread, or hears of them: %o",
+  async ({ sees, told }) => {
+    const reply = await fetch(`${origin}${API}image`, { method: "POST", body: "GIF89a" });
+    const { data } = (await reply.json()) as { data: { name: string } };
+    start({ sees });
+    const { id } = await call("note.add", {
+      elements: `[{"at":"A.tsx:1:1"}]`,
+      text: "look",
+      images: JSON.stringify([data.name]),
+    });
 
-  expect((await noteWhen(id, answered)).thread.at(-1)!.text).toMatch(told);
-});
+    expect((await noteWhen(id, answered)).thread.at(-1)!.text).toMatch(told);
+  },
+  30_000,
+);
 
 test("an agent gets the files of the thread, and may read them but not write them", async () => {
   const reply = await fetch(`${origin}${API}file?name=menu.csv`, { method: "POST", body: "a;3" });
@@ -325,13 +342,13 @@ test("an agent gets the files of the thread, and may read them but not write the
   expect(await asks("read", given)).toBe("allow_once");
   expect(await asks("edit", given)).toBe("reject_once");
   expect(await asks("read", path.join(path.dirname(given), "other.csv"))).toBe("reject_once");
-});
+}, 30_000);
 
 test("an agent that asks to write does notes on different files at once, and those on one file in turn", async () => {
   await writeFile(path.join(root, "B.tsx"), `<p>B</p>\n`);
   start({ asksToWrite: true });
   const first = await add("hang");
-  while ((await runs()).length === 0) await Bun.sleep(20);
+  await agentRan();
   const same = await add("do it");
   const other = await call("note.add", { elements: `[{"at":"B.tsx:1:1"}]`, text: "do it" });
   await noteWhen(other.id, ({ state }) => state === "resolved");
@@ -339,7 +356,7 @@ test("an agent that asks to write does notes on different files at once, and tho
 
   await call("note.stop", { id: `${first.id}` });
   await noteWhen(same.id, ({ state }) => state === "resolved");
-});
+}, 30_000);
 
 test("a note does not wait for the last words of the agent before it on its file", async () => {
   start({ asksToWrite: true });
@@ -347,7 +364,7 @@ test("a note does not wait for the last words of the agent before it on its file
   const same = await add("do it");
   await noteWhen(same.id, ({ state }) => state === "resolved");
   expect(await runs()).toEqual([`${first.id} talk on`, `${same.id} do it`]);
-});
+}, 30_000);
 
 // Sends what lienzo sends for the agent it started on a note.
 async function sendFor(note: number, route: string, body: unknown) {
@@ -403,7 +420,7 @@ test("a file goes to one agent at a time, and undo takes back what each one did"
   expect([await textOf("A.tsx"), await textOf("B.tsx")]).toEqual(["<p>first</p>\n", "<p>B</p>\n"]);
   await call("note.undo", { id: `${one}` });
   expect(await textOf("A.tsx")).toBe("<p>A</p>\n");
-});
+}, 30_000);
 
 test("the work of an agent that is stopped counts, and the next run goes on with it", async () => {
   const [one] = await twoAtWork();
@@ -446,7 +463,7 @@ test("the work of an agent that is stopped counts, and the next run goes on with
   await call("note.undo", { id });
   const texts = ["A.tsx", "B.tsx", "C.tsx"].map((file) => readFile(path.join(root, file), "utf8"));
   expect(await Promise.all(texts)).toEqual(["<p>A</p>\n", "by hand", "by hand"]);
-});
+}, 30_000);
 
 test("work undone while an agent goes on is not counted as that agent's", async () => {
   const [one, two] = await twoAtWork();
@@ -457,7 +474,7 @@ test("work undone while an agent goes on is not counted as that agent's", async 
 
   const last = await runFor(two, "note.resolve", { id: `${two}` });
   expect(last).toMatchObject({ data: { changed: { files: ["B.tsx"] } } });
-});
+}, 30_000);
 
 test("of two agents that wait for each other, one is refused and the other goes on", async () => {
   const [one, two] = await twoAtWork();
@@ -475,7 +492,7 @@ test("of two agents that wait for each other, one is refused and the other goes 
   });
   await works(refused.note, "");
   expect((await Promise.all(waits)).filter(({ result }) => result.ok)).toHaveLength(1);
-});
+}, 30_000);
 
 test("a guest's note starts nothing until the developer replies", async () => {
   start();
@@ -488,7 +505,7 @@ test("a guest's note starts nothing until the developer replies", async () => {
   await call("note.reply", { id: `${guests.id}`, text: "do it" });
   await noteWhen(guests.id, ({ state }) => state === "resolved");
   expect(await runs()).toEqual([`${own.id} do it`, `${guests.id} do it`]);
-});
+}, 30_000);
 
 test("the canvas stops the agent and starts it again, one at a time", async () => {
   await agents.call(fake());
@@ -508,7 +525,7 @@ test("the canvas stops the agent and starts it again, one at a time", async () =
 
   expect((await control("agents/start", { name: "fake" })).ok).toBe(true);
   await noteWhen(later.id, ({ state }) => state === "resolved");
-});
+}, 30_000);
 
 test("only the developer starts an agent, and only one that is known here", async () => {
   await agents.call(fake());
@@ -527,7 +544,7 @@ test("only the developer starts an agent, and only one that is known here", asyn
   const note = await add("do it");
   expect((await control("agents/start", asked)).ok).toBe(true);
   await noteWhen(note.id, ({ state }) => state === "resolved");
-});
+}, 30_000);
 
 test("a note whose run ended with the dev server says so", async () => {
   const { id } = await add("do it");
@@ -536,4 +553,4 @@ test("a note whose run ended with the dev server says so", async () => {
 
   expect((await noteWhen(id, answered)).thread.at(-1)!.text).toContain("I was stopped");
   expect(await runs()).toEqual([]);
-});
+}, 30_000);

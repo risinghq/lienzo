@@ -2,11 +2,21 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { openAhead, withPage } from "../src/media/chrome.ts";
 
 // Stands in for a dev server: it counts the loads of its page, says which one
-// each was, and can tell the open pages that a file changed.
+// each was, and can tell the open pages that a file changed. The page echoes
+// each frame it gets, and says when the moment it may still be greeted passed.
 const PAGE = (load: number) =>
-  `<h1>${load}</h1><script>new WebSocket("ws://" + location.host + "/hot")</script>`;
+  `<h1>${load}</h1><script>
+    const s = new WebSocket("ws://" + location.host + "/hot");
+    addEventListener("load", () => setTimeout(function settled() {
+      if (s.readyState === 1) s.send("settled"); else setTimeout(settled, 20);
+    }, 200));
+    s.onmessage = () => s.send("heard");
+  </script>`;
 
 let loads: number;
+let heard: number;
+let settledAt: Promise<void>;
+let settle: () => void;
 let server: ReturnType<typeof serve>;
 
 function serve() {
@@ -24,13 +34,18 @@ function serve() {
         socket.subscribe("changes");
         socket.send("connected");
       },
-      message() {},
+      message(_socket, data) {
+        if (data === "settled") settle();
+        else heard++;
+      },
     },
   });
 }
 
 beforeEach(() => {
   loads = 0;
+  heard = 0;
+  ({ promise: settledAt, resolve: settle } = Promise.withResolvers());
   server = serve();
 });
 
@@ -47,7 +62,7 @@ const headingIn = (width?: number, mayBeAhead = true) =>
 async function isOpen() {
   while (server.subscriberCount("changes") === 0) await Bun.sleep(20);
   // Past the moment in which a page may still be greeted.
-  await Bun.sleep(600);
+  await settledAt;
 }
 
 test("a page opened ahead serves one drawing, of its own page and size", async () => {
@@ -65,8 +80,17 @@ test("a page opened ahead serves one drawing, of its own page and size", async (
 test("a page opened ahead is not drawn once its files have changed", async () => {
   openAhead(view());
   await isOpen();
-  server.publish("changes", "update");
-  await Bun.sleep(200);
+
+  // A frame that lands inside the page's greeting window does not mark it
+  // stale, and nothing tells the test when the window closed: publish again
+  // and ask for a page again until the server has to serve a new one.
+  for (const deadline = Date.now() + 10_000; loads === 1; await Bun.sleep(20)) {
+    if (Date.now() > deadline) throw new Error("the changed page was never dropped");
+    const sent = heard;
+    server.publish("changes", "update");
+    openAhead(view());
+    for (; heard === sent && Date.now() < deadline; await Bun.sleep(20));
+  }
 
   expect(await headingIn()).toBe("2");
 }, 20_000);

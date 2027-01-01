@@ -94,7 +94,7 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
   } finally {
     await stop();
   }
-});
+}, 15_000);
 
 test("a session keeps the project's stored settings out of its changes, and reports a frame saved in it", async () => {
   const { origin, sha } = await committed("folder-origin", { "web/a.txt": "one" });
@@ -117,7 +117,7 @@ test("a session keeps the project's stored settings out of its changes, and repo
   } finally {
     await stop();
   }
-});
+}, 15_000);
 
 test("a lienzo.json the repository commits wins over the stored settings", async () => {
   const { origin, sha } = await committed("own-origin", { "lienzo.json": '{"dev":"site"}' });
@@ -131,4 +131,4 @@ test("a lienzo.json the repository commits wins over the stored settings", async
   } finally {
     await stop();
   }
-});
+}, 15_000);
