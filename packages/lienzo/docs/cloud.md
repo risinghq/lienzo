@@ -104,6 +104,12 @@ next session starts with them.
 Without an install command, the lockfile decides it. "Remove project" deletes
 the project's settings and frames, and leaves the repository as it is.
 
+A session reaches GitHub and the package registries, and no other site. A
+project that reads from one shows its empty state until its owner adds the site
+under "Network" in the settings. The list applies from the next session on. It
+is not part of `lienzo.json`, so neither a repository nor an agent can add to
+it. The project's code can also send data to a site on the list.
+
 A repository that commits a `lienzo.json` keeps its settings and frames in that
 file, and the service then stores neither.
 

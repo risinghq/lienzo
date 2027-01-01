@@ -3,7 +3,7 @@ import { BASE, SEEN } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { CONTROL, SESSION_ID, START } from "./control.ts";
-import { saveFrames } from "./db.ts";
+import { networkOf, saveFrames } from "./db.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
 import { dropOldEvents, eventsIn, saveEvents } from "./events.ts";
@@ -74,7 +74,7 @@ const isUse = (request: Request) => {
 };
 
 // One container per authoring session, under the same limits as a job, but for
-// the hosts it may reach.
+// the hosts it may reach: these and the ones the project's owner approved.
 //
 // The library never lets a container sleep while a request is in flight, and
 // an open canvas tab always holds streams, so `sleepAfter` alone kept a 6 GiB
@@ -214,11 +214,17 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     return openUntil(signal, await this.forward(request));
   }
 
+  // Runs before the container does, so the install can reach the hosts too.
+  private async openNetwork(id: string): Promise<void> {
+    await this.ctx.storage.put(SESSION_ID, id);
+    await this.setAllowedHosts([...SESSION_HOSTS, ...(await networkOf(this.env.DB, id))]);
+  }
+
   private async forward(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (!this.ctx.container?.running) {
       if (url.pathname !== START) return ended();
-      await this.ctx.storage.put(SESSION_ID, request.headers.get(SESSION_ID));
+      await this.openNetwork(request.headers.get(SESSION_ID)!);
     }
     if (isUse(request)) this.lastUse = Date.now();
 

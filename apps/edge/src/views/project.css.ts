@@ -58,6 +58,14 @@ export const input = css`
   }
 `;
 
+export const lines = css`
+  ${input}
+  height: auto;
+  line-height: 20px;
+  padding: 7px 10px;
+  resize: vertical;
+`;
+
 // The browser's own arrow sits against the edge, so the select draws this one.
 export const select = css`
   align-items: center;

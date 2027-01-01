@@ -166,6 +166,7 @@ async function addSite(token: string): Promise<string> {
 }
 
 type Stored = {
+  hosts: string[];
   root: string;
   config: { dev: string; install?: string; output: string; frames: { id: string; path: string }[] };
 };
@@ -279,6 +280,32 @@ test("a person outside the team signs in on the command line and opens no hosted
   expect(refused.status).toBe(403);
   expect(await refused.text()).toContain("only for our own team");
   expect((await call(`/review/${MAIN}/${DEV}`, zoe)).status).toBe(403);
+});
+
+test("only the owner names the sites a project's sessions may reach", async () => {
+  const [eva, bob] = [await signIn("eva"), await signIn("bob")];
+  const id = await addSite(eva);
+  const hostsOf = async () => (await storedOf(id, eva)).hosts;
+  const allow = (hosts: string, token = eva) => send(`/project/${id}/network`, token, { hosts });
+  expect(await hostsOf()).toEqual([]);
+
+  const saved = await allow(
+    "https://API.example.com/v1/rates\r\ncdn.example.com\r\ncdn.example.com",
+  );
+  expect(saved.status).toBe(303);
+  expect(await hostsOf()).toEqual(["api.example.com", "cdn.example.com"]);
+
+  // An address, this computer, a pattern and a number that reads as an address.
+  for (const refused of ["10.0.0.1", "localhost", "*.example.com", "2130706433", "[::1]"]) {
+    const answer = await allow(`fine.example.com\n${refused}`);
+    expect(answer.status).toBe(400);
+    expect(await answer.text()).toContain("fine.example.com");
+  }
+  expect((await allow("bob.example.com", bob)).status).toBe(404);
+  expect(await hostsOf()).toEqual(["api.example.com", "cdn.example.com"]);
+
+  await allow("");
+  expect(await hostsOf()).toEqual([]);
 });
 
 test("settings change the commands and leave the frames, and adding the repository again keeps them", async () => {
