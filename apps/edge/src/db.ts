@@ -15,11 +15,20 @@ export type Project = {
   repo: string;
   root: string;
   config: Config;
+
+  // What its sessions may reach besides the package registries (network.ts).
+  hosts: string[];
 };
 
-type Row = Omit<Project, "config"> & { config: string };
+export type NewProject = Omit<Project, "id" | "hosts">;
 
-const projectOf = (row: Row): Project => ({ ...row, config: JSON.parse(row.config) });
+type Row = Omit<Project, "config" | "hosts"> & { config: string; hosts: string };
+
+const projectOf = (row: Row): Project => ({
+  ...row,
+  config: JSON.parse(row.config),
+  hosts: JSON.parse(row.hosts),
+});
 
 // A GitHub account. A member may use what the service pays for (members.ts).
 export type Person = { login: string; id: number; isMember: boolean };
@@ -66,7 +75,7 @@ export async function loginOfToken(
 // same repo and folder, so a second `lienzo link` is not a second project.
 export async function saveProject(
   db: D1Database,
-  project: Omit<Project, "id">,
+  project: NewProject,
   now: number,
 ): Promise<string> {
   const found = await db
@@ -90,7 +99,7 @@ export async function saveProject(
 // repository again must not lose the settings it was given.
 export async function addProject(
   db: D1Database,
-  project: Omit<Project, "id">,
+  project: NewProject,
   now: number,
 ): Promise<string> {
   const { owner, repo, root, config } = project;
@@ -119,6 +128,24 @@ export async function saveCommands(db: D1Database, id: string, { dev, install }:
     .prepare(`UPDATE projects SET config = ${changed} WHERE id = ?1`)
     .bind(...values)
     .run();
+}
+
+export async function saveNetwork(db: D1Database, id: string, hosts: string[]) {
+  await db
+    .prepare("UPDATE projects SET hosts = ? WHERE id = ?")
+    .bind(JSON.stringify(hosts), id)
+    .run();
+}
+
+// The hosts the owner of the session's project approved. A session of no project
+// has none.
+export async function networkOf(db: D1Database, session: string): Promise<string[]> {
+  const found = await db
+    .prepare("SELECT hosts FROM projects WHERE id = (SELECT project FROM sessions WHERE id = ?)")
+    .bind(session)
+    .first<{ hosts: string }>();
+
+  return found ? JSON.parse(found.hosts) : [];
 }
 
 // Keeps the frames a session drew in the project it was opened from, when they
@@ -155,7 +182,9 @@ export async function recentProjects(db: D1Database, owner: string): Promise<Lis
 
 export async function projectsOf(db: D1Database, owner: string): Promise<Project[]> {
   const { results } = await db
-    .prepare("SELECT id, owner, repo, root, config FROM projects WHERE owner = ? ORDER BY created")
+    .prepare(
+      "SELECT id, owner, repo, root, config, hosts FROM projects WHERE owner = ? ORDER BY created",
+    )
     .bind(owner)
     .all<Row>();
 
@@ -164,7 +193,7 @@ export async function projectsOf(db: D1Database, owner: string): Promise<Project
 
 export async function findProject(db: D1Database, id: string): Promise<Project | undefined> {
   const row = await db
-    .prepare("SELECT id, owner, repo, root, config FROM projects WHERE id = ?")
+    .prepare("SELECT id, owner, repo, root, config, hosts FROM projects WHERE id = ?")
     .bind(id)
     .first<Row>();
 

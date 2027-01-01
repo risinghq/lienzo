@@ -22,6 +22,7 @@ import {
   projectsPage,
   removeOwnProject,
   saveSettings,
+  saveHosts,
   settingsPage,
 } from "./pages.ts";
 import { createProject, listProjects, showProject } from "./projects.ts";
@@ -99,6 +100,9 @@ app.get("/project/:id/settings", page, (c) =>
 );
 app.post("/project/:id/settings", page, (c) =>
   saveSettings(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.post("/project/:id/network", page, (c) =>
+  saveHosts(c.env, c.var.author, c.req.raw, c.req.param("id")),
 );
 app.post("/project/:id/remove", page, (c) =>
   removeOwnProject(c.env, c.var.author, c.req.raw, c.req.param("id")),

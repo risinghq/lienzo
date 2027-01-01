@@ -142,7 +142,18 @@ export function showProject({ login, project, branches, search, session }: Shown
   });
 }
 
-type Settings = { login: string; project: Project; folder: Folder | undefined; isSaved: boolean };
+// What the last form sent came to.
+export type Answer = {
+  saved?: string | null;
+  refused?: { typed: string; reason: string };
+};
+
+type Settings = {
+  login: string;
+  project: Project;
+  folder: Folder | undefined;
+  answer: Answer;
+};
 
 const Remove: FC<{ project: Project }> = ({ project }) => (
   <>
@@ -169,7 +180,14 @@ const Remove: FC<{ project: Project }> = ({ project }) => (
   </>
 );
 
-const Commands: FC<Omit<Settings, "login">> = ({ project, folder, isSaved }) => {
+const Save: FC<{ isSaved: boolean }> = ({ isSaved }) => (
+  <div class={styles.save}>
+    {isSaved ? <span role="status">Saved. The next session uses it.</span> : null}
+    <button class={primary}>Save</button>
+  </div>
+);
+
+const Commands: FC<Omit<Settings, "login">> = ({ project, folder, answer }) => {
   const { dev, install } = project.config;
   const scripts = [...new Set([dev, ...(folder?.scripts ?? [])])];
 
@@ -210,37 +228,81 @@ const Commands: FC<Omit<Settings, "login">> = ({ project, folder, isSaved }) => 
           </p>
         </div>
       </div>
-      <div class={styles.save}>
-        {isSaved ? <span role="status">Saved. The next session uses it.</span> : null}
-        <button class={primary}>Save</button>
-      </div>
+      <Save isSaved={answer.saved === "commands"} />
     </form>
   );
 };
 
-export const showSettings = ({ login, project, folder, isSaved }: Settings) =>
-  showPage({
-    title: `Settings of ${nameOf(project.repo)}`,
-    crumbs: [
-      PROJECTS,
-      { name: nameOf(project.repo), to: `/project/${project.id}` },
-      { name: "Settings" },
-    ],
-    login,
-    children: (
-      <>
-        <Head title="Settings" about={placeOf(project)} />
-        {folder?.hasConfig ? (
-          <div class={rows.sheet}>
-            <p class={rows.empty}>
-              This repository has its own lienzo.json, so sessions use that file. Change the
-              settings there.
+const Network: FC<Omit<Settings, "login" | "folder">> = ({ project, answer }) => {
+  const { refused, saved } = answer;
+
+  return (
+    <>
+      <h2 class={section}>Network</h2>
+      {refused ? (
+        <p class={wrong} role="alert">
+          {refused.reason}
+        </p>
+      ) : null}
+      <form class={rows.sheet} method="post" action={`/project/${project.id}/network`}>
+        <div class={styles.fields}>
+          <div>
+            <label class={styles.label} for="hosts">
+              Sites the project reads from
+            </label>
+            <textarea
+              class={styles.lines}
+              id="hosts"
+              name="hosts"
+              rows={3}
+              placeholder="api.example.com"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck={false}
+              aria-describedby="hosts-hint"
+              aria-invalid={refused ? "true" : undefined}
+            >
+              {refused?.typed ?? project.hosts.join("\n")}
+            </textarea>
+            <p class={styles.hint} id="hosts-hint">
+              One to a line. A session reaches GitHub and the package registries, and nothing else
+              until you add it here. The project's code can send data to these sites too.
             </p>
           </div>
-        ) : (
-          <Commands project={project} folder={folder} isSaved={isSaved} />
-        )}
-        <Remove project={project} />
-      </>
-    ),
-  });
+        </div>
+        <Save isSaved={saved === "network"} />
+      </form>
+    </>
+  );
+};
+
+export const showSettings = ({ login, project, folder, answer }: Settings, status: number) =>
+  showPage(
+    {
+      title: `Settings of ${nameOf(project.repo)}`,
+      crumbs: [
+        PROJECTS,
+        { name: nameOf(project.repo), to: `/project/${project.id}` },
+        { name: "Settings" },
+      ],
+      login,
+      children: (
+        <>
+          <Head title="Settings" about={placeOf(project)} />
+          {folder?.hasConfig ? (
+            <div class={rows.sheet}>
+              <p class={rows.empty}>
+                This repository has its own lienzo.json, so sessions use that file. Change the
+                settings there.
+              </p>
+            </div>
+          ) : (
+            <Commands project={project} folder={folder} answer={answer} />
+          )}
+          <Network project={project} answer={answer} />
+          <Remove project={project} />
+        </>
+      ),
+    },
+    status,
+  );

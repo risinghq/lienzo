@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } fr
 import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
-import { addProject, findProject } from "../src/db.ts";
+import { addProject, findProject, saveNetwork } from "../src/db.ts";
 import { admit } from "../src/hours.ts";
 import { migrate } from "./d1.ts";
 
@@ -39,6 +39,11 @@ class FakeContainer {
   started = 0;
   stopped = 0;
   scheduled: string[] = [];
+
+  allowedHosts: string[] = [];
+  async setAllowedHosts(hosts: string[]) {
+    this.allowedHosts = hosts;
+  }
 
   async startAndWaitForPorts() {
     if (!this.ctx.container.running) {
@@ -201,8 +206,11 @@ test("the frames drawn in a session are kept in its project, each minute and at 
   await admit(db, { id: opened, name: "site", owner: user, project: id }, now);
   const framesOf = async () => (await findProject(db, id))!.config.frames.map(({ path }) => path);
 
+  await saveNetwork(db, id, ["api.example.com"]);
+
   session = opened;
   await runner.fetch(start());
+  expect(runner.allowedHosts).toContain("api.example.com");
   runner.settings = { dev: "rm", frames: [{ id: "home", path: "/" }] };
   advance(60);
   await runChecks(runner);

@@ -1,15 +1,16 @@
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { branchesOf } from "./branches.ts";
-import { recentProjects, removeProject, saveCommands } from "./db.ts";
+import { recentProjects, removeProject, saveCommands, saveNetwork, type Project } from "./db.ts";
 import { formOf } from "./form.ts";
 import { credentialsOf } from "./github.ts";
 import { openSessionOf } from "./hours.ts";
 import { folderOf } from "./inspect.ts";
 import { githubToken, toLogin } from "./login.ts";
+import { networkIn } from "./network.ts";
 import { importProject, ownProject } from "./projects.ts";
 import { reachOf } from "./reach.ts";
 import { showNotice } from "./views/opening.tsx";
-import { showProject, showSettings } from "./views/project.tsx";
+import { showProject, showSettings, type Answer } from "./views/project.tsx";
 import { showApps, showProjects } from "./views/projects.tsx";
 import { showRepositories } from "./views/repositories.tsx";
 
@@ -110,6 +111,15 @@ export async function projectPage(
   return showProject({ login: author, project, branches, search, session });
 }
 
+async function settingsOf(env: AccountEnv, author: string, project: Project, answer: Answer) {
+  // A project whose repository is gone can still be removed here.
+  const app = credentialsOf(env);
+  const isReadable = await canRead(env, author, project.repo);
+  const folder = app && isReadable ? await folderOf(app, project.repo, project.root) : undefined;
+
+  return showSettings({ login: author, project, folder, answer }, answer.refused ? 400 : 200);
+}
+
 // GET /project/<id>/settings
 export async function settingsPage(
   env: AccountEnv,
@@ -120,13 +130,9 @@ export async function settingsPage(
   const project = await ownProject(env, author, id);
   if (!project) return noProject(author);
 
-  // A project whose repository is gone can still be removed here.
-  const app = credentialsOf(env);
-  const isReadable = await canRead(env, author, project.repo);
-  const folder = app && isReadable ? await folderOf(app, project.repo, project.root) : undefined;
-  const isSaved = new URL(request.url).searchParams.has("saved");
+  const saved = new URL(request.url).searchParams.get("saved");
 
-  return showSettings({ login: author, project, folder, isSaved });
+  return settingsOf(env, author, project, { saved });
 }
 
 // POST /project/<id>/settings  form: {dev, install}
@@ -145,7 +151,27 @@ export async function saveSettings(
     install: install || undefined,
   });
 
-  return redirect(request, `/project/${id}/settings?saved`);
+  return redirect(request, `/project/${id}/settings?saved=commands`);
+}
+
+// POST /project/<id>/network  form: {hosts}
+export async function saveHosts(
+  env: AccountEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+
+  const { hosts: typed = "" } = await formOf(request);
+  const network = networkIn(typed);
+  if (!network.ok) {
+    return settingsOf(env, author, project, { refused: { typed, reason: network.reason } });
+  }
+  await saveNetwork(env.DB, id, network.hosts);
+
+  return redirect(request, `/project/${id}/settings?saved=network`);
 }
 
 // POST /project/<id>/remove
