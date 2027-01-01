@@ -112,7 +112,10 @@ function hearProject(events: EventSource) {
     isBroken = true;
   });
   events.addEventListener("open", () => {
-    if (isBroken) bumpRevision();
+    if (isBroken) {
+      bumpRevision();
+      stepsChanged();
+    }
     isBroken = false;
   });
 

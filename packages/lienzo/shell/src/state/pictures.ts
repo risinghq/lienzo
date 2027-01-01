@@ -42,7 +42,11 @@ export function pictureOf(frame: Frame): string | null | undefined {
   return version ? urlOf(`frame/${key}?${version}`) : version;
 }
 
-export const streamOpened = () => void setOpenings((count) => count + 1);
+// A server that refused pictures may have been restarted, so it is asked again.
+export function streamOpened() {
+  setIsRefused(false);
+  setOpenings((count) => count + 1);
+}
 
 export function pictureDrawn({ key, version }: FramePicture) {
   heard.set(key, performance.now());
