@@ -169,6 +169,16 @@ export async function handle(request: Request, env: Env): Promise<Response> {
   return session ? serveSession(request, env, session) : app.fetch(request, env);
 }
 
+// The wildcard DNS record points nowhere, so Cloudflare answers one of these for
+// a name that no site owns. A tunnel that is down answers 530 instead.
+const NO_ORIGIN = [522, 523];
+
+async function passOn(request: Request): Promise<Response> {
+  const response = await fetch(request);
+
+  return NO_ORIGIN.includes(response.status) ? refuse(404, "no such site") : response;
+}
+
 // The route `*.rising.sh/*` also catches hosts this Worker does not own, since
 // a route may only wildcard the start of a hostname. Those go on to their origin.
 export default {
@@ -177,6 +187,6 @@ export default {
 
     const session = await sessionOf(env, request);
 
-    return session ? serveSession(request, env, session) : fetch(request);
+    return session ? serveSession(request, env, session) : passOn(request);
   },
 } satisfies ExportedHandler<Env>;
