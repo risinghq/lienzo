@@ -16,8 +16,12 @@ permissions:
 
 jobs:
   check:
-    name: mise run check
+    name: check ${{ matrix.part }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,4 +30,4 @@ jobs:
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
 
       - run: mise run install
-      - run: mise run check
+      - run: mise run check:part ${{ matrix.part }}
