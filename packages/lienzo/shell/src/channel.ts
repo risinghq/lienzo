@@ -100,8 +100,19 @@ function hearPeople(events: EventSource) {
   events.addEventListener("error", () => setOthers([]));
 }
 
+// Files may have changed while the stream was down.
+let isBroken = false;
+
 function hearProject(events: EventSource) {
   events.addEventListener("open", streamOpened);
+
+  events.addEventListener("error", () => {
+    isBroken = true;
+  });
+  events.addEventListener("open", () => {
+    if (isBroken) bumpRevision();
+    isBroken = false;
+  });
 
   events.addEventListener(PICTURE_DRAWN, ({ data }: MessageEvent<string>) =>
     pictureDrawn(JSON.parse(data) as FramePicture),

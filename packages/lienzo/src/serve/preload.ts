@@ -6,6 +6,7 @@ import { API, type ProjectInfo } from "../protocol.ts";
 import { astroStyles } from "./astro-styles.ts";
 import { connectionTo } from "./channel.ts";
 import { componentMeta } from "./component-meta.ts";
+import { addBridge } from "./early.ts";
 import { BUILD, DEV, PORT, PROJECT } from "./env.ts";
 import { allowFraming } from "./framing.ts";
 import { linkedStyles } from "./linked-styles.ts";
@@ -43,8 +44,11 @@ const listen = http.Server.prototype.listen;
 if (dev) {
   http.Server.prototype.listen = function (this: http.Server, ...args: Parameters<typeof listen>) {
     this.once("listening", () => void report(this));
-    this.prependListener("request", (_, response) => {
-      if (servers.size > 0) allowFraming(response);
+    this.prependListener("request", (request, response) => {
+      if (servers.size === 0) return;
+
+      allowFraming(response);
+      addBridge(request, response);
     });
     return listen.apply(this, args);
   } as typeof listen;

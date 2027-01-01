@@ -1,6 +1,6 @@
 import type { Applied, Matched } from "../../../src/bridge/protocol.ts";
 import type { Result, RuleData } from "../../../src/protocol.ts";
-import { read } from "../api.ts";
+import { readSource } from "../api.ts";
 
 const dataOf = <T>(results: Result[]) =>
   results.flatMap((result) => (result.ok ? [result.data as T] : []));
@@ -11,7 +11,7 @@ const once = (rules: RuleData[]) =>
 // Asks for a stylesheet's rules in one call, which carries its whole text.
 async function find({ css, from, offsets }: Matched): Promise<Applied<Result>> {
   const all = JSON.stringify([...offsets.own, ...offsets.generated]);
-  const answer = await read("rule.find", { css, offsets: all, ...(from && { from }) });
+  const answer = await readSource("rule.find", { css, offsets: all, ...(from && { from }) });
   const found = answer.ok ? (answer.data as Result[]) : [];
 
   return { own: found.slice(0, offsets.own.length), generated: found.slice(offsets.own.length) };

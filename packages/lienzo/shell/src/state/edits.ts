@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
 import { fileOf } from "../../../src/source/location.ts";
-import { run, whereIs } from "../api.ts";
+import { run, sourceChanged, whereIs } from "../api.ts";
 import { restoreFrames } from "./frames.ts";
 import { inOrder, step } from "./history.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
@@ -9,7 +9,11 @@ import { addresses, follow, isPlaced, setSelected } from "./selection.ts";
 
 const [revision, setRevision] = createSignal(0);
 export { revision };
-export const bumpRevision = () => setRevision((count) => count + 1);
+
+export function bumpRevision() {
+  sourceChanged();
+  setRevision((count) => count + 1);
+}
 
 let sent = 0;
 let answers = 0;

@@ -4,6 +4,7 @@ import type { Agents } from "../attend/runner.ts";
 import { idsIn } from "../project/address.ts";
 import type { Project } from "../project/project.ts";
 import { bridgeScript } from "../bridge/script.ts";
+import { INLINE } from "../protocol.ts";
 import { familyOf } from "../source/family.ts";
 import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
@@ -45,6 +46,31 @@ export default function lienzo(
     return isSolid(file) ? path.posix.relative(root, id) : undefined;
   };
 
+  // The file's text with its marks, or nothing when it takes none. Throws on a
+  // file lienzo cannot read.
+  const marked = (id: string, code: string) => {
+    const found = languageOf(id);
+    if (!found.ok) return undefined;
+
+    // Addresses are relative to the project root, which a framework's
+    // Vite root may sit under: Nuxt's is the `app/` directory.
+    const relative = path
+      .relative(project?.root ?? root, id)
+      .split(path.sep)
+      .join("/");
+    if (relative.startsWith("..")) return undefined;
+
+    const stamped = stamp(found.language, relative, code, {
+      usages: usagesIn(relative),
+      named: server !== undefined && isSolid(relative),
+      address: server && project ? idsIn(project, relative, code) : undefined,
+    });
+    const name = server && placed(relative, id);
+    if (name && stamped) places.keep(id, name, stamped.tags());
+
+    return stamped && { code: stamped.code, map: stamped.map };
+  };
+
   const plugin: Plugin = {
     name: "lienzo",
     apply: (_, env) => build || env.command === "serve",
@@ -70,7 +96,7 @@ export default function lienzo(
         return [
           {
             tag: "script",
-            attrs: { "data-lienzo-bridge": "" },
+            attrs: { [INLINE]: "" },
             children: await bridgeScript(),
             injectTo: "head-prepend" as const,
           },
@@ -90,29 +116,10 @@ export default function lienzo(
         // component's style, or for another form of it, as `?raw` does.
         if (id.includes("?") || id.includes("/node_modules/")) return undefined;
 
-        const found = languageOf(id);
-        if (!found.ok) return undefined;
-
-        // Addresses are relative to the project root, which a framework's
-        // Vite root may sit under: Nuxt's is the `app/` directory.
-        const relative = path
-          .relative(project?.root ?? root, id)
-          .split(path.sep)
-          .join("/");
-        if (relative.startsWith("..")) return undefined;
-
         // A file lienzo cannot read goes to the framework as it is, and the
         // framework reports the error at its own line.
         try {
-          const stamped = stamp(found.language, relative, code, {
-            usages: usagesIn(relative),
-            named: server !== undefined && isSolid(relative),
-            address: server && project ? idsIn(project, relative, code) : undefined,
-          });
-          const name = server && placed(relative, id);
-          if (name && stamped) places.keep(id, name, stamped.tags());
-
-          return stamped && { code: stamped.code, map: stamped.map };
+          return marked(id, code);
         } catch (error) {
           this.warn(`left unmarked: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;
@@ -132,5 +139,31 @@ export default function lienzo(
     },
   };
 
-  return [plugin, places.plugin, ...(project ? [canvasPlugin(project, agents)] : [])];
+  // Astro compares a changed file with the text it compiled, which holds the
+  // marks. Given the file as written, it takes each edit of a style for one of
+  // the markup and reloads the page.
+  const reread: Plugin = {
+    name: "lienzo:reread",
+    apply: "serve",
+
+    // Astro's own plugin comes earlier in the list.
+    handleHotUpdate: {
+      order: "pre",
+      handler(context) {
+        const { file, read } = context;
+        if (familyOf(file) !== "astro") return;
+
+        context.read = async () => {
+          const code = await read();
+          try {
+            return marked(file, code)?.code ?? code;
+          } catch {
+            return code;
+          }
+        };
+      },
+    },
+  };
+
+  return [plugin, reread, places.plugin, ...(project ? [canvasPlugin(project, agents)] : [])];
 }

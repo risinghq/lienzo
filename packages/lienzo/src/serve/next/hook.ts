@@ -6,8 +6,8 @@ import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { BASE } from "../../protocol.ts";
 import { CANVAS, SCHEME } from "../env.ts";
+import { addBridge } from "../early.ts";
 import { allowFraming } from "../framing.ts";
-import { addBridge } from "./early.ts";
 
 // Loaded with `node --import` into each process of `next dev`. Next's server
 // gets lienzo's loader in the config it loads, forwards the canvas and its API

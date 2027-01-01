@@ -1,5 +1,11 @@
 import { createEffect, createMemo, onCleanup, untrack } from "solid-js";
-import { BRIDGE, HAS_BRIDGE, windowName, type ShownVersion } from "../../../src/protocol.ts";
+import {
+  BRIDGE,
+  HAS_BRIDGE,
+  INLINE,
+  windowName,
+  type ShownVersion,
+} from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
 import { tell } from "../state/bridge.ts";
 import { documents, type Frame } from "../state/frames.ts";
@@ -9,8 +15,6 @@ import { source } from "../state/source.ts";
 import { isLayer, isStill, tierOf } from "../state/tier.ts";
 import { themeOf } from "../state/tokens.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
-
-const MARK = "data-lienzo-bridge";
 
 function addScript(page: Document, source: string, module: boolean, mark?: string) {
   const script = page.createElement("script");
@@ -26,8 +30,8 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
     if (!page?.head) return;
 
     const hasBridge =
-      HAS_BRIDGE in iframe.contentWindow! || page.querySelector(`script[${MARK}]`) !== null;
-    if (!hasBridge) addScript(page, BRIDGE, false, MARK);
+      HAS_BRIDGE in iframe.contentWindow! || page.querySelector(`script[${INLINE}]`) !== null;
+    if (!hasBridge) addScript(page, BRIDGE, false, INLINE);
     if (client !== null && !page.querySelector(`script[src="${client}"]`)) {
       addScript(page, client, true);
     }

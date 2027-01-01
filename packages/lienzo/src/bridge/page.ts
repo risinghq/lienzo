@@ -7,6 +7,7 @@ import { componentsOf, drawnBy } from "./components.ts";
 import { computedOf } from "./computed.ts";
 import { requestsOf, wireData } from "./data.ts";
 import { dragsIn } from "./drag.ts";
+import { keepFocusOut } from "./focus.ts";
 import { gapsOf } from "./gaps.ts";
 import { elementAt } from "./hit.ts";
 import { insetsOf } from "./insets.ts";
@@ -685,6 +686,7 @@ if (document.currentScript?.hasAttribute(EARLY)) document.currentScript.remove()
 if (parent !== window || windowState()) wireData();
 
 if (parent !== window) {
+  keepFocusOut();
   wireStill();
   wire();
   hideScrollbars();
