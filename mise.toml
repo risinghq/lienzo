@@ -15,3 +15,9 @@ run = [
   "bun run format:check",
   "bun run --workspaces --if-present test",
 ]
+
+# `cap verify` runs one part on each of several hosts, and CI on each of several
+# runners: mise run check:part 2/3
+[tasks."check:part"]
+description = "Run one part of the check task, given as I/N"
+run = "sh scripts/check-part.sh"
