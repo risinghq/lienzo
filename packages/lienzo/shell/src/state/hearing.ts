@@ -10,8 +10,9 @@ import { documents, frames } from "./frames.ts";
 import { hiddenIn } from "./hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
 import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
+import { forgetCarried } from "./moving.ts";
 import { setNotice } from "./notice.ts";
-import { dragged } from "./pageDrag.ts";
+import { dragged, leaveDrag } from "./pageDrag.ts";
 import { askPointer, followPeople, pointedIn } from "./people.ts";
 import { pointerAt } from "./point.ts";
 import { saw } from "./problems.ts";
@@ -29,6 +30,8 @@ import { pan, zoomByWheel } from "./view.ts";
 // The page of a frame stopped. What it told of its versions and its layers
 // still holds, for the page that starts in its place.
 export function sleep(frame: string) {
+  leaveDrag(frame);
+  forgetCarried(frame);
   abandon(frame);
   untrackFrame(frame);
   forgetWriting(frame);
@@ -83,6 +86,8 @@ function heard(frame: string, notice: Notice) {
   if (event === "ready") {
     saw({ fresh: frame });
     setReady(frame, false);
+    leaveDrag(frame);
+    forgetCarried(frame);
     forgetWriting(frame);
     track(frame, true);
     tell(frame, "keys", { chords: chords() });

@@ -1,7 +1,7 @@
 import { untrack } from "solid-js";
 import { CHANNEL, type Call, type Methods, type Reply } from "../../../src/bridge/protocol.ts";
 import { wake } from "./awaited.ts";
-import { documents } from "./frames.ts";
+import { documents, frames } from "./frames.ts";
 import { isReady } from "./ready.ts";
 
 type Waiting = {
@@ -14,6 +14,8 @@ type Waiting = {
 
 const waiting = new Map<number, Waiting>();
 let counter = 0;
+
+const gone = () => new Error("the frame is gone");
 
 export const originOf = (iframe: HTMLIFrameElement) =>
   iframe.src ? new URL(iframe.src).origin : location.origin;
@@ -32,6 +34,8 @@ export function ask<K extends keyof Methods>(
   method: K,
   params: Methods[K]["params"],
 ): Promise<Methods[K]["result"]> {
+  if (!untrack(() => frames.some((one) => one.id === frame))) return Promise.reject(gone());
+
   const id = ++counter;
   // A page that has drawn nothing yet is asked once it has.
   if (untrack(() => isReady(frame))) post(frame, { channel: CHANNEL, id, method, params });
@@ -72,6 +76,6 @@ export function abandon(frame: string) {
     if (call.frame !== frame) continue;
 
     waiting.delete(id);
-    call.reject(new Error("the frame is gone"));
+    call.reject(gone());
   }
 }

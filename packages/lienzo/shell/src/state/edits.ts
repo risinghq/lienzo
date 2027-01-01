@@ -26,12 +26,24 @@ export const isEditing = () => sent > 0;
 // How many edits of this canvas were answered. Each can move the selection.
 export const answered = () => answers;
 
+// The server may have made the edit and only its answer was lost, so this does
+// not say that nothing changed.
+const UNANSWERED = {
+  ok: false as const,
+  reason: "lienzo did not answer. Check the connection, then look whether the edit was made.",
+};
+
+// The line of the element a refused edit was to. The refusal is shown without
+// it when it cannot be read.
+const lineOf = async (at: string | undefined) =>
+  (at && (await whereIs(at).catch(() => undefined))) || undefined;
+
+// Never rejects: an edit that got no answer is a refused one.
 async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result> {
   sent++;
-  const result = await inOrder(send).finally(() => {
-    sent--;
-    answers++;
-  });
+  const result = await inOrder(send).catch(() => UNANSWERED);
+  sent--;
+  answers++;
 
   if (result.ok && isPlaced(result.data)) follow(result.data);
   if (
@@ -46,10 +58,9 @@ async function settle(send: () => Promise<Result>, edit?: Edit): Promise<Result>
     );
   }
 
-  if (!result.ok) {
-    const at = edit?.params.at;
-    showRefusal(result.reason, edit, (at && (await whereIs(at))) || undefined);
-  } else if (edit?.name === "element.remove") offerRestore("Element deleted.");
+  if (result === UNANSWERED) showRefusal(result.reason);
+  else if (!result.ok) showRefusal(result.reason, edit, await lineOf(edit?.params.at));
+  else if (edit?.name === "element.remove") offerRestore("Element deleted.");
   else clearNotice();
 
   bumpRevision();

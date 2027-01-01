@@ -16,7 +16,7 @@ type Following = {
   cancel(): unknown;
 };
 
-let following: Following | undefined;
+let following: (Following & { frame: string }) | undefined;
 
 // Whether the press was on a selected element or on something in one. The
 // outermost element of a page has no other place to go to.
@@ -57,15 +57,25 @@ function sweepFrom(frame: string, from: { x: number; y: number }, adds: boolean)
   return { move: (pointer) => sweep() && sweepTo(pointer), end: endSweep, cancel: cancelSweep };
 }
 
+// The page that told of the drag stopped or loaded again, so it will not tell
+// of the end.
+export function leaveDrag(frame: string) {
+  if (following?.frame !== frame) return;
+
+  void following.cancel();
+  following = undefined;
+}
+
 export function dragged(frame: string, drag: Events["drag"]) {
   if (drag.phase === "start") {
     const { x, y, path, add } = drag;
     const held = selection();
     setHovered(undefined);
-    following =
+    const begun =
       !add && isHeld(frame, path)
         ? (moveFreely(held, pointerAt(frame, { x, y })) ?? moveInCode(held))
         : sweepFrom(frame, { x, y }, add);
+    following = { ...begun, frame };
     return;
   }
 

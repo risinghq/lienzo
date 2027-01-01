@@ -114,6 +114,9 @@ export function restoreFrames(snapshot: string, from?: string) {
   // step does not drop the element the person had selected.
   if (ids.length > 0) selectFrames(ids);
   else setFrameIds([]);
+  const target = selected();
+  if (target && !byId.has(target.frame)) setSelected(undefined);
+
   if (JSON.stringify(restored.guides) !== JSON.stringify(left?.guides)) {
     setCanvasGuides(restored.guides);
   }
