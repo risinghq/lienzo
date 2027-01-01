@@ -1,5 +1,5 @@
 import type http from "node:http";
-import { BRIDGE, EARLY } from "../../protocol.ts";
+import { BASE, BRIDGE, EARLY, INLINE } from "../protocol.ts";
 
 const TAG = `<script src="${BRIDGE}" ${EARLY}></script>`;
 
@@ -14,13 +14,14 @@ const isDocument = ({ headers }: http.IncomingMessage) =>
 const isHtml = (response: http.ServerResponse) =>
   String(response.getHeader("content-type")).startsWith("text/html");
 
-// Puts the bridge first in the head of a page that Next answers with, so that
-// it runs before the page's own scripts, as it does with Vite. The canvas adds
-// it to a page without one, but only once the page has loaded.
+// Puts the bridge first in the head of a page that a server draws, so that it
+// runs before the page's own scripts, as it does in a page that goes through
+// Vite's `transformIndexHtml`. The canvas adds it to a page without one, but only
+// once the page has loaded.
 export function addBridge(request: http.IncomingMessage, response: http.ServerResponse) {
-  if (!isDocument(request)) return;
+  if (!isDocument(request) || request.url?.startsWith(BASE)) return;
 
-  // Next answers uncompressed, so that the head can be found.
+  // The server answers uncompressed, so that the head can be found.
   delete request.headers["accept-encoding"];
 
   const writeHead = response.writeHead.bind(response) as Send;
@@ -56,7 +57,7 @@ export function addBridge(request: http.IncomingMessage, response: http.ServerRe
     const head = /<head(\s[^>]*)?>/i.exec(page);
     read += page.length;
     isDone = head !== null || read > MOST_READ;
-    if (!head) return chunk;
+    if (!head || page.includes(INLINE)) return chunk;
 
     const at = head.index + head[0].length;
 

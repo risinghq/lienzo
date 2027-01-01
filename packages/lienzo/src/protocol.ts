@@ -152,6 +152,9 @@ export type Person = Presence & { id: number; guest?: true };
 // The script a framed page runs to answer the canvas.
 export const BRIDGE = `${BASE}bridge.js`;
 
+// On the script's tag when the page carries it inline, or the canvas added it.
+export const INLINE = "data-lienzo-bridge";
+
 // On the script's tag when a server put it in the page, ahead of the page's own
 // scripts. It takes the tag out, which the page's framework did not draw, and
 // sets this property on the window, so the canvas does not add another.

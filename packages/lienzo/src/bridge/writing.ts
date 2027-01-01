@@ -1,5 +1,6 @@
 import { flat, isBlank } from "../source/pieces.ts";
 import { LANDING_MS, showAhead } from "./ahead.ts";
+import { take } from "./focus.ts";
 
 // Text typed over in the page itself. The page's own text node stays where it
 // is, emptied, with a field beside it: a framework that lost its node would
@@ -80,7 +81,7 @@ export function writingIn({ began, ended }: Told) {
     node.after(field, after);
 
     open = { id: ++counter, node, raw, shown, field, after, isVerbatim };
-    field.focus();
+    take(field);
     getSelection()?.selectAllChildren(field);
     field.addEventListener("blur", () => end());
 

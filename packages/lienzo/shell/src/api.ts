@@ -99,6 +99,27 @@ export function read(name: string, params: Params): Promise<Result> {
   return answered.promise;
 }
 
+const known = new Map<string, Promise<Result>>();
+
+// Runs a command whose answer depends on the source and on `params` alone, once
+// for each until the source changes. A page reports many changes that leave both
+// as they were.
+export function readSource(name: string, params: Params): Promise<Result> {
+  const key = JSON.stringify([name, params]);
+  const before = known.get(key);
+  if (before) return before;
+
+  const answer = read(name, params);
+  known.set(key, answer);
+  answer.catch(() => {
+    if (known.get(key) === answer) known.delete(key);
+  });
+
+  return answer;
+}
+
+export const sourceChanged = () => known.clear();
+
 // The line an element stands on, as `src/App.tsx:12:5`, or null when it is
 // gone. Undefined when the server cannot tell, as while its file does not parse.
 export async function whereIs(at: string): Promise<string | null | undefined> {
