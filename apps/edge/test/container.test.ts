@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
+import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
 import { addProject, findProject } from "../src/db.ts";
@@ -9,6 +10,8 @@ const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
 const db = platform.env.DB;
 beforeAll(() => migrate(db));
 afterAll(() => platform.dispose());
+
+const SIGNALLED: StopParams = { exitCode: 143, reason: "runtime_signal" };
 
 // Stands in for @cloudflare/containers: the runtime's container and the
 // library's scheduler, which bun cannot load.
@@ -59,7 +62,7 @@ class FakeContainer {
   async stop() {
     this.ctx.container.running = false;
     this.stopped++;
-    await (this as unknown as { onStop(): Promise<void> }).onStop();
+    await (this as unknown as { onStop(how: StopParams): Promise<void> }).onStop(SIGNALLED);
   }
 
   async schedule(_seconds: number, callback: string) {
@@ -243,12 +246,13 @@ test("how lienzo did in a session is checked, kept once, and for 30 days", async
   expect(await eventsOf()).toEqual([
     { kind: "start", name: "install", at: install.at, ms: 900 },
     { kind: "shown", name: "edit", at: edit.at, ms: 40 },
+    { kind: "end", name: "closed", at: now, ms: null },
     { kind: "command", name: "text.set", at: now, ms: 5 },
   ]);
 
   advance(31 * 24 * 3600);
-  await runner.onStop();
-  expect(await eventsOf()).toEqual([]);
+  await runner.onStop(SIGNALLED);
+  expect(await eventsOf()).toEqual([{ kind: "end", name: "closed", at: now, ms: null }]);
 });
 
 test("nothing starts a stopped session again, since its clone is gone", async () => {

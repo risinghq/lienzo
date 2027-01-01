@@ -1,4 +1,4 @@
-import { Container } from "@cloudflare/containers";
+import { Container, type StopParams } from "@cloudflare/containers";
 import { BASE, SEEN } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
 import { parseConfig } from "@risinghq/lienzo/config";
@@ -89,6 +89,9 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   allowedHosts = SESSION_HOSTS;
   entrypoint = ["sh", "-c", trusting("lienzo session --work /work")];
   lastUse = Date.now();
+  // Why lienzo ends the session. Empty when the container stops on its own, as
+  // in a deploy or a crash.
+  private ending?: "closed" | "idle" | "out of time";
   // Aborts when the links issued so far are revoked.
   private links = new AbortController();
 
@@ -101,7 +104,10 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
 
     const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
     const [mayRun] = await Promise.all([this.reportHours(), this.keepFrames(), this.keepEvents()]);
-    if (isIdle || !mayRun) await this.stop();
+    if (isIdle || !mayRun) {
+      this.ending ??= isIdle ? "idle" : "out of time";
+      await this.stop();
+    }
 
     // A container that is slow to stop is asked again.
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
@@ -122,13 +128,21 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     }
   }
 
-  override async onStop(): Promise<void> {
+  override async onStop({ exitCode, reason }: StopParams): Promise<void> {
     const id = await this.ctx.storage.get<string>(SESSION_ID);
-    if (id !== undefined) await recordEnd(this.env.DB, id, Date.now());
-    await dropOldEvents(this.env.DB, Date.now());
+    const at = Date.now();
+
+    if (id !== undefined) {
+      await recordEnd(this.env.DB, id, at);
+      const name = this.ending ?? "container stopped";
+      const text = `${reason}, code ${exitCode}`;
+      await saveEvents(this.env.DB, id, [{ at, n: 0, kind: "end", name, text }]);
+    }
+    await dropOldEvents(this.env.DB, at);
   }
 
   async end(): Promise<void> {
+    this.ending ??= "closed";
     if (this.ctx.container?.running) await Promise.all([this.keepFrames(), this.keepEvents()]);
     await this.stop();
   }
