@@ -470,7 +470,9 @@ test("a host the route catches by its wildcard goes on to its origin", async () 
   globalThis.fetch = (async (request: Request) => {
     origin.push(request.url);
 
-    return new Response("origin");
+    return new URL(request.url).hostname === "nobody.rising.sh"
+      ? new Response("timed out", { status: 522 })
+      : new Response("origin");
   }) as unknown as typeof fetch;
 
   try {
@@ -479,6 +481,7 @@ test("a host the route catches by its wildcard goes on to its origin", async () 
 
     expect(await (await get("https://cicat-db.rising.sh/x")).text()).toBe("origin");
     expect(origin).toEqual(["https://cicat-db.rising.sh/x"]);
+    expect((await get("https://nobody.rising.sh/")).status).toBe(404);
     expect((await get("https://lienzo.rising.sh/manifests/" + sha)).status).toBe(401);
   } finally {
     globalThis.fetch = real;
