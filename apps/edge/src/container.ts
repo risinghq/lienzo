@@ -7,7 +7,7 @@ import { networkOf, saveFrames } from "./db.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
 import { dropOldEvents, eventsIn, saveEvents } from "./events.ts";
-import { recordEnd, report } from "./hours.ts";
+import { recordEnd, report, type Reported } from "./hours.ts";
 import { openUntil } from "./streams.ts";
 
 // Where the container finds Cloudflare's CA: egress to the registry is
@@ -94,6 +94,12 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   private ending?: "closed" | "idle" | "out of time";
   // Aborts when the links issued so far are revoked.
   private links = new AbortController();
+  // A close collects the control server's state once, however it was asked
+  // for: an alarm, the owner, or both at once. Signals may be repeated while a
+  // container is slow to stop.
+  private closing?: Promise<void>;
+  private collecting?: Promise<void>;
+  private stopping?: Promise<void>;
 
   override async onStart(): Promise<void> {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
@@ -102,29 +108,62 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   async stopWhenIdle(): Promise<void> {
     if (!this.ctx.container?.running) return;
 
-    const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
-    const [mayRun] = await Promise.all([this.reportHours(), this.keepFrames(), this.keepEvents()]);
-    if (isIdle || !mayRun) {
-      this.ending ??= isIdle ? "idle" : "out of time";
-      await this.stop();
+    if (!this.closing) {
+      const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
+      const reported = await this.reportHours();
+      if (!this.closing) {
+        if (isIdle || reported !== "run") {
+          this.ending ??= isIdle ? "idle" : reported === "expired" ? "out of time" : "closed";
+        } else {
+          await this.collect();
+        }
+      }
     }
+
+    if (this.ending) await this.close();
 
     // A container that is slow to stop is asked again.
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
   }
 
-  // Answers whether the session may go on. The registry being away is no reason
-  // to end someone's session: the next report covers the minutes this one missed.
-  private async reportHours(): Promise<boolean> {
+  // Shares concurrent collections. The control server answers one as well as
+  // two, but a second collection after the stop signal can find its port gone.
+  private async collect(): Promise<void> {
+    this.collecting ??= Promise.all([this.keepFrames(), this.keepEvents()])
+      .then(() => undefined)
+      .finally(() => {
+        this.collecting = undefined;
+      });
+    await this.collecting;
+  }
+
+  // Shares concurrent signals, but lets the next alarm signal again while the
+  // container is still running.
+  private async signalStop(): Promise<void> {
+    this.stopping ??= this.stop().finally(() => {
+      this.stopping = undefined;
+    });
+    await this.stopping;
+  }
+
+  private async close(): Promise<void> {
+    this.closing ??= this.ctx.container?.running ? this.collect() : Promise.resolve();
+    await this.closing;
+    await this.signalStop();
+  }
+
+  // Answers how the session may go on. The registry being away is no reason to
+  // end someone's session: the next report covers the minutes this one missed.
+  private async reportHours(): Promise<Reported> {
     const id = await this.ctx.storage.get<string>(SESSION_ID);
-    if (id === undefined) return true;
+    if (id === undefined) return "run";
 
     try {
       return await report(this.env.DB, id, Date.now());
     } catch (error) {
       console.error("the session's hours were not recorded", error);
 
-      return true;
+      return "run";
     }
   }
 
@@ -143,8 +182,7 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
 
   async end(): Promise<void> {
     this.ending ??= "closed";
-    if (this.ctx.container?.running) await Promise.all([this.keepFrames(), this.keepEvents()]);
-    await this.stop();
+    await this.close();
   }
 
   private askControl(path: string): Promise<Response> {
@@ -158,10 +196,10 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   // Saves how lienzo did since the last time, since the container forgets it.
   private async keepEvents(): Promise<void> {
     const { storage } = this.ctx;
-    const id = await storage.get<string>(SESSION_ID);
-    if (id === undefined) return;
 
     try {
+      const id = await storage.get<string>(SESSION_ID);
+      if (id === undefined) return;
       const after = (await storage.get<number>(LAST_EVENT)) ?? 0;
       const answer = await this.askControl(`/trace?after=${after}`);
       if (!answer.ok) return;
@@ -178,10 +216,9 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   // the container's disk goes with it. A repository that commits its
   // lienzo.json keeps its own, and the control server then answers none.
   private async keepFrames(): Promise<void> {
-    const id = await this.ctx.storage.get<string>(SESSION_ID);
-    if (id === undefined) return;
-
     try {
+      const id = await this.ctx.storage.get<string>(SESSION_ID);
+      if (id === undefined) return;
       const answer = await this.askControl("/settings");
       if (!answer.ok) return;
 

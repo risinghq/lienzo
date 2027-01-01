@@ -106,15 +106,19 @@ export async function hoursUsed(db: D1Database, now: number): Promise<number> {
   return (row?.used ?? 0) / HOUR;
 }
 
-// Notes that the container of `id` still runs. Answers whether it may go on:
-// not once the session was ended, or has run for its longest time.
-export async function report(db: D1Database, id: string, now: number): Promise<boolean> {
+export type Reported = "run" | "closed" | "expired" | "missing";
+
+// Notes that the container of `id` still runs, and answers how it may go on.
+export async function report(db: D1Database, id: string, now: number): Promise<Reported> {
   const row = await db
     .prepare("UPDATE sessions SET seen = ? WHERE id = ? RETURNING created, ended")
     .bind(now, id)
     .first<{ created: number; ended: number | null }>();
 
-  return row !== null && row.ended === null && now - row.created < SESSION_MAX_HOURS * HOUR;
+  if (!row) return "missing";
+  if (row.ended !== null) return "closed";
+
+  return now - row.created < SESSION_MAX_HOURS * HOUR ? "run" : "expired";
 }
 
 export async function recordEnd(db: D1Database, id: string, now: number): Promise<void> {

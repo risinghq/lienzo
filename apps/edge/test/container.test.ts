@@ -3,7 +3,7 @@ import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
 import { addProject, findProject, saveNetwork } from "../src/db.ts";
-import { admit } from "../src/hours.ts";
+import { admit, recordEnd } from "../src/hours.ts";
 import { migrate } from "./d1.ts";
 
 const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
@@ -36,6 +36,9 @@ class FakeContainer {
 
   // What the session's server answers of how lienzo did.
   trace: unknown = { steps: [], entries: [] };
+  controlGate?: Promise<void>;
+  controlDown = false;
+  actions: string[] = [];
   started = 0;
   stopped = 0;
   scheduled: string[] = [];
@@ -56,6 +59,9 @@ class FakeContainer {
   async containerFetch(request: Request, port: number) {
     const { pathname } = new URL(request.url);
     this.reached.push(`${request.method} ${port} ${pathname}`);
+    await this.controlGate;
+    if (this.controlDown) throw new Error("the control server is not listening");
+    this.actions.push(`answer ${pathname}`);
 
     if (pathname === "/trace") return Response.json(this.trace);
 
@@ -65,6 +71,8 @@ class FakeContainer {
   }
 
   async stop() {
+    this.actions.push("stop");
+    this.controlDown = true;
     this.ctx.container.running = false;
     this.stopped++;
     await (this as unknown as { onStop(how: StopParams): Promise<void> }).onStop(SIGNALLED);
@@ -261,6 +269,40 @@ test("how lienzo did in a session is checked, kept once, and for 30 days", async
   advance(31 * 24 * 3600);
   await runner.onStop(SIGNALLED);
   expect(await eventsOf()).toEqual([{ kind: "end", name: "closed", at: now, ms: null }]);
+});
+
+test("an owner's end and the idle check collect the session once", async () => {
+  await runner.fetch(start());
+  runner.reached.length = 0;
+  runner.actions.length = 0;
+
+  let openControl!: () => void;
+  runner.controlGate = new Promise((resolve) => {
+    openControl = resolve;
+  });
+  const ending = runner.end();
+  const checking = runChecks(runner);
+  openControl();
+  runner.controlGate = undefined;
+  await Promise.all([ending, checking]);
+
+  expect([...runner.reached].sort()).toEqual(["GET 8081 /settings", "GET 8081 /trace"]);
+  expect(runner.actions).toEqual(["answer /settings", "answer /trace", "stop"]);
+  expect(runner.stopped).toBe(1);
+});
+
+test("an alarm that meets an externally ended session closes it as closed", async () => {
+  await runner.fetch(start());
+  await recordEnd(db, session, now);
+  advance(60);
+  await runChecks(runner);
+
+  const end = await db
+    .prepare("SELECT name FROM events WHERE session = ? AND kind = 'end'")
+    .bind(session)
+    .first<{ name: string }>();
+  expect(end?.name).toBe("closed");
+  expect(runner.stopped).toBe(1);
 });
 
 test("nothing starts a stopped session again, since its clone is gone", async () => {

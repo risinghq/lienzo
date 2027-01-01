@@ -60,11 +60,12 @@ test("the month's hours stop new sessions, and the next month starts from its ow
 
 test("a session may run for 8 hours, and not after it was ended", async () => {
   await ask("a1", "ana", NOON);
-  expect(await report(db, "a1", NOON + 8 * HOUR - MINUTE)).toBe(true);
-  expect(await report(db, "a1", NOON + 8 * HOUR)).toBe(false);
+  expect(await report(db, "a1", NOON + 8 * HOUR - MINUTE)).toBe("run");
+  expect(await report(db, "a1", NOON + 8 * HOUR)).toBe("expired");
 
   await ask("b1", "bob", NOON);
   await recordEnd(db, "b1", NOON + MINUTE);
-  expect(await report(db, "b1", NOON + 2 * MINUTE)).toBe(false);
+  expect(await report(db, "b1", NOON + 2 * MINUTE)).toBe("closed");
+  expect(await report(db, "missing", NOON + 2 * MINUTE)).toBe("missing");
   expect(await hoursUsed(db, NOON)).toBeCloseTo(8 + 2 / 60);
 });
