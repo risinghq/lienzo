@@ -424,13 +424,15 @@ has the browser parse the copy, and pairs its rules with the page's one to one.
 turns on with `css.devSourcemap` back to the project's `.css` file or component,
 and names the rule that starts there. From then on the rule is addressed by file
 and selector. Vite gives no usable map to a stylesheet that `index.html` links,
-so [linked-styles.ts](../src/serve/linked-styles.ts) writes one.
+so [linked-styles.ts](../src/serve/linked-styles.ts) writes one. Astro gives
+none to a component's style, so [astro-styles.ts](../src/serve/astro-styles.ts)
+pairs the compiled rules with the written ones by order and writes it.
 
 [blocks.ts](../src/source/blocks.ts) gives the rule code a file's CSS as blocks,
 each with its offset in the file. A `.css` file is one block. A component's
-blocks come from its language's `styles`, which Svelte and Vue define with their
-own parsers. The rules of all blocks count together, and an offset in a block
-plus the block's start is an offset in the file.
+blocks come from its language's `styles`, which Svelte, Vue and Astro define
+with their own parsers. The rules of all blocks count together, and an offset in
+a block plus the block's start is an offset in the file.
 
 A style edit names a property, not a class
 ([style.ts](../src/commands/style.ts)). On a CSS module class, or a rule whose
@@ -564,7 +566,7 @@ Svelte's own parser. [vue/](../src/source/vue/) reads the template of `.vue`
 files with Vue's compiler. [astro/](../src/source/astro/) reads `.astro` files
 with Astro's Rust compiler, and the JSX reader walks the expressions inside
 them. Astro does not draw `<script>`, `<style>` or `<slot>`, so they carry no
-stamp. Svelte and Vue also name their `<style>` blocks; Astro does not yet.
+stamp. Svelte, Vue and Astro also name their `<style>` blocks.
 [add-a-language.md](add-a-language.md) has the steps to add another.
 
 A language whose files always write `class` names it as its `classAttribute`, as

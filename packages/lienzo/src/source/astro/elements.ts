@@ -3,7 +3,7 @@ import type { Signature } from "../component.ts";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import { imageTagsOf } from "../image-tag.ts";
 import { elementsOf } from "../jsx/elements.ts";
-import type { Attribute, Element } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../language.ts";
 import { nameOf, unwrapped } from "../literal.ts";
 import { stringsIn, type Named } from "../pieces.ts";
 import type { Single } from "../single.ts";
@@ -102,6 +102,19 @@ export function single(file: string, source: string): Single {
     text: slot !== undefined,
     tags: drawn.flatMap(({ name }) => (/^[A-Z]/.test(name) ? [name] : [])),
   };
+}
+
+// The style blocks Astro compiles, scoped or global, in the order it numbers
+// them. It skips an empty one, and leaves an inline one in the page as it is.
+export function styles(file: string, source: string): StyleBlock[] {
+  return elementsOf(source, parse(file, source)).flatMap(({ name, attributes, text }) => {
+    const named = (wanted: string) => attributes.find((attribute) => attribute.name === wanted);
+    if (name !== "style" || !text || named("is:inline")) return [];
+
+    const lang = named("lang")?.value?.literal;
+
+    return [{ start: text.start, css: source.slice(text.start, text.end), lang }];
+  });
 }
 
 // The default imports of the frontmatter, which the template sees.
