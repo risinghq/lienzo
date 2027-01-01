@@ -2,22 +2,13 @@ import type { IncomingMessage } from "node:http";
 import { idOf } from "../project/address.ts";
 import { perFile } from "../project/history.ts";
 import type { Change, Project } from "../project/project.ts";
-import {
-  ACTOR,
-  AGENT,
-  BY_LINK,
-  GUEST,
-  NOTE,
-  WHO,
-  type AgentEdit,
-  type Person,
-} from "../protocol.ts";
+import { ACTOR, AGENT, NOTE, type AgentEdit } from "../protocol.ts";
 import { fileOf } from "../source/location.ts";
 
 const UNNAMED = "Agent";
 const LONGEST = 40;
 
-const nameOf = (text: string | undefined) => text?.trim().slice(0, LONGEST) || UNNAMED;
+export const nameOf = (text: string | undefined) => text?.trim().slice(0, LONGEST) || UNNAMED;
 
 // The headers that say an agent sends a command, which one, and the note it was
 // started on. A header holds ASCII only.
@@ -26,48 +17,6 @@ export const agentHeaders = (agent: string, note?: string): Record<string, strin
   [AGENT]: encodeURIComponent(agent),
   ...(note === undefined ? {} : { [NOTE]: note }),
 });
-
-function decoded(text: string): string | undefined {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return undefined;
-  }
-}
-
-// The agent that sent a command, or undefined for a person.
-export function agentOf({ headers }: IncomingMessage): string | undefined {
-  if (headers[ACTOR] !== "agent") return undefined;
-
-  return nameOf(decoded(String(headers[AGENT] ?? "")));
-}
-
-// Whether a share relayed the request, for a guest.
-export const isGuest = ({ headers }: IncomingMessage) => headers[GUEST] !== undefined;
-
-// The GitHub login of the person who sent it, which the edge verified.
-export function accountOf({ headers }: IncomingMessage): string | undefined {
-  const who = String(headers[WHO] ?? "");
-
-  return who.startsWith("@") ? who.slice(1) : undefined;
-}
-
-// What is known of the person besides what they say of themselves.
-export function vouchedFor(request: IncomingMessage): Partial<Pick<Person, "name" | "guest">> {
-  const name = accountOf(request);
-  if (name !== undefined) return { name };
-
-  return request.headers[WHO] === BY_LINK || isGuest(request) ? { guest: true } : {};
-}
-
-// The note that lienzo started the agent on, or undefined for a person, a guest
-// and an agent that a person runs.
-export function noteOf(request: IncomingMessage): number | undefined {
-  if (agentOf(request) === undefined || isGuest(request)) return undefined;
-  const note = Number(request.headers[NOTE]);
-
-  return Number.isInteger(note) ? note : undefined;
-}
 
 // Over HTTP each call has its own MCP server, which never hears the client's
 // name, so the product in the user agent stands for it.

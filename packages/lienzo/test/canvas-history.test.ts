@@ -1,7 +1,7 @@
 // The history a person sees: its steps, their pictures and the way back.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
-import { GUEST, type StepData } from "../src/protocol.ts";
+import { BY_LINK, GUEST, WHO, type StepData } from "../src/protocol.ts";
 import { idAt, openCanvas, until, type Canvas } from "./canvas.ts";
 
 let canvas: Canvas;
@@ -90,7 +90,9 @@ test("a guest gets no picture drawn for the developer", async () => {
   const { id } = data.find(({ picture }) => picture)!;
 
   expect((await fetch(api(`step/${id}`))).status).toBe(200);
-  expect((await fetch(api(`step/${id}`), { headers: { [GUEST]: "1" } })).status).toBe(404);
-  const seen = await run("history.list", {}, { [GUEST]: "1" });
-  expect(seen.data.every(({ picture }) => !picture)).toBe(true);
+  for (const headers of [{ [GUEST]: "1" }, { [WHO]: BY_LINK }]) {
+    expect((await fetch(api(`step/${id}`), { headers })).status).toBe(404);
+    const seen = await run("history.list", {}, headers);
+    expect(seen.data.every(({ picture }) => !picture)).toBe(true);
+  }
 });
