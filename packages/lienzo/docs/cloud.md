@@ -318,6 +318,10 @@ sends its cookie.
 | `POST /proposals`              | Takes `{repo, base, branch, title, body?, files}` and returns `{ok, url}`.                    |
 | `GET /review/<base>/<head>`    | Shows what the head capture changed against the base.                                         |
 
+A proposal's `files` are [changes](../src/checkout/change.ts): text, base64
+bytes, or a deletion. They become one commit, and its branch is made once GitHub
+has accepted every file.
+
 The service's token alone may call these:
 
 | Route                  | Does                                                                                                 |

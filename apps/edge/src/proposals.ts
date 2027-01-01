@@ -1,3 +1,4 @@
+import type { Change } from "@risinghq/lienzo/checkout/change";
 import type { Caller } from "./access.ts";
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { sessionById } from "./db.ts";
@@ -12,8 +13,16 @@ const REF = /^[\w./-]+$/;
 
 const jsonOf = (request: Request): Promise<unknown> => request.json().catch(() => undefined);
 
-const isFile = (file: { path: string; content: string }) =>
-  typeof file.content === "string" && REF.test(file.path) && !file.path.includes("..");
+// A file's name may hold anything, as `app/[id]/page.tsx` does, but its path
+// stays inside the repository.
+const isInside = (path: unknown) =>
+  typeof path === "string" &&
+  path.split("/").every((part) => !["", ".", "..", ".git"].includes(part));
+
+const isFile = ({ path, content, encoding }: Change) =>
+  isInside(path) &&
+  (content === null || typeof content === "string") &&
+  (encoding === undefined || encoding === "base64");
 
 // Opens a pull request of `files` against `base`, credited to the signed-in
 // login. A login must read the repository; the Worker's token need not.
@@ -116,7 +125,7 @@ export async function proposeSession(
 
   const answer = await askSession(env, id, "/changed");
   if (!answer.ok) return refuse(answer.status, await answer.text());
-  const { repo, changed } = (await answer.json()) as { repo: string; changed: Proposal["files"] };
+  const { repo, changed } = (await answer.json()) as { repo: string; changed: Change[] };
   const given = (await jsonOf(request)) as Partial<Proposal> | undefined;
 
   return propose(env, caller, {
