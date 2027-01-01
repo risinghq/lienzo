@@ -3,6 +3,7 @@ import type { Agents } from "../attend/runner.ts";
 import type { Project } from "../project/project.ts";
 import { middleware } from "./middleware.ts";
 import { resend } from "./resend.ts";
+import { reuseChanged } from "./reuse.ts";
 
 // The path the site is served under, ending in "/". Astro keeps its base from
 // Vite and only defines it for the code. A framework that holds Vite as a
@@ -34,6 +35,8 @@ export function canvasPlugin(project: Project, agents?: Agents): Plugin {
             response.writeHead(302, { Location: base });
             return void response.end();
           }
+
+          reuseChanged(request, response);
 
           return answer(request, response, next);
         };

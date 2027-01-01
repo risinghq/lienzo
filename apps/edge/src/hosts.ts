@@ -94,6 +94,19 @@ async function heldClaim(secret: string, request: Request, host: Host): Promise<
   return claim && isFor(claim, host) ? claim : undefined;
 }
 
+// Cloudflare adds its analytics script to the pages of our domain. These pages
+// are the project's, so they go out as its server sent them, which also means
+// uncompressed.
+function asSent(answer: Response): Response {
+  const isHtml = answer.headers.get("content-type")?.startsWith("text/html") ?? false;
+  if (!isHtml) return answer;
+
+  const headers = new Headers(answer.headers);
+  headers.append("cache-control", "no-transform");
+
+  return new Response(answer.body, { status: answer.status, headers });
+}
+
 // A session host's dev server runs the project's own code, so the edge asks
 // who is calling before it forwards. Three callers may pass: a browser holding
 // the host's cookie, which a grant link gave it; the session's owner, signed in
@@ -183,9 +196,10 @@ export async function serveSession(
   }
 
   if (session.kind === "share") {
-    return env.SHARES.get(env.SHARES.idFromName(session.id)).fetch(
-      new Request(request.url, { method: request.method, headers, body: request.body }),
-    );
+    const room = env.SHARES.get(env.SHARES.idFromName(session.id));
+    const { method, body } = request;
+
+    return asSent(await room.fetch(new Request(request.url, { method, headers, body })));
   }
 
   const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));
@@ -199,7 +213,7 @@ export async function serveSession(
     }),
   );
   const isPage = request.headers.get("sec-fetch-mode") === "navigate";
-  if (!isPage || !hasEnded(answer)) return answer;
+  if (!isPage || !hasEnded(answer)) return asSent(answer);
 
   return showEnded({ site: `https://${env.UI_HOST ?? url.host}` });
 }
