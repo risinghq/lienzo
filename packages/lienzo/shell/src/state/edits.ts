@@ -5,14 +5,18 @@ import { run, sourceChanged, whereIs } from "../api.ts";
 import { restoreFrames } from "./frames.ts";
 import { inOrder, step } from "./history.ts";
 import { clearNotice, offerRestore, showRefusal, type Edit } from "./notice.ts";
+import { afterPreviews } from "./preview.ts";
 import { addresses, follow, isPlaced, setSelected } from "./selection.ts";
 
 const [revision, setRevision] = createSignal(0);
 export { revision };
 
+const readAgain = () => void setRevision((count) => count + 1);
+
+// An edit is told twice, by its answer and by the change of its file.
 export function bumpRevision() {
   sourceChanged();
-  setRevision((count) => count + 1);
+  afterPreviews(readAgain);
 }
 
 let sent = 0;
