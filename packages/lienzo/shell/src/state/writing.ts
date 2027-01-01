@@ -17,6 +17,7 @@ import {
   type Target,
 } from "./selection.ts";
 import { besideSize, sizingOf, type Size } from "./sizing.ts";
+import { ruleFor, stateRules } from "./written.ts";
 
 function breakpointAt(breakpoints: Breakpoint[], width: number): Breakpoint | undefined {
   return breakpoints.filter((breakpoint) => breakpoint.width <= width).at(-1);
@@ -30,17 +31,22 @@ function breakpointOf(known: Styled | undefined): Breakpoint | undefined {
   return style && frame ? breakpointAt(style.breakpoints, frame.width) : undefined;
 }
 
-function heldCondition(known: Styled | undefined): string | undefined {
-  const { style, rules = [] } = known ?? {};
+type Place = Pick<RuleData, "file" | "selector">;
+
+// The rule an edit of the property writes, for an element styled by one.
+export function placeOf({ style, rules }: Styled, property: string): Place | undefined {
   if (style?.source !== "rule") return undefined;
 
-  return rules
-    .filter(
-      (rule) =>
-        rule.file === style.file && rule.selector === style.selector && rule.condition !== "",
-    )
-    .at(-1)?.condition;
+  return (style.by === "selector" ? ruleFor(rules, property) : undefined) ?? style;
 }
+
+const conditionOf = (rules: RuleData[], { file, selector }: Place) =>
+  rules.findLast(
+    (rule) => rule.file === file && rule.selector === selector && rule.condition !== "",
+  )?.condition;
+
+const heldCondition = (known: Styled | undefined) =>
+  known?.style?.source === "rule" ? conditionOf(known.rules, known.style) : undefined;
 
 // Until the user chooses, a rule with no `@media` of its own is edited for every
 // screen, so that a block is added to the stylesheet only on request.
@@ -85,6 +91,19 @@ export function sharedRule(): { selector: string; file: string } | undefined {
   return style?.source === "rule" ? style : undefined;
 }
 
+// What the style fields write in the rule of a state the element is in, as the
+// colour of a menu's current link.
+export function ofState(): { selector: string; file: string; properties: string[] }[] {
+  const known = detail();
+  if (known?.style?.source !== "rule" || known.style.by !== "selector") return [];
+
+  return stateRules(known.rules).map(({ selector, file, declarations }) => ({
+    selector,
+    file,
+    properties: [...new Set(declarations.map(({ property }) => property))],
+  }));
+}
+
 export const writable = () => detail()?.style !== undefined;
 
 function styleEdit(known: Styled | undefined, property: string, value: string): Edit | undefined {
@@ -97,8 +116,8 @@ function styleEdit(known: Styled | undefined, property: string, value: string): 
     return { name: "style.set", params: { at, property, value, variant: reached?.name ?? "" } };
   }
 
-  const { file, selector } = style;
-  const condition = narrow ? (heldCondition(known) ?? "") : "";
+  const { file, selector } = placeOf(known, property) ?? style;
+  const condition = narrow ? (conditionOf(known.rules, { file, selector }) ?? "") : "";
   const rule = { file, selector, condition, property, value };
 
   return reached && !condition

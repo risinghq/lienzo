@@ -481,7 +481,10 @@ specific rule the inspector shows, and the last of those as specific. It passes
 over a rule under a condition and one for a state, such as `.cta:hover`.
 
 A rule can style other elements too. The row over the style section names the
-one an edit writes, as "Changes every `main > .cta`".
+one an edit writes, as "Changes every `main > .cta`". On an element in a state,
+such as the current link of a menu, that is still the rule of the whole group,
+so its padding changes with the others. What the state's own rule states, such
+as the link's colour, is written there, and a second row names it.
 
 The colour swatch opens a picker for lightness, chroma, hue and alpha. It keeps
 hex, `rgb()`, `hsl()` or `oklch()` notation, or lets you choose another.

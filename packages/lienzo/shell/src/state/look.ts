@@ -3,7 +3,7 @@ import type { StyleDeclaration } from "../../../src/protocol.ts";
 import { setNotice, type Edit } from "./notice.ts";
 import { detailOf, type Detail, type Styled } from "./read.ts";
 import { selected } from "./selection.ts";
-import { writeSelection } from "./writing.ts";
+import { placeOf, writeSelection } from "./writing.ts";
 import { restingRules } from "./written.ts";
 
 // How an element looks, apart from its size and its place among others.
@@ -60,7 +60,8 @@ export async function copyStyle() {
   setNotice("Style copied, without its size, margin and position.");
 }
 
-function editsTo({ at, style }: Styled, { utilities, declarations }: Look): (Edit | undefined)[] {
+function editsTo(known: Styled, { utilities, declarations }: Look): (Edit | undefined)[] {
+  const { at, style } = known;
   if (!style) return [undefined];
   if (style.source === "tailwind" && utilities) {
     return utilities.map((name) => ({ name: "class.set", params: { at, class: name } }));
@@ -71,7 +72,7 @@ function editsTo({ at, style }: Styled, { utilities, declarations }: Look): (Edi
       return { name: "style.set", params: { at, property, value, variant: "" } };
     }
 
-    const { file, selector } = style;
+    const { file, selector } = placeOf(known, property) ?? style;
     return { name: "rule.set", params: { file, selector, condition: "", property, value } };
   });
 }
