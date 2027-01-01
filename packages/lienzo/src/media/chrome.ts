@@ -1,9 +1,6 @@
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
+import type { BrowserContext, BrowserContextOptions, Page } from "playwright-core";
 import { nameOfState, stateNamed } from "../protocol.ts";
-
-// How long Chrome stays open after a drawing. An agent looks, edits and looks
-// again, and a start costs it more than the drawing does.
-const IDLE_MS = 60_000;
+import { openContext } from "./browser.ts";
 
 // How long a page opened ahead waits for its drawing: as long as a person may
 // take to write a note.
@@ -11,59 +8,6 @@ const AHEAD_MS = 120_000;
 
 // How long after its load a page may still hear its dev server's greeting.
 const GREETING_MS = 200;
-
-let chrome: Promise<Browser> | undefined;
-let tabs = 0;
-let idle: ReturnType<typeof setTimeout> | undefined;
-
-// The server that draws answers its own signals. Chrome ends with the process.
-const SIGNALS = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
-
-async function start(): Promise<Browser> {
-  // Loaded here, since every command that does not draw would pay for it.
-  const { chromium } = await import("playwright-core");
-
-  return chromium.launch({ channel: "chrome", ...SIGNALS });
-}
-
-// The open Chrome, or a new one when there is none or it has died.
-function running(): Promise<Browser> {
-  if (chrome) return chrome;
-
-  const starting = start();
-  const forget = () => {
-    if (chrome === starting) chrome = undefined;
-  };
-  starting.then((browser) => browser.once("disconnected", forget), forget);
-
-  return (chrome = starting);
-}
-
-function close() {
-  const closing = chrome;
-  chrome = undefined;
-  void closing?.then((browser) => browser.close()).catch(() => {});
-}
-
-// A context of the open Chrome, which stays open until the last one closes and
-// for a while after.
-function openContext(options: BrowserContextOptions) {
-  clearTimeout(idle);
-  tabs++;
-  // It draws only the developer's own site, whose certificate may be self-signed.
-  const opened = running().then((browser) =>
-    browser.newContext({ ...options, ignoreHTTPSErrors: true }),
-  );
-  let closing: Promise<void> | undefined;
-
-  async function closeOnce() {
-    await opened.then((context) => context.close()).catch(() => {});
-    tabs--;
-    if (tabs === 0) idle = setTimeout(close, IDLE_MS).unref();
-  }
-
-  return { opened, close: () => (closing ??= closeOnce()) };
-}
 
 // What makes a site know a person: the cookies as their browser sends them, and
 // what its pages keep in the browser.
