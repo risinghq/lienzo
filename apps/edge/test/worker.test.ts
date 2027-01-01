@@ -427,6 +427,45 @@ test("a session's host reaches its dev server as localhost, and its control stay
   expect(seen.at(-1)).toBe("GET http://session/_lienzo_control/changed");
 });
 
+// Cloudflare would add its analytics script to these pages: they are the
+// project's, so they go out with no-transform, as its server sent them.
+test("the HTML of a session and of a share goes out as its server sent it", async () => {
+  const html = () =>
+    new Response("<h1>drawn</h1>", {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  const namespace = () => ({
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => html(), raiseEpoch: async () => {} }),
+  });
+  const edge: Env = {
+    ...env,
+    SESSIONS: namespace() as unknown as Env["SESSIONS"],
+    SHARES: namespace() as unknown as Env["SHARES"],
+    SESSION_SECRET: "edge-secret",
+  };
+
+  for (const kind of ["session", "share"] as const) {
+    const id = (kind === "session" ? "g" : "h").repeat(32);
+    const label = await recordSession(env.DB, `site${kind}`, id, "ana", Date.now(), kind);
+    const entered = await handle(
+      new Request(await grantUrl("edge-secret", { label, epoch: 0 }, "editor", "rising.sh", "/")),
+      edge,
+    );
+    const cookie = entered.headers.get("set-cookie")!.split(";")[0]!;
+
+    const page = await handle(
+      new Request(`https://${label}.rising.sh/`, {
+        headers: { cookie, "sec-fetch-mode": "navigate" },
+      }),
+      edge,
+    );
+    expect(page.status).toBe(200);
+    expect(page.headers.get("cache-control")).toContain("no-transform");
+    expect(await page.text()).toBe("<h1>drawn</h1>");
+  }
+});
+
 test("the host of a session that ended shows a person the way back, and tells a command why it failed", async () => {
   const stopped = {
     idFromName: (name: string) => name,
