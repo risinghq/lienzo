@@ -1,4 +1,5 @@
 import { withLabel } from "./db.ts";
+import { LAPSE, whereOpen } from "./session-state.ts";
 
 // A session's container is billed for every second it runs, so this module
 // decides who may start one and for how long. The `sessions` table holds the
@@ -13,9 +14,6 @@ const HOUR = 60 * MINUTE;
 export const HOURS_PER_MONTH = 100;
 
 export const SESSION_MAX_HOURS = 8;
-
-// Longer than a cold start, which reports nothing until the container runs.
-const LAPSE = 5 * MINUTE;
 
 const monthOf = (now: number) => {
   const date = new Date(now);
@@ -56,7 +54,7 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
          WHERE (SELECT coalesce(sum(seen - max(created, ?6)), 0) FROM sessions WHERE seen >= ?6) < ?7
            AND NOT EXISTS (
              SELECT 1 FROM sessions
-             WHERE owner = ?3 AND owner NOT LIKE '~%' AND ended IS NULL AND seen > ?8
+             WHERE owner = ?3 AND owner NOT LIKE '~%' AND ${whereOpen("?8")}
            )
          ON CONFLICT DO NOTHING RETURNING label`,
       )
@@ -78,17 +76,12 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
   });
 }
 
-// Whether a session no longer runs: it ended, or its reports lapsed.
-export const isOver = (
-  { ended, seen }: { ended: number | null; seen: number | null },
-  now: number,
-) => ended !== null || (seen ?? 0) <= now - LAPSE;
-
 // The session that holds `owner`'s one place, if any.
 export function openSessionOf(db: D1Database, owner: string, now: number): Promise<Open | null> {
   return db
     .prepare(
-      "SELECT id, label, base, project FROM sessions WHERE owner = ? AND owner NOT LIKE '~%' AND ended IS NULL AND seen > ?",
+      `SELECT id, label, base, project FROM sessions
+       WHERE owner = ?1 AND owner NOT LIKE '~%' AND ${whereOpen("?2")}`,
     )
     .bind(owner, now - LAPSE)
     .first<Open>();
@@ -140,5 +133,8 @@ export async function recordFailure(db: D1Database, id: string, reason: string, 
 }
 
 export async function recordCanvas(db: D1Database, id: string, canvas: string): Promise<void> {
-  await db.prepare("UPDATE sessions SET canvas = ? WHERE id = ?").bind(canvas, id).run();
+  await db
+    .prepare("UPDATE sessions SET canvas = ? WHERE id = ? AND ended IS NULL")
+    .bind(canvas, id)
+    .run();
 }

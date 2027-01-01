@@ -3,7 +3,7 @@ import { ACTOR, BY_LINK, MCP, ROLE, SAY, WHO } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { ENTER, isFor, openClaim, sealClaim, type Claim, type Host } from "./claims.ts";
 import { CONTROL } from "./control.ts";
-import { sessionByLabel, type Kind } from "./db.ts";
+import { hostByLabel, type Kind } from "./db.ts";
 import { hasEnded } from "./ended.ts";
 import { EPOCH } from "./epoch.ts";
 import { joinUrl } from "./join.ts";
@@ -49,7 +49,7 @@ export async function sessionOf(env: HostEnv, request: Request): Promise<Session
     ? undefined
     : await claimedSession(env, request, label);
 
-  return claimed ?? (await sessionByLabel(env.DB, label)) ?? undefined;
+  return claimed ?? (await hostByLabel(env.DB, label)) ?? undefined;
 }
 
 async function claimedSession(

@@ -4,9 +4,9 @@ import { grantUrl } from "./claims.ts";
 import { findProject, sessionById, type SessionRow } from "./db.ts";
 import { formOf } from "./form.ts";
 import { credentialsOf, readToken } from "./github.ts";
-import { isOver } from "./hours.ts";
 import { ownProject } from "./projects.ts";
 import { refuse } from "./refuse.ts";
+import { stateOf } from "./session-state.ts";
 import { renderSession } from "./session-view.tsx";
 import { askSession, endSession, openSession, placeSession, type SessionEnv } from "./sessions.ts";
 import {
@@ -86,26 +86,35 @@ export async function sessionPage(
   if (!session) return showNotice("There is no such session", 404, author);
   if (!env.SESSION_SECRET) return showNotice("Signing in is off here", 501);
 
-  const { base, canvas, failure } = session;
+  const { base } = session;
   if (base === null) {
     return showNotice("This session was not opened from a project", 404, author);
   }
 
   const project = session.project ? await findProject(env.DB, session.project) : undefined;
-  if (failure !== null) return showFailed({ reason: failure, base, login: author, project });
-  if (isOver(session, Date.now())) return showEnded({ login: author, project });
-  if (canvas === null) {
-    return project
-      ? showStarting({ id, base, login: author, project })
-      : showNotice("The project was removed", 404, author);
+  const state = stateOf(session, Date.now());
+
+  switch (state.at) {
+    case "waiting":
+      return project
+        ? showStarting({ id, base, login: author, project })
+        : showNotice("The project was removed", 404, author);
+
+    case "failed":
+      return showFailed({ reason: state.reason, base, login: author, project });
+
+    case "over":
+      return showEnded({ login: author, project });
+
+    case "running": {
+      const { hostname } = new URL(request.url);
+      const domain = hostname.split(".").slice(1).join(".");
+      const host = { label: session.label, epoch: session.epoch, login: author };
+      const frame = await grantUrl(env.SESSION_SECRET, host, "editor", domain, state.canvas);
+
+      return renderSession({ id, login: author, base, frame, project });
+    }
   }
-
-  const { hostname } = new URL(request.url);
-  const domain = hostname.split(".").slice(1).join(".");
-  const host = { label: session.label, epoch: session.epoch, login: author };
-  const frame = await grantUrl(env.SESSION_SECRET, host, "editor", domain, canvas);
-
-  return renderSession({ id, login: author, base, frame, project });
 }
 
 // POST /session/<id>/start: starts the container of a placed session, and
@@ -118,7 +127,7 @@ export async function startOwnSession(
   const session = await ownSession(env, author, id);
   if (!session) return refuse(404, "no such session");
 
-  const isWaiting = session.canvas === null && !isOver(session, Date.now());
+  const isWaiting = stateOf(session, Date.now()).at === "waiting";
   const project = session.project ? await findProject(env.DB, session.project) : undefined;
   if (isWaiting && project && session.sha !== null) {
     const { repo, root, config } = project;

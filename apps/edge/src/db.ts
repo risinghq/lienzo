@@ -1,4 +1,5 @@
 import type { Config } from "@risinghq/lienzo/config";
+import type { Lived } from "./session-state.ts";
 
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -204,29 +205,27 @@ export async function findProject(db: D1Database, id: string): Promise<Project |
 // reached through the relay.
 export type Kind = "session" | "share";
 
-export type SessionRow = {
+// What a session and a share have in common: an address and who owns it.
+export type HostRow = {
   label: string;
   id: string;
   owner: string | null;
   kind: Kind;
   epoch: number;
-
-  // The rest are null for a share. hours.ts writes them for a session.
-  canvas: string | null;
-  base: string | null;
-
-  // What a page opened: the project and the commit. The API names neither.
-  project: string | null;
-  sha: string | null;
-
-  // Why the canvas did not start.
-  failure: string | null;
-
-  seen: number | null;
-  ended: number | null;
 };
 
-const COLUMNS = "label, id, owner, kind, epoch, canvas, base, project, sha, failure, seen, ended";
+// hours.ts writes what a session did, and session-state.ts reads it.
+export type SessionRow = HostRow &
+  Lived & {
+    base: string | null;
+
+    // What a page opened: the project and the commit. The API names neither.
+    project: string | null;
+    sha: string | null;
+  };
+
+const HOST_COLUMNS = "label, id, owner, kind, epoch";
+const SESSION_COLUMNS = `${HOST_COLUMNS}, canvas, base, project, sha, failure, seen, ended`;
 
 // No vowels, so a label spells no word.
 const LABEL_CHARS = "bcdfghjkmnpqrstvwxz23456789";
@@ -284,35 +283,35 @@ export async function recordSession(
   });
 }
 
-export function sessionByLabel(db: D1Database, label: string): Promise<SessionRow | null> {
+export function hostByLabel(db: D1Database, label: string): Promise<HostRow | null> {
   return db
-    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE label = ?`)
+    .prepare(`SELECT ${HOST_COLUMNS} FROM sessions WHERE label = ?`)
     .bind(label)
-    .first<SessionRow>();
+    .first<HostRow>();
 }
 
 // The container session of `id`; a share is not one, so a page that asks a
 // container never starts one for a share's id.
 export function sessionById(db: D1Database, id: string): Promise<SessionRow | null> {
   return db
-    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND kind = 'session'`)
+    .prepare(`SELECT ${SESSION_COLUMNS} FROM sessions WHERE id = ? AND kind = 'session'`)
     .bind(id)
     .first<SessionRow>();
 }
 
-export function shareById(db: D1Database, id: string): Promise<SessionRow | null> {
+export function shareById(db: D1Database, id: string): Promise<HostRow | null> {
   return db
-    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND kind = 'share'`)
+    .prepare(`SELECT ${HOST_COLUMNS} FROM sessions WHERE id = ? AND kind = 'share'`)
     .bind(id)
-    .first<SessionRow>();
+    .first<HostRow>();
 }
 
 // The session or share of `id`, when `owner` owns it.
-export function hostOwnedBy(db: D1Database, id: string, owner: string): Promise<SessionRow | null> {
+export function hostOwnedBy(db: D1Database, id: string, owner: string): Promise<HostRow | null> {
   return db
-    .prepare(`SELECT ${COLUMNS} FROM sessions WHERE id = ? AND owner = ?`)
+    .prepare(`SELECT ${HOST_COLUMNS} FROM sessions WHERE id = ? AND owner = ?`)
     .bind(id, owner)
-    .first<SessionRow>();
+    .first<HostRow>();
 }
 
 // Ends every claim issued for the host of `id` so far, if `owner` owns it.
@@ -323,5 +322,5 @@ export function revokeHost(db: D1Database, id: string, owner: string) {
       "UPDATE sessions SET epoch = epoch + 1 WHERE id = ? AND owner = ? RETURNING epoch, kind",
     )
     .bind(id, owner)
-    .first<Pick<SessionRow, "epoch" | "kind">>();
+    .first<Pick<HostRow, "epoch" | "kind">>();
 }
