@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { diskStore } from "../src/capture/manifest.ts";
-import type { Runner } from "../src/job/job.ts";
+import { localRunner, type Runner } from "../src/job/job.ts";
 import { jobServer } from "../src/job/server.ts";
 
 const root = path.join(os.tmpdir(), `lienzo-job-server-${process.pid}`);
@@ -59,27 +59,21 @@ test("a job runs over HTTP and its capture is read back; a refused or failed job
   }
 });
 
-test("a token clones a private repository, and no failure carries it out", async () => {
-  const seen: string[] = [];
-  const echoing: Runner = {
-    async run(job) {
-      seen.push(job.repo);
-      throw new Error(`fatal: unable to access '${job.repo}'`);
-    },
-  };
-  const server = jobServer(echoing, diskStore(root), 0);
+test("a clone that fails does not carry its token out", async () => {
+  const runner = localRunner({ work: path.join(root, "work") });
+  const server = jobServer(runner, diskStore(root), 0);
+  // Nothing listens on port 1.
+  const job = { repo: "https://127.0.0.1:1/a/b", sha: "a".repeat(40), token: "ghs_x" };
 
   try {
     const answer = await fetch(new URL("/run", server.url), {
       method: "POST",
-      body: JSON.stringify({ repo: "https://github.com/a/b", sha: "a".repeat(40), token: "ghs_x" }),
+      body: JSON.stringify(job),
     });
+    const { reason } = (await answer.json()) as { reason: string };
 
-    expect(seen).toEqual(["https://x-access-token:ghs_x@github.com/a/b"]);
-    expect(await answer.json()).toEqual({
-      ok: false,
-      reason: "fatal: unable to access 'https://x-access-token:***@github.com/a/b'",
-    });
+    expect(reason).toContain("https://x-access-token:***@127.0.0.1:1/a/b");
+    expect(reason).not.toContain("ghs_x");
   } finally {
     await server.stop(true);
   }

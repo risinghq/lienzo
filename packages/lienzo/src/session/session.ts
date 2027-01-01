@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { changesOf, cloneAt } from "../job/job.ts";
+import { changesOf } from "../checkout/changes.ts";
+import { clone, type Wanted as Checkout } from "../checkout/clone.ts";
 import { MIRROR_PATH } from "../mirror/transport.ts";
 import { Watchers } from "../mirror/watchers.ts";
 import { keepSettings, settingsFile, settingsText } from "../project/settings.ts";
@@ -27,29 +28,24 @@ export type Open = (dir: string, report: Report) => Promise<Opened>;
 
 // What to open. `root` is the folder of the clone the project lives in.
 // `config` is the project's stored settings.
-type Wanted = { repo: string; sha: string; token?: string; root?: string; config?: unknown };
+type Wanted = Checkout & { root?: string; config?: unknown };
 
 // `repo` is kept without the token. `project` is the folder in the clone.
 type Started = { dir: string; project: string; repo: string; sha: string; opened: Opened };
 
 async function start(open: Open, work: string, wanted: Wanted, report: Report): Promise<Started> {
-  const { token, repo, sha, root = "", config } = wanted;
-  const url = token ? repo.replace("https://", `https://x-access-token:${token}@`) : repo;
-  let dir: string | undefined;
+  const { repo, sha, root = "", config } = wanted;
+  report("clone");
+  const dir = await clone(work, wanted);
 
   try {
-    report("clone");
-    dir = await cloneAt(work, url, sha);
     const project = path.resolve(dir, root);
     await keepSettings(project, config);
 
     return { dir, project, repo, sha, opened: await open(project, report) };
   } catch (error) {
-    if (dir) await rm(dir, { recursive: true, force: true });
-    const reason = error instanceof Error ? error.message : String(error);
-
-    // Git echoes the clone URL, so a reason must not carry the token out.
-    throw new Error(token ? reason.replaceAll(token, "***") : reason);
+    await rm(dir, { recursive: true, force: true });
+    throw error;
   }
 }
 

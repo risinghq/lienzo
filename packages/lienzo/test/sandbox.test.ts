@@ -5,7 +5,7 @@ import path from "node:path";
 import { loadProject } from "../src/project/project.ts";
 import { loadConfig } from "../src/project/settings.ts";
 import { forward } from "../src/sandbox/forward.ts";
-import { installOf } from "../src/sandbox/install.ts";
+import { installOf } from "../src/checkout/install.ts";
 import { missingEnv, sandbox } from "../src/sandbox/sandbox.ts";
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "lienzo-sandbox-"));
