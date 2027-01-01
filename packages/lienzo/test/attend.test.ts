@@ -11,7 +11,9 @@ import {
   AGENTS_WORKING,
   API,
   BASE,
+  BY_LINK,
   GUEST,
+  WHO,
   type AgentWork,
   type ChangeData,
   type NoteData,
@@ -513,7 +515,7 @@ test("only the developer starts an agent, and only one that is known here", asyn
   await agents.stop();
   const asked = { name: "fake" };
 
-  for (const headers of [{ [GUEST]: "1" }, agentHeaders("fake")]) {
+  for (const headers of [{ [GUEST]: "1" }, { [WHO]: BY_LINK }, agentHeaders("fake")]) {
     expect(await control("agents", {}, headers)).toMatchObject({ ok: false });
     expect(await control("agents/start", asked, headers)).toMatchObject({ ok: false });
   }

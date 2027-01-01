@@ -1,15 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Agents } from "../attend/runner.ts";
-import {
-  accountOf,
-  agentOf,
-  clientOf,
-  editOf,
-  isGuest,
-  noteOf,
-  vouchedFor,
-} from "../client/agent.ts";
+import { clientOf, editOf } from "../client/agent.ts";
 import { isBeside, isRead, run, titleOf } from "../commands/registry.ts";
 import { fileIn, keepFile, LARGEST_FILE_MB } from "../media/files.ts";
 import { imageIn, keepImage, LARGEST_MB } from "../media/images.ts";
@@ -41,6 +33,7 @@ import {
   type ProjectInfo,
   type Result,
 } from "../protocol.ts";
+import { callerOf, isDeveloper, vouchedFor, type Caller } from "./caller.ts";
 import { canvases, streamTo } from "./canvases.ts";
 import { SCHEME } from "./env.ts";
 import { framePictures, type Visitor } from "./frame-pictures.ts";
@@ -123,7 +116,7 @@ const queryOf = (request: IncomingMessage) =>
 // developer's machine.
 function visitorOf(request: IncomingMessage, storage: unknown): Visitor {
   const site = siteOf(request);
-  const who = whoOf(request);
+  const who = whoOf(callerOf(request));
   if (who === "guest") return { who, site, signedIn: { cookies: "", storage: {} } };
 
   const kept = Object.entries(storage ?? {}).filter(([, value]) => typeof value === "string");
@@ -132,7 +125,7 @@ function visitorOf(request: IncomingMessage, storage: unknown): Visitor {
   return { who, site, signedIn };
 }
 
-const whoOf = (request: IncomingMessage) => (isGuest(request) ? "guest" : "developer");
+const whoOf = ({ isGuest }: Caller) => (isGuest ? "guest" : "developer");
 
 // The largest side a frame can have.
 const LARGEST_SIDE = 8_000;
@@ -194,10 +187,6 @@ async function sendBridge(response: ServerResponse) {
 
 // Serves the canvas and its API under /__lienzo/ on the project's dev server,
 // so the canvas shares an origin with the pages it frames and can reach them.
-// Who sent a command. `agent` is the agent's name, and undefined for a person.
-// `ids` asks for elements by id: the canvas does, a person's terminal does not.
-type Caller = { agent?: string; ids?: boolean };
-
 // `written` hears each file lienzo writes, by absolute path. `agents` are the
 // ones a person can start from the canvas.
 export function middleware(
@@ -235,14 +224,14 @@ export function middleware(
   // `answer` stays outside: a queued command can be waiting on it.
   const queue = serial();
 
+  // `ids` asks for elements by id: the canvas does, a person's terminal does not.
   async function runAs(
-    { agent, ids }: Caller,
+    caller: Caller,
     request: IncomingMessage,
-    name: string,
-    params: unknown,
+    { name, params, ids }: { name: string; params: unknown; ids?: boolean },
   ): Promise<Result> {
+    const { agent, note } = caller;
     const by = agent === undefined ? "human" : "agent";
-    const note = noteOf(request);
     const given = (params ?? {}) as Record<string, string>;
     const made: Change[] = [];
     let refused: string[] | undefined;
@@ -264,9 +253,9 @@ export function middleware(
       by,
       agent,
       ids,
-      guest: isGuest(request),
-      account: accountOf(request),
-      pictured: () => looks.viewsFor(whoOf(request)),
+      guest: caller.isGuest,
+      account: caller.login,
+      pictured: () => looks.viewsFor(whoOf(caller)),
       claim,
       record(changes) {
         made.push(...changes);
@@ -303,16 +292,14 @@ export function middleware(
     return Promise.all(
       calls.map(({ name, params }) =>
         isRead(String(name))
-          ? runAs({ ids: true }, request, String(name), params)
+          ? runAs(callerOf(request), request, { name: String(name), params, ids: true })
           : { ok: false as const, reason: `${name} is not a command that only reads` },
       ),
     );
   }
 
-  // An agent runs on the developer's machine and account, so only the developer
-  // starts one, not a guest and not another agent.
   async function askAgents(route: string, request: IncomingMessage): Promise<Result> {
-    if (!agents || isGuest(request) || agentOf(request) !== undefined) {
+    if (!agents || !isDeveloper(callerOf(request))) {
       return { ok: false, reason: "only the person who runs lienzo can start an agent" };
     }
 
@@ -328,6 +315,8 @@ export function middleware(
   }
 
   async function api(route: string, request: IncomingMessage, response: ServerResponse) {
+    const caller = callerOf(request);
+
     if (route === "project") {
       const { name, classAttribute, tailwind } = project;
       const info: ProjectInfo = { name, classAttribute, tailwind, client };
@@ -344,9 +333,8 @@ export function middleware(
       // A viewer has no selection to ask for and no files to hear of.
       if (queryOf(request).has("viewer")) return present.join(canvas, streamTo(response));
 
-      const agent = agentOf(request);
-      if (agent !== undefined) {
-        open.attend(response, agent, siteOf(request));
+      if (caller.agent !== undefined) {
+        open.attend(response, caller.agent, siteOf(request));
         // The first snapshot reads every file of the project, which the first
         // note would wait for. One that fails is reported by that note.
         void snapshot(project.root).catch(() => {});
@@ -368,7 +356,7 @@ export function middleware(
     }
 
     if (route.startsWith("frame/")) {
-      const file = pictures.fileOf(whoOf(request), route.slice("frame/".length));
+      const file = pictures.fileOf(whoOf(caller), route.slice("frame/".length));
       if (!file || !(await Bun.file(file).exists())) return sendStatus(response, 404);
       // The canvas adds the picture's version to its address.
       response.setHeader("cache-control", "private, max-age=31536000, immutable");
@@ -377,7 +365,7 @@ export function middleware(
     }
 
     if (route.startsWith("step/")) {
-      const png = looks.pngOf(Number(route.slice("step/".length)), whoOf(request));
+      const png = looks.pngOf(Number(route.slice("step/".length)), whoOf(caller));
       if (!png) return sendStatus(response, 404);
       response.setHeader("cache-control", "private, max-age=31536000, immutable");
 
@@ -431,7 +419,7 @@ export function middleware(
 
     if (route === "person") {
       const { canvas, ...said } = await bodyOf(request);
-      present.say(String(canvas), { ...presenceIn(said), ...vouchedFor(request) });
+      present.say(String(canvas), { ...presenceIn(said), ...vouchedFor(caller) });
       return sendStatus(response, 204);
     }
 
@@ -453,9 +441,8 @@ export function middleware(
 
     if (route === "frame-picture") {
       const { frame } = await bodyOf(request);
-      const result = await runAs({ agent: agentOf(request) }, request, "frame.screenshot", {
-        frame: String(frame),
-      });
+      const params = { frame: String(frame) };
+      const result = await runAs(caller, request, { name: "frame.screenshot", params });
       if (!result.ok) return sendJson(response, result);
       const { file } = result.data as { file: string };
       return sendContent(response, Bun.file(file));
@@ -516,8 +503,8 @@ export function middleware(
     }
 
     if (route === "working") {
-      const agent = agentOf(request);
-      if (agent === undefined || isGuest(request)) return sendStatus(response, 403);
+      const { agent, isGuest } = caller;
+      if (agent === undefined || isGuest) return sendStatus(response, 403);
 
       const { note, doing } = await bodyOf(request);
       open.works({ note: Number(note), agent, doing: String(doing ?? "") });
@@ -526,7 +513,7 @@ export function middleware(
     }
 
     if (route === "hold") {
-      const note = noteOf(request);
+      const { note } = caller;
       if (note === undefined) return sendStatus(response, 403);
       const wanted = await jsonOf(request);
       if (!Array.isArray(wanted)) return sendStatus(response, 400, "the body is a list of files");
@@ -535,7 +522,7 @@ export function middleware(
     }
 
     if (route === "expect") {
-      if (isGuest(request)) return sendStatus(response, 403);
+      if (caller.isGuest) return sendStatus(response, 403);
 
       const { path, width, height } = await bodyOf(request);
       const site = open.siteOfAgent();
@@ -545,7 +532,7 @@ export function middleware(
     }
 
     if (route === "draw") {
-      if (agentOf(request) === undefined || isGuest(request)) return sendStatus(response, 403);
+      if (caller.agent === undefined || caller.isGuest) return sendStatus(response, 403);
 
       const { note, when } = await bodyOf(request);
       if (when !== "before" && when !== "after") return sendStatus(response, 400);
@@ -556,9 +543,9 @@ export function middleware(
 
     if (route === "run") {
       const { name, params, ids } = await bodyOf(request);
-      const caller = { agent: agentOf(request), ids: ids === true };
+      const asked = { name: String(name), params, ids: ids === true };
 
-      return sendJson(response, await runAs(caller, request, String(name), params));
+      return sendJson(response, await runAs(caller, request, asked));
     }
 
     if (route === "read") {
@@ -580,11 +567,11 @@ export function middleware(
       return sendStatus(response, 403, "another site's page cannot run commands here");
     }
     if (url === MCP) {
-      const agent = clientOf(request);
+      const caller = { ...callerOf(request), agent: clientOf(request) };
 
       return void serveHttp(
         {
-          run: (name, params) => runAs({ agent }, request, name, params),
+          run: (name, params) => runAs(caller, request, { name, params }),
           image: (name) => imageIn(project, name),
           file: (name) => fileIn(project, name),
         },

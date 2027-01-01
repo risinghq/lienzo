@@ -45,7 +45,7 @@ function serve(name: string) {
 }
 
 test("a session clones the commit, opens the dev server in the clone, and lists what edits wrote", async () => {
-  const { origin, sha } = await committed("origin", { "a.txt": "one" });
+  const { origin, sha } = await committed("origin", { "a.txt": "one", "old.txt": "old" });
   const { opened, call, stop } = serve("work");
 
   try {
@@ -75,16 +75,20 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
     });
     expect((await call("/start", { repo: origin, sha: "b".repeat(40) })).status).toBe(409);
 
-    // An edit to a tracked file and a new file both reach the proposal.
+    // A changed, a new, a binary and a deleted file all reach the proposal.
     await Bun.write(path.join(opened[0]!, "a.txt"), "two");
-    await Bun.write(path.join(opened[0]!, "b.txt"), "new");
+    await Bun.write(path.join(opened[0]!, "app/[id]/b.txt"), "new");
+    await Bun.write(path.join(opened[0]!, "dot.png"), new Uint8Array([0x89, 0x50, 0xff]));
+    await rm(path.join(opened[0]!, "old.txt"));
     expect(await (await call("/changed")).json()).toEqual({
       ok: true,
       repo: origin,
       sha,
       changed: [
         { path: "a.txt", content: "two" },
-        { path: "b.txt", content: "new" },
+        { path: "app/[id]/b.txt", content: "new" },
+        { path: "dot.png", content: "iVD/", encoding: "base64" },
+        { path: "old.txt", content: null },
       ],
     });
   } finally {

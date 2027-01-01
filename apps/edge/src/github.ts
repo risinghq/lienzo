@@ -1,3 +1,5 @@
+import type { Change } from "@risinghq/lienzo/checkout/change";
+
 const encoder = new TextEncoder();
 
 function base64url(bytes: ArrayBuffer | Uint8Array | string): string {
@@ -119,12 +121,27 @@ export type Proposal = {
   branch: string;
   title: string;
   body: string;
-  files: { path: string; content: string }[];
+  files: Change[];
 };
 
-// A branch off `base` holding `files`, and a pull request from it, all made by
-// the App so the cloud is the author. Returns the pull request's URL, or
-// undefined when the App is not installed.
+type Post = (path: string, body: object) => Promise<unknown>;
+
+// What a tree takes for one file: its text, the bytes GitHub stored for it, or
+// null to delete it.
+async function entryOf(post: Post, { path, content, encoding, isExecutable }: Change) {
+  const entry = { path, mode: isExecutable ? "100755" : "100644", type: "blob" };
+  if (content === null) return { ...entry, sha: null };
+  if (encoding === undefined) return { ...entry, content };
+
+  const { sha } = (await post("/git/blobs", { content, encoding })) as { sha: string };
+
+  return { ...entry, sha };
+}
+
+// One commit on `branch` off `base`, holding `files`, and a pull request from
+// it, all made by the App so the cloud is the author. The branch is made last,
+// so a file GitHub refuses leaves none behind. Returns the pull request's URL,
+// or undefined when the App is not installed.
 export async function openPullRequest(
   credentials: Credentials,
   repo: string,
@@ -136,43 +153,34 @@ export async function openPullRequest(
   });
   if (token === undefined) return undefined;
 
-  const call = async (path: string, init?: Call) => {
+  const call = async (path: string, init?: Call): Promise<unknown> => {
     const response = await api(`/repos/${repo}${path}`, token, init);
-    if (!response.ok && !(init === undefined && response.status === 404)) {
+    if (!response.ok) {
       throw new Error(`GitHub refused ${init?.method ?? "GET"} ${path}: ${response.status}`);
     }
 
-    return response;
+    return response.json();
   };
+  const post: Post = (path, value) => call(path, { method: "POST", body: JSON.stringify(value) });
 
-  const { object } = (await (await call(`/git/ref/heads/${base}`)).json()) as {
-    object: { sha: string };
+  const from = (await call(`/commits/${encodeURIComponent(`heads/${base}`)}`)) as {
+    sha: string;
+    commit: { tree: { sha: string } };
   };
-  await call("/git/refs", {
-    method: "POST",
-    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: object.sha }),
-  });
+  const tree = (await post("/git/trees", {
+    base_tree: from.commit.tree.sha,
+    tree: await Promise.all(files.map((file) => entryOf(post, file))),
+  })) as { sha: string };
+  const commit = (await post("/git/commits", {
+    message: title,
+    tree: tree.sha,
+    parents: [from.sha],
+  })) as { sha: string };
+  await post("/git/refs", { ref: `refs/heads/${branch}`, sha: commit.sha });
 
-  for (const { path, content } of files) {
-    const existing = await call(`/contents/${path}?ref=${encodeURIComponent(branch)}`);
-    const sha = existing.ok ? ((await existing.json()) as { sha: string }).sha : undefined;
-    await call(`/contents/${path}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        message: title,
-        branch,
-        sha,
-        content: btoa(String.fromCharCode(...encoder.encode(content))),
-      }),
-    });
-  }
+  const made = (await post("/pulls", { title, body, head: branch, base })) as { html_url: string };
 
-  const made = await call("/pulls", {
-    method: "POST",
-    body: JSON.stringify({ title, body, head: branch, base }),
-  });
-
-  return ((await made.json()) as { html_url: string }).html_url;
+  return made.html_url;
 }
 
 export type Check = { title: string; summary: string; url: string };

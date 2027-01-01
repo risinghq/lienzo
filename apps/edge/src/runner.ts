@@ -1,4 +1,5 @@
 import type { Manifest, Store } from "@risinghq/lienzo/capture/store";
+import type { Change } from "@risinghq/lienzo/checkout/change";
 import type { Config } from "@risinghq/lienzo/config";
 
 export type Job = {
@@ -12,9 +13,7 @@ export type Job = {
 };
 
 // `changed` is what the job's steps wrote, ready for a proposal to commit.
-export type Ran =
-  | { ok: true; commit: string; changed: { path: string; content: string }[] }
-  | { ok: false; reason: string };
+export type Ran = { ok: true; commit: string; changed: Change[] } | { ok: false; reason: string };
 
 // Anything that answers HTTP for one container: a Durable Object stub.
 export type Container = { fetch(request: Request): Promise<Response> };
@@ -71,10 +70,7 @@ export async function runJob(
     return { ok: false, reason: failed?.reason ?? `the container answered ${ran.status}` };
   }
 
-  const { commit, changed } = (await ran.json()) as {
-    commit: string;
-    changed: { path: string; content: string }[];
-  };
+  const { commit, changed } = (await ran.json()) as { commit: string; changed: Change[] };
   const manifest = JSON.parse(
     new TextDecoder().decode(await bytesOf(container, `/manifests/${commit}`)),
   ) as Manifest;
@@ -87,5 +83,5 @@ export async function runJob(
   );
   await store.putManifest(manifest);
 
-  return { ok: true, commit, changed: changed ?? [] };
+  return { ok: true, commit, changed };
 }

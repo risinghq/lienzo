@@ -1,5 +1,4 @@
-import type { Browser, Page } from "playwright-core";
-import { launch } from "../capture/browser.ts";
+import { openContext } from "../media/browser.ts";
 import { observerScript } from "./script.ts";
 import type { Delivery, Order } from "./transport.ts";
 
@@ -30,9 +29,11 @@ type Options = {
   send: (delivery: Delivery) => void;
 };
 
+// A page being watched, in a context of its own.
+type Watched = { opened: Promise<void>; close(): Promise<void> };
+
 export class MirrorHost {
-  readonly #pages = new Map<string, Promise<Page>>();
-  #browser: Promise<Browser> | undefined;
+  readonly #watched = new Map<string, Watched>();
 
   constructor(private readonly options: Options) {}
 
@@ -42,9 +43,7 @@ export class MirrorHost {
   }
 
   async close(): Promise<void> {
-    await Promise.all([...this.#pages.keys()].map((key) => this.#unwatch(key)));
-    await (await this.#browser)?.close();
-    this.#browser = undefined;
+    await Promise.all([...this.#watched.keys()].map((key) => this.#unwatch(key)));
   }
 
   async #watch(key: string) {
@@ -53,31 +52,34 @@ export class MirrorHost {
 
     // The page is recorded before anything is awaited, so two orders for one
     // frame leave one page.
-    const closed = this.#unwatch(key);
-    const opened = closed.then(() => this.#open(key, frame));
-    this.#pages.set(key, opened);
-    await opened.catch(() => {
-      if (this.#pages.get(key) === opened) this.#pages.delete(key);
+    void this.#unwatch(key);
+    const watched = this.#open(key, frame);
+    this.#watched.set(key, watched);
+    await watched.opened.catch(() => {
+      if (this.#watched.get(key) === watched) void this.#unwatch(key);
     });
   }
 
-  async #open(key: string, { path, width, height }: FrameKey): Promise<Page> {
-    const address = pageOf(this.options.site, path);
-    this.#browser ??= launch();
-    const page = await (await this.#browser).newPage({ viewport: { width, height } });
+  #open(key: string, { path, width, height }: FrameKey): Watched {
+    const { opened, close } = openContext({ viewport: { width, height } });
 
-    await page.exposeFunction("__lzEmit", (packet: string) => {
-      this.options.send({ frame: key, packet: JSON.parse(packet) });
-    });
-    await page.goto(address, { waitUntil: "load" });
-    await page.evaluate(await observerScript());
+    const show = async () => {
+      const page = await (await opened).newPage();
+      await page.exposeFunction("__lzEmit", (packet: string) => {
+        // A replaced page may speak once more before it closes.
+        if (this.#watched.get(key)?.close !== close) return;
+        this.options.send({ frame: key, packet: JSON.parse(packet) });
+      });
+      await page.goto(pageOf(this.options.site, path), { waitUntil: "load" });
+      await page.evaluate(await observerScript());
+    };
 
-    return page;
+    return { opened: show(), close };
   }
 
   async #unwatch(key: string) {
-    const page = this.#pages.get(key);
-    this.#pages.delete(key);
-    await (await page?.catch(() => undefined))?.close();
+    const watched = this.#watched.get(key);
+    this.#watched.delete(key);
+    await watched?.close();
   }
 }

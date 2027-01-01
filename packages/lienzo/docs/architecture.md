@@ -767,7 +767,9 @@ src/
     astro/      the Astro language's reader
   commands/     one file per command group, and the registry
   project/      the project being edited, its config, files, history and git
-  sandbox/      the install, the forward and the `sandbox` verb, for a container
+  checkout/     clones a commit, installs it and lists what changed since. Jobs
+                and hosted sessions both start here.
+  sandbox/      the forward and the `sandbox` verb, for a container
   serve/        ways in: Vite plugin, HTTP middleware, dev server, MCP,
                 and the preload for the process that serves the pages
     next/       the hook, config and loader that add lienzo to Next

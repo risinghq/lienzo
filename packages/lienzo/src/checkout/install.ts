@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { exec } from "./exec.ts";
 
 // What installs a project's dependencies, and the folder it runs in.
 export type Install = { command: string; cwd: string };
@@ -59,4 +60,13 @@ export async function installOf(root: string, configured?: string): Promise<Inst
   }
 
   return { command: command + (await filterOf(root, found)), cwd: found.dir };
+}
+
+// Installs the dependencies of the project at the root.
+export async function install(root: string, configured?: string): Promise<void> {
+  const { command, cwd } = await installOf(root, configured);
+  const attempt = () => exec(cwd, ["sh", "-c", command], { isShown: true });
+
+  // A package registry sometimes serves a truncated tarball; the second try gets a whole one.
+  await attempt().catch(attempt);
 }

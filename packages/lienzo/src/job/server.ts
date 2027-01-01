@@ -45,19 +45,13 @@ export function jobServer(
       const [, kind, id] = new URL(request.url).pathname.split("/");
 
       if (request.method === "POST" && kind === "run") {
-        const { token, ...job } = (await request.json()) as Job & { token?: string };
-        const authed = token
-          ? { ...job, repo: job.repo.replace("https://", `https://x-access-token:${token}@`) }
-          : job;
-        const done = running.then(() => bounded(runner.run(authed, store), limit, exit));
+        const job = (await request.json()) as Job;
+        const done = running.then(() => bounded(runner.run(job, store), limit, exit));
         running = done.catch(() => {});
-        // Git echoes the clone URL, so a reason must not carry the token out.
-        const hide = (reason: string) => (token ? reason.replaceAll(token, "***") : reason);
         const result = await done.catch((error: unknown) => ({
           ok: false as const,
           reason: error instanceof Error ? error.message : String(error),
         }));
-        if (!result.ok) result.reason = hide(result.reason);
 
         return result.ok
           ? Response.json({

@@ -26,7 +26,7 @@ It exits with the dev server's exit code.
 
 The install runs in the nearest folder at or above `--root` that holds a
 lockfile, up to the repository's top, so a workspace app installs at the
-workspace's root ([install.ts](../src/sandbox/install.ts)):
+workspace's root ([install.ts](../src/checkout/install.ts)):
 
 | Lockfile                      | Command                         |
 | ----------------------------- | ------------------------------- |
