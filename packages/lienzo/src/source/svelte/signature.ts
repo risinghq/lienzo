@@ -1,6 +1,6 @@
-import type { Signature } from "../component.ts";
 import { isNode, type Node } from "../estree.ts";
 import { nameOf } from "../literal.ts";
+import type { Signature } from "../signature.ts";
 
 const typeOf = (node: Node) =>
   isNode(node.typeAnnotation) ? (node.typeAnnotation.typeAnnotation as Node) : undefined;

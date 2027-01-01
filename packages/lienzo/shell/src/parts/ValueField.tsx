@@ -6,16 +6,8 @@ import type { ColorToken } from "./colorValue.ts";
 import { isPicked } from "./colorPreview.ts";
 import { worked } from "./sum.ts";
 import { TextField } from "./TextField.tsx";
+import type { SetValue, Trial } from "./trial.ts";
 import { stepped, typed, type Pace } from "./typed.ts";
-
-type Written = Promise<{ ok: boolean } | undefined>;
-
-// A value the page shows and the source does not have yet.
-export type Trial = {
-  show: (value: string) => void;
-  keep: (value: string) => Written;
-  drop: () => void;
-};
 
 export type ValueFieldProps = {
   name: string;
@@ -31,7 +23,7 @@ export type ValueFieldProps = {
   verbatim?: boolean;
   // Part of a picture that says what it is: only the value, centred.
   bare?: boolean;
-  set: (value: string) => void | Written;
+  set: SetValue;
   // Shows each step in the page before one is written.
   attempt?: () => Trial | undefined;
   colorTokens?: ColorToken[];

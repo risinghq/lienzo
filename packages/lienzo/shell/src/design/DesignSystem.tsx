@@ -19,7 +19,7 @@ import {
 } from "../state/design.ts";
 import { tokens } from "../state/tokens.ts";
 import { groupsOf, orderOf } from "../tokens/groups.ts";
-import { labelOf } from "../tokens/names.ts";
+import { labelOf } from "../lib/token-names.ts";
 import { TokenRow } from "../tokens/Tokens.tsx";
 import { Specimen } from "./Specimen.tsx";
 import { Uses } from "./Uses.tsx";

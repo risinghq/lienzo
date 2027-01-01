@@ -9,7 +9,6 @@ import {
   type Result,
 } from "../../../src/protocol.ts";
 import { expect, read } from "../api.ts";
-import { listening } from "./agents.ts";
 import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { revision, send } from "./edits.ts";
@@ -46,6 +45,9 @@ export const notesOn = (ref: Ref) =>
   unresolved().filter((note) =>
     shownOn(note).some(({ at, index }) => at === ref.at && index === ref.index),
   );
+
+// The agents that start on a note by themselves.
+export const [listening, setListening] = createSignal<string[]>([]);
 
 // The note the panel brings into view.
 export const [shownNote, setShownNote] = createSignal<number>();

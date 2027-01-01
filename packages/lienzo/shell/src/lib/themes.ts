@@ -1,5 +1,5 @@
 import type { PageTheme } from "../../../src/protocol.ts";
-import { themeLabel } from "./names.ts";
+import { themeLabel } from "./token-names.ts";
 
 type Mark = { attribute: string; value: string } | { className: string };
 

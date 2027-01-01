@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "lint": "oxlint",
+    "lint": "oxlint && bun scripts/layers.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },

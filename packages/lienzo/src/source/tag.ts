@@ -1,4 +1,4 @@
-import type { Absent, ClassAttribute, Element, Listed, Member, Tag } from "./language.ts";
+import type { Absent, ClassAttribute, Element, Listed, Member, Tag } from "./element.ts";
 import { refuse, type Refusal } from "./refusal.ts";
 
 // Elements that never have content, in every language.

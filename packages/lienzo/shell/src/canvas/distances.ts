@@ -1,4 +1,4 @@
-import type { Rect } from "./spacing.ts";
+import type { Rect } from "../lib/spacing.ts";
 
 // A measured line, `value` long, along its axis.
 export type Distance = Rect & { along: "x" | "y"; value: number };

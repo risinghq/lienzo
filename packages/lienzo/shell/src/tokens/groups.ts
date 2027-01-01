@@ -1,6 +1,6 @@
 import type { TokenData } from "../../../src/protocol.ts";
+import { namespaceOf, prefixOf } from "../lib/token-names.ts";
 import { fitting } from "./fits.ts";
-import { namespaceOf, prefixOf } from "./names.ts";
 
 const OTHER = "other";
 

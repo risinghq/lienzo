@@ -3,7 +3,7 @@ import { isPicked } from "../parts/colorPreview.ts";
 import { Menu, MenuItem } from "../parts/Menu.tsx";
 import { tokens } from "../state/tokens.ts";
 import { fitting, standingFor } from "./fits.ts";
-import { labelOf } from "./names.ts";
+import { labelOf } from "../lib/token-names.ts";
 
 function Diamond() {
   return (

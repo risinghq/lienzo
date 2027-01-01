@@ -2,14 +2,10 @@ import { createSignal } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import type { AgentEdit, AgentWork, NoteArea, NoteData, Result } from "../../../src/protocol.ts";
 import { start, stop } from "../api.ts";
-import { notesOn, pins } from "./notes.ts";
+import { notesOn, pins, setListening } from "./notes.ts";
 import { peopleOn } from "./people.ts";
 
 const SHOWN_MS = 4_000;
-
-// The agents that start on a note by themselves.
-const [listening, setListening] = createSignal<string[]>([]);
-export { listening };
 
 // What a person asked of the agents and has not happened yet.
 type Asked = { what: "start"; name: string } | { what: "stop" };

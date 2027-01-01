@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import { handle, type Env } from "../src/worker.ts";
+import type { Env } from "../src/env.ts";
 import { seal } from "../src/session.ts";
+import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";
 import { answerAbout, TEAM } from "./people.ts";

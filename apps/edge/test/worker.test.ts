@@ -4,8 +4,9 @@ import { getPlatformProxy } from "wrangler";
 import { grantUrl } from "../src/claims.ts";
 import { addProject, issueToken, recordSession, signUp } from "../src/db.ts";
 import { ended } from "../src/ended.ts";
+import type { Env } from "../src/env.ts";
 import { seal } from "../src/session.ts";
-import worker, { handle, type Env } from "../src/worker.ts";
+import worker, { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 
 const platform = await getPlatformProxy<Pick<Env, "CAPTURES" | "DB">>({ persist: false });

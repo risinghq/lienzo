@@ -1,7 +1,7 @@
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import { imageTagsOf, type ImageTag } from "../image-tag.ts";
-import type { Attribute, Element, Span } from "../language.ts";
+import type { Attribute, Element, Span } from "../element.ts";
 import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import type { Region } from "../region.ts";

@@ -1,12 +1,12 @@
 import { createMemo, For, Show, untrack } from "solid-js";
 import type { Ref } from "../../../src/bridge/protocol.ts";
 import type { Person } from "../../../src/protocol.ts";
+import { place, type Rect } from "../lib/spacing.ts";
 import { boxesOf } from "../state/boxes.ts";
 import type { Frame } from "../state/frame-layout.ts";
 import { colorOf, frameFor, isSameRef, nameOf, others } from "../state/people.ts";
 import { view } from "../state/view.ts";
 import styles from "./People.module.css";
-import { place, type Rect } from "./spacing.ts";
 
 const markOf = (frame: string, ref: Ref) =>
   boxesOf(frame)?.marks.find((mark) => isSameRef(mark.ref, ref))?.box;

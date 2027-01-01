@@ -1,4 +1,4 @@
-import type { Trial } from "../parts/ValueField.tsx";
+import type { Trial } from "../parts/trial.ts";
 import { clearNotice, offerTokens } from "../state/notice.ts";
 import { isSame, selected } from "../state/selection.ts";
 import { tokens } from "../state/tokens.ts";

@@ -1,8 +1,8 @@
 import { createSignal } from "solid-js";
 import { MOST_ATTACHED, type Result } from "../../../src/protocol.ts";
 import { uploadFile, uploadImage } from "../api.ts";
+import { readable } from "../lib/shrink.ts";
 import { setNotice } from "../state/notice.ts";
-import { readable } from "./shrink.ts";
 
 const filesIn = (data: DataTransfer | null) => [...(data?.files ?? [])];
 

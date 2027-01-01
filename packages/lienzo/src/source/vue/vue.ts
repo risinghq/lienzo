@@ -1,4 +1,4 @@
-import type { Language } from "../language.ts";
+import type { Language } from "../element.ts";
 import { defaultImports, elements, single, strings, styles } from "./elements.ts";
 
 // Vue components in `.vue` files.

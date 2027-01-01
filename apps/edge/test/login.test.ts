@@ -2,8 +2,9 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import { grantUrl } from "../src/claims.ts";
 import { recordSession } from "../src/db.ts";
+import type { Env } from "../src/env.ts";
 import { localPath, open, seal } from "../src/session.ts";
-import { handle, type Env } from "../src/worker.ts";
+import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { answerAbout, TEAM } from "./people.ts";
 

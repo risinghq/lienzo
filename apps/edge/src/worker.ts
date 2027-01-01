@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { caller, fromHere, owner, page, reader, service, unframed } from "./access.ts";
-import { cliConfig, exchange, type AccountEnv } from "./accounts.ts";
+import { cliConfig, exchange } from "./accounts.ts";
 import {
   keepBlob,
   keepManifest,
@@ -10,7 +10,7 @@ import {
   showManifest,
   showReview,
 } from "./captures.ts";
-import type { EpochHolder } from "./epoch.ts";
+import type { Env } from "./env.ts";
 import { serveSession, sessionOf } from "./hosts.ts";
 import { JOIN, joinOnly, joinPage } from "./join.ts";
 import { finishLogin, logout, startLogin } from "./login.ts";
@@ -36,35 +36,7 @@ import {
   startOwnSession,
   stepOfSession,
 } from "./session-pages.ts";
-import type { SessionHolder } from "./sessions.ts";
 import { connectShare, hostLink, revoke, startShare } from "./shares.ts";
-
-export type Env = AccountEnv & {
-  CAPTURES: R2Bucket;
-
-  // The built files of apps/site.
-  SITE: Fetcher;
-
-  // One JobRunner container per distinct job.
-  JOBS: DurableObjectNamespace;
-
-  // One SessionRunner container per authoring session.
-  SESSIONS: DurableObjectNamespace<SessionHolder>;
-
-  // One ShareRoom per shared dev server.
-  SHARES: DurableObjectNamespace<EpochHolder>;
-
-  // The bearer token of the service itself. A Worker secret, never in the repo.
-  TOKEN: string;
-
-  // The host of the API. Any other host that reaches the Worker and is not a
-  // session's goes on to its origin.
-  UI_HOST?: string;
-
-  // `owner/name@sha`: the public repository "Try the sample" opens. Without it
-  // the sample is off.
-  SAMPLE?: string;
-};
 
 const app = new Hono<{ Bindings: Env }>();
 

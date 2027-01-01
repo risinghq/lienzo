@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { choicesOf, pageTheme } from "../shell/src/tokens/themes.ts";
+import { choicesOf, pageTheme } from "../shell/src/lib/themes.ts";
 
 const system = "@media (prefers-color-scheme: dark)";
 

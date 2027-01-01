@@ -1,10 +1,10 @@
 import { createMiddleware } from "hono/factory";
 import { identify } from "./accounts.ts";
+import type { Env } from "./env.ts";
 import { toLogin } from "./login.ts";
 import { isMember } from "./members.ts";
 import { refuse } from "./refuse.ts";
 import { showNotOpen } from "./views/signing-in.tsx";
-import type { Env } from "./worker.ts";
 
 // Who a route is for. Each route names one of these, so a request is refused
 // only once its address is known.

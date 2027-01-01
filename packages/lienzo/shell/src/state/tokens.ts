@@ -1,7 +1,7 @@
 import { createMemo, createRoot, createStore, reconcile, refresh } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
-import { choiceOf, choicesOf, pageTheme } from "../tokens/themes.ts";
 import { read } from "../api.ts";
+import { choiceOf, choicesOf, pageTheme } from "../lib/themes.ts";
 import { createAnswer } from "./answer.ts";
 import { revision } from "./edits.ts";
 import { frames, type Frame } from "./frames.ts";

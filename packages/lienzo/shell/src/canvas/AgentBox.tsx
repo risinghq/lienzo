@@ -1,4 +1,4 @@
-import { place, type Rect } from "./spacing.ts";
+import { place, type Rect } from "../lib/spacing.ts";
 
 // An element an agent works on. Its outline leaves room for the selection's.
 export function AgentBox(props: { agent: string; doing?: string; box: Rect }) {

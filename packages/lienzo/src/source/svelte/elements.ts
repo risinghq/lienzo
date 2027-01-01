@@ -1,6 +1,6 @@
 import { parse as parseSvelte } from "svelte/compiler";
 import { defaultImportsOf, isNode, memberOf, walk, type Node } from "../estree.ts";
-import type { Attribute, Element, StyleBlock } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../element.ts";
 import { namesIn } from "../names.ts";
 import { isBlank, keysRead, stringsIn, stringsOf, type Named, type Piece } from "../pieces.ts";
 import { keyOf } from "../literal.ts";

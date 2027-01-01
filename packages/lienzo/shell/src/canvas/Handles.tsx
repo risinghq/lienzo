@@ -2,12 +2,6 @@ import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Insets } from "../../../src/bridge/protocol.ts";
 import { followPress } from "../lib/press.ts";
-import { evenly, facing } from "../state/alike.ts";
-import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
-import { selectAt } from "../state/pick.ts";
-import { selected } from "../state/selection.ts";
-import { onCanvasWheel } from "../state/view.ts";
-import { byInsets, pullTo, type Pulled } from "./pulling.ts";
 import {
   draggedValue,
   HANDLES,
@@ -15,7 +9,13 @@ import {
   propertyOf,
   type Handle,
   type Pull,
-} from "./spacing.ts";
+} from "../lib/spacing.ts";
+import { evenly, facing } from "../state/alike.ts";
+import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
+import { selectAt } from "../state/pick.ts";
+import { byInsets, pullTo, type Pulled } from "../state/pulling.ts";
+import { selected } from "../state/selection.ts";
+import { onCanvasWheel } from "../state/view.ts";
 
 const HIT = 10;
 const BAR = 3;

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Actor } from "./project.ts";
+import type { Actor } from "./change.ts";
 
 // What some work did to a file: its text before and after, none where the file
 // is not there.
