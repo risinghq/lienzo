@@ -19,15 +19,27 @@ function baseOf({ config }: ViteDevServer): string | undefined {
 // else there: Astro puts a check of its base at the front once every plugin has
 // set the server up, and that check refuses the canvas's addresses.
 export function canvasPlugin(project: Project, agents?: Agents): Plugin {
+  let changes: ReturnType<typeof resend> | undefined;
+
   return {
     name: "lienzo:canvas",
+
+    // Vite sends the change once every plugin has handled it.
+    hotUpdate: {
+      order: "post",
+      handler({ file }) {
+        changes?.reported(file);
+      },
+    },
 
     configureServer: {
       order: "post",
       handler(dev) {
         const base = baseOf(dev);
         const client = `${dev.config.base}@vite/client`;
-        const answer = middleware({ ...project, base }, client, { written: resend(dev), agents });
+        changes = resend(dev);
+        const { written } = changes;
+        const answer = middleware({ ...project, base }, client, { written, agents });
 
         const handle: typeof answer = (request, response, next) => {
           // Vite sends the root of the server to the site, and Astro does not.

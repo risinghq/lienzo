@@ -327,6 +327,57 @@ test("a page still loading at an edit shows it", async () => {
   }
 }, 60_000);
 
+// Holds the report of the text "Second" until a page that opened after that
+// edit has asked for its modules, and holds the style, and so the page, past
+// the report. The browser still has the answer for the text "First".
+const reportsLate = `
+import { readFile } from "node:fs/promises";
+import { setTimeout as pass } from "node:timers/promises";
+import react from "@vitejs/plugin-react";
+
+const asked = Promise.withResolvers();
+const isSecond = async () =>
+  (await readFile(new URL("src/App.tsx", import.meta.url), "utf8")).includes("Second");
+
+const late = {
+  name: "late",
+  configureServer(server) {
+    server.middlewares.use(async (request, response, next) => {
+      if (request.url.startsWith("/src/style.css") && (await isSecond())) {
+        asked.resolve();
+        await pass(500);
+      }
+      next();
+    });
+  },
+  async hotUpdate() {
+    if (await isSecond()) await asked.promise;
+  },
+};
+
+export default { plugins: [react(), late] };
+`;
+
+test("a page that opens between an edit and its report shows the edit", async () => {
+  const running = await serveFixture("react", undefined, { "vite.config.ts": reportsLate });
+  const browser = await chromium.launch({ channel: "chrome" });
+
+  try {
+    const page = await browser.newPage();
+    await page.goto(running.site);
+    await setText(running, "First");
+    await page.getByText("First").waitFor({ timeout: 10_000 });
+
+    await setText(running, "Second");
+    await page.goto(running.site, { waitUntil: "commit" });
+
+    await page.getByText("Second").waitFor({ timeout: 10_000 });
+  } finally {
+    await browser.close();
+    await running.close();
+  }
+}, 60_000);
+
 // Saves the file again while Vite builds the text "Later", and lets that build
 // go on once Vite has had time to report the change.
 const savesDuringBuild = `
