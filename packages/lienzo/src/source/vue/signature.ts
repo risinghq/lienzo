@@ -1,6 +1,6 @@
-import type { Signature } from "../component.ts";
 import { isNode, walk, type Node } from "../estree.ts";
 import { entryOf, literalOf, nameOf } from "../literal.ts";
+import type { Signature } from "../signature.ts";
 
 const argumentsOf = (call: Node) => (call.arguments as Node[]).filter(isNode);
 

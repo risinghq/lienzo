@@ -25,13 +25,14 @@ async function committed(
   return { origin, sha: await git(origin, "rev-parse", "HEAD") };
 }
 
-// A session server whose dev server is a stand-in. `opened` lists the folders
-// it was started in.
-function serve(name: string) {
+// A session server whose dev server is a stand-in that writes `setup` as it
+// starts. `opened` lists the folders it was started in.
+function serve(name: string, setup: Record<string, string> = {}) {
   const opened: string[] = [];
   const server = sessionServer(
     async (dir, report) => {
       opened.push(dir);
+      for (const [file, text] of Object.entries(setup)) await Bun.write(path.join(dir, file), text);
       report("serve");
       return { site: "http://127.0.0.1:1", canvas: "/__lienzo/", close: async () => {} };
     },
@@ -91,6 +92,33 @@ test("a session clones the commit, opens the dev server in the clone, and lists 
         { path: "old.txt", content: null },
       ],
     });
+  } finally {
+    await stop();
+  }
+});
+
+test("a session starts from the changes an earlier one left, and does not count what its setup wrote", async () => {
+  const files = { "a.txt": "one", "old.txt": "old", "bun.lock": "v1" };
+  const { origin, sha } = await committed("draft-origin", files);
+  const { opened, call, stop } = serve("work-draft", { "bun.lock": "v2" });
+  const changed = [
+    { path: "a.txt", content: "two" },
+    { path: "app/dot.png", content: "iVD/", encoding: "base64" },
+    { path: "old.txt", content: null },
+  ];
+  const listed = async () =>
+    ((await (await call("/changed")).json()) as { changed: unknown }).changed;
+
+  try {
+    await call("/start", { repo: origin, sha, changed });
+    const dir = opened[0]!;
+    expect(await Bun.file(path.join(dir, "a.txt")).text()).toBe("two");
+    expect(await Bun.file(path.join(dir, "old.txt")).exists()).toBe(false);
+    expect(await listed()).toEqual(changed);
+
+    // An edit of a file the setup wrote is the person's.
+    await Bun.write(path.join(dir, "bun.lock"), "v3");
+    expect(await listed()).toContainEqual({ path: "bun.lock", content: "v3" });
   } finally {
     await stop();
   }

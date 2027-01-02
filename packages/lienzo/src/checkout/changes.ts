@@ -1,8 +1,9 @@
-import { lstat } from "node:fs/promises";
+import { chmod, lstat, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Change } from "./change.ts";
 
 const OWNER_RUNS = 0o100;
+const EVERYONE_RUNS = 0o111;
 
 // The text of the bytes, or undefined when they are not UTF-8.
 function textOf(bytes: Uint8Array): string | undefined {
@@ -43,4 +44,20 @@ export async function changesOf(dir: string): Promise<Change[]> {
   const changes = await Promise.all([...names].sort().map((name) => changeOf(dir, name)));
 
   return changes.filter((change) => change !== undefined);
+}
+
+// Makes `changes` in a checkout of the commit they were taken from, so that
+// `changesOf` answers them again.
+export async function applyChanges(dir: string, changes: Change[]): Promise<void> {
+  await Promise.all(
+    changes.map(async ({ path: name, content, encoding, isExecutable }) => {
+      const file = path.join(dir, name);
+      if (content === null) return rm(file, { force: true });
+
+      // Writing makes the folders a new file is in.
+      await Bun.write(file, encoding ? Buffer.from(content, encoding) : content);
+      const { mode } = await stat(file);
+      await chmod(file, isExecutable ? mode | OWNER_RUNS : mode & ~EVERYONE_RUNS);
+    }),
+  );
 }

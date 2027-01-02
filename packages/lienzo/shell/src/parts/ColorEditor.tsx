@@ -23,7 +23,7 @@ import { ColorControls } from "./ColorControls.tsx";
 import { ColorSwatch } from "./ColorSwatch.tsx";
 import { colorBranches, replaceBranch, resolveColor, type ColorToken } from "./colorValue.ts";
 import { previewColor } from "./colorPreview.ts";
-import type { Trial, ValueFieldProps } from "./ValueField.tsx";
+import type { SetValue, Trial } from "./trial.ts";
 import styles from "./ColorEditor.module.css";
 
 type EyeDropperWindow = Window & {
@@ -38,7 +38,7 @@ export type ColorEditorProps = {
   value: string;
   tokens: ColorToken[];
   background?: string;
-  set: ValueFieldProps["set"];
+  set: SetValue;
   attempt?: () => Trial | undefined;
   close: () => void;
 };

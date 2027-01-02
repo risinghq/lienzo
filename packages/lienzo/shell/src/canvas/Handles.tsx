@@ -1,12 +1,7 @@
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Insets } from "../../../src/bridge/protocol.ts";
-import { evenly, facing } from "../state/alike.ts";
-import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
-import { selectAt } from "../state/pick.ts";
-import { selected } from "../state/selection.ts";
-import { onCanvasWheel } from "../state/view.ts";
-import { byInsets, pullTo, type Pulled } from "./pulling.ts";
+import { followPress } from "../lib/press.ts";
 import {
   draggedValue,
   HANDLES,
@@ -14,12 +9,17 @@ import {
   propertyOf,
   type Handle,
   type Pull,
-} from "./spacing.ts";
+} from "../lib/spacing.ts";
+import { evenly, facing } from "../state/alike.ts";
+import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
+import { selectAt } from "../state/pick.ts";
+import { byInsets, pullTo, type Pulled } from "../state/pulling.ts";
+import { selected } from "../state/selection.ts";
+import { onCanvasWheel } from "../state/view.ts";
 
 const HIT = 10;
 const BAR = 3;
 const SIZE_BAR = 5;
-const SLACK = 3;
 
 // `copy` ends a drag that Alt was held for when the pointer came up.
 function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled, copy = drop) {
@@ -27,33 +27,20 @@ function press(event: PointerEvent, surface: HTMLElement, pulled: Pulled, copy =
   if (event.button !== 0 || !target) return;
   if (!startDrag({ target, values: pulled.values })) return;
 
-  const listening = new AbortController();
-  const { signal } = listening;
-  let moving = false;
-
   const move = (moved: PointerEvent) => {
-    const far = Math.hypot(moved.clientX - event.clientX, moved.clientY - event.clientY);
-    moving ||= far >= SLACK;
     const held = { freely: moved.ctrlKey || moved.metaKey, alone: moved.altKey };
-    if (moving) pullTo(event, moved, held, pulled);
-  };
-  const end = (finish: (ended: PointerEvent) => Promise<void>) => (ended: PointerEvent) => {
-    listening.abort();
-    void finish(ended);
+    pullTo(event, moved, held, pulled);
   };
   // A handle can lie over another element, and a click there means that one.
-  const release = async (released: PointerEvent) => {
-    if (moving) return released.altKey ? copy() : drop();
+  const release = async (released: PointerEvent, isDrag: boolean) => {
+    if (isDrag) return released.altKey ? copy() : drop();
 
     letGo();
     await selectAt(target.frame, event);
   };
 
   // The surface holds the pointer: a handle goes away when its box gets small.
-  surface.setPointerCapture(event.pointerId);
-  surface.addEventListener("pointermove", move, { signal });
-  surface.addEventListener("pointerup", end(release), { signal });
-  surface.addEventListener("pointercancel", end(cancelDrag), { signal });
+  followPress(event, surface, { move, release, cancel: cancelDrag });
 }
 
 const ALONE = "Hold Alt to change only this side of this element.";

@@ -4,6 +4,7 @@ import { held } from "./held.ts";
 import { languageOf } from "./language.ts";
 import { entryOf, keyOf, literalOf, nameOf, unwrapped, type Literal } from "./literal.ts";
 import { declaredBy } from "./scope.ts";
+import type { Signature } from "./signature.ts";
 import { onlyScripts, type Single } from "./single.ts";
 
 // What a component's source says of the props a person can set: those that
@@ -177,10 +178,6 @@ const COMPONENT_TYPES = [
   "MemoExoticComponent",
   "Component",
 ];
-
-// `stated` are props the code declares by value, and `defaults` the object that
-// gives some of them a value when a tag does not.
-export type Signature = { type?: Node; pattern?: Node; stated?: Node; defaults?: Node };
 
 // The props a component takes: the type, and the pattern that reads them.
 function signatureOf(node: Node): Signature {

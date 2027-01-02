@@ -1,5 +1,5 @@
+import { cookieOf, localPath, open, seal } from "./cookies.ts";
 import { enroll, type MemberEnv } from "./members.ts";
-import { cookieOf, localPath, open, seal } from "./session.ts";
 import { showNoAnswer, showNotOpen, showUnfinished } from "./views/signing-in.tsx";
 
 export type LoginEnv = {

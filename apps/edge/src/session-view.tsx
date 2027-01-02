@@ -301,7 +301,7 @@ const SessionShell: FC<Session> = ({ id, login, base, frame, project }) => (
       </label>
       <input class={field} id="title" name="title" autocomplete="off" required autofocus />
       <p class={about}>
-        It opens as @{login}. Changes you do not propose are lost when the session stops.
+        It opens as @{login}. Changes you do not propose stay in the project for 30 days.
       </p>
       <button class={primary}>Open pull request</button>
       <p class={said} id="said" role="status" />

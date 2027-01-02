@@ -1,6 +1,8 @@
 import { createSignal, flush } from "solid-js";
 import type { Guide } from "../../../src/bridge/protocol.ts";
+import { followPress } from "../lib/press.ts";
 import { canvasGuides } from "./canvas-guides.ts";
+import { beginGesture, endGesture } from "./gesture.ts";
 import { finishFrameChange, frameSnapshot, frames, moveFrames, restoreFrames } from "./frames.ts";
 import type { FrameBox } from "./frame-layout.ts";
 import { snapFrames } from "./frame-snap.ts";
@@ -10,40 +12,28 @@ import { view } from "./view.ts";
 
 export const [frameGuides, setFrameGuides] = createSignal<Guide[]>([]);
 export const [marquee, setMarquee] = createSignal<FrameBox>();
-export const [isFrameDragging, setIsFrameDragging] = createSignal(false);
-let cancel: (() => void) | undefined;
 
-export function cancelFrameDrag() {
-  cancel?.();
-}
-
+// Follows a press on the canvas itself, and not on what a page holds.
 export function capture(
   event: PointerEvent,
   move: (event: PointerEvent) => void,
   finish: (cancelled: boolean) => void,
 ) {
-  const handle = event.currentTarget as HTMLElement;
   const stop = (cancelled: boolean) => {
-    handle.removeEventListener("pointermove", move);
-    handle.removeEventListener("lostpointercapture", release);
-    handle.removeEventListener("pointercancel", abort);
-    window.removeEventListener("blur", abort);
-    cancel = undefined;
-    setIsFrameDragging(false);
+    unfollow();
+    endGesture(gesture);
     setFrameGuides([]);
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
     finish(cancelled);
   };
-  const release = () => stop(false);
-  const abort = () => stop(true);
+  const gesture = { cancel: () => stop(true) };
 
-  cancel = abort;
-  setIsFrameDragging(true);
-  handle.setPointerCapture(event.pointerId);
-  handle.addEventListener("pointermove", move);
-  handle.addEventListener("lostpointercapture", release);
-  handle.addEventListener("pointercancel", abort);
-  window.addEventListener("blur", abort);
+  beginGesture(gesture);
+  const unfollow = followPress(event, event.currentTarget as HTMLElement, {
+    move,
+    release: () => stop(false),
+    cancel: gesture.cancel,
+    slack: 0,
+  });
 }
 
 export function frameGesture(

@@ -51,7 +51,7 @@ test("a token is minted for one repository with read access, and none when the A
   expect(await readToken({ id: "42", key }, "acme/gone")).toBeUndefined();
 });
 
-test("a proposal is one commit off the base, on a branch made once the commit is, and a pull request", async () => {
+test("a proposal is one commit off the one it was made at, on a branch made once the commit is, and a pull request", async () => {
   const { pem: key } = await pem();
   const calls: { method: string; url: string; body?: string }[] = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -71,6 +71,7 @@ test("a proposal is one commit off the base, on a branch made once the commit is
     branch: "lienzo/edit-1",
     title: "Tighten the hero",
     body: "from the tab",
+    sha: "opened",
     files: [
       { path: "app/[id]/hero.css", content: "a{b:c}é" },
       { path: "dot.png", content: "iVD/", encoding: "base64" },
@@ -84,6 +85,8 @@ test("a proposal is one commit off the base, on a branch made once the commit is
     contents: "write",
     pull_requests: "write",
   });
+  // The commit the files were changed at, which may be behind the branch.
+  expect(calls[2]!.url).toEndWith("/commits/opened");
   const made = calls
     .slice(3)
     .map((call) => [call.url.split("/acme/site")[1], JSON.parse(call.body!)]);

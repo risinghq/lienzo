@@ -1,8 +1,8 @@
 import type { Events, Ref } from "../../../src/bridge/protocol.ts";
-import { byInsets, pullTo } from "../canvas/pulling.ts";
 import { cancelDrag, drop, dropCopy, isDragging, startDrag } from "./drag.ts";
 import { cancelMoving, letGoThere, moveOver, moving, startMoving } from "./moving.ts";
 import { pointerAt, scaleOf, type Pointer } from "./point.ts";
+import { byInsets, pullTo } from "./pulling.ts";
 import { isSame, selection, setHovered, type Target } from "./selection.ts";
 import { spacing } from "./spacing.ts";
 import { cancelSweep, endSweep, startSweep, sweep, sweepTo } from "./sweep.ts";

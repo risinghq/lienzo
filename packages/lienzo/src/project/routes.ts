@@ -1,5 +1,9 @@
 import type { Stack } from "../source/stack.ts";
-import type { Read } from "./detect.ts";
+
+// Reads one file of the repository, or returns undefined when it has none.
+// The CLI reads the disk and the edge reads the GitHub contents API, so both
+// preselect from the same answer.
+export type Read = (file: string) => Promise<string | undefined>;
 
 // One page a file router serves. A part of `path` in brackets, as in
 // `/house/[id]`, is a parameter, so the page has no address until it has a
@@ -25,7 +29,8 @@ const ROUTERS: Record<Stack, Router[]> = {
 export const routerFolders = (stack: Stack): string[] =>
   ROUTERS[stack].flatMap(({ folders }) => folders);
 
-const inside = (root: string, file: string) => (root === "" ? file : `${root}/${file}`);
+// A file of the project in `root`, which is "" at the repository's top.
+export const inside = (root: string, file: string) => (root === "" ? file : `${root}/${file}`);
 
 // Folders that only group files: `(shop)`, and an optional parameter, whose
 // page also answers without it.

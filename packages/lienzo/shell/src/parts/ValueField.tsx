@@ -1,20 +1,13 @@
 import { onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { followPress } from "../lib/press.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
 import type { ColorToken } from "./colorValue.ts";
 import { isPicked } from "./colorPreview.ts";
 import { worked } from "./sum.ts";
 import { TextField } from "./TextField.tsx";
+import type { SetValue, Trial } from "./trial.ts";
 import { stepped, typed, type Pace } from "./typed.ts";
-
-type Written = Promise<{ ok: boolean } | undefined>;
-
-// A value the page shows and the source does not have yet.
-export type Trial = {
-  show: (value: string) => void;
-  keep: (value: string) => Written;
-  drop: () => void;
-};
 
 export type ValueFieldProps = {
   name: string;
@@ -30,7 +23,7 @@ export type ValueFieldProps = {
   verbatim?: boolean;
   // Part of a picture that says what it is: only the value, centred.
   bare?: boolean;
-  set: (value: string) => void | Written;
+  set: SetValue;
   // Shows each step in the page before one is written.
   attempt?: () => Trial | undefined;
   colorTokens?: ColorToken[];
@@ -147,7 +140,6 @@ export function ValueField(props: ValueFieldProps) {
     if (event.button !== 0) return;
     event.preventDefault();
 
-    const handle = event.currentTarget;
     let from = event.clientX;
     let hasMoved = false;
 
@@ -159,14 +151,11 @@ export function ValueField(props: ValueFieldProps) {
       hasMoved = step(steps, moved) || hasMoved;
     };
     const stop = () => {
-      handle.removeEventListener("pointermove", move);
       if (hasMoved) leave();
       else field.select();
     };
 
-    handle.setPointerCapture(event.pointerId);
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("lostpointercapture", stop, { once: true });
+    followPress(event, event.currentTarget, { move, release: stop, cancel: stop, slack: 0 });
   }
 
   const isAmount = () =>

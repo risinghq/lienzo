@@ -39,7 +39,7 @@ import {
   type Rect,
   type Sizes,
   type Spot,
-} from "./spacing.ts";
+} from "../lib/spacing.ts";
 
 type Box = { x: number; y: number; width: number; height: number; label: string };
 

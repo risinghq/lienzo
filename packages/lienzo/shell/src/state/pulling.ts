@@ -1,7 +1,7 @@
 import type { Insets } from "../../../src/bridge/protocol.ts";
-import { dragTo, snapValues, type Values } from "../state/drag.ts";
-import type { Pointer } from "../state/point.ts";
-import { draggedInset, isVertical, SIDES, type Pull } from "./spacing.ts";
+import { draggedInset, isVertical, SIDES, type Pull } from "../lib/spacing.ts";
+import { dragTo, snapValues, type Values } from "./drag.ts";
+import type { Pointer } from "./point.ts";
 
 const REACH = 5;
 

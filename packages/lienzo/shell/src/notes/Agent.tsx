@@ -4,8 +4,8 @@ import { waitsForAgent } from "../../../src/protocol.ts";
 import { startable } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
 import { createAnswer } from "../state/answer.ts";
-import { asked, listening, problem, startAgent, stopAgents } from "../state/agents.ts";
-import { unresolved } from "../state/notes.ts";
+import { asked, problem, startAgent, stopAgents } from "../state/agents.ts";
+import { listening, unresolved } from "../state/notes.ts";
 
 const TITLES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
 const titleOf = (name: string) => TITLES[name] ?? name;

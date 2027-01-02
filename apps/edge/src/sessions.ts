@@ -1,3 +1,4 @@
+import type { Change } from "@risinghq/lienzo/checkout/change";
 import { CONTROL, SESSION_ID } from "./control.ts";
 import { randomHex } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
@@ -5,8 +6,12 @@ import { credentialsOf, readToken, type AppEnv } from "./github.ts";
 import { admit, recordCanvas, recordEnd, recordFailure, type Open } from "./hours.ts";
 import { isMember } from "./members.ts";
 
-// The object of a hosted session: a host with a container that can be ended.
-export type SessionHolder = EpochHolder & { end(): Promise<void> };
+// The object of a hosted session: a host with a container that can be ended,
+// and that is told which state of its changes went into a pull request.
+export type SessionHolder = EpochHolder & {
+  end(): Promise<void>;
+  settle(digest: string): Promise<void>;
+};
 
 export type SessionEnv = AppEnv & {
   DB: D1Database;
@@ -29,6 +34,9 @@ export type Source = {
   // The project's folder in the repository, and its stored config.
   root?: string;
   config?: unknown;
+
+  // What an earlier session of the commit left unproposed.
+  changed?: Change[];
 
   // Clones without the App's read token, so a public repository is all the
   // session can reach.
@@ -56,6 +64,9 @@ const NOT_OPEN =
   "Hosted sessions are only for our own team for now. On your own machine, lienzo dev opens the same canvas.";
 const ONE_OPEN = "You already have a session open. End it to open another.";
 
+export const sessionObject = (env: SessionEnv, id: string) =>
+  env.SESSIONS.get(env.SESSIONS.idFromName(id));
+
 // Calls the control server of a session's container.
 export function askSession(
   env: SessionEnv,
@@ -63,9 +74,7 @@ export function askSession(
   path: string,
   body?: unknown,
 ): Promise<Response> {
-  const container = env.SESSIONS.get(env.SESSIONS.idFromName(id));
-
-  return container.fetch(
+  return sessionObject(env, id).fetch(
     new Request(`http://session${CONTROL}${path}`, {
       method: body === undefined ? "GET" : "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -109,7 +118,7 @@ export async function openSession(env: SessionEnv, id: string, source: Source): 
 }
 
 async function askCanvas(env: SessionEnv, id: string, source: Source): Promise<Opened> {
-  const { repo, sha, root, config, isPublic = false } = source;
+  const { repo, sha, root, config, changed, isPublic = false } = source;
 
   try {
     const token = isPublic ? undefined : await readToken(credentialsOf(env)!, repo);
@@ -119,6 +128,7 @@ async function askCanvas(env: SessionEnv, id: string, source: Source): Promise<O
       token,
       root,
       config,
+      changed,
     });
     const result = (await answer.json().catch(() => undefined)) as Opened | undefined;
 
@@ -148,8 +158,9 @@ export async function startSession(
   return { ok: true, id, canvas, url: `https://${label}.${domain}${canvas}` };
 }
 
-// Frees the owner's place at once, then asks the container to stop.
+// Frees the owner's place at once, then asks the container to stop. Its draft
+// is saved when this is done.
 export async function endSession(env: SessionEnv, id: string): Promise<void> {
   await recordEnd(env.DB, id, Date.now());
-  await env.SESSIONS.get(env.SESSIONS.idFromName(id)).end();
+  await sessionObject(env, id).end();
 }

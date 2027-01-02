@@ -1,5 +1,5 @@
-import type { Signature } from "./component.ts";
 import type { Node } from "./estree.ts";
+import type { Signature } from "./signature.ts";
 
 // A script of a single-file component: the offsets of its text, and whether the
 // names it imports are components in the template.

@@ -12,9 +12,10 @@ import { Hint } from "../parts/Hint.tsx";
 import { Place } from "../parts/Place.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { urlOf } from "../server.ts";
-import { doingOn, listening } from "../state/agents.ts";
+import { doingOn } from "../state/agents.ts";
 import {
   flipChanges,
+  listening,
   notes,
   reply,
   resolve,

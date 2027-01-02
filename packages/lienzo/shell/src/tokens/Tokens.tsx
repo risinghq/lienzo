@@ -19,8 +19,8 @@ import {
   tokensProblem,
 } from "../state/tokens.ts";
 import { groupsOf, orderOf } from "./groups.ts";
-import { labelOf, themeLabel } from "./names.ts";
-import { choiceOf } from "./themes.ts";
+import { choiceOf } from "../lib/themes.ts";
+import { labelOf, themeLabel } from "../lib/token-names.ts";
 import { fitting } from "./fits.ts";
 
 const coloursFor = (name: string, theme?: string) =>

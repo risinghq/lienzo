@@ -1,61 +1,32 @@
 import { Container, type StopParams } from "@cloudflare/containers";
 import { BASE, SEEN } from "@risinghq/lienzo/protocol";
 import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { parseConfig } from "@risinghq/lienzo/config";
+import { COLD_START, HOSTS, trusting } from "./container-network.ts";
 import { CONTROL, SESSION_ID, START } from "./control.ts";
-import { networkOf, saveFrames } from "./db.ts";
+import { networkOf } from "./db.ts";
 import { ended } from "./ended.ts";
 import { raise, refusal } from "./epoch.ts";
-import { dropOldEvents, eventsIn, saveEvents } from "./events.ts";
+import { dropOldEvents, saveEvents } from "./events.ts";
 import { recordEnd, report, type Reported } from "./hours.ts";
+import { keepAll, settleDraft, type Keeper } from "./keep.ts";
 import { openUntil } from "./streams.ts";
-
-// Where the container finds Cloudflare's CA: egress to the registry is
-// filtered by host, which needs HTTPS intercepted. Node, git and Bun each trust
-// a different store, so each is pointed at one bundle.
-const trusting = (command: string) =>
-  [
-    "cat /etc/ssl/certs/ca-certificates.crt /etc/cloudflare/certs/cloudflare-containers-ca.crt > /tmp/ca.pem",
-    "export SSL_CERT_FILE=/tmp/ca.pem GIT_SSL_CAINFO=/tmp/ca.pem NODE_EXTRA_CA_CERTS=/tmp/ca.pem",
-    `exec ${command}`,
-  ].join(" && ");
-
-const HOSTS = ["github.com", "codeload.github.com", "registry.npmjs.org", "registry.yarnpkg.com"];
 
 // A session also runs the project's server, which may read files a repository
 // publishes. This host only answers reads.
 const SESSION_HOSTS = [...HOSTS, "raw.githubusercontent.com"];
 
-// One container per job. It builds untrusted code, so it holds no secret, has
-// no network but the package registry and the repository host, and sleeps soon.
-export class JobRunner extends Container {
-  defaultPort = 8080;
-  sleepAfter = "10m";
-  enableInternet = false;
-  interceptHttps = true;
-  allowedHosts = HOSTS;
-  entrypoint = ["sh", "-c", trusting("lienzo job-server --root /store")];
-
-  // A cold start pulls a large image, longer than the default wait for the port.
-  override async fetch(request: Request): Promise<Response> {
-    await this.startAndWaitForPorts({
-      ports: this.defaultPort,
-      cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
-    });
-
-    return super.fetch(request);
-  }
-}
-
-export const SESSION_IDLE_SECONDS = 30 * 60;
+// A container costs the same idle as in use, and what a session changed is kept
+// (drafts.ts), so an idle one ends soon.
+export const SESSION_IDLE_SECONDS = 10 * 60;
 const IDLE_CHECK_SECONDS = 60;
 const CONTROL_WAIT_MS = 3000;
 
+// The ports of the project's dev server and of the session's control server.
+const SITE_PORT = 8080;
+const CONTROL_PORT = 8081;
+
 // Why lienzo ends a session.
 type Ending = "closed" | "idle" | "out of time";
-
-// The number of the newest event of the session that is saved.
-const LAST_EVENT = "last-event";
 
 // A request held open for its whole life: the canvas's event stream, the
 // mirror's socket, the dev server's hot-reload socket.
@@ -84,14 +55,15 @@ const isUse = (request: Request) => {
 // container running overnight. A session is idle when no use has come in for
 // SESSION_IDLE_SECONDS. Only START starts a container (see ended.ts), and
 // hours.ts says how long one may run.
-export class SessionRunner extends Container<{ DB: D1Database }> {
-  defaultPort = 8080;
+export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucket }> {
+  defaultPort = SITE_PORT;
   sleepAfter = SESSION_IDLE_SECONDS;
   enableInternet = false;
   interceptHttps = true;
   allowedHosts = SESSION_HOSTS;
-  entrypoint = ["sh", "-c", trusting("lienzo session --work /work")];
+  entrypoint = trusting("lienzo session --work /work");
   lastUse = Date.now();
+
   // Aborts when the links issued so far are revoked.
   private links = new AbortController();
 
@@ -124,20 +96,33 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
   private async finish(why: Ending): Promise<void> {
     if (!this.ctx.container?.running) return;
 
-    this.ending ??= { why, kept: this.keep() };
+    this.ending ??= { why, kept: this.lastKeep() };
     await this.ending.kept;
     if (this.ctx.container.running) await this.stop();
   }
 
+  private get keeper(): Keeper {
+    return {
+      db: this.env.DB,
+      bucket: this.env.CAPTURES,
+      storage: this.ctx.storage,
+      ask: (path) => this.askControl(path),
+    };
+  }
+
   // Saves what the container holds. Two callers at once share one save.
   private keep(): Promise<void> {
-    this.keeping ??= Promise.all([this.keepFrames(), this.keepEvents()])
-      .then(() => undefined)
-      .finally(() => {
-        this.keeping = undefined;
-      });
+    this.keeping ??= keepAll(this.keeper).finally(() => {
+      this.keeping = undefined;
+    });
 
     return this.keeping;
+  }
+
+  // A save under way may have read the files before the last edit.
+  private async lastKeep(): Promise<void> {
+    await this.keeping;
+    await this.keep();
   }
 
   // Reports the minutes the session ran, and answers why it should end now, if
@@ -183,52 +168,19 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     return this.finish("closed");
   }
 
+  // The changes of `digest` went into a pull request. A save under way would
+  // keep them as a draft again, so it goes first.
+  async settle(digest: string): Promise<void> {
+    await this.keeping;
+    await settleDraft(this.keeper, digest);
+  }
+
   private askControl(path: string): Promise<Response> {
     const asked = new Request(`http://session${path}`, {
       signal: AbortSignal.timeout(CONTROL_WAIT_MS),
     });
 
-    return this.containerFetch(asked, 8081);
-  }
-
-  // Saves how lienzo did since the last time, since the container forgets it.
-  private async keepEvents(): Promise<void> {
-    const { storage } = this.ctx;
-
-    try {
-      const id = await storage.get<string>(SESSION_ID);
-      if (id === undefined) return;
-      const after = (await storage.get<number>(LAST_EVENT)) ?? 0;
-      const answer = await this.askControl(`/trace?after=${after}`);
-      if (!answer.ok) return;
-
-      const { events, last } = eventsIn(await answer.json(), Date.now());
-      await saveEvents(this.env.DB, id, events);
-      if (last > after) await storage.put(LAST_EVENT, last);
-    } catch (error) {
-      console.error("the session's events were not saved", error);
-    }
-  }
-
-  // Saves the frames the canvas holds in the project it was opened from, since
-  // the container's disk goes with it. A repository that commits its
-  // lienzo.json keeps its own, and the control server then answers none.
-  private async keepFrames(): Promise<void> {
-    try {
-      const id = await this.ctx.storage.get<string>(SESSION_ID);
-      if (id === undefined) return;
-      const answer = await this.askControl("/settings");
-      if (!answer.ok) return;
-
-      const { settings } = (await answer.json()) as { settings: unknown };
-      if (settings === null) return;
-
-      // The container runs the project's code, so what it says is checked.
-      const { frames } = parseConfig(JSON.stringify(settings));
-      await saveFrames(this.env.DB, id, frames);
-    } catch (error) {
-      console.error("the session's frames were not saved", error);
-    }
+    return this.containerFetch(asked, CONTROL_PORT);
   }
 
   // A stream already open would go on telling its reader about the project
@@ -263,15 +215,12 @@ export class SessionRunner extends Container<{ DB: D1Database }> {
     }
     if (isUse(request)) this.lastUse = Date.now();
 
-    await this.startAndWaitForPorts({
-      ports: 8081,
-      cancellationOptions: { instanceGetTimeoutMS: 180_000, portReadyTimeoutMS: 180_000 },
-    });
-    if (url.pathname === MIRROR_PATH) return this.containerFetch(request, 8081);
-    if (!url.pathname.startsWith(CONTROL)) return this.containerFetch(request, 8080);
+    await this.startAndWaitForPorts({ ports: CONTROL_PORT, cancellationOptions: COLD_START });
+    if (url.pathname === MIRROR_PATH) return this.containerFetch(request, CONTROL_PORT);
+    if (!url.pathname.startsWith(CONTROL)) return this.containerFetch(request, SITE_PORT);
 
     url.pathname = url.pathname.slice(CONTROL.length);
 
-    return this.containerFetch(new Request(url, request), 8081);
+    return this.containerFetch(new Request(url, request), CONTROL_PORT);
   }
 }

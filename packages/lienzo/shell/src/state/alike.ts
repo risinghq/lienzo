@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { SIDES, type Side } from "../canvas/spacing.ts";
+import { SIDES, type Side } from "../lib/spacing.ts";
 import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { pageChanges } from "./layers.ts";

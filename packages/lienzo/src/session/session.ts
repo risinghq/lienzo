@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { changesOf } from "../checkout/changes.ts";
+import type { Change } from "../checkout/change.ts";
+import { applyChanges, changesOf } from "../checkout/changes.ts";
 import { clone, type Wanted as Checkout } from "../checkout/clone.ts";
 import { MIRROR_PATH } from "../mirror/transport.ts";
 import { Watchers } from "../mirror/watchers.ts";
@@ -27,26 +28,49 @@ export type Report = (step: Step) => void;
 export type Open = (dir: string, report: Report) => Promise<Opened>;
 
 // What to open. `root` is the folder of the clone the project lives in.
-// `config` is the project's stored settings.
-type Wanted = Checkout & { root?: string; config?: unknown };
+// `config` is the project's stored settings. `changed` is what an earlier
+// session of the same commit left unproposed.
+type Wanted = Checkout & { root?: string; config?: unknown; changed?: Change[] };
 
 // `repo` is kept without the token. `project` is the folder in the clone.
-type Started = { dir: string; project: string; repo: string; sha: string; opened: Opened };
+// `setup` is what the install and the dev server wrote on their own.
+type Started = {
+  dir: string;
+  project: string;
+  repo: string;
+  sha: string;
+  setup: Change[];
+  opened: Opened;
+};
 
 async function start(open: Open, work: string, wanted: Wanted, report: Report): Promise<Started> {
-  const { repo, sha, root = "", config } = wanted;
+  const { repo, sha, root = "", config, changed = [] } = wanted;
   report("clone");
   const dir = await clone(work, wanted);
 
   try {
     const project = path.resolve(dir, root);
     await keepSettings(project, config);
+    await applyChanges(dir, changed);
+    const opened = await open(project, report);
 
-    return { dir, project, repo, sha, opened: await open(project, report) };
+    const restored = new Set(changed.map((change) => change.path));
+    const setup = (await changesOf(dir)).filter((change) => !restored.has(change.path));
+
+    return { dir, project, repo, sha, setup, opened };
   } catch (error) {
     await rm(dir, { recursive: true, force: true });
     throw error;
   }
+}
+
+// The files the session's person or agent changed: a lockfile the install
+// rewrote is theirs only once it differs from what the install left.
+async function editsOf({ dir, setup }: Started): Promise<Change[]> {
+  const left = new Map(setup.map((change) => [change.path, change]));
+  const changes = await changesOf(dir);
+
+  return changes.filter((change) => !Bun.deepEquals(change, left.get(change.path)));
 }
 
 // A dev server that is down has no more to say than what it said before.
@@ -63,11 +87,12 @@ async function tracedBy(site: string, after: number): Promise<TraceEntry[]> {
 // The control side of a hosted authoring session, for a container that holds no
 // credentials. The dev server answers on its own port once it is started.
 //
-//   POST /start    body: {repo, sha, token?, root?, config?}
+//   POST /start    body: {repo, sha, token?, root?, config?, changed?}
 //                                             -> {ok: true, canvas} or {ok: false, reason}
 //   GET  /step                                -> {step}, what a start is doing, null before one
 //   GET  /trace?after=N                       -> {steps, entries}, how lienzo itself did
-//   GET  /changed                             -> {repo, sha, changed}, the files the edits wrote
+//   GET  /changed                             -> {repo, sha, changed}, the files the edits wrote,
+//                                                refused until the start is over
 //   GET  /settings                            -> {ok, settings}, null when the repository holds them
 //   GET  /__lz/mirror?frame=KEY               -> a websocket with the frame's mirror, for a viewer
 //
@@ -167,9 +192,9 @@ export function sessionServer(open: Open, work: string, port: number) {
           return Response.json({ ok: true, settings: held });
         }
 
-        const { repo, sha, dir } = started;
+        const { repo, sha } = started;
 
-        return Response.json({ ok: true, repo, sha, changed: await changesOf(dir) });
+        return Response.json({ ok: true, repo, sha, changed: await editsOf(started) });
       }
 
       return new Response("not found", { status: 404 });

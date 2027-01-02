@@ -1,5 +1,5 @@
 import { refresh } from "solid-js";
-import { SIDES, type Sides, type Sizes } from "../canvas/spacing.ts";
+import { SIDES, type Sides, type Sizes } from "../lib/spacing.ts";
 import { createAnswer } from "./answer.ts";
 import { ask } from "./bridge.ts";
 import { pageChanges } from "./layers.ts";

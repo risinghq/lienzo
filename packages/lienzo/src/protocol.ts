@@ -1,5 +1,5 @@
-// What the canvas and the dev server say to each other. The canvas imports
-// only this file from the server's side.
+// What the canvas and the dev server say to each other. scripts/layers.ts lists
+// what else the canvas may import from the server's side.
 
 import type { Flow } from "./step.ts";
 

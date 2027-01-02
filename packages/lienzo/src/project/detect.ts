@@ -1,11 +1,9 @@
 import type { Stack } from "../source/stack.ts";
 import type { Config } from "./config.ts";
-import { isParameterized, routesOf } from "./routes.ts";
+import { LOCKFILES } from "./lockfiles.ts";
+import { inside, isParameterized, routesOf, type Read } from "./routes.ts";
 
-// Reads one file of the repository, or returns undefined when it has none.
-// The CLI reads the disk and the edge reads the GitHub contents API, so both
-// preselect from the same answer.
-export type Read = (file: string) => Promise<string | undefined>;
+export type { Read };
 
 // The package that names each stack, in the order a manifest is tested: a Next
 // or Nuxt project also depends on packages a bare Vite one does.
@@ -15,14 +13,6 @@ const MARKERS: [Stack, string][] = [
   ["astro", "astro"],
   ["sveltekit", "@sveltejs/kit"],
   ["vite", "vite"],
-];
-
-const MANAGERS: [string, string][] = [
-  ["bun.lock", "bun"],
-  ["bun.lockb", "bun"],
-  ["pnpm-lock.yaml", "pnpm"],
-  ["yarn.lock", "yarn"],
-  ["package-lock.json", "npm"],
 ];
 
 // The folder a static build writes, which `lienzo snap` serves.
@@ -94,8 +84,6 @@ function stackOf(manifest: Manifest, root: string, paths: string[]): Stack | und
   return MARKERS.find(([stack, name]) => name in needs && holds(root, paths, stack))?.[0];
 }
 
-const inside = (root: string, file: string) => (root === "" ? file : `${root}/${file}`);
-
 // Every folder of the repository that holds a package.json with a stack
 // lienzo knows, from the repository's file list. A folder under
 // node_modules is never one. The shallowest comes first.
@@ -130,14 +118,10 @@ export async function detect(
   const stack = manifest && stackOf(manifest, root, paths);
   if (!manifest || !stack) return undefined;
 
-  let manager: string | undefined;
-  for (const [lock, name] of MANAGERS) {
-    // A workspace keeps its one lockfile at the repository's top.
-    if (paths.includes(inside(root, lock)) || paths.includes(lock)) {
-      manager = name;
-      break;
-    }
-  }
+  // A workspace keeps its one lockfile at the repository's top.
+  const manager = LOCKFILES.find(
+    ({ name }) => paths.includes(inside(root, name)) || paths.includes(name),
+  )?.manager;
 
   const scripts = manifest.scripts ?? {};
   const build = stack === "nuxt" && "generate" in scripts ? "generate" : "build";

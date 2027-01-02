@@ -113,11 +113,22 @@ it. The project's code can also send data to a site on the list.
 A repository that commits a `lienzo.json` keeps its settings and frames in that
 file, and the service then stores neither.
 
-A session lasts as long as its container. The container stops after 30 minutes
+A session lasts as long as its container. The container stops after 10 minutes
 in which nobody loaded a page or ran a command, after 8 hours in any case, and
-when the service is updated. Its clone goes with it, so changes you did not
-propose are lost. The host then answers 410, with a page that links back to your
-projects.
+when the service is updated. The host then answers 410, with a page that links
+back to your projects.
+
+What you changed and did not propose stays in the project as a draft, one for
+each branch. The service saves it each minute and when the session ends, so a
+crash or an update loses a minute at most. Opening the branch again starts from
+the commit you changed and puts the changes back. The undo history starts empty.
+The project's page lists the drafts, and "Discard" deletes one. Proposing
+deletes it too. A draft leaves out what the install and the dev server wrote
+while the session started, such as a lockfile.
+
+A pull request starts from the commit the session opened, not from the newest
+one of its branch. So it never undoes what was merged meanwhile, and GitHub
+shows a conflict when the two touch the same lines.
 
 A login has one session open at a time. Opening a project while another session
 runs offers that session, or ends it and opens the project. All sessions
@@ -157,9 +168,14 @@ reads that one repository's contents.
 For 30 days the service keeps how lienzo did in a session: how long the clone,
 the install, the dev server's start and each command took, how long an edit took
 to show, that something went wrong and where in lienzo's own code, and why a
-command was refused, without the names and paths in the reason. It keeps no text
-of the project, except what you send with "Send" in the canvas's
+command was refused, without the names and paths in the reason. These records
+hold no text of the project, except what you send with "Send" in the canvas's
 ["Problems"](canvas.md#problems) tab: your words and the problems listed there.
+
+A draft holds the whole text of the files you changed, in the service's private
+R2 bucket. It is deleted 30 days after it was last saved, by a lifecycle rule of
+the bucket on the prefix `drafts/`, and at once when you propose it, discard it
+or remove the project.
 
 `bun run timeline` in `apps/edge` lists the last sessions, and with a session's
 label it shows each event of that one and why it ended. `lienzo dev` on your own

@@ -1,6 +1,7 @@
 import { canRead, type AccountEnv } from "./accounts.ts";
 import { branchesOf } from "./branches.ts";
 import { recentProjects, removeProject, saveCommands, saveNetwork, type Project } from "./db.ts";
+import { draftsOf, dropDraft, dropDraftsOf } from "./drafts.ts";
 import { formOf } from "./form.ts";
 import { credentialsOf } from "./github.ts";
 import { openSessionOf } from "./hours.ts";
@@ -13,6 +14,8 @@ import { showNotice } from "./views/opening.tsx";
 import { showProject, showSettings, type Answer } from "./views/project.tsx";
 import { showApps, showProjects } from "./views/projects.tsx";
 import { showRepositories } from "./views/repositories.tsx";
+
+type PagesEnv = AccountEnv & { CAPTURES: R2Bucket };
 
 const redirect = (request: Request, path: string) =>
   Response.redirect(new URL(path, request.url).toString(), 303);
@@ -88,7 +91,7 @@ export async function addRepository(
 // GET /project/<id>?q=: the branches the owner can open, those whose name holds
 // `q` when it is given.
 export async function projectPage(
-  env: AccountEnv,
+  env: PagesEnv,
   author: string,
   request: Request,
   id: string,
@@ -102,13 +105,17 @@ export async function projectPage(
   }
 
   const search = new URL(request.url).searchParams.get("q")?.trim() ?? "";
-  const [branches, open] = await Promise.all([
+  const [branches, open, kept] = await Promise.all([
     branchesOf(credentialsOf(env)!, project.repo, search),
     openSessionOf(env.DB, author, Date.now()),
+    draftsOf(env.CAPTURES, project.id),
   ]);
   const session = open?.project === project.id ? open : undefined;
 
-  return showProject({ login: author, project, branches, search, session });
+  // The running session goes on saving its own.
+  const drafts = kept.filter((draft) => draft.base !== session?.base);
+
+  return showProject({ login: author, project, branches, search, session, drafts });
 }
 
 async function settingsOf(env: AccountEnv, author: string, project: Project, answer: Answer) {
@@ -176,7 +183,7 @@ export async function saveHosts(
 
 // POST /project/<id>/remove
 export async function removeOwnProject(
-  env: AccountEnv,
+  env: PagesEnv,
   author: string,
   request: Request,
   id: string,
@@ -184,6 +191,24 @@ export async function removeOwnProject(
   const project = await ownProject(env, author, id);
   if (!project) return noProject(author);
   await removeProject(env.DB, id);
+  await dropDraftsOf(env.CAPTURES, id);
 
   return redirect(request, "/app");
+}
+
+// POST /project/<id>/discard  form: {branch}: forgets what the sessions of the
+// branch changed and nobody proposed.
+export async function discardDraft(
+  env: PagesEnv,
+  author: string,
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const project = await ownProject(env, author, id);
+  if (!project) return noProject(author);
+
+  const { branch = "" } = await formOf(request);
+  await dropDraft(env.CAPTURES, { project: id, base: branch });
+
+  return redirect(request, `/project/${id}`);
 }

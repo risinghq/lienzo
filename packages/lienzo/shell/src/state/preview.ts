@@ -1,6 +1,7 @@
 import { createEffect, createRoot, createSignal, untrack } from "solid-js";
 import type { Result } from "../../../src/protocol.ts";
 import { ask, tell } from "./bridge.ts";
+import { saw } from "./problems.ts";
 import type { Target } from "./selection.ts";
 
 export type Preview = { id: number; target: Target; styles: Record<string, string> };
@@ -48,4 +49,23 @@ export async function endPreview({ id, target }: Preview, result: Result | undef
     landing: result?.ok ?? false,
   }).catch(() => null);
   setOpen((ids) => ids.filter((one) => one !== id));
+}
+
+// Writes what the preview shows. The page keeps showing it until the edit is
+// there: on a shared canvas that takes a second or more.
+export async function landPreview(
+  preview: Preview,
+  write: () => Promise<Result | undefined>,
+): Promise<Result | undefined> {
+  const asked = performance.now();
+
+  let result: Result | undefined;
+  try {
+    result = await write();
+  } finally {
+    await endPreview(preview, result);
+  }
+  if (result?.ok) saw({ shown: performance.now() - asked });
+
+  return result;
 }

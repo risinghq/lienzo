@@ -1,6 +1,6 @@
 import { For } from "solid-js";
+import { place, scaled, type Rect } from "../lib/spacing.ts";
 import type { Distance, Distances } from "./distances.ts";
-import { place, scaled, type Rect } from "./spacing.ts";
 
 const BESIDE = 4;
 

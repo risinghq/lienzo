@@ -1,69 +1,14 @@
 import path from "node:path";
-import type { PageView, Problem, Question, Result, StepData } from "../protocol.ts";
 import { languageOf, type ClassAttribute } from "../source/language.ts";
-import type { Holds } from "./holds.ts";
+import type { Call, Served } from "./call.ts";
 import { identity, type Identity } from "./identity.ts";
-import type { Ledger } from "./ledger.ts";
 import { shelfIn, shelfOf } from "./shelf.ts";
 
-// An edit a command made, kept so it can be undone. A structure edit keeps the
-// ids of the elements selected before it and of those selected after it, so undo
-// and redo select them again.
-export type Change = {
-  file: string;
+export type { Call, Served, Session } from "./call.ts";
+export type { About, Actor, Change, Worked } from "./change.ts";
 
-  // Its text, or undefined where the file is not there.
-  before?: string;
-  after?: string;
-
-  at?: { before: string[]; after: string[] };
-
-  // Whether the texts hold one character per byte, for a file that was copied
-  // in and may not be text.
-  bytes?: boolean;
-};
-
-// Who made an edit: a person at the canvas, or an agent through MCP.
-export type Actor = "human" | "agent";
-
-// What some work did to a file as bytes, none where the file is not there.
-export type Worked = { file: string; before?: Uint8Array; after?: Uint8Array };
-
-// What a step was, for the person who reads the history.
-export type About = { title: string; agent?: string };
-
-// What lienzo did to the project, which the dev server knows.
-export type Session = {
-  // Every step of the files' texts, by commands or by the agents on notes.
-  ledger: Ledger;
-
-  // Every step kept, oldest first, undone or not.
-  steps(): StepData[];
-
-  // What a step did to each file, or undefined when it is not kept.
-  textsOf(id: number): Change[] | undefined;
-
-  // How the files that later steps touched differ now from what a step left.
-  // Step 0 is the start. Undefined when the step is not kept.
-  since(id: number): Promise<Change[] | undefined>;
-
-  // Calls the point after a step by a name, or by none with an empty one.
-  name(id: number, name: string): Result;
-
-  // Puts every file that later steps touched back as a step left it, as a step
-  // of its own. Step 0 is the start.
-  returnTo(id: number, who: Pick<Project, "by" | "agent" | "claim">): Promise<Result>;
-
-  // An agent ended its work, some of it perhaps without a command. `sinceOf` is
-  // when its work on a file began.
-  worked(changes: Worked[], sinceOf: (file: string) => number, about: About): void;
-
-  // An agent's work since a time was taken out of these files, or put back,
-  // without a command.
-  restored(changes: Worked[], since: number, about: About): void;
-};
-
-export type Project = {
+// What the files of a project say of it, the same for every call.
+export type Facts = {
   root: string;
   name: string;
   classAttribute: ClassAttribute;
@@ -74,64 +19,13 @@ export type Project = {
   // The keys that the elements of its files keep through edits.
   identity: Identity;
 
-  // Whether answers name an element by its id, as the canvas needs. An agent
-  // and a terminal read `file:line:column`.
-  ids?: boolean;
-
-  // Who runs the command, a person when absent.
-  by?: Actor;
-
-  // The name of the agent that runs it.
-  agent?: string;
-
-  // Whether the command came through a share, from someone other than the
-  // developer.
-  guest?: boolean;
-
-  // The GitHub login of the person who sent it, when they signed in.
-  account?: string;
-
-  // Called with what one edit wrote, one change per file. Undo takes them back
-  // together.
-  record?: (changes: Change[]) => void;
-
-  // Called with the files a command is about to write. It throws when the agent
-  // of another note holds one. Present only for an agent started on a note.
-  claim?: (files: string[]) => void;
-
-  // The files each note's agent holds. Absent outside a dev server.
-  holds?: Holds;
-
-  // Text a command wrote that is not on disk yet. A read sees it, a write
-  // replaces it. Present only inside `stage`.
-  staged?: Map<string, string>;
-
-  // Called with the absolute path of each file a command reads, so the canvas
-  // hears when it changes. Absent outside a dev server.
-  follow?: (file: string) => void;
-
-  // Asks the open canvas what only it knows. Absent outside a dev server.
-  ask?: (name: Question["name"], about?: string) => Promise<Result>;
-
-  // Absent outside a dev server.
-  session?: Session;
-
-  // What went wrong in the server, its pages and the canvas, the last first.
-  // Absent outside a dev server.
-  problems?: () => Problem[];
-
-  // The view that was drawn after a step, by the step, of the pictures this
-  // caller may see. Absent outside a dev server.
-  pictured?: () => Map<number, PageView>;
-
-  // The origin that served the request, ending in "/". Absent outside a dev
-  // server.
-  site?: string;
-
   // The path the site is served under, ending in "/". Absent where the dev
   // server does not say it, as under Next, and outside one.
   base?: string;
 };
+
+// What a command gets: the project, who calls, and the dev server if one runs.
+export type Project = Facts & Call & Partial<Served>;
 
 // What lienzo reads of a package.json.
 export type Manifest = {
@@ -164,7 +58,7 @@ export async function declaredAbove(root: string, dependency: string): Promise<b
   return parent === root ? false : declaredAbove(parent, dependency);
 }
 
-export async function loadProject(root: string, attribute?: ClassAttribute): Promise<Project> {
+export async function loadProject(root: string, attribute?: ClassAttribute): Promise<Facts> {
   const absolute = path.resolve(root);
   const manifest = await manifestOf(absolute);
   const needs = needsOf(manifest);
@@ -186,10 +80,10 @@ const identityOf = (root: string) => identity(shelfIn(shelfOf(root)), languageOf
 
 // A project as text, for the process that serves its pages. The identity is
 // functions, so that process makes its own over the same records.
-export const packed = (project: Project) => JSON.stringify({ ...project, identity: undefined });
+export const packed = (facts: Facts) => JSON.stringify({ ...facts, identity: undefined });
 
-export function unpacked(text: string): Project {
-  const project = JSON.parse(text) as Omit<Project, "identity">;
+export function unpacked(text: string): Facts {
+  const facts = JSON.parse(text) as Omit<Facts, "identity">;
 
-  return { ...project, identity: identityOf(project.root) };
+  return { ...facts, identity: identityOf(facts.root) };
 }

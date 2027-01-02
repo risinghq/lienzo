@@ -1,6 +1,6 @@
 import type { ImagesData, Result } from "../../../src/protocol.ts";
 import { read, uploadFile, uploadImage } from "../api.ts";
-import { readable } from "../notes/shrink.ts";
+import { readable } from "../lib/shrink.ts";
 import { urlOf } from "../server.ts";
 import { listed } from "./listed.ts";
 import { setNotice } from "./notice.ts";

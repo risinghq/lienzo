@@ -1,10 +1,9 @@
 import { createSignal } from "solid-js";
-import type { Result } from "../../../src/protocol.ts";
 import { ask } from "./bridge.ts";
 import { applyTogether } from "./edits.ts";
-import { endPreview, newPreview, show, type Preview } from "./preview.ts";
+import { beginGesture, endGesture } from "./gesture.ts";
+import { endPreview, landPreview, newPreview, show, type Preview } from "./preview.ts";
 import { isAlone, reachOf } from "./alike.ts";
-import { saw } from "./problems.ts";
 import { selection, type Target } from "./selection.ts";
 import { setNotice } from "./notice.ts";
 import { besideSize } from "./sizing.ts";
@@ -29,8 +28,15 @@ export { drag };
 const COPY = "$1";
 
 let from: Values | undefined;
+const GESTURE = { cancel: cancelDrag };
 
 export const isDragging = () => from !== undefined;
+
+// The pointer is done with it. The page may still have to show the values.
+function released() {
+  from = undefined;
+  endGesture(GESTURE);
+}
 
 // The values that line the dragged element up with others. Empty until the page
 // has answered.
@@ -50,6 +56,7 @@ async function findSnaps({ target, values }: Drag) {
 export function startDrag(start: Drag): boolean {
   if (isDragging()) return false;
 
+  beginGesture(GESTURE);
   from = start.values;
   setDrag({ ...start, preview: newPreview(), alone: isAlone() });
   void findSnaps(start);
@@ -82,12 +89,12 @@ export function dragTo(values: Values, alone = isAlone()) {
 export function letGo() {
   if (!isDragging()) return;
 
-  from = undefined;
+  released();
   setDrag(undefined);
 }
 
-async function finish(landing: Held, result?: Result) {
-  await endPreview(previewOf(landing), result);
+// Draws the values of the drag until the canvas has read those of the page.
+async function rest(landing: Held) {
   await readSpacing();
   if (drag() === landing) setDrag(undefined);
 }
@@ -97,15 +104,13 @@ export async function drop() {
   if (!now || !from) return;
 
   const moved = changed(now.values, from);
-  from = undefined;
-  const dropped = performance.now();
-  const result =
-    moved.length > 0
-      ? await setStyles(inPixels(moved), now.alone).catch(() => undefined)
-      : undefined;
-
-  await finish(now, result);
-  if (result?.ok) saw({ shown: performance.now() - dropped });
+  released();
+  if (moved.length === 0) await endPreview(previewOf(now), undefined);
+  else {
+    const write = () => setStyles(inPixels(moved), now.alone);
+    await landPreview(previewOf(now), write).catch(() => undefined);
+  }
+  await rest(now);
 }
 
 // Leaves the element where it was and puts a copy of it where the drag ended.
@@ -132,7 +137,8 @@ export async function cancelDrag() {
   if (!now || !from) return;
 
   const back = { ...now, values: from };
-  from = undefined;
+  released();
   setDrag(back);
-  await finish(back);
+  await endPreview(previewOf(back), undefined);
+  await rest(back);
 }

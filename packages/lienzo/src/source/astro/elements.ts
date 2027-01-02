@@ -1,9 +1,9 @@
 import { parse as parseAstro } from "@astrojs/compiler-rs";
-import type { Signature } from "../component.ts";
+import type { Signature } from "../signature.ts";
 import { defaultImportsOf, isNode, memberOf, type Node } from "../estree.ts";
 import { imageTagsOf } from "../image-tag.ts";
 import { elementsOf } from "../jsx/elements.ts";
-import type { Attribute, Element, StyleBlock } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../element.ts";
 import { nameOf, unwrapped } from "../literal.ts";
 import { stringsIn, type Named } from "../pieces.ts";
 import type { Single } from "../single.ts";

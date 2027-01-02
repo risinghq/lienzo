@@ -51,11 +51,11 @@ generates code or fetches data says so there:
 
 ## The image
 
-The [Dockerfile](../Dockerfile) builds an image with Bun, Node, git, `gh` and
-`lienzo` on the `PATH`. Build it from the repository's root:
+The [Dockerfile](../Dockerfile) builds an image with Bun, Node, git, `gh`,
+Chrome and `lienzo` on the `PATH`. Build it from the repository's root:
 
 ```sh
-docker build -f packages/lienzo/Dockerfile --target session -t lienzo .
+docker build -f packages/lienzo/Dockerfile -t lienzo .
 ```
 
 It runs as Node's image's user `node`, uid 1000, in `/work`. Git refuses to

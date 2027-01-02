@@ -40,9 +40,38 @@ export function callerOf({ headers }: IncomingMessage): Caller {
   return { agent, login, isGuest, note: !isGuest && Number.isInteger(note) ? note : undefined };
 }
 
-// Whoever runs lienzo: an agent runs on their machine and account, so only they
-// start one.
-export const isDeveloper = ({ agent, isGuest }: Caller) => agent === undefined && !isGuest;
+// What is kept of the developer's pages is kept apart from what guests see.
+export const whoOf = ({ isGuest }: Caller) => (isGuest ? "guest" : "developer");
+
+// The groups a route can be open to, and what anyone else hears.
+const CALLERS = {
+  anyone: { has: () => true, refusal: "" },
+
+  // Whoever runs lienzo: an agent runs on their machine and account, so only
+  // they start one.
+  developer: {
+    has: ({ agent, isGuest }) => agent === undefined && !isGuest,
+    refusal: "only the person who runs lienzo can start an agent",
+  },
+  "developer or agent": {
+    has: ({ isGuest }) => !isGuest,
+    refusal: "a guest cannot do this",
+  },
+  "developer's agent": {
+    has: ({ agent, isGuest }) => agent !== undefined && !isGuest,
+    refusal: "only an agent of the person who runs lienzo can do this",
+  },
+  "note's agent": {
+    has: ({ note }) => note !== undefined,
+    refusal: "only an agent that lienzo started on a note can do this",
+  },
+} satisfies Record<string, { has: (caller: Caller) => boolean; refusal: string }>;
+
+export type Callers = keyof typeof CALLERS;
+
+// Why the caller is not one of these, or undefined when they are.
+export const refusalOf = (callers: Callers, caller: Caller): string | undefined =>
+  CALLERS[callers].has(caller) ? undefined : CALLERS[callers].refusal;
 
 // What is known of the person besides what they say of themselves.
 export function vouchedFor({ login, isGuest }: Caller): Partial<Pick<Person, "name" | "guest">> {

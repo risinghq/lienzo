@@ -1,7 +1,7 @@
 import { parse as parseSfc } from "@vue/compiler-sfc";
 import { parseSync } from "oxc-parser";
 import { defaultImportsOf, isNode, memberOf, type MemberName, type Node } from "../estree.ts";
-import type { Attribute, Element, StyleBlock } from "../language.ts";
+import type { Attribute, Element, StyleBlock } from "../element.ts";
 import { namesInText } from "../names.ts";
 import {
   isBlank,

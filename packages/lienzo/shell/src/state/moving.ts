@@ -4,8 +4,10 @@ import type { PlacesData } from "../../../src/protocol.ts";
 import { familyOf } from "../../../src/source/family.ts";
 import { fileOf } from "../../../src/source/location.ts";
 import { read } from "../api.ts";
+import { lastOnly } from "../lib/lastOnly.ts";
 import { ask } from "./bridge.ts";
 import { apply, naming } from "./edits.ts";
+import { beginGesture, endGesture, type Gesture } from "./gesture.ts";
 import { filesOn, setLayers } from "./layers.ts";
 import type { Picture } from "./images.ts";
 import { setNotice } from "./notice.ts";
@@ -41,13 +43,9 @@ export type Moving = { cargo: Cargo; copies: boolean; frame?: string; landing?: 
 const [moving, setMoving] = createSignal<Moving>();
 export { moving };
 
-type Drag = {
-  // Finds the frame under the pointer.
-  frameAt: typeof frameUnder;
+type Drag = Gesture & {
+  places: ReturnType<typeof lastOnly<Pointer>>;
   pointer?: Pointer;
-  // The place of the pointer, until the page is asked about it.
-  unasked?: Pointer;
-  asking?: Promise<void>;
   // The frame whose page knows the places for the cargo.
   carriedIn?: string;
   // A key that comes up after the drop says nothing about it.
@@ -101,44 +99,41 @@ async function carry(drag: Drag, cargo: Cargo, frame: string): Promise<void> {
   drag.carriedIn = frame;
 }
 
-// The page answers one question at a time, and only the last place counts.
-async function findLanding(drag: Drag) {
-  while (drag === current && drag.unasked) {
-    const { cargo, copies } = moving()!;
-    const pointer = drag.unasked;
-    drag.unasked = undefined;
+async function findLanding(drag: Drag, pointer: Pointer, frameAt: typeof frameUnder) {
+  if (drag !== current) return;
 
-    const frame = "targets" in cargo ? cargo.targets[0]?.frame : drag.frameAt(pointer);
-    if (frame === undefined) {
-      setMoving({ cargo, copies });
-      continue;
-    }
+  const { cargo, copies } = moving()!;
+  const frame = "targets" in cargo ? cargo.targets[0]?.frame : frameAt(pointer);
+  if (frame === undefined) return void setMoving({ cargo, copies });
 
-    if (drag.carriedIn !== frame) await carry(drag, cargo, frame);
-    if (drag !== current) return;
+  if (drag.carriedIn !== frame) await carry(drag, cargo, frame);
+  if (drag !== current) return;
 
-    const point = pointIn(frame, pointer);
-    const landing = point && (await ask(frame, "landing", { ...point, copies }));
-    if (drag !== current) return;
+  const point = pointIn(frame, pointer);
+  const landing = point && (await ask(frame, "landing", { ...point, copies }));
+  if (drag !== current) return;
 
-    setMoving((now) => now && { ...now, frame, landing: landing ?? undefined });
-    flush();
-  }
+  setMoving((now) => now && { ...now, frame, landing: landing ?? undefined });
+  flush();
 }
 
 // Asks about the drag as it was just set.
 function look(drag: Drag, pointer: Pointer) {
   flush();
   drag.pointer = pointer;
-  drag.unasked = pointer;
-  drag.asking ??= findLanding(drag)
-    .catch(() => end(drag))
-    .finally(() => (drag.asking = undefined));
+  drag.places.ask(pointer);
 }
 
-// `frameAt` for a drag whose own layer covers the frames.
+// `frameAt` finds the frame under the pointer, for a drag whose own layer
+// covers the frames.
 export function startMoving(cargo: Cargo, frameAt = frameUnder) {
-  current = { frameAt, isLetGo: false };
+  const drag: Drag = {
+    cancel: () => end(drag),
+    places: lastOnly((pointer) => findLanding(drag, pointer, frameAt).catch(() => end(drag))),
+    isLetGo: false,
+  };
+  beginGesture(drag);
+  current = drag;
   setMoving({ cargo, copies: false });
 }
 
@@ -198,7 +193,7 @@ export async function letGoThere(copying: boolean): Promise<boolean> {
 
   setCopies(copying);
   drag.isLetGo = true;
-  await drag.asking;
+  await drag.places.settled();
   if (drag !== current) return false;
 
   const now = moving();
@@ -239,6 +234,7 @@ function end(drag: Drag) {
 
   current = undefined;
   setMoving(undefined);
+  endGesture(drag);
 }
 
 export function cancelMoving() {

@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import { handle, type Env } from "../src/worker.ts";
-import { seal } from "../src/session.ts";
+import type { Env } from "../src/env.ts";
+import { seal } from "../src/cookies.ts";
+import { draftCommit, saveDraft } from "../src/drafts.ts";
+import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";
 import { answerAbout, TEAM } from "./people.ts";
@@ -439,6 +441,41 @@ test("a session that cannot start says why on its page and leaves its owner's pl
   expect(ended).toContain(idOf(page));
 
   expect((await open(project, "main", ivy)).status).toBe(303);
+});
+
+test("a branch with unproposed changes opens with them at their commit, until they are discarded", async () => {
+  const [amy, bob] = [await signIn("amy"), await signIn("bob")];
+  const project = await addSite(amy);
+  const place = { project, base: "main" };
+  const made = "c".repeat(40);
+  const changed = [{ path: "web/src/pages/index.astro", content: "<h1>New</h1>" }];
+  const keep = () => saveDraft(platform.env.CAPTURES, place, { sha: made, changed });
+  const discard = (token: string) => send(`/project/${project}/discard`, token, { branch: "main" });
+  const offer = "Changes you did not propose";
+
+  await keep();
+  expect(await read(`/project/${project}`, amy)).toContain(offer);
+  const page = await run(project, "main", amy);
+  expect(started.at(-1)).toMatchObject({ sha: made, changed });
+  await send(`${page}/end`, amy);
+
+  expect((await discard(bob)).status).toBe(404);
+  expect(await draftCommit(platform.env.CAPTURES, place)).toBe(made);
+  expect((await discard(amy)).status).toBe(303);
+  expect(await read(`/project/${project}`, amy)).not.toContain(offer);
+
+  // Changes that stop a session from starting can be given up from its page.
+  await keep();
+  answer = { ok: false, reason: "the install failed" };
+  const failed = await run(project, "main", amy);
+  expect(await read(failed, amy)).toContain("Discard the changes and open");
+
+  answer = opens;
+  const fresh = await send(`/project/${project}/open`, amy, { branch: "main", fresh: "1" });
+  await send(`${pathOf(fresh)}/start`, amy);
+  expect(started.at(-1)).toMatchObject({ sha: MAIN });
+  expect(started.at(-1)).not.toHaveProperty("changed");
+  await send(`${pathOf(fresh)}/end`, amy);
 });
 
 test("a starting session tells its owner the step it is on, and nothing its container made up", async () => {

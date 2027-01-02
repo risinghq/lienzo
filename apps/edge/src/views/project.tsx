@@ -1,6 +1,7 @@
 import type { FC } from "hono/jsx";
 import type { Branch, Branches } from "../branches.ts";
 import type { Project } from "../db.ts";
+import type { Listed } from "../drafts.ts";
 import type { Open } from "../hours.ts";
 import type { Folder } from "../inspect.ts";
 import { primary, quiet } from "./button.css.ts";
@@ -44,7 +45,7 @@ const Running: FC<{ session: Open }> = ({ session }) => (
       no="Keep it running"
       action={`/session/${session.id}/end`}
     >
-      Changes you did not propose are lost. The frames stay in the project.
+      The frames and the changes you did not propose stay in the project. The undo history is lost.
     </Confirm>
   </div>
 );
@@ -63,6 +64,38 @@ const Main: FC<{ branch: Branch; open: string }> = ({ branch, open }) => (
       </div>
     </div>
   </form>
+);
+
+type Draft = { project: Project; draft: Listed; id: string };
+
+// What the sessions of a branch changed and nobody proposed.
+const DraftRow: FC<Draft> = ({ project, draft: { base, saved }, id }) => (
+  <div class={rows.sheet}>
+    <form class={styles.main} method="post" action={`/project/${project.id}/open`}>
+      <span class={rows.glyph}>
+        <Icon name="branch" />
+      </span>
+      <RowText name={base} detail={`Saved ${ago(saved)}`} />
+      <div class={styles.actions}>
+        <button class={quiet} type="button" popovertarget={id}>
+          Discard
+        </button>
+        <button class={primary} name="branch" value={base}>
+          Continue
+        </button>
+      </div>
+    </form>
+    <Confirm
+      id={id}
+      question={`Discard the changes on ${base}?`}
+      yes="Discard changes"
+      no="Keep them"
+      action={`/project/${project.id}/discard`}
+      branch={base}
+    >
+      They are not in any pull request, so they are lost.
+    </Confirm>
+  </div>
 );
 
 const BranchRow: FC<{ branch: Branch }> = ({ branch }) => (
@@ -89,13 +122,21 @@ type Shown = {
 
   // The session of this project that runs now.
   session: Open | undefined;
+
+  // The changes that wait on other branches than the session's.
+  drafts: Listed[];
 };
 
-export function showProject({ login, project, branches, search, session }: Shown) {
+export function showProject({ login, project, branches, search, session, drafts }: Shown) {
   const open = `/project/${project.id}/open`;
   const { main, others = [], total = 0 } = branches ?? {};
-  const listed = main && session?.base !== main.name && session ? [main, ...others] : others;
-  const shown = listed.filter((branch) => branch.name !== session?.base);
+
+  // A branch with changes that wait has its own row, which opens it with them.
+  const hasRow = ({ name }: Branch) =>
+    name === session?.base || drafts.some((draft) => draft.base === name);
+  const first = main && !session && !hasRow(main) ? main : undefined;
+  const listed = main && !first ? [main, ...others] : others;
+  const shown = listed.filter((branch) => !hasRow(branch));
 
   // The default branch is one of the total when nothing is searched for.
   const isWhole = search === "" && total <= others.length + 1;
@@ -117,7 +158,16 @@ export function showProject({ login, project, branches, search, session }: Shown
             read it, then reload the page.
           </p>
         )}
-        {session ? <Running session={session} /> : main ? <Main branch={main} open={open} /> : null}
+        {session ? <Running session={session} /> : null}
+        {first ? <Main branch={first} open={open} /> : null}
+        {drafts.length > 0 ? (
+          <>
+            <h2 class={section}>Changes you did not propose</h2>
+            {drafts.map((draft, at) => (
+              <DraftRow project={project} draft={draft} id={`discard-${at}`} />
+            ))}
+          </>
+        ) : null}
         {shown.length > 0 || search ? (
           <>
             <h2 class={section}>Open another branch</h2>
