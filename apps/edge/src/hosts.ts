@@ -1,15 +1,15 @@
-import { MIRROR_PATH } from "@risinghq/lienzo/mirror/transport";
-import { ACTOR, BY_LINK, MCP, ROLE, SAY, WHO } from "@risinghq/lienzo/protocol";
+import { ACTOR, BY_LINK, MCP, ROLE, WHO } from "@risinghq/lienzo/protocol";
 import { identify, type AccountEnv } from "./accounts.ts";
 import { ENTER, isFor, openClaim, sealClaim, type Claim, type Host } from "./claims.ts";
 import { CONTROL } from "./control.ts";
+import { cookieOf, localPath } from "./cookies.ts";
 import { hostByLabel, type Kind } from "./db.ts";
 import { hasEnded } from "./ended.ts";
 import { EPOCH } from "./epoch.ts";
+import { refusedOn, type HostCaller } from "./host-callers.ts";
 import { joinUrl } from "./join.ts";
 import { refuse } from "./refuse.ts";
 import { DEVELOPER } from "./relay.ts";
-import { cookieOf, localPath } from "./session.ts";
 import { showEnded } from "./views/opening.tsx";
 
 // The shape of a session's host label, `<name>-<4 characters>`. A host of this
@@ -22,7 +22,6 @@ const COOKIE_SECONDS = 8 * 60 * 60;
 const AGENT_PATH = "/__lz/agent";
 const AGENT_SECONDS = 8 * 60 * 60;
 const SIGN_IN = "/__lz/sign-in";
-const READS = ["GET", "HEAD"];
 
 type Session = Host & { id: string; kind: Kind; owner: string | null };
 
@@ -107,10 +106,115 @@ function asSent(answer: Response): Response {
   return new Response(answer.body, { status: answer.status, headers });
 }
 
+// Who calls the host, or undefined for anyone it does not know.
+async function callerOf(
+  secret: string,
+  env: HostEnv,
+  request: Request,
+  session: Session,
+): Promise<HostCaller | undefined> {
+  if (await holdsAgentToken(secret, request, session)) return { as: "agent" };
+
+  const held = await heldClaim(secret, request, session);
+  if (held) return { as: held.role === "viewer" ? "viewer" : "editor", login: held.login };
+
+  const login = await identify(request, env);
+
+  return login !== undefined && login === session.owner ? { as: "owner", login } : undefined;
+}
+
+const loginOf = (caller: HostCaller) => (caller.as === "agent" ? undefined : caller.login);
+
+// What the object behind the host is told of the caller, over anything the
+// request said itself.
+function headersFor(caller: HostCaller, request: Request, { epoch }: Session): Headers {
+  const headers = new Headers(request.headers);
+  headers.delete(DEVELOPER);
+  headers.delete(WHO);
+  headers.set(EPOCH, String(epoch));
+
+  // A browser is a person. The owner's CLI says for itself, since `lienzo mcp`
+  // sends its commands as an agent's.
+  if (caller.as === "agent") headers.set(ACTOR, "agent");
+  else if (caller.as !== "owner") headers.delete(ACTOR);
+
+  const login = loginOf(caller);
+  if (caller.as !== "agent") headers.set(WHO, login ? `@${login}` : BY_LINK);
+
+  return headers;
+}
+
+// The answer to what the page asks the edge itself: who the caller is, where
+// they sign in, and how their agent connects. Undefined for any other path.
+async function answerHere(
+  secret: string,
+  env: HostEnv,
+  caller: HostCaller,
+  session: Session,
+  { pathname, host }: URL,
+): Promise<Response | undefined> {
+  const login = loginOf(caller);
+
+  // Only a claim with no login signs in, or a claim could renew itself.
+  const site = login === undefined && caller.as !== "agent" ? env.UI_HOST : undefined;
+
+  switch (pathname) {
+    case ROLE:
+      return Response.json({
+        role: caller.as === "viewer" ? "viewer" : "editor",
+        session: session.kind === "session",
+        login,
+        signIn: site && SIGN_IN,
+      });
+
+    case SIGN_IN: {
+      if (!site || (caller.as !== "viewer" && caller.as !== "editor")) {
+        return refuse(403, "there is nothing to sign in to");
+      }
+      const { label, epoch } = session;
+
+      return Response.redirect(
+        await joinUrl(secret, `https://${site}`, { label, epoch, role: caller.as }),
+        302,
+      );
+    }
+
+    case AGENT_PATH:
+      return caller.as === "owner"
+        ? Response.json({ ok: true, ...(await agentAccess(secret, host, session)) })
+        : refuse(403, "only the owner mints an agent token");
+
+    default:
+      return undefined;
+  }
+}
+
+// Sends the request to the object behind the host: a share's room, or a
+// session's container.
+async function forward(
+  env: HostEnv,
+  session: Session,
+  request: Request,
+  headers: Headers,
+): Promise<Response> {
+  const { method, body, url } = request;
+  if (session.kind === "share") {
+    const room = env.SHARES.get(env.SHARES.idFromName(session.id));
+
+    return room.fetch(new Request(url, { method, headers, body }));
+  }
+
+  const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));
+  const { pathname, search } = new URL(url);
+
+  // The dev server accepts only the host it was started for.
+  const inside = `http://localhost:8080${pathname}${search}`;
+
+  return container.fetch(new Request(inside, { method, headers, body }));
+}
+
 // A session host's dev server runs the project's own code, so the edge asks
-// who is calling before it forwards. Three callers may pass: a browser holding
-// the host's cookie, which a grant link gave it; the session's owner, signed in
-// with a CLI token, as an agent is; and nobody else.
+// who is calling before it forwards (host-callers.ts).
 export async function serveSession(
   request: Request,
   env: HostEnv,
@@ -125,93 +229,15 @@ export async function serveSession(
 
   if (url.pathname === ENTER) return enter(secret, session, url);
 
-  const headers = new Headers(request.headers);
-  headers.delete(DEVELOPER);
-  headers.delete(WHO);
-  headers.set(EPOCH, String(session.epoch));
+  const caller = await callerOf(secret, env, request, session);
+  if (!caller) return refuse(403, "open this session from its project page");
+  const reason = refusedOn(caller, request);
+  if (reason !== undefined) return refuse(403, reason);
 
-  const held = await heldClaim(secret, request, session);
-  const agent = await holdsAgentToken(secret, request, session);
-  const isUpgrade = request.headers.get("upgrade") !== null;
+  const answered = await answerHere(secret, env, caller, session, url);
+  if (answered) return answered;
 
-  if (agent) {
-    if (isUpgrade) return refuse(403, "an agent opens no socket");
-    // A token for agents opens the MCP endpoint and nothing else on the host.
-    if (url.pathname !== MCP) return refuse(403, "an agent token opens only the MCP endpoint");
-    headers.set(ACTOR, "agent");
-  } else {
-    const owner = held ? undefined : await identify(request, env);
-    const isOwner = session.owner !== null && owner === session.owner;
-    if (!held && !isOwner) return refuse(403, "open this session from its project page");
-
-    // A viewer reads the page and cannot send a command, whatever the path. They
-    // only say where they point, for the others at the canvas.
-    const isViewer = held?.role === "viewer";
-    const says = request.method === "POST" && url.pathname === SAY;
-    if (isViewer && !READS.includes(request.method) && !says) {
-      return refuse(403, "a viewer cannot change anything");
-    }
-    if (isViewer && url.pathname === MCP) return refuse(403, "a viewer has no agent");
-    if (isViewer && isUpgrade && url.pathname !== MIRROR_PATH) {
-      return refuse(403, "a viewer opens no socket of the page");
-    }
-
-    // Every session is a subdomain of one site, so the browser sends this
-    // host's cookie with what another session's page asks of it.
-    const origin = request.headers.get("origin");
-    const isRead = READS.includes(request.method) && !isUpgrade;
-    if (held && !isRead && origin !== null && origin !== url.origin) {
-      return refuse(403, "another site cannot use this session");
-    }
-
-    // A browser is a person. The owner's CLI says for itself, since `lienzo
-    // mcp` sends its commands as an agent's.
-    if (held) headers.delete(ACTOR);
-
-    const login = held ? held.login : owner;
-    headers.set(WHO, login ? `@${login}` : BY_LINK);
-    const canSignIn = !login && env.UI_HOST !== undefined;
-
-    if (url.pathname === ROLE) {
-      return Response.json({
-        role: held?.role ?? "editor",
-        session: session.kind === "session",
-        login,
-        signIn: canSignIn ? SIGN_IN : undefined,
-      });
-    }
-
-    // Only a claim with no login signs in, or a claim could renew itself.
-    if (url.pathname === SIGN_IN) {
-      if (!held || !canSignIn) return refuse(403, "there is nothing to sign in to");
-
-      return Response.redirect(await joinUrl(secret, `https://${env.UI_HOST}`, held), 302);
-    }
-
-    if (url.pathname === AGENT_PATH) {
-      if (held) return refuse(403, "only the owner mints an agent token");
-
-      return Response.json({ ok: true, ...(await agentAccess(secret, url.host, session)) });
-    }
-  }
-
-  if (session.kind === "share") {
-    const room = env.SHARES.get(env.SHARES.idFromName(session.id));
-    const { method, body } = request;
-
-    return asSent(await room.fetch(new Request(request.url, { method, headers, body })));
-  }
-
-  const container = env.SESSIONS.get(env.SESSIONS.idFromName(session.id));
-
-  // The dev server accepts only the host it was started for.
-  const answer = await container.fetch(
-    new Request(`http://localhost:8080${url.pathname}${url.search}`, {
-      method: request.method,
-      headers,
-      body: request.body,
-    }),
-  );
+  const answer = await forward(env, session, request, headersFor(caller, request, session));
   const isPage = request.headers.get("sec-fetch-mode") === "navigate";
   if (!isPage || !hasEnded(answer)) return asSent(answer);
 

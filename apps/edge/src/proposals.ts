@@ -1,28 +1,26 @@
 import type { Change } from "@risinghq/lienzo/checkout/change";
 import type { Caller } from "./access.ts";
 import { canRead, type AccountEnv } from "./accounts.ts";
+import { changesIn } from "./changed.ts";
 import { sessionById } from "./db.ts";
+import { digestOf } from "./drafts.ts";
 import { credentialsOf, openPullRequest, REPO, type Proposal } from "./github.ts";
 import { refuse } from "./refuse.ts";
-import { askSession, endSession, startSession, type SessionEnv } from "./sessions.ts";
+import {
+  askSession,
+  endSession,
+  sessionObject,
+  startSession,
+  type SessionEnv,
+} from "./sessions.ts";
 
 type ProposalsEnv = AccountEnv & SessionEnv;
 
 const SESSION = /^[0-9a-f]{32}$/;
+const COMMIT = /^[0-9a-f]{40}$/;
 const REF = /^[\w./-]+$/;
 
 const jsonOf = (request: Request): Promise<unknown> => request.json().catch(() => undefined);
-
-// A file's name may hold anything, as `app/[id]/page.tsx` does, but its path
-// stays inside the repository.
-const isInside = (path: unknown) =>
-  typeof path === "string" &&
-  path.split("/").every((part) => !["", ".", "..", ".git"].includes(part));
-
-const isFile = ({ path, content, encoding }: Change) =>
-  isInside(path) &&
-  (content === null || typeof content === "string") &&
-  (encoding === undefined || encoding === "base64");
 
 // Opens a pull request of `files` against `base`, credited to the signed-in
 // login. A login must read the repository; the Worker's token need not.
@@ -32,11 +30,13 @@ async function propose(
   value: unknown,
 ): Promise<Response> {
   const body = value as ({ repo?: string } & Partial<Proposal>) | undefined;
-  const { repo = "", base = "", branch = "", title, body: text = "", files } = body ?? {};
+  const { repo = "", base = "", branch = "", title, body: text = "", sha } = body ?? {};
+  const files = changesIn(body?.files);
   const isNamed = REPO.test(repo) && REF.test(base) && REF.test(branch) && Boolean(title);
-  if (!isNamed || !Array.isArray(files) || files.length === 0 || !files.every(isFile)) {
+  if (!isNamed || !files || files.length === 0) {
     return refuse(400, "repo, base, branch, title and files are required");
   }
+  if (sha !== undefined && !COMMIT.test(sha)) return refuse(400, "sha is a full commit");
 
   const app = credentialsOf(env);
   if (!app) return refuse(501, "no GitHub App");
@@ -50,12 +50,13 @@ async function propose(
     title: title!,
     body: author ? `${text}\n\nProposed by @${author} in Lienzo.`.trim() : text,
     files,
+    sha,
   });
 
   return url ? Response.json({ ok: true, url }) : refuse(404, "the App is not installed there");
 }
 
-// POST /proposals  body: {repo, base, branch, title, body, files} -> {ok, url}
+// POST /proposals  body: {repo, base, branch, title, body, files, sha?} -> {ok, url}
 export async function postProposal(
   env: ProposalsEnv,
   caller: Caller,
@@ -72,7 +73,7 @@ export async function postSession(
 ): Promise<Response> {
   const body = (await jsonOf(request)) as { repo?: string; sha?: string } | undefined;
   const { repo = "", sha = "" } = body ?? {};
-  if (!REPO.test(repo) || !/^[0-9a-f]{40}$/.test(sha)) {
+  if (!REPO.test(repo) || !COMMIT.test(sha)) {
     return refuse(400, "repo is OWNER/NAME, sha is a full commit");
   }
   if (!isService && !(author && (await canRead(env, author, repo)))) {
@@ -125,12 +126,20 @@ export async function proposeSession(
 
   const answer = await askSession(env, id, "/changed");
   if (!answer.ok) return refuse(answer.status, await answer.text());
-  const { repo, changed } = (await answer.json()) as { repo: string; changed: Change[] };
+  const { repo, sha, changed } = (await answer.json()) as {
+    repo: string;
+    sha: string;
+    changed: Change[];
+  };
   const given = (await jsonOf(request)) as Partial<Proposal> | undefined;
 
-  return propose(env, caller, {
+  const proposed = await propose(env, caller, {
     ...given,
     repo: repo.replace("https://github.com/", ""),
     files: changed,
+    sha,
   });
+  if (proposed.ok) await sessionObject(env, id).settle(await digestOf(changed));
+
+  return proposed;
 }

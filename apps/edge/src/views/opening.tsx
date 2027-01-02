@@ -106,9 +106,17 @@ export const showStarting = ({ id, base, login, project }: Session) => {
   });
 };
 
-type Failed = { reason: string; base: string; login: string; project: Project | undefined };
+type Failed = {
+  reason: string;
+  base: string;
+  login: string;
+  project: Project | undefined;
 
-export const showFailed = ({ reason, base, login, project }: Failed) =>
+  // Whether it opened with changes an earlier session left, which may be why.
+  hasDraft: boolean;
+};
+
+export const showFailed = ({ reason, base, login, project, hasDraft }: Failed) =>
   showCard({
     title: `${base} did not open`,
     login,
@@ -126,6 +134,17 @@ export const showFailed = ({ reason, base, login, project }: Failed) =>
             </a>
           </form>
         ) : null}
+        {project && hasDraft ? (
+          <form method="post" action={`/project/${project.id}/open`}>
+            <p class={styles.text}>
+              It opened with the changes you did not propose, and one of them may stop it.
+            </p>
+            <input type="hidden" name="fresh" value="1" />
+            <button class={quiet} name="branch" value={base}>
+              Discard the changes and open
+            </button>
+          </form>
+        ) : null}
       </>
     ),
   });
@@ -134,11 +153,14 @@ type Ended = {
   login?: string;
   project?: Project;
 
+  // The branch the session was of.
+  base?: string;
+
   // The site's address, for the page a session's own host shows in the frame.
   site?: string;
 };
 
-export const showEnded = ({ login, project, site }: Ended) =>
+export const showEnded = ({ login, project, base, site }: Ended) =>
   showCard(
     {
       title: "This session has ended",
@@ -148,17 +170,29 @@ export const showEnded = ({ login, project, site }: Ended) =>
       children: (
         <>
           <p class={styles.text}>
-            A session stops after 30 minutes without use, after {SESSION_MAX_HOURS} hours, or when
-            lienzo is updated. Changes that were not proposed are gone.
+            A session stops after 10 minutes without use, after {SESSION_MAX_HOURS} hours, or when
+            lienzo is updated. Changes you did not propose stay in the project for 30 days, and open
+            with the branch.
           </p>
           {login ? null : (
             <p class={styles.text}>If someone sent you this link, ask them for a new one.</p>
           )}
-          <div class={styles.actions}>
-            <a class={primary} href={`${site ?? ""}${homeOf(project)}`} target="_top">
-              {project ? "Back to the project" : "Open your projects"}
-            </a>
-          </div>
+          {project && base ? (
+            <form class={styles.actions} method="post" action={`/project/${project.id}/open`}>
+              <button class={primary} name="branch" value={base}>
+                Open {base} again
+              </button>
+              <a class={quiet} href={homeOf(project)}>
+                Back to the project
+              </a>
+            </form>
+          ) : (
+            <div class={styles.actions}>
+              <a class={primary} href={`${site ?? ""}${homeOf(project)}`} target="_top">
+                {project ? "Back to the project" : "Open your projects"}
+              </a>
+            </div>
+          )}
         </>
       ),
     },
@@ -185,7 +219,8 @@ export const showBusy = ({ open, branch, login, project }: Busy) =>
         <>
           <p class={styles.text}>
             {whatRuns(open)} is still running, and you can have one at a time. If you end it, the
-            changes you did not propose are lost.
+            changes you did not propose{" "}
+            {open.project === null ? "are lost" : "stay in its project for 30 days"}.
           </p>
           <form class={styles.actions} method="post" action={`/project/${project.id}/open`}>
             {open.base === null ? null : (

@@ -16,6 +16,7 @@ import { JOIN, joinOnly, joinPage } from "./join.ts";
 import { finishLogin, logout, startLogin } from "./login.ts";
 import {
   addRepository,
+  discardDraft,
   newProjectPage,
   notFoundPage,
   projectPage,
@@ -78,6 +79,9 @@ app.post("/project/:id/network", page, (c) =>
 );
 app.post("/project/:id/remove", page, (c) =>
   removeOwnProject(c.env, c.var.author, c.req.raw, c.req.param("id")),
+);
+app.post("/project/:id/discard", page, (c) =>
+  discardDraft(c.env, c.var.author, c.req.raw, c.req.param("id")),
 );
 app.get("/session/:id", page, (c) =>
   sessionPage(c.env, c.var.author, c.req.raw, c.req.param("id")),

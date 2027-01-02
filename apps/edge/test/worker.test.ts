@@ -5,7 +5,7 @@ import { grantUrl } from "../src/claims.ts";
 import { addProject, issueToken, recordSession, signUp } from "../src/db.ts";
 import { ended } from "../src/ended.ts";
 import type { Env } from "../src/env.ts";
-import { seal } from "../src/session.ts";
+import { seal } from "../src/cookies.ts";
 import worker, { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 

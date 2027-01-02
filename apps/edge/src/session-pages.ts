@@ -2,6 +2,7 @@ import { canRead, type AccountEnv } from "./accounts.ts";
 import { headOf } from "./branches.ts";
 import { grantUrl } from "./claims.ts";
 import { findProject, sessionById, type SessionRow } from "./db.ts";
+import { draftChanges, draftCommit, dropDraft } from "./drafts.ts";
 import { formOf } from "./form.ts";
 import { credentialsOf, readToken } from "./github.ts";
 import { ownProject } from "./projects.ts";
@@ -18,7 +19,7 @@ import {
   STEPS,
 } from "./views/opening.tsx";
 
-type SessionPagesEnv = AccountEnv & SessionEnv;
+type SessionPagesEnv = AccountEnv & SessionEnv & { CAPTURES: R2Bucket };
 
 const redirect = (request: Request, path: string) =>
   Response.redirect(new URL(path, request.url).toString(), 303);
@@ -34,10 +35,18 @@ async function ownSession(
   return session?.owner === author ? session : undefined;
 }
 
-// POST /project/<id>/open  form: {branch, end?}: takes a place for a session of
-// the project at a branch, and sends the owner to its page, which starts it.
-// `end` names the owner's session to end first, since a login has one open at a
-// time.
+// The newest commit of a branch, or undefined when there is no such branch.
+async function newestOf(env: SessionPagesEnv, repo: string, branch: string) {
+  const token = await readToken(credentialsOf(env)!, repo);
+
+  return token && headOf(token, repo, branch);
+}
+
+// POST /project/<id>/open  form: {branch, end?, fresh?}: takes a place for a
+// session of the project at a branch, and sends the owner to its page, which
+// starts it. A branch with a draft opens at the draft's commit, and `fresh`
+// discards the draft. `end` names the owner's session to end first, since a
+// login has one open at a time.
 export async function openProject(
   env: SessionPagesEnv,
   author: string,
@@ -50,13 +59,17 @@ export async function openProject(
     return showNotice(`You cannot read ${project.repo}`, 403, author, project);
   }
 
-  const { branch = "", end = "" } = await formOf(request);
-  const token = await readToken(credentialsOf(env)!, project.repo);
-  const sha = token && (await headOf(token, project.repo, branch));
-  if (!sha) return showNotice(`There is no branch ${branch}`, 422, author, project);
+  const { branch = "", end = "", fresh } = await formOf(request);
 
+  // Ending a session saves its draft, which may be the one to open.
   const last = await ownSession(env, author, end);
   if (last) await endSession(env, last.id);
+
+  const draft = { project: project.id, base: branch };
+  if (fresh) await dropDraft(env.CAPTURES, draft);
+  const sha =
+    (await draftCommit(env.CAPTURES, draft)) ?? (await newestOf(env, project.repo, branch));
+  if (!sha) return showNotice(`There is no branch ${branch}`, 422, author, project);
 
   const place = { repo: project.repo, sha, owner: author, base: branch, project: project.id };
   const placed = await placeSession(env, place);
@@ -100,11 +113,20 @@ export async function sessionPage(
         ? showStarting({ id, base, login: author, project })
         : showNotice("The project was removed", 404, author);
 
-    case "failed":
-      return showFailed({ reason: state.reason, base, login: author, project });
+    case "failed": {
+      const draft = project && (await draftCommit(env.CAPTURES, { project: project.id, base }));
+
+      return showFailed({
+        reason: state.reason,
+        base,
+        login: author,
+        project,
+        hasDraft: draft !== undefined,
+      });
+    }
 
     case "over":
-      return showEnded({ login: author, project });
+      return showEnded({ login: author, project, base });
 
     case "running": {
       const { hostname } = new URL(request.url);
@@ -129,9 +151,11 @@ export async function startOwnSession(
 
   const isWaiting = stateOf(session, Date.now()).at === "waiting";
   const project = session.project ? await findProject(env.DB, session.project) : undefined;
-  if (isWaiting && project && session.sha !== null) {
+  const { sha, base } = session;
+  if (isWaiting && project && sha !== null && base !== null) {
     const { repo, root, config } = project;
-    await openSession(env, id, { repo, sha: session.sha, root, config });
+    const changed = await draftChanges(env.CAPTURES, { project: project.id, base }, sha);
+    await openSession(env, id, { repo, sha, root, config, changed });
   }
 
   return Response.json({ ok: true });

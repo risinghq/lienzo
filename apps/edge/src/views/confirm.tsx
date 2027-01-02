@@ -14,12 +14,15 @@ type Asked = {
   // Where the answer is posted. A page without one listens to the form.
   action?: string;
 
+  // The branch the answer is about, sent with it.
+  branch?: string;
+
   // What is lost.
   children?: Child;
 };
 
 // A question in front of something that cannot be undone.
-export const Confirm: FC<Asked> = ({ id, question, yes, no, action, children }) => (
+export const Confirm: FC<Asked> = ({ id, question, yes, no, action, branch, children }) => (
   <form
     class={styles.confirm}
     id={id}
@@ -37,7 +40,9 @@ export const Confirm: FC<Asked> = ({ id, question, yes, no, action, children }) 
       <button class={quiet} type="button" popovertarget={id} popovertargetaction="hide" autofocus>
         {no}
       </button>
-      <button class={danger}>{yes}</button>
+      <button class={danger} name={branch && "branch"} value={branch}>
+        {yes}
+      </button>
     </div>
   </form>
 );

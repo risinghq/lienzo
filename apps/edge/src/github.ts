@@ -122,6 +122,10 @@ export type Proposal = {
   title: string;
   body: string;
   files: Change[];
+
+  // The commit `files` were changed at. Without it they are taken to differ from
+  // the newest commit of `base`.
+  sha?: string;
 };
 
 type Post = (path: string, body: object) => Promise<unknown>;
@@ -138,14 +142,16 @@ async function entryOf(post: Post, { path, content, encoding, isExecutable }: Ch
   return { ...entry, sha };
 }
 
-// One commit on `branch` off `base`, holding `files`, and a pull request from
-// it, all made by the App so the cloud is the author. The branch is made last,
-// so a file GitHub refuses leaves none behind. Returns the pull request's URL,
-// or undefined when the App is not installed.
+// One commit on `branch` holding `files`, and a pull request from it to `base`,
+// all made by the App so the cloud is the author. The files are whole, so the
+// commit goes on the one they were changed at: on a later one it would undo what
+// was merged meanwhile. The branch is made last, so a file GitHub refuses leaves
+// none behind. Returns the pull request's URL, or undefined when the App is not
+// installed.
 export async function openPullRequest(
   credentials: Credentials,
   repo: string,
-  { base, branch, title, body, files }: Proposal,
+  { base, branch, title, body, files, sha }: Proposal,
 ): Promise<string | undefined> {
   const token = await installationToken(credentials, repo, {
     contents: "write",
@@ -163,7 +169,7 @@ export async function openPullRequest(
   };
   const post: Post = (path, value) => call(path, { method: "POST", body: JSON.stringify(value) });
 
-  const from = (await call(`/commits/${encodeURIComponent(`heads/${base}`)}`)) as {
+  const from = (await call(`/commits/${sha ?? encodeURIComponent(`heads/${base}`)}`)) as {
     sha: string;
     commit: { tree: { sha: string } };
   };

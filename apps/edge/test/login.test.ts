@@ -3,7 +3,7 @@ import { getPlatformProxy } from "wrangler";
 import { grantUrl } from "../src/claims.ts";
 import { recordSession } from "../src/db.ts";
 import type { Env } from "../src/env.ts";
-import { localPath, open, seal } from "../src/session.ts";
+import { localPath, open, seal } from "../src/cookies.ts";
 import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { answerAbout, TEAM } from "./people.ts";

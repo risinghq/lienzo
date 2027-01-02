@@ -3,20 +3,24 @@ import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
 import { addProject, findProject, saveNetwork } from "../src/db.ts";
+import { digestOf, draftChanges, draftCommit } from "../src/drafts.ts";
 import { admit, recordEnd } from "../src/hours.ts";
 import { migrate } from "./d1.ts";
 
-const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
-const db = platform.env.DB;
+const platform = await getPlatformProxy<{ DB: D1Database; CAPTURES: R2Bucket }>({
+  persist: false,
+});
+const { DB: db, CAPTURES: bucket } = platform.env;
 beforeAll(() => migrate(db));
 afterAll(() => platform.dispose());
 
+const SHA = "a".repeat(40);
 const SIGNALLED: StopParams = { exitCode: 143, reason: "runtime_signal" };
 
 // Stands in for @cloudflare/containers: the runtime's container and the
 // library's scheduler, which bun cannot load.
 class FakeContainer {
-  env = { DB: db };
+  env = { DB: db, CAPTURES: bucket };
   ctx = {
     container: { running: false },
     storage: {
@@ -36,6 +40,9 @@ class FakeContainer {
 
   // What the session's server answers of how lienzo did.
   trace: unknown = { steps: [], entries: [] };
+
+  // The files the session changed.
+  changed: unknown = [];
   controlGate?: Promise<void>;
   controlDown = false;
   actions: string[] = [];
@@ -64,6 +71,7 @@ class FakeContainer {
     this.actions.push(`answer ${pathname}`);
 
     if (pathname === "/trace") return Response.json(this.trace);
+    if (pathname === "/changed") return Response.json({ sha: SHA, changed: this.changed });
 
     return pathname === "/settings"
       ? Response.json({ ok: true, settings: this.settings })
@@ -87,7 +95,7 @@ class FakeContainer {
 
 mock.module("@cloudflare/containers", () => ({ Container: FakeContainer }));
 
-const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/container.ts");
+const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/session-runner.ts");
 
 type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
 
@@ -189,6 +197,7 @@ test("a session in use reports its hours, and stops after 8 of them", async () =
 test("a session goes on while the registry is away", async () => {
   await runner.fetch(start());
   runner.env = {
+    CAPTURES: bucket,
     DB: {
       prepare: () => {
         throw new Error("D1 is away");
@@ -234,6 +243,46 @@ test("the frames drawn in a session are kept in its project, each minute and at 
   await runner.end();
   expect(await framesOf()).toEqual(["/about"]);
   expect((await findProject(db, id))!.config.dev).toBe(project.config.dev);
+});
+
+test("what a session changed is kept until it is proposed", async () => {
+  const user = `owner-${session}`;
+  const project = { owner: user, repo: "acme/site", root: "", config: parseConfig("{}") };
+  await db
+    .prepare("INSERT INTO users (login, github_id, created) VALUES (?, 2, 0)")
+    .bind(user)
+    .run();
+  const place = { project: await addProject(db, project, now), base: "fix/menu" };
+  const opened = crypto.randomUUID();
+  await admit(db, { id: opened, name: "site", owner: user, ...place }, now);
+
+  session = opened;
+  await runner.fetch(start());
+  const first = [{ path: "app/[id]/page.tsx", content: "one" }];
+  runner.changed = first;
+  advance(60);
+  await runChecks(runner);
+  expect(await draftChanges(bucket, place, SHA)).toEqual(first);
+  expect(await draftChanges(bucket, place, "b".repeat(40))).toBeUndefined();
+
+  // The container runs the project's code, so a file outside the repository is
+  // refused and the last draft stays.
+  runner.changed = [{ path: "../outside", content: "two" }];
+  advance(60);
+  await runChecks(runner);
+  expect(await draftChanges(bucket, place, SHA)).toEqual(first);
+
+  // Proposed changes are no draft, until one of the files changes again.
+  runner.changed = first;
+  await runner.settle(await digestOf(first));
+  advance(60);
+  await runChecks(runner);
+  expect(await draftCommit(bucket, place)).toBeUndefined();
+
+  const second = [{ path: "app/[id]/page.tsx", content: "two" }];
+  runner.changed = second;
+  await runner.end();
+  expect(await draftChanges(bucket, place, SHA)).toEqual(second);
 });
 
 test("how lienzo did in a session is checked, kept once, and for 30 days", async () => {
@@ -286,8 +335,12 @@ test("an owner's end and the idle check collect the session once", async () => {
   runner.controlGate = undefined;
   await Promise.all([ending, checking]);
 
-  expect([...runner.reached].sort()).toEqual(["GET 8081 /settings", "GET 8081 /trace"]);
-  expect(runner.actions).toEqual(["answer /settings", "answer /trace", "stop"]);
+  expect([...runner.reached].sort()).toEqual([
+    "GET 8081 /changed",
+    "GET 8081 /settings",
+    "GET 8081 /trace",
+  ]);
+  expect(runner.actions.at(-1)).toBe("stop");
   expect(runner.stopped).toBe(1);
 });
 

@@ -62,12 +62,12 @@ const PROGRAMS: Program[] = [
   {
     root: "apps/edge/src",
     layers: {
-      lib: `tokens session session-state network github events streams refuse epoch control ended
-        relay r2store runner review form propose share-menu`,
-      records: "db inspect installations branches hours claims members reach",
+      lib: `tokens cookies session-state network github events streams refuse epoch control ended
+        relay r2store runner review form propose share-menu changed container-network host-callers`,
+      records: "db drafts inspect installations branches hours claims members reach",
       views: "views session-view",
       people: "login accounts",
-      things: "projects join hosts sessions container room shares env",
+      things: "projects join hosts sessions keep session-runner job-runner room shares env",
       routes: "access captures proposals sample session-pages pages",
       entry: "worker index",
     },

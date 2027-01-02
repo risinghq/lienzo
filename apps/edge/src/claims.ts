@@ -1,5 +1,5 @@
+import { open, seal } from "./cookies.ts";
 import type { Kind } from "./db.ts";
-import { open, seal } from "./session.ts";
 
 // What a claim lets its holder do on a host. An editor runs commands. A viewer
 // only reads. An agent reaches the MCP endpoint and nothing else.
