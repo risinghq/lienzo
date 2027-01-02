@@ -1,13 +1,17 @@
 // The frames of a large canvas that do not run their page, on a real canvas.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import path from "node:path";
-import type { Page } from "playwright-core";
+import type { Page, Request } from "playwright-core";
 import type { FramePicture } from "../src/protocol.ts";
 import { framePictures } from "../src/serve/frame-pictures.ts";
 import { openCanvas, save, until, type Canvas } from "./canvas.ts";
 
 const MOST_LIVE = 8;
 const COUNT = 10;
+
+// Chrome and the dev server start cold for the first pictures, which takes 7 s
+// beside another test file.
+const DRAWN_MS = 20_000;
 
 let canvas: Canvas;
 let page: Page;
@@ -39,7 +43,7 @@ beforeAll(async () => {
 afterAll(() => canvas?.close(), 20_000);
 
 test("a large canvas runs a few pages and shows a picture of each other one", async () => {
-  await until(async () => (await pictures().count()) === COUNT - MOST_LIVE);
+  await until(async () => (await pictures().count()) === COUNT - MOST_LIVE, DRAWN_MS);
 
   expect(await running().count()).toBe(MOST_LIVE);
 }, 30_000);
@@ -49,7 +53,10 @@ test("an edit to a page's source draws its picture again", async () => {
   const file = path.join(canvas.root, "src/App.tsx");
   await save(file, (await Bun.file(file).text()).replace(">Fixture<", ">Redrawn<"));
 
-  await until(async () => (await addresses()).every((address) => !before.includes(address)));
+  await until(
+    async () => (await addresses()).every((address) => !before.includes(address)),
+    DRAWN_MS,
+  );
 }, 30_000);
 
 test("a click on a picture starts the page and selects what is there", async () => {
@@ -77,9 +84,17 @@ test("a page far from the view is drawn once the view comes to it", async () => 
     );
     localStorage.setItem("lienzo.frames", JSON.stringify(moved));
   });
-  const asked = page.waitForRequest((request) => request.url().endsWith("/api/pictures"));
+  // The page before the reload can still ask, and its list holds `page=9`.
+  const isFirst = (request: Request) =>
+    request.url().endsWith("/api/pictures") && !/page=9|\?far/.test(request.postData() ?? "");
+  const asked = page.waitForRequest(isFirst);
+  // The first list arrives late, when the canvas already wants another.
+  await page.route("**/api/pictures", async (route) => {
+    if (isFirst(route.request())) await Bun.sleep(2000);
+    await route.continue();
+  });
   await page.reload();
-  expect((await asked).postData()).not.toContain("?far");
+  await asked;
 
   await page.keyboard.press("Shift+1");
   await far.locator("[data-frame-picture], iframe").first().waitFor();

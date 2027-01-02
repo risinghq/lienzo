@@ -56,8 +56,8 @@ export function idAt({ project }: Canvas, file: string, line: number): string {
   return idOf(project, `${file}:${line}:${column}`, source);
 }
 
-export async function until(holds: () => Promise<boolean>) {
-  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(50)) {
+export async function until(holds: () => Promise<boolean>, limit = 10_000) {
+  for (const deadline = Date.now() + limit; Date.now() < deadline; await Bun.sleep(50)) {
     if (await holds()) return;
   }
   throw new Error(`never held: ${holds}`);

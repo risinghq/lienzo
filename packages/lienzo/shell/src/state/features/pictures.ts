@@ -4,6 +4,7 @@ import { wantPictures } from "../../api.ts";
 import { urlOf } from "../../server.ts";
 import { frames, type Frame } from "../frames/frames.ts";
 import { farFromMiddle, hasSleepers, isLive, isNear, setIsRefused } from "./live.ts";
+import { queue } from "../lib/queue.ts";
 import { themeOf } from "../source/tokens.ts";
 
 // Names this canvas to the server, which tells it alone of its pictures. Two
@@ -11,6 +12,11 @@ import { themeOf } from "../source/tokens.ts";
 export const canvas = crypto.randomUUID();
 
 const QUIET_MS = 300;
+
+// The server draws the list it read last, and two requests can arrive in either
+// order. So each list waits for the answer to the one before.
+const inTurn = queue();
+let latest: string[] = [];
 
 // The key the server gave each view, by the view's JSON, and the version of the
 // picture of each key: null for a page that did not load.
@@ -59,6 +65,14 @@ export function pictureDrawn({ key, version }: FramePicture) {
 export const siteStorage = () =>
   Object.fromEntries(Object.entries(localStorage).filter(([name]) => !name.startsWith("lienzo.")));
 
+function ask(views: string[]) {
+  latest = views;
+  // A newer list may have come while this one waited.
+  void inTurn(async () => {
+    if (views === latest) await want(views);
+  });
+}
+
 async function want(views: string[]) {
   const wanted = views.map((view) => JSON.parse(view) as PageView);
   const askedAt = performance.now();
@@ -104,7 +118,7 @@ createRoot(() => {
     if (now.length === 0 && !hasAsked) return;
 
     hasAsked = true;
-    const quiet = setTimeout(() => void want(now), QUIET_MS);
+    const quiet = setTimeout(() => ask(now), QUIET_MS);
 
     return () => clearTimeout(quiet);
   });
