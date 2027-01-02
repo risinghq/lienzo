@@ -2,27 +2,32 @@
 
 lienzo has two programs. The server side runs on Bun inside the project's dev
 server, or beside Next's server, and reads and writes source. The shell is a
-Solid app in the browser that draws the canvas. They share one file,
-[protocol.ts](../src/protocol.ts).
+Solid app in the browser that draws the canvas. What they say to each other is
+in [protocol.ts](../src/protocol.ts). A third, the edge in `apps/edge`, hosts
+sessions and shares; see [cloud.md](cloud.md).
 
-## The folders of the server side
+## The layers
 
-A folder of `src` imports from its own row and the rows below, never from above:
+[layers.ts](../../../scripts/layers.ts) lists the layers of the three programs,
+and the few modules of `src` that the shell and the edge may import.
+`bun run lint` fails when a module imports from a layer above its own, when
+modules import each other in a circle, and when a new module has no layer.
 
-| Folder                                                 | Holds                                                                |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `cli.ts`, `share`, `session`, `mirror`, `job`, `bench` | The programs a person or the edge starts.                            |
-| `capture`, `sandbox`                                   | Pictures of a branch, and the room a job runs in.                    |
-| `serve`                                                | The dev server with the canvas, its API and the MCP server.          |
-| `attend`                                               | The agent that works on notes.                                       |
-| `client`                                               | How another process finds a running canvas and runs a command on it. |
-| `commands`                                             | Each command, from its parameters to its change.                     |
-| `media`                                                | The browser that draws pages, and the images and files of notes.     |
-| `bridge`                                               | What runs in a framed page.                                          |
-| `cloud`                                                | Signing in to the edge and linking a project to it.                  |
-| `project`                                              | One project: its settings, history, notes and ids.                   |
-| `source`                                               | Reading and patching text in each language. It knows of no project.  |
-| `protocol.ts`, `step.ts`                               | The shapes that the shell and the server side share.                 |
+The folders of the server side, the highest layer first:
+
+| Folder                        | Holds                                                                |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `cli.ts`, `job`               | The programs a person or the edge starts.                            |
+| `session`, `sandbox`, `bench` | A hosted session, the room a job runs in, and the measurements.      |
+| `serve`                       | The dev server with the canvas, its API and the MCP server.          |
+| `attend`                      | The agent that works on notes.                                       |
+| `client`, `share`             | Reaching a running canvas from another process, or from outside.     |
+| `commands`                    | Each command, from its parameters to its change.                     |
+| `capture`, `mirror`           | Pictures of a branch, and the page a viewer watches.                 |
+| `media`, `cloud`, `checkout`  | The browser that draws pages, signing in to the edge, and the clone. |
+| `project`, `bridge`           | One project's settings, history and notes; what runs in a page.      |
+| `source`                      | Reading and patching text in each language. It knows of no project.  |
+| `protocol.ts`, `step.ts`      | The shapes that the shell and the server side share.                 |
 
 ## One edit, end to end
 
@@ -64,7 +69,9 @@ A folder of `src` imports from its own row and the rows below, never from above:
    [middleware.ts](../src/serve/middleware.ts) at `/__lienzo/`, ahead of the
    framework's own checks and outside the site's base. It serves the built
    shell, an API and the bridge script ([page.ts](../src/bridge/page.ts)), which
-   the plugin also injects into each page's `<head>`.
+   the plugin also injects into each page's `<head>`. Each route of the API
+   names its method and who may call it in [routes.ts](../src/serve/routes.ts),
+   and [caller.ts](../src/serve/caller.ts) settles once who sends a request.
 4. The shell draws a frame as an iframe while its page runs, and as a picture
    otherwise ([FrameView.tsx](../shell/src/canvas/FrameView.tsx)); see
    [Pictures of pages](#pictures-of-pages). It never reads a page's DOM. It and
@@ -804,24 +811,29 @@ test/           one file per subject, and canvas.ts, which opens the canvas
                 on a fixture
 ```
 
-Imports point one way: `sandbox` → `serve` → `commands` → `source`, with
-`project` beside them. `source` imports nothing from the other folders except
-the attribute name. The shell imports only `protocol.ts` from `src`.
-
 ## The shell's layers
 
-A layer imports only the layers below it.
+[layers.ts](../../../scripts/layers.ts) places every module. `state/` is one
+folder with seven layers in it, because its modules are many and small:
 
-| Layer      | Folders                                                                                                                   | Owns                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Entry      | `App.tsx`, `main.tsx`                                                                                                     | The page layout. No state, no logic.            |
-| Panels     | `inspector/`, `layers/`, `tokens/`, `design/`, `stories/`, `flow/`, `notes/`, `changes/`, `history/`, `tools/`, `canvas/` | One view each. They draw and call commands.     |
-| Containers | `side/`, `notice/`                                                                                                        | Which panel shows, and the toast.               |
-| Parts      | `parts/`                                                                                                                  | Look and input behavior. No project knowledge.  |
-| State      | `state/`                                                                                                                  | One module per fact, below.                     |
-| Wire       | `server.ts`, `api.ts`, `channel.ts`                                                                                       | Calls to the middleware and to the page bridge. |
+| Layer      | Holds                                                                     |
+| ---------- | ------------------------------------------------------------------------- |
+| `entry`    | The page layout. No state, no logic.                                      |
+| `panels`   | One view each. They draw and call commands.                               |
+| `parts`    | Look and input behavior. No project knowledge.                            |
+| `whole`    | What reaches every feature: the actions, their keys and the event stream. |
+| `features` | Pictures, notes, people, agents, steps.                                   |
+| `gestures` | What a held pointer does.                                                 |
+| `source`   | Reading and editing the selected element.                                 |
+| `frames`   | The frames, the view and the selection.                                   |
+| `link`     | Calls to the middleware, and what the project is.                         |
+| `lib`      | Helpers that know nothing of the canvas.                                  |
 
 A component reads signals from `state/` and never from another component.
+
+A pointer does one thing at a time. [gesture.ts](../shell/src/state/gesture.ts)
+holds the drag that goes on, whichever kind it is. Until it ends, Escape drops
+it and every other key waits.
 
 State modules and what each owns:
 
@@ -844,6 +856,7 @@ State modules and what each owns:
 | `read.ts`          | What the source says of the selected element.                |
 | `writing.ts`       | Where a style edit of the selected elements goes.            |
 | `spacing.ts`       | The spacing, size and position of the selected element.      |
+| `gesture.ts`       | The one drag that goes on, and dropping it.                  |
 | `drag.ts`          | The values being dragged.                                    |
 | `preview.ts`       | Styles the page shows until the edit that writes them.       |
 | `edits.ts`         | Applying a command, and the undo history.                    |
