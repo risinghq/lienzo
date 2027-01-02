@@ -96,7 +96,9 @@ test("a job past its limit is refused, and then the server exits so its containe
       reason: expect.stringContaining("the job ran past"),
     });
     expect(exited).toBe(false);
-    await Bun.sleep(1100);
+    for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(20)) {
+      if (exited) return;
+    }
     expect(exited).toBe(true);
   } finally {
     await server.stop(true);

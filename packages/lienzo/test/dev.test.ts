@@ -4,6 +4,8 @@ import { cp, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { agentHeaders } from "../src/client/agent.ts";
+import { FILES_CHANGED } from "../src/protocol.ts";
 import { loadProject } from "../src/project/project.ts";
 import { dev, serverOf, type Running } from "../src/serve/dev.ts";
 import { uncached } from "../src/serve/uncached.ts";
@@ -94,6 +96,31 @@ test("a script that wraps Vite keeps its flags, serves the canvas and stops whol
     expect(await response.text()).toContain("<p>staging</p>");
     expect(response.headers.get("x-kept")).toBe("yes");
     expect(response.headers.has("x-frame-options")).toBe(false);
+  } finally {
+    await running.close();
+  }
+}, 30_000);
+
+// The frames of a canvas ask for a changed module at the same moment, and Vite
+// marks the address with `t`, so the first answer may serve them all.
+test("a module asked for with t is served for the frames to share, and any other stays uncached", async () => {
+  const running = await serveFixture("plain", undefined, {
+    "package.json": JSON.stringify({
+      name: "fixture-plain",
+      type: "module",
+      scripts: { dev: "vite" },
+    }),
+    "index.html": `<!doctype html><script type="module" src="/src/main.ts"></script>`,
+    "src/main.ts": `export const here = true;`,
+  });
+
+  try {
+    const changed = await fetch(new URL("/src/main.ts?t=1000", running.site));
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("cache-control")).toBe("private, max-age=5");
+
+    const first = await fetch(new URL("/src/main.ts", running.site));
+    expect(first.headers.get("cache-control")).toBe("no-cache");
   } finally {
     await running.close();
   }
@@ -241,8 +268,20 @@ test("a page that connects after an edit it did not get shows it", async () => {
     await page.goto(running.site, { waitUntil: "commit" });
     await (await holdsApp).finished();
 
+    // An agent listens as a page does: the event reaching it is when the edit
+    // was reported to everyone open by then.
+    const stream = await fetch(new URL("api/events", running.canvas), {
+      headers: agentHeaders("ear"),
+    });
+    const reported = (async () => {
+      let text = "";
+      for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream())) {
+        if ((text += chunk).includes(`event: ${FILES_CHANGED}`)) return;
+      }
+    })();
+
     await setText(running, "Later");
-    await Bun.sleep(300);
+    await reported;
     letConnect();
 
     await page.getByText("Later").waitFor({ timeout: 10_000 });
