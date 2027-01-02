@@ -3,7 +3,14 @@ import { CONTROL, SESSION_ID } from "./control.ts";
 import { randomHex } from "./db.ts";
 import type { EpochHolder } from "./epoch.ts";
 import { credentialsOf, readToken, type AppEnv } from "./github.ts";
-import { admit, recordCanvas, recordEnd, recordFailure, type Open } from "./hours.ts";
+import {
+  admit,
+  HOURS_PER_PERSON,
+  recordCanvas,
+  recordEnd,
+  recordFailure,
+  type Open,
+} from "./hours.ts";
 import { isMember } from "./members.ts";
 
 // The object of a hosted session: a host with a container that can be ended,
@@ -60,6 +67,7 @@ export const SAMPLE_OWNER = "~sample";
 
 const NO_HOURS =
   "Hosted sessions have used their hours for this month. They open again on the 1st. Until then, run lienzo on your own machine.";
+const YOUR_HOURS = `You have used your ${HOURS_PER_PERSON} hosted hours for this month. They start again on the 1st. Until then, run lienzo on your own machine.`;
 const NOT_OPEN =
   "Hosted sessions are only for our own team for now. On your own machine, lienzo dev opens the same canvas.";
 const ONE_OPEN = "You already have a session open. End it to open another.";
@@ -98,9 +106,11 @@ export async function placeSession(env: SessionEnv, place: Place): Promise<Place
   const admitted = await admit(env.DB, { ...asked, id, name: repo.split("/")[1]! }, Date.now());
   if (!("refused" in admitted)) return { ok: true, id, label: admitted.label };
 
-  return admitted.refused === "open"
-    ? { ok: false, status: 409, reason: ONE_OPEN, open: admitted.open }
-    : { ok: false, status: 429, reason: NO_HOURS };
+  if (admitted.refused === "open") {
+    return { ok: false, status: 409, reason: ONE_OPEN, open: admitted.open };
+  }
+
+  return { ok: false, status: 429, reason: admitted.refused === "person" ? YOUR_HOURS : NO_HOURS };
 }
 
 // Starts the container of a placed session and waits for its canvas. Asking

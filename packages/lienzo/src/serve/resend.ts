@@ -3,17 +3,25 @@ import type { ViteDevServer } from "vite";
 // Long enough for the watcher to report a write it saw.
 const LATE = 100;
 
-// What a page sends once it hears changes, with its age in milliseconds.
+// What a page sends once it takes changes, with its age in milliseconds.
 const HEARING = "lienzo:hearing";
 
 const VITE_CLIENT = /\/vite\/dist\/client\/client\.mjs$/;
 
-// The age is read as the page connects, so the server hears it as late as it
-// heard the request for the page, and the two delays cancel.
+// Vite's client ignores a change of a module that has yet to run, so a page
+// takes every change only once it has loaded. The age is read as it is sent, so
+// the server hears it as late as it heard the request for the page, and the two
+// delays cancel. A worker can hold the client too, and has no document.
 const SAY_AGE = `
 {
   const hot = createHotContext("/@lienzo");
-  hot.on("vite:ws:connect", () => hot.send("${HEARING}", performance.now()));
+  const sayAge = () => hot.send("${HEARING}", performance.now());
+
+  hot.on("vite:ws:connect", () => {
+    const isLoading = globalThis.document && document.readyState !== "complete";
+    if (isLoading) addEventListener("load", sayAge, { once: true });
+    else sayAge();
+  });
 }
 `;
 
@@ -33,8 +41,8 @@ export const hearing = (id: string, code: string) =>
 // The report is for the pages already open. One that loads before it would get
 // the module Vite built from the earlier text, so that is dropped at the write.
 //
-// A page that asked for a module before a change and connects after its report
-// gets neither, so it loads again.
+// A page that asked for a module before a change and was still loading at its
+// report gets neither, so it loads again.
 export function resend({ watcher, environments }: ViteDevServer) {
   const heard = new Map<string, number>();
   const waiting = new Map<string, { wrote: number; timer: ReturnType<typeof setTimeout> }>();

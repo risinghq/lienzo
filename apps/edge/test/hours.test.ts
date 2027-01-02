@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import { admit, HOURS_PER_MONTH, hoursUsed, recordEnd, report } from "../src/hours.ts";
+import {
+  admit,
+  HOURS_PER_MONTH,
+  HOURS_PER_PERSON,
+  hoursUsed,
+  recordEnd,
+  report,
+} from "../src/hours.ts";
 import { migrate } from "./d1.ts";
 
 const MINUTE = 60_000;
@@ -56,6 +63,18 @@ test("the month's hours stop new sessions, and the next month starts from its ow
   await report(db, "a1", january + HOUR);
   expect(await hoursUsed(db, january + HOUR)).toBe(1);
   expect(await ask("d1", "dora", january + HOUR)).toHaveProperty("label");
+});
+
+test("a login that used its own hours opens no session, and another login still does", async () => {
+  await ask("a1", "ana", NOON);
+  await recordEnd(db, "a1", NOON + HOURS_PER_PERSON * HOUR - MINUTE);
+  const later = NOON + HOURS_PER_PERSON * HOUR;
+
+  await ask("a2", "ana", later);
+  await recordEnd(db, "a2", later + MINUTE);
+
+  expect(await ask("a3", "ana", later + MINUTE)).toEqual({ refused: "person" });
+  expect(await ask("b1", "bob", later + MINUTE)).toHaveProperty("label");
 });
 
 test("a session may run for 8 hours, and not after it was ended", async () => {

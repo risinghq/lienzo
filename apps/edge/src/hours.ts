@@ -13,6 +13,9 @@ const HOUR = 60 * MINUTE;
 // A standard-2 container costs $0.06 an hour idle and at most $0.13 busy.
 export const HOURS_PER_MONTH = 100;
 
+// One login may use this much of it, so that no one person takes it all.
+export const HOURS_PER_PERSON = 60;
+
 export const SESSION_MAX_HOURS = 8;
 
 const monthOf = (now: number) => {
@@ -23,7 +26,13 @@ const monthOf = (now: number) => {
 
 export type Open = { id: string; label: string; base: string | null; project: string | null };
 
-export type Admitted = { label: string } | { refused: "month" } | { refused: "open"; open: Open };
+// Why no session may start: everyone's hours are used, this login's are, or this
+// login has one open.
+export type Admitted =
+  | { label: string }
+  | { refused: "month" }
+  | { refused: "person" }
+  | { refused: "open"; open: Open };
 
 type Asked = {
   id: string;
@@ -35,15 +44,21 @@ type Asked = {
 };
 
 // Records a session that may start, or says why it may not. One statement
-// checks both limits and takes the place, so two requests at once cannot both
-// pass. A `~` owner is not a login: its visitors share it, so it holds many.
+// checks the limits and takes the place, so two requests at once cannot both
+// pass. A `~` owner is not a login: its visitors share it, so it holds many and
+// has no hours of its own.
 export async function admit(db: D1Database, asked: Asked, now: number): Promise<Admitted> {
   const { id, name, owner, base, project, sha } = asked;
   const refusal = async (): Promise<Admitted | undefined> => {
     const open = owner === undefined ? null : await openSessionOf(db, owner, now);
     if (open) return { refused: "open", open };
 
-    return (await hoursUsed(db, now)) >= HOURS_PER_MONTH ? { refused: "month" } : undefined;
+    if ((await hoursUsed(db, now)) >= HOURS_PER_MONTH) return { refused: "month" };
+    if (owner === undefined || owner.startsWith("~")) return undefined;
+
+    return (await hoursUsed(db, now, owner)) >= HOURS_PER_PERSON
+      ? { refused: "person" }
+      : undefined;
   };
 
   return withLabel(name, async (label) => {
@@ -52,6 +67,10 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
         `INSERT INTO sessions (label, id, owner, created, seen, base, project, sha)
          SELECT ?1, ?2, ?3, ?4, ?4, ?5, ?9, ?10
          WHERE (SELECT coalesce(sum(seen - max(created, ?6)), 0) FROM sessions WHERE seen >= ?6) < ?7
+           AND (
+             SELECT coalesce(sum(seen - max(created, ?6)), 0) FROM sessions
+             WHERE seen >= ?6 AND owner = ?3 AND owner NOT LIKE '~%'
+           ) < ?11
            AND NOT EXISTS (
              SELECT 1 FROM sessions
              WHERE owner = ?3 AND owner NOT LIKE '~%' AND ${whereOpen("?8")}
@@ -69,6 +88,7 @@ export async function admit(db: D1Database, asked: Asked, now: number): Promise<
         now - LAPSE,
         project ?? null,
         sha ?? null,
+        HOURS_PER_PERSON * HOUR,
       )
       .first<{ label: string }>();
 
@@ -87,13 +107,15 @@ export function openSessionOf(db: D1Database, owner: string, now: number): Promi
     .first<Open>();
 }
 
-// The hours every session together has run in the calendar month of `now`, UTC.
-export async function hoursUsed(db: D1Database, now: number): Promise<number> {
+// The hours the sessions of `owner`, or of everyone, have run in the calendar
+// month of `now`, UTC.
+export async function hoursUsed(db: D1Database, now: number, owner?: string): Promise<number> {
   const row = await db
     .prepare(
-      "SELECT coalesce(sum(seen - max(created, ?1)), 0) AS used FROM sessions WHERE seen >= ?1",
+      `SELECT coalesce(sum(seen - max(created, ?1)), 0) AS used FROM sessions
+       WHERE seen >= ?1 AND (?2 IS NULL OR owner = ?2)`,
     )
-    .bind(monthOf(now))
+    .bind(monthOf(now), owner ?? null)
     .first<{ used: number }>();
 
   return (row?.used ?? 0) / HOUR;

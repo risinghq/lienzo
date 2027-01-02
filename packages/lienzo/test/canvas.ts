@@ -30,12 +30,13 @@ async function framesListen(page: Page) {
   });
 }
 
-// A page that connects after a write it did not get loads again, which would
+// A page that was loading at a write it did not get loads again, which would
 // take away what a test had started in it.
 async function framesHearVite(page: Page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("iframe")].every(
-      (frame) => frame.contentDocument?.documentElement.dataset.hot === "",
+      ({ contentDocument: framed }) =>
+        framed?.readyState === "complete" && framed.documentElement.dataset.hot === "",
     ),
   );
 }

@@ -291,6 +291,42 @@ test("a page that connects after an edit it did not get shows it", async () => {
   }
 }, 60_000);
 
+// Holds back the module that changes, so Vite's client hears of the change
+// before the module has run, and ignores it.
+test("a page still loading at an edit shows it", async () => {
+  const running = await serveFixture("react");
+  const browser = await chromium.launch({ channel: "chrome" });
+
+  try {
+    const page = await browser.newPage();
+    const { promise: isConnected, resolve: connected } = Promise.withResolvers<void>();
+    const { promise: isHeard, resolve: heard } = Promise.withResolvers<void>();
+    page.on("websocket", (socket) =>
+      socket.on("framereceived", ({ payload }) => {
+        const { type } = JSON.parse(String(payload)) as { type: string };
+        if (type === "connected") connected();
+        if (type === "update") heard();
+      }),
+    );
+    const { promise: isBuilt, resolve: built } = Promise.withResolvers<void>();
+    await page.route("**/src/App.tsx", async (route) => {
+      const response = await route.fetch();
+      built();
+      await isHeard;
+      await route.fulfill({ response });
+    });
+
+    await page.goto(running.site, { waitUntil: "commit" });
+    await Promise.all([isBuilt, isConnected]);
+    await setText(running, "Later");
+
+    await page.getByText("Later").waitFor({ timeout: 10_000 });
+  } finally {
+    await browser.close();
+    await running.close();
+  }
+}, 60_000);
+
 // The CLI finds the canvas `dev` announced for the root, so the canvas can
 // undo an agent's edit.
 test("an edit the CLI makes while dev runs joins the canvas's undo history", async () => {
