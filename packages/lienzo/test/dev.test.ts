@@ -327,6 +327,67 @@ test("a page still loading at an edit shows it", async () => {
   }
 }, 60_000);
 
+// Saves the file again while Vite builds the text "Later", and lets that build
+// go on once Vite has had time to report the change.
+const savesDuringBuild = `
+import { once } from "node:events";
+import { writeFile } from "node:fs/promises";
+import { setTimeout as pass } from "node:timers/promises";
+import react from "@vitejs/plugin-react";
+
+let watcher;
+const slow = {
+  name: "slow",
+  enforce: "post",
+  configureServer(server) {
+    watcher = server.watcher;
+  },
+  async transform(code, id) {
+    if (!id.endsWith("/src/App.tsx") || !code.includes('"Later"')) return;
+
+    // The watcher drops a change within 50 ms of the one before.
+    await pass(100);
+    const changed = once(watcher, "change");
+    const text = await this.fs.readFile(id, { encoding: "utf8" });
+    await writeFile(id, text.replace("Later", "Latest"));
+    await changed;
+    await pass(300);
+  },
+};
+
+export default { plugins: [react(), slow] };
+`;
+
+test("a page keeps the later of two edits when the first still builds at the second", async () => {
+  const running = await serveFixture("react", undefined, { "vite.config.ts": savesDuringBuild });
+  const browser = await chromium.launch({ channel: "chrome" });
+
+  try {
+    const page = await browser.newPage();
+    const ran: string[] = [];
+    await page.exposeFunction("ran", (text: string) => ran.push(text));
+    await page.route(/\/src\/App\.tsx\?t=/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const text = body.match(/"(Later|Latest)"/)?.[1];
+      await route.fulfill({ response, body: `${body}\nwindow.ran("${text}");` });
+    });
+    const isConnected = page.waitForEvent("console", (message) =>
+      message.text().includes("[vite] connected"),
+    );
+    await page.goto(running.site);
+    await isConnected;
+
+    await setText(running, "Later");
+    await page.getByText("Latest").waitFor({ timeout: 5_000 });
+
+    expect(ran).toEqual(["Later", "Latest"]);
+  } finally {
+    await browser.close();
+    await running.close();
+  }
+}, 30_000);
+
 // The CLI finds the canvas `dev` announced for the root, so the canvas can
 // undo an agent's edit.
 test("an edit the CLI makes while dev runs joins the canvas's undo history", async () => {
