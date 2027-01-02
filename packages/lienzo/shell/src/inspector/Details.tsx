@@ -1,9 +1,9 @@
 import { For, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
-import { sharedClasses } from "../state/classes.ts";
-import { ruleKey } from "../state/matched.ts";
-import type { Detail } from "../state/read.ts";
-import { selection, type Target } from "../state/selection.ts";
+import { sharedClasses } from "../state/source/classes.ts";
+import { ruleKey } from "../state/link/matched.ts";
+import type { Detail } from "../state/source/read.ts";
+import { selection, type Target } from "../state/frames/selection.ts";
 import { Added } from "./Added.tsx";
 import { Classes } from "./Classes.tsx";
 import { Component } from "./Component.tsx";

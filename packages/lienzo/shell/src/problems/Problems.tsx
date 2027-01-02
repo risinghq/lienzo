@@ -7,9 +7,9 @@ import { Copy } from "../parts/Copy.tsx";
 import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { TextArea } from "../parts/TextField.tsx";
-import { setNotice } from "../state/notice.ts";
-import { problems } from "../state/problems.ts";
-import { isHosted } from "../state/source.ts";
+import { setNotice } from "../state/link/notice.ts";
+import { problems } from "../state/link/problems.ts";
+import { isHosted } from "../state/link/source.ts";
 import { Design } from "./Design.tsx";
 
 const PLACES: Record<Problem["from"], string> = {

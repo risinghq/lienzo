@@ -1,6 +1,6 @@
 import { Field } from "../parts/Field.tsx";
 import { TextArea } from "../parts/TextField.tsx";
-import { apply } from "../state/edits.ts";
+import { apply } from "../state/source/edits.ts";
 
 export function Text(props: { at: string; text: string }) {
   return (

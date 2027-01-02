@@ -1,7 +1,7 @@
 import { fileOf } from "../../../src/source/location.ts";
 import { createDraft } from "../notes/draft.ts";
-import { addAreaNote, begin } from "../state/notes.ts";
-import { setArea, type Area } from "../state/selection.ts";
+import { addAreaNote, begin } from "../state/features/notes.ts";
+import { dropMark, type Area } from "../state/frames/selection.ts";
 import { Ask } from "./Ask.tsx";
 
 // Asks an agent to change a part of the page that the user drew.
@@ -10,7 +10,7 @@ export function AreaNote(props: { area: Area }) {
     async (text, attached) => {
       const { area } = props;
       const result = await addAreaNote(area, text, await attached);
-      if (result.ok) setArea(undefined);
+      if (result.ok) dropMark(area);
 
       return result;
     },
@@ -30,7 +30,7 @@ export function AreaNote(props: { area: Area }) {
       question="What should change here?"
       where={where()}
       draft={draft}
-      cancel={() => setArea(undefined)}
+      cancel={() => dropMark(props.area)}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { css, keyframes } from "hono/css";
-import { color } from "../tokens.ts";
+import { color } from "../lib/tokens.ts";
 
 const turn = keyframes`
   to {

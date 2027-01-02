@@ -9,10 +9,10 @@ import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { apply, revision } from "../state/edits.ts";
-import { listed } from "../state/listed.ts";
-import { inSession } from "../state/source.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { apply, revision } from "../state/source/edits.ts";
+import { listed } from "../state/lib/listed.ts";
+import { inSession } from "../state/link/source.ts";
 
 function File(props: { change: ChangeData }) {
   return (

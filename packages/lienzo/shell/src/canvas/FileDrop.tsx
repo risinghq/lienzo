@@ -1,9 +1,15 @@
 import { onSettled, Show } from "solid-js";
-import { imagesIn, keep } from "../state/images.ts";
-import { filesCame, filesLeft, isOverCanvas } from "../state/file-drag.ts";
-import { cancelMoving, imageItem, letGoThere, moveOver, startMoving } from "../state/moving.ts";
-import { setNotice } from "../state/notice.ts";
-import { frameBeneath } from "../state/point.ts";
+import { imagesIn, keep } from "../state/source/images.ts";
+import { filesCame, filesLeft, isOverCanvas } from "../state/features/file-drag.ts";
+import {
+  cancelMoving,
+  imageItem,
+  letGoThere,
+  moveOver,
+  startMoving,
+} from "../state/gestures/moving.ts";
+import { setNotice } from "../state/link/notice.ts";
+import { frameBeneath } from "../state/frames/point.ts";
 
 const holdsFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
 

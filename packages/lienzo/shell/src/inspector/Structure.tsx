@@ -2,9 +2,9 @@ import { createSignal, For } from "solid-js";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { apply, naming } from "../state/edits.ts";
-import { addresses } from "../state/selection.ts";
-import { wrapSelected } from "../state/wrapping.ts";
+import { apply, naming } from "../state/source/edits.ts";
+import { addresses } from "../state/frames/selection.ts";
+import { wrapSelected } from "../state/source/wrapping.ts";
 
 const COMMON = ["div", "section", "p", "span", "a", "button", "ul", "li", "h2", "h3", "img"];
 

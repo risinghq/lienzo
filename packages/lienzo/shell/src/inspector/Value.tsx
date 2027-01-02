@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { ValueField } from "../parts/ValueField.tsx";
-import { setStyle, tryStyle } from "../state/writing.ts";
-import { tokens } from "../state/tokens.ts";
+import { setStyle, tryStyle } from "../state/source/writing.ts";
+import { tokens } from "../state/source/tokens.ts";
 import { fitting } from "../tokens/fits.ts";
 import { offering, offeringAfter } from "../tokens/offer.ts";
 import { TokenPicker } from "../tokens/TokenPicker.tsx";

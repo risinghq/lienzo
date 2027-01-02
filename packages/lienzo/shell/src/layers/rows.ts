@@ -1,6 +1,6 @@
 import { fileOf } from "../../../src/source/location.ts";
-import { keyOf, type Layer } from "../state/layers.ts";
-import type { Target } from "../state/selection.ts";
+import { keyOf, type Layer } from "../state/frames/layers.ts";
+import type { Target } from "../state/frames/selection.ts";
 
 // One line of the tree, as it is drawn.
 export type RowData = {

@@ -5,8 +5,8 @@ import {
   VISIBILITY_URL,
   type Installation,
   type Repo,
-} from "../installations.ts";
-import type { Account, Reach } from "../reach.ts";
+} from "../github/installations.ts";
+import type { Account, Reach } from "../github/reach.ts";
 import { primary } from "./button.css.ts";
 import { Icon } from "./icons.tsx";
 import { Avatar, Head, showPage } from "./page.tsx";

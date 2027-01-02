@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 import { Spinner } from "../parts/Spinner.tsx";
-import { view } from "../state/view.ts";
+import { view } from "../state/frames/view.ts";
 import styles from "./Loading.module.css";
 
 // Stands over a page until it draws. The first one waits for the dev server to

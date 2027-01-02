@@ -1,9 +1,9 @@
 import { For, onSettled, Show } from "solid-js";
 import { followPress } from "../lib/press.ts";
-import { isDrawing } from "../state/area.ts";
-import { openForCanvas } from "../state/contextMenu.ts";
-import { frames } from "../state/frames.ts";
-import { frameGuides, marquee, marqueeFrames } from "../state/frame-drag.ts";
+import { isDrawing } from "../state/gestures/area.ts";
+import { openForCanvas } from "../state/frames/contextMenu.ts";
+import { frames } from "../state/frames/frames.ts";
+import { frameGuides, marquee, marqueeFrames } from "../state/gestures/frame-drag.ts";
 import {
   holding,
   onWindowKeyDown,
@@ -11,7 +11,7 @@ import {
   onWindowPaste,
   onWindowBlur,
 } from "../state/keys.ts";
-import { onCanvasWheel, openView, pan, stage, view } from "../state/view.ts";
+import { onCanvasWheel, openView, pan, stage, view } from "../state/frames/view.ts";
 import { AreaLayer } from "./AreaLayer.tsx";
 import { FileDrop } from "./FileDrop.tsx";
 import { FrameView } from "./FrameView.tsx";

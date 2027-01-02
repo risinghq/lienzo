@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import type { propose as Propose } from "../src/propose.ts";
+import type { propose as Propose } from "../src/views/propose.ts";
 import { deployed } from "./deployed.ts";
 
-const propose = await deployed<typeof Propose>("propose.ts", "propose");
+const propose = await deployed<typeof Propose>("views/propose.ts", "propose");
 
 function page(answer: () => Response | Promise<Response>) {
   const sent: { url: string; body: unknown }[] = [];

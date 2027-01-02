@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import type { Listed } from "../db.ts";
+import type { Listed } from "../records/db.ts";
 import { primary } from "./button.css.ts";
 import { Icon } from "./icons.tsx";
 import { Avatar, Head, showPage } from "./page.tsx";

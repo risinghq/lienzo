@@ -1,6 +1,6 @@
 import { ImagePlus } from "lucide";
 import { IconButton } from "../parts/IconButton.tsx";
-import { ACCEPTED } from "../state/images.ts";
+import { ACCEPTED } from "../state/source/images.ts";
 
 // Chooses an image of the person's own.
 export function AddImage(props: { add: (file: File) => void }) {

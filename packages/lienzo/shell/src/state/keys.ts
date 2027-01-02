@@ -2,9 +2,9 @@ import { createSignal } from "solid-js";
 import { chordOf } from "../../../src/bridge/chord.ts";
 import type { Key } from "../../../src/bridge/protocol.ts";
 import { ACTIONS, actionFor } from "./actions.ts";
-import { holdsNewest, leftWindow, pasteFrom } from "./clipboard.ts";
-import { isGesturing } from "./gesture.ts";
-import { setCopies } from "./moving.ts";
+import { holdsNewest, leftWindow, pasteFrom } from "./features/clipboard.ts";
+import { isGesturing } from "./gestures/gesture.ts";
+import { setCopies } from "./gestures/moving.ts";
 
 export const [holding, setHolding] = createSignal(false);
 export const [measuring, setMeasuring] = createSignal(false);

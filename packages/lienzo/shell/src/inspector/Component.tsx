@@ -9,7 +9,7 @@ import {
   propValue,
   setProp,
   type Component as Used,
-} from "../state/components.ts";
+} from "../state/source/components.ts";
 
 function Props(props: { component: Used }) {
   const names = () => props.component.props.map(({ name }) => name).join("\n");

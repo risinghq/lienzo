@@ -6,9 +6,9 @@ import { Diff } from "../parts/Diff.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { apply, send } from "../state/edits.ts";
-import { compare, isComparing } from "../state/steps.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { apply, send } from "../state/source/edits.ts";
+import { compare, isComparing } from "../state/features/steps.ts";
 import styles from "./Details.module.css";
 
 const UNANSWERED = { ok: false, reason: "The dev server did not answer." } as const;

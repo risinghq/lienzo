@@ -18,9 +18,11 @@ localStorage.setItem("lienzo.frames", JSON.stringify(scene.frames));
 shareWheel(window);
 announce();
 
-const { setIsOpen, setPanel } = await import("../../../packages/lienzo/shell/src/state/panel.ts");
-const { setSelected } = await import("../../../packages/lienzo/shell/src/state/selection.ts");
-const { fitFrames } = await import("../../../packages/lienzo/shell/src/state/view.ts");
+const { setIsOpen, setPanel } =
+  await import("../../../packages/lienzo/shell/src/state/frames/panel.ts");
+const { setSelected } =
+  await import("../../../packages/lienzo/shell/src/state/frames/selection.ts");
+const { fitFrames } = await import("../../../packages/lienzo/shell/src/state/frames/view.ts");
 
 if (scene.panel) setPanel(scene.panel);
 if (scene.folded) setIsOpen(false);

@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web";
-import { moving } from "../state/moving.ts";
-import { hoverAt, selectAt, stopHover } from "../state/pick.ts";
-import { selected, selection } from "../state/selection.ts";
-import { onCanvasWheel } from "../state/view.ts";
+import { moving } from "../state/gestures/moving.ts";
+import { hoverAt, selectAt, stopHover } from "../state/frames/pick.ts";
+import { selected, selection } from "../state/frames/selection.ts";
+import { onCanvasWheel } from "../state/frames/view.ts";
 import { carryFrom } from "./carrying.ts";
 
 // The label of an element in the flow of its page, which drags the selection to

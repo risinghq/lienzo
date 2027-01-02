@@ -12,7 +12,7 @@ import { Hint } from "../parts/Hint.tsx";
 import { Place } from "../parts/Place.tsx";
 import { TextField } from "../parts/TextField.tsx";
 import { urlOf } from "../server.ts";
-import { doingOn } from "../state/agents.ts";
+import { doingOn } from "../state/features/agents.ts";
 import {
   flipChanges,
   listening,
@@ -25,8 +25,8 @@ import {
   showsDone,
   stop,
   unresolved,
-} from "../state/notes.ts";
-import { login } from "../state/source.ts";
+} from "../state/features/notes.ts";
+import { login } from "../state/link/source.ts";
 import { Agent } from "./Agent.tsx";
 import { AddFile, Attached, DraftAttached } from "./Attached.tsx";
 import { createDraft } from "./draft.ts";

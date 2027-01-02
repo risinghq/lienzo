@@ -1,7 +1,7 @@
 import type { Trial } from "../parts/trial.ts";
-import { clearNotice, offerTokens } from "../state/notice.ts";
-import { isSame, selected } from "../state/selection.ts";
-import { tokens } from "../state/tokens.ts";
+import { clearNotice, offerTokens } from "../state/link/notice.ts";
+import { isSame, selected } from "../state/frames/selection.ts";
+import { tokens } from "../state/source/tokens.ts";
 import { fitting, standingFor } from "./fits.ts";
 
 type Written = { ok: boolean; data?: unknown };

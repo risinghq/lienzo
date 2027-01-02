@@ -1,5 +1,5 @@
 import { Choice } from "../parts/Choice.tsx";
-import { everywhere, setEverywhere } from "../state/writing.ts";
+import { everywhere, setEverywhere } from "../state/source/writing.ts";
 
 // Whether an edit holds from this frame's width up, or on every screen.
 export function Reach(props: { narrow: string }) {

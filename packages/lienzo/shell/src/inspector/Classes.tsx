@@ -3,9 +3,9 @@ import { Icon } from "../parts/Icon.tsx";
 import { For } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { addClass, removeClass } from "../state/classes.ts";
-import { info } from "../state/project.ts";
-import { selection } from "../state/selection.ts";
+import { addClass, removeClass } from "../state/source/classes.ts";
+import { info } from "../state/link/project.ts";
+import { selection } from "../state/frames/selection.ts";
 
 type Edit = (name: string) => void;
 

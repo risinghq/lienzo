@@ -2,9 +2,9 @@ import { ChevronsDownUp, ChevronsRightLeft, MoveHorizontal, MoveVertical, Ruler 
 import { Show } from "solid-js";
 import type { Sizing as Way } from "../../../src/bridge/protocol.ts";
 import { Choices } from "../parts/Choices.tsx";
-import { selection } from "../state/selection.ts";
-import { sizingOf, type Size } from "../state/sizing.ts";
-import { setSizing } from "../state/writing.ts";
+import { selection } from "../state/frames/selection.ts";
+import { sizingOf, type Size } from "../state/source/sizing.ts";
+import { setSizing } from "../state/source/writing.ts";
 
 const CHOICES = {
   width: [

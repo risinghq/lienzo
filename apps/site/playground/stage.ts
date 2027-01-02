@@ -1,7 +1,7 @@
 // A scene's pages without the canvas around them, for a screen too small for
 // its panels.
 import "./storage.ts";
-import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames.ts";
+import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames/frames.ts";
 import { announce } from "./api.ts";
 import { sceneOf } from "./scenes.ts";
 import { pageAt } from "./server/server.ts";

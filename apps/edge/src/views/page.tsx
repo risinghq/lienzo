@@ -1,5 +1,5 @@
 import type { Child, FC } from "hono/jsx";
-import { MARK } from "../tokens.ts";
+import { MARK } from "../lib/tokens.ts";
 import { Document, respond } from "./document.tsx";
 import * as styles from "./page.css.ts";
 import { holdForms } from "./scripts.ts";

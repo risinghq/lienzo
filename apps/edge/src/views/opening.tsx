@@ -1,6 +1,6 @@
 import type { Child, FC } from "hono/jsx";
-import type { Project } from "../db.ts";
-import { SESSION_MAX_HOURS, type Open } from "../hours.ts";
+import type { Project } from "../records/db.ts";
+import { SESSION_MAX_HOURS, type Open } from "../records/hours.ts";
 import { primary, quiet } from "./button.css.ts";
 import * as styles from "./opening.css.ts";
 import { Icon } from "./icons.tsx";

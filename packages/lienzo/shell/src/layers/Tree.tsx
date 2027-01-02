@@ -7,9 +7,9 @@ import {
   For,
   untrack,
 } from "solid-js";
-import { openForElement } from "../state/contextMenu.ts";
-import { keyOf } from "../state/layers.ts";
-import { isSame, select, selected, selection, setSelection } from "../state/selection.ts";
+import { openForElement } from "../state/frames/contextMenu.ts";
+import { keyOf } from "../state/frames/layers.ts";
+import { isSame, select, selectAll, selected, selection } from "../state/frames/selection.ts";
 import { dragged } from "./drag.ts";
 import { Row, ROW_HEIGHT } from "./Row.tsx";
 import type { RowData } from "./rows.ts";
@@ -56,7 +56,7 @@ export function Tree(props: TreeProps) {
 
     setCurrent(row.key);
     const others = selection().filter((target) => !isSame(target, row.target));
-    if (add && others.length < selection().length) setSelection([...others, row.target]);
+    if (add && others.length < selection().length) selectAll([...others, row.target]);
     else select(row.target, add);
     focus();
   }

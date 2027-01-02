@@ -2,15 +2,15 @@ import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js"
 import { rowsOf } from "../layers/rows.ts";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { readyActions, written, type Action } from "../state/actions.ts";
-import { frames } from "../state/frames.ts";
-import { framesToSearch, readLayers, type Layer } from "../state/layers.ts";
-import { openPage } from "../state/open-page.ts";
-import { findPages, pages } from "../state/pages.ts";
-import { isFinding, setIsFinding } from "../state/palette.ts";
-import { goTo as goToPerson, nameOf, others, placeOf } from "../state/people.ts";
-import { reveal } from "../state/reveal.ts";
-import { select, type Target } from "../state/selection.ts";
-import { fitFrames } from "../state/view.ts";
+import { frames } from "../state/frames/frames.ts";
+import { framesToSearch, readLayers, type Layer } from "../state/frames/layers.ts";
+import { openPage } from "../state/frames/open-page.ts";
+import { findPages, pages } from "../state/frames/pages.ts";
+import { isFinding, setIsFinding } from "../state/lib/palette.ts";
+import { goTo as goToPerson, nameOf, others, placeOf } from "../state/features/people.ts";
+import { reveal } from "../state/frames/reveal.ts";
+import { select, type Target } from "../state/frames/selection.ts";
+import { fitFrames } from "../state/frames/view.ts";
 
 type Row = Pick<Action, "label" | "keys" | "run"> & { group: string };
 

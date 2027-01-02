@@ -1,5 +1,5 @@
 import { css } from "hono/css";
-import { color } from "../tokens.ts";
+import { color } from "../lib/tokens.ts";
 
 // The branch most people open, or the session that already runs.
 export const main = css`

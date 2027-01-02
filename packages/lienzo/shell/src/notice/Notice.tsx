@@ -1,9 +1,9 @@
 import { X } from "lucide";
 import { For, Show } from "solid-js";
 import { IconButton } from "../parts/IconButton.tsx";
-import { stepBack } from "../state/edits.ts";
-import { showNote } from "../state/notes.ts";
-import { clearNotice, notice } from "../state/notice.ts";
+import { stepBack } from "../state/source/edits.ts";
+import { showNote } from "../state/features/notes.ts";
+import { clearNotice, notice } from "../state/link/notice.ts";
 import { Handoff } from "./Handoff.tsx";
 
 const onInk = "rounded-md bg-panel/15 px-2 py-0.5 font-medium hover:bg-panel/25";

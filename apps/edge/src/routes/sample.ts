@@ -1,0 +1,61 @@
+import { grantUrl } from "../hosts/claims.ts";
+import { sessionById } from "../records/db.ts";
+import { SAMPLE_OWNER, startSession, type SessionEnv } from "../sessions/sessions.ts";
+import { showNotice } from "../views/opening.tsx";
+
+export const SAMPLES_PER_HOUR = 20;
+
+const PINNED = /^([\w.-]+\/[\w.-]+)@([0-9a-f]{40})$/;
+
+export type SampleEnv = SessionEnv & {
+  SESSION_SECRET?: string;
+  // `owner/name@sha`: the public repository a visitor tries, at a fixed commit.
+  SAMPLE?: string;
+};
+
+async function startedThisHour(db: D1Database, now: number) {
+  const row = await db
+    .prepare("SELECT count(*) AS n FROM sessions WHERE owner = ? AND created > ?")
+    .bind(SAMPLE_OWNER, now - 60 * 60 * 1000)
+    .first<{ n: number }>();
+
+  return row?.n ?? 0;
+}
+
+// POST /sample: starts a session of the sample repository for a visitor who has
+// not signed in, and sends them to its canvas through a grant link. The session
+// holds no GitHub token, so nothing it does reaches a repository.
+export async function startSample(
+  env: SampleEnv,
+  request: Request,
+  now = Date.now(),
+): Promise<Response> {
+  const pinned = PINNED.exec(env.SAMPLE ?? "");
+  if (!pinned || !env.SESSION_SECRET) return showNotice("There is no sample here", 404);
+  if ((await startedThisHour(env.DB, now)) >= SAMPLES_PER_HOUR) {
+    return showNotice("The sample is busy. Try again in a few minutes.", 429);
+  }
+
+  const { hostname } = new URL(request.url);
+  const started = await startSession(env, hostname, {
+    repo: pinned[1]!,
+    sha: pinned[2]!,
+    owner: SAMPLE_OWNER,
+    isPublic: true,
+  });
+  if (!started.ok) return showNotice(started.reason, started.status);
+
+  const session = await sessionById(env.DB, started.id);
+  if (!session) return showNotice("The sample did not start", 502);
+
+  const frame = await grantUrl(
+    env.SESSION_SECRET,
+    session,
+    "editor",
+    hostname.split(".").slice(1).join("."),
+    started.canvas,
+    now,
+  );
+
+  return Response.redirect(frame, 303);
+}

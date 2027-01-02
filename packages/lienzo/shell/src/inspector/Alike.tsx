@@ -1,5 +1,5 @@
 import { Choice } from "../parts/Choice.tsx";
-import { isAlone, setIsAlone } from "../state/alike.ts";
+import { isAlone, setIsAlone } from "../state/source/alike.ts";
 
 // Whether a change of shape also reaches the elements like this one.
 export function Alike(props: { count: number }) {

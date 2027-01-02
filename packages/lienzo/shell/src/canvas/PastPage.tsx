@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { clockOf } from "../parts/clock.ts";
-import { isComparing, split, type Past } from "../state/steps.ts";
-import { view } from "../state/view.ts";
+import { isComparing, split, type Past } from "../state/features/steps.ts";
+import { view } from "../state/frames/view.ts";
 import styles from "./PastPage.module.css";
 import { Wipe } from "./Wipe.tsx";
 

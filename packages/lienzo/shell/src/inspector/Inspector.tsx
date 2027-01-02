@@ -1,9 +1,16 @@
 import { Match, Show, Switch } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
-import { detail, unreadReason } from "../state/read.ts";
-import { marquee } from "../state/frame-drag.ts";
-import { area, gap, isGone, selected, selectedFrames, type Target } from "../state/selection.ts";
-import { inSession } from "../state/source.ts";
+import { detail, unreadReason } from "../state/source/read.ts";
+import { marquee } from "../state/gestures/frame-drag.ts";
+import {
+  area,
+  gap,
+  isGone,
+  selected,
+  selectedFrames,
+  type Target,
+} from "../state/frames/selection.ts";
+import { inSession } from "../state/link/source.ts";
 import { AreaNote } from "./AreaNote.tsx";
 import { Details } from "./Details.tsx";
 import { FrameCard } from "./FrameCard.tsx";

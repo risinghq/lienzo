@@ -5,12 +5,12 @@ import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
 import { Problem } from "../parts/Problem.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { answered, apply, revision } from "../state/edits.ts";
-import { frames } from "../state/frames.ts";
-import { listed, type Listed } from "../state/listed.ts";
-import { storyAt } from "../state/stories.ts";
-import { setWantedValue, shownValue } from "../state/wanted.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { answered, apply, revision } from "../state/source/edits.ts";
+import { frames } from "../state/frames/frames.ts";
+import { listed, type Listed } from "../state/lib/listed.ts";
+import { storyAt } from "../state/frames/stories.ts";
+import { setWantedValue, shownValue } from "../state/source/wanted.ts";
 
 // `began` is how many edits were answered when they were read.
 type Args = Listed<ArgData> & { began: number };

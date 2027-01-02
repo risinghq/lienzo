@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import type { Env } from "../src/env.ts";
-import { seal } from "../src/cookies.ts";
-import { draftCommit, saveDraft } from "../src/drafts.ts";
+import type { Env } from "../src/routes/env.ts";
+import { seal } from "../src/lib/cookies.ts";
+import { draftCommit, saveDraft } from "../src/records/drafts.ts";
 import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";

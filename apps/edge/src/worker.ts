@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
-import { caller, fromHere, owner, page, reader, service, unframed } from "./access.ts";
-import { cliConfig, exchange } from "./accounts.ts";
+import { caller, fromHere, owner, page, reader, service, unframed } from "./routes/access.ts";
+import { cliConfig, exchange } from "./people/accounts.ts";
 import {
   keepBlob,
   keepManifest,
@@ -9,11 +9,11 @@ import {
   showBlob,
   showManifest,
   showReview,
-} from "./captures.ts";
-import type { Env } from "./env.ts";
-import { serveSession, sessionOf } from "./hosts.ts";
-import { JOIN, joinOnly, joinPage } from "./join.ts";
-import { finishLogin, logout, startLogin } from "./login.ts";
+} from "./captures/captures.ts";
+import type { Env } from "./routes/env.ts";
+import { serveSession, sessionOf } from "./hosts/hosts.ts";
+import { JOIN, joinOnly, joinPage } from "./hosts/join.ts";
+import { finishLogin, logout, startLogin } from "./people/login.ts";
 import {
   addRepository,
   discardDraft,
@@ -25,19 +25,19 @@ import {
   saveSettings,
   saveHosts,
   settingsPage,
-} from "./pages.ts";
-import { createProject, listProjects, showProject } from "./projects.ts";
-import { postEnd, postProposal, postSession, proposeSession } from "./proposals.ts";
-import { refuse } from "./refuse.ts";
-import { startSample } from "./sample.ts";
+} from "./routes/pages.ts";
+import { createProject, listProjects, showProject } from "./routes/projects.ts";
+import { postEnd, postProposal, postSession, proposeSession } from "./routes/proposals.ts";
+import { refuse } from "./lib/refuse.ts";
+import { startSample } from "./routes/sample.ts";
 import {
   endOwnSession,
   openProject,
   sessionPage,
   startOwnSession,
   stepOfSession,
-} from "./session-pages.ts";
-import { connectShare, hostLink, revoke, startShare } from "./shares.ts";
+} from "./routes/session-pages.ts";
+import { connectShare, hostLink, revoke, startShare } from "./hosts/shares.ts";
 
 const app = new Hono<{ Bindings: Env }>();
 

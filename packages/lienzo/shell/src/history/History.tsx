@@ -17,7 +17,7 @@ import {
   shown,
   showStep,
   steps,
-} from "../state/steps.ts";
+} from "../state/features/steps.ts";
 import { Details, returnTo } from "./Details.tsx";
 
 const DAY_MS = 24 * 60 * 60_000;

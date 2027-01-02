@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import type { PlacesData } from "../../../src/protocol.ts";
-import { placesFor, putAt } from "../state/moving.ts";
-import { addresses, isSame, selection } from "../state/selection.ts";
+import { placesFor, putAt } from "../state/gestures/moving.ts";
+import { addresses, isSame, selection } from "../state/frames/selection.ts";
 import type { RowData } from "./rows.ts";
 
 export type Place = "before" | "after" | "inside";

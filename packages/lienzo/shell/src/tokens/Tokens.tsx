@@ -6,8 +6,8 @@ import { Field } from "../parts/Field.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { ValueRow } from "../parts/ValueRow.tsx";
-import { setIsDesigning } from "../state/design.ts";
-import { apply } from "../state/edits.ts";
+import { setIsDesigning } from "../state/source/design.ts";
+import { apply } from "../state/source/edits.ts";
 import {
   missingFor,
   placeOf,
@@ -17,7 +17,7 @@ import {
   tokens,
   tokensIn,
   tokensProblem,
-} from "../state/tokens.ts";
+} from "../state/source/tokens.ts";
 import { groupsOf, orderOf } from "./groups.ts";
 import { choiceOf } from "../lib/themes.ts";
 import { labelOf, themeLabel } from "../lib/token-names.ts";

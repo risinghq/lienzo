@@ -1,11 +1,11 @@
 import { createMemo } from "solid-js";
-import { createAnswer } from "../state/answer.ts";
-import { ask } from "../state/bridge.ts";
-import { revision } from "../state/edits.ts";
-import { pageChanges } from "../state/layers.ts";
-import { isPreviewing } from "../state/preview.ts";
-import { statedStyle } from "../state/writing.ts";
-import { selection, type Target } from "../state/selection.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { ask } from "../state/frames/bridge.ts";
+import { revision } from "../state/source/edits.ts";
+import { pageChanges } from "../state/frames/layers.ts";
+import { isPreviewing } from "../state/source/preview.ts";
+import { statedStyle } from "../state/source/writing.ts";
+import { selection, type Target } from "../state/frames/selection.ts";
 import { edited, shownValue, type Edited } from "./properties.ts";
 import { partsOf } from "./shadows.ts";
 

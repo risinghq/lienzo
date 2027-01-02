@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { notes, showNote } from "../state/notes.ts";
+import { notes, showNote } from "../state/features/notes.ts";
 
 // The numbers of the notes on one element or area, and where its top left
 // corner is on the screen. An element's label starts there, so the pin stands

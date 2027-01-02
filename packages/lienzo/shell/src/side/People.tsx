@@ -1,8 +1,8 @@
 import { createSignal, For, Show } from "solid-js";
 import type { Person } from "../../../src/protocol.ts";
 import { TextField } from "../parts/TextField.tsx";
-import { colorOf, goTo, name, nameOf, others, placeOf, rename } from "../state/people.ts";
-import { login, signIn } from "../state/source.ts";
+import { colorOf, goTo, name, nameOf, others, placeOf, rename } from "../state/features/people.ts";
+import { login, signIn } from "../state/link/source.ts";
 import styles from "./People.module.css";
 
 const EDGE = 8;

@@ -2,9 +2,9 @@ import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } fr
 import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
-import { addProject, findProject, saveNetwork } from "../src/db.ts";
-import { digestOf, draftChanges, draftCommit } from "../src/drafts.ts";
-import { admit, recordEnd } from "../src/hours.ts";
+import { addProject, findProject, saveNetwork } from "../src/records/db.ts";
+import { digestOf, draftChanges, draftCommit } from "../src/records/drafts.ts";
+import { admit, recordEnd } from "../src/records/hours.ts";
 import { migrate } from "./d1.ts";
 
 const platform = await getPlatformProxy<{ DB: D1Database; CAPTURES: R2Bucket }>({
@@ -95,7 +95,7 @@ class FakeContainer {
 
 mock.module("@cloudflare/containers", () => ({ Container: FakeContainer }));
 
-const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/session-runner.ts");
+const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/sessions/session-runner.ts");
 
 type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
 
@@ -356,6 +356,41 @@ test("an alarm that meets an externally ended session closes it as closed", asyn
     .first<{ name: string }>();
   expect(end?.name).toBe("closed");
   expect(runner.stopped).toBe(1);
+});
+
+// Cloudflare replaces a session's object while its container goes on.
+function replaced(old: Runner): Runner {
+  const next = new (SessionRunner as unknown as new () => Runner)();
+  next.ctx = old.ctx;
+  next.scheduled = old.scheduled;
+
+  return next;
+}
+
+test("a session whose object is replaced still ends when it has been idle", async () => {
+  await runner.fetch(start());
+  advance(60);
+  await runChecks(runner);
+
+  runner = replaced(runner);
+  advance(SESSION_IDLE_SECONDS - 60);
+  await runChecks(runner);
+
+  expect(runner.stopped).toBe(1);
+});
+
+test("a session whose object is replaced as it ends keeps the reason", async () => {
+  await runner.fetch(start());
+  // The signal is sent, and the next object is the one that hears of the stop.
+  runner.stop = async () => {};
+  await runner.end();
+  await replaced(runner).onStop(SIGNALLED);
+
+  const end = await db
+    .prepare("SELECT name FROM events WHERE session = ? AND kind = 'end'")
+    .bind(session)
+    .first<{ name: string }>();
+  expect(end?.name).toBe("closed");
 });
 
 test("nothing starts a stopped session again, since its clone is gone", async () => {

@@ -16,8 +16,8 @@ import {
   refreshDesign,
   setChosenPart,
   setIsDesigning,
-} from "../state/design.ts";
-import { tokens } from "../state/tokens.ts";
+} from "../state/source/design.ts";
+import { tokens } from "../state/source/tokens.ts";
 import { groupsOf, orderOf } from "../tokens/groups.ts";
 import { labelOf } from "../lib/token-names.ts";
 import { TokenRow } from "../tokens/Tokens.tsx";

@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { Button } from "../parts/Button.tsx";
-import { fileName, pictureUrl } from "../state/images.ts";
+import { fileName, pictureUrl } from "../state/source/images.ts";
 import styles from "./Images.module.css";
 
 // A project can hold thousands, and each one is a request.

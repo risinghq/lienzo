@@ -29,6 +29,21 @@ The folders of the server side, the highest layer first:
 | `source`                      | Reading and patching text in each language. It knows of no project.  |
 | `protocol.ts`, `step.ts`      | The shapes that the shell and the server side share.                 |
 
+The folders of `apps/edge/src`, the highest layer first:
+
+| Folder                  | Holds                                                                 |
+| ----------------------- | --------------------------------------------------------------------- |
+| `worker.ts`, `index.ts` | The routes put together, and the classes that Cloudflare runs.        |
+| `routes`                | What each address answers, and who may call it.                       |
+| `hosts`                 | The names a canvas is reached by, its relay, its shares and its room. |
+| `sessions`              | One hosted session: its container, its end, its hours and its draft.  |
+| `captures`              | The jobs that draw a branch, and the review they post.                |
+| `people`                | Signing in, and the account page.                                     |
+| `views`                 | The pages the edge draws.                                             |
+| `github`                | Calls to GitHub, and who may reach a repository.                      |
+| `records`               | What is stored: the database, drafts, hours and events.               |
+| `lib`                   | Helpers that know nothing of the service.                             |
+
 ## One edit, end to end
 
 1. `lienzo dev` loads the project and starts its Vite with one plugin added
@@ -85,11 +100,11 @@ The folders of the server side, the highest layer first:
    is empty until its scripts ran. A click in the page reads the nearest
    `data-lz` and becomes the selection
    ([hearing.ts](../shell/src/state/hearing.ts),
-   [selection.ts](../shell/src/state/selection.ts)). Each side accepts only
-   messages from the other's window and origin. A same-origin page that lacks
-   the bridge gets it from the shell.
+   [selection.ts](../shell/src/state/frames/selection.ts)). Each side accepts
+   only messages from the other's window and origin. A same-origin page that
+   lacks the bridge gets it from the shell.
 5. An inspector control calls `apply("class.set", …)`
-   ([edits.ts](../shell/src/state/edits.ts)), which posts to
+   ([edits.ts](../shell/src/state/source/edits.ts)), which posts to
    `/__lienzo/api/run`. Edits, undo and redo are sent one at a time, each after
    the answer to the one before.
 6. The middleware runs the command from the registry
@@ -181,8 +196,8 @@ no such header, and `api/role` then gives the shell git's `user.name`.
 A pointer crosses screens as an element and a share of its box
 ([pointer.ts](../src/bridge/pointer.ts)). The shell that gets it asks its own
 page for the box of that element, as it does for a note's pin. The shell
-([people.ts](../shell/src/state/people.ts)) has one post on its way at a time,
-at most ten a second, and none while nobody else is there.
+([people.ts](../shell/src/state/features/people.ts)) has one post on its way at
+a time, at most ten a second, and none while nobody else is there.
 
 ### The history
 
@@ -223,9 +238,10 @@ write to one file, and each hears of the other's entries when it starts again.
 
 [step-pictures.ts](../src/serve/step-pictures.ts) draws the page after a step.
 The canvas asks once its edits rest, with the view it was worked in
-([steps.ts](../shell/src/state/steps.ts)), because only the last step can be
-drawn: the files have moved on from the others. A picture that another step
-overtook is dropped. A guest's pictures are kept apart, as those of frames are.
+([steps.ts](../shell/src/state/features/steps.ts)), because only the last step
+can be drawn: the files have moved on from the others. A picture that another
+step overtook is dropped. A guest's pictures are kept apart, as those of frames
+are.
 
 The history is part of the project's `session`, which only the middleware sets.
 
@@ -253,11 +269,11 @@ shell: frames, view, selection ─> live.ts ─> which frames run
        <img src="api/frame/<key>?<version>">                     files written
 ```
 
-[live.ts](../shell/src/state/live.ts) picks the frames that run. A frame in use
-always does: one that is selected, typed in or recorded, or that a question
-waits for. Frames in view fill the other places. So `ask` in
-[bridge.ts](../shell/src/state/bridge.ts) works on any frame: it starts the page
-and gets its answer once the page has drawn.
+[live.ts](../shell/src/state/features/live.ts) picks the frames that run. A
+frame in use always does: one that is selected, typed in or recorded, or that a
+question waits for. Frames in view fill the other places. So `ask` in
+[bridge.ts](../shell/src/state/frames/bridge.ts) works on any frame: it starts
+the page and gets its answer once the page has drawn.
 
 [frame-pictures.ts](../src/serve/frame-pictures.ts) owns the pictures. These
 hold:
@@ -401,11 +417,11 @@ request from another site's page ([middleware.ts](../src/serve/middleware.ts)),
 which a browser would otherwise send to a dev server on localhost.
 
 The canvas outlines what an agent works on
-([agents.ts](../shell/src/state/agents.ts)). A taken note holds the agent's
-name, and the event stream tells every canvas which elements an agent's command
-edited. The name is the MCP client's own ([agent.ts](../src/client/agent.ts)).
-The HTTP endpoint keeps no session and so never hears it, and reads the product
-in the user agent instead.
+([agents.ts](../shell/src/state/features/agents.ts)). A taken note holds the
+agent's name, and the event stream tells every canvas which elements an agent's
+command edited. The name is the MCP client's own
+([agent.ts](../src/client/agent.ts)). The HTTP endpoint keeps no session and so
+never hears it, and reads the product in the user agent instead.
 
 An edit to a CSS module class writes the stylesheet, not the template
 ([rule.ts](../src/commands/rule.ts)). [modules.ts](../src/source/modules.ts)
@@ -416,7 +432,7 @@ finds that rule and patches it. It reads the CSS through
 
 The inspector finds the other rules that style an element in the page
 ([matched.ts](../src/bridge/matched.ts) in the page,
-[matched.ts](../shell/src/state/matched.ts) in the shell). `matches` never
+[matched.ts](../shell/src/state/link/matched.ts) in the shell). `matches` never
 matches a pseudo-element, so for a `::before` or `::after` the element draws,
 the page puts `:is(*)` in place of its name. Those rules travel apart from the
 element's own, so no style field writes them. For each stylesheet with rules the
@@ -746,20 +762,20 @@ ways in, and gets no canvas.
 
 ## The data
 
-| Type       | Is                                                         | Defined in                                      |
-| ---------- | ---------------------------------------------------------- | ----------------------------------------------- |
-| `Location` | `file:line:column` of an element's `<`.                    | [location.ts](../src/source/location.ts)        |
-| `Address`  | A location, or an id: `file#key`.                          | [location.ts](../src/source/location.ts)        |
-| `Identity` | The keys of each file's elements, for each recent text.    | [identity.ts](../src/project/identity.ts)       |
-| `Language` | The extensions a language reads, and how it reads a file.  | [language.ts](../src/source/language.ts)        |
-| `Element`  | One element: offsets of its name, attributes and text.     | [language.ts](../src/source/language.ts)        |
-| `Tag`      | An element's name, text, classes and module member.        | [language.ts](../src/source/language.ts)        |
-| `Patch`    | New file text, or a refusal with its reason.               | [patch.ts](../src/source/patch.ts)              |
-| `Token`    | One custom property of a stylesheet: name, value, offsets. | [tokens.ts](../src/source/tokens.ts)            |
-| `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)        |
-| `Result`   | What a command returns to any caller.                      | [protocol.ts](../src/protocol.ts)               |
-| `Project`  | Root, name, class attribute and whether it uses Tailwind.  | [project.ts](../src/project/project.ts)         |
-| `Target`   | A node on the canvas: frame, id and index.                 | [selection.ts](../shell/src/state/selection.ts) |
+| Type       | Is                                                         | Defined in                                             |
+| ---------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| `Location` | `file:line:column` of an element's `<`.                    | [location.ts](../src/source/location.ts)               |
+| `Address`  | A location, or an id: `file#key`.                          | [location.ts](../src/source/location.ts)               |
+| `Identity` | The keys of each file's elements, for each recent text.    | [identity.ts](../src/project/identity.ts)              |
+| `Language` | The extensions a language reads, and how it reads a file.  | [language.ts](../src/source/language.ts)               |
+| `Element`  | One element: offsets of its name, attributes and text.     | [language.ts](../src/source/language.ts)               |
+| `Tag`      | An element's name, text, classes and module member.        | [language.ts](../src/source/language.ts)               |
+| `Patch`    | New file text, or a refusal with its reason.               | [patch.ts](../src/source/patch.ts)                     |
+| `Token`    | One custom property of a stylesheet: name, value, offsets. | [tokens.ts](../src/source/tokens.ts)                   |
+| `Command`  | A name, its help, its parameters and `run`.                | [command.ts](../src/commands/command.ts)               |
+| `Result`   | What a command returns to any caller.                      | [protocol.ts](../src/protocol.ts)                      |
+| `Project`  | Root, name, class attribute and whether it uses Tailwind.  | [project.ts](../src/project/project.ts)                |
+| `Target`   | A node on the canvas: frame, id and index.                 | [selection.ts](../shell/src/state/frames/selection.ts) |
 
 ## Folders
 
@@ -813,8 +829,8 @@ test/           one file per subject, and canvas.ts, which opens the canvas
 
 ## The shell's layers
 
-[layers.ts](../../../scripts/layers.ts) places every module. `state/` is one
-folder with seven layers in it, because its modules are many and small:
+[layers.ts](../../../scripts/layers.ts) places every module. `state/` has a
+folder for each layer from `lib` to `features`:
 
 | Layer      | Holds                                                                     |
 | ---------- | ------------------------------------------------------------------------- |
@@ -831,9 +847,15 @@ folder with seven layers in it, because its modules are many and small:
 
 A component reads signals from `state/` and never from another component.
 
-A pointer does one thing at a time. [gesture.ts](../shell/src/state/gesture.ts)
-holds the drag that goes on, whichever kind it is. Until it ends, Escape drops
-it and every other key waits.
+A pointer does one thing at a time.
+[gesture.ts](../shell/src/state/gestures/gesture.ts) holds the drag that goes
+on, whichever kind it is. Until it ends, Escape drops it and every other key
+waits.
+
+One thing is selected at a time.
+[selection.ts](../shell/src/state/frames/selection.ts) holds it as one value:
+nothing, frames, elements, or an element that an edit outside the canvas took
+away. An area or a place for something new belongs to the selected element.
 
 State modules and what each owns:
 
@@ -848,7 +870,7 @@ State modules and what each owns:
 | `tier.ts`          | Which frames are near the view, and when pages hold still.   |
 | `live.ts`          | Which frames run their page.                                 |
 | `awaited.ts`       | The frames whose page is wanted until it has drawn.          |
-| `ready.ts`         | Whether the page of a frame has drawn and answers.           |
+| `ready.ts`         | How far the page of a frame has come: loaded, then drawn.    |
 | `pictures.ts`      | The picture of each frame, and asking the server for them.   |
 | `selection.ts`     | The selected targets and the hovered one.                    |
 | `places.ts`        | The line people read for an element, and dropping gone ones. |

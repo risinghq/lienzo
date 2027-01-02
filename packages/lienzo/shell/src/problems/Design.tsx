@@ -3,11 +3,11 @@ import type { Finding } from "../../../src/bridge/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { Place } from "../parts/Place.tsx";
-import { frames } from "../state/frames.ts";
-import { reveal } from "../state/reveal.ts";
-import { review } from "../state/review.ts";
-import { setHovered, setSelected, type Target } from "../state/selection.ts";
-import { fixStyle } from "../state/writing.ts";
+import { frames } from "../state/frames/frames.ts";
+import { reveal } from "../state/frames/reveal.ts";
+import { review } from "../state/source/review.ts";
+import { setHovered, setSelected, type Target } from "../state/frames/selection.ts";
+import { fixStyle } from "../state/source/writing.ts";
 
 const TITLES: Record<Finding["rule"], string> = {
   height: "Controls of two heights",

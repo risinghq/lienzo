@@ -9,9 +9,9 @@ import { DesignSystem } from "./design/DesignSystem.tsx";
 import { Inspector } from "./inspector/Inspector.tsx";
 import { Notice } from "./notice/Notice.tsx";
 import { Side } from "./side/Side.tsx";
-import { isBare } from "./state/panel.ts";
-import { hasRulers, RULER } from "./state/rulers.ts";
-import { isInPast } from "./state/steps.ts";
+import { isBare } from "./state/frames/panel.ts";
+import { hasRulers, RULER } from "./state/frames/rulers.ts";
+import { isInPast } from "./state/features/steps.ts";
 import { Palette } from "./tools/Palette.tsx";
 import { Tools } from "./tools/Tools.tsx";
 

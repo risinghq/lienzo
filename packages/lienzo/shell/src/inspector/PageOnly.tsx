@@ -1,8 +1,8 @@
 import { For } from "solid-js";
-import { createAnswer } from "../state/answer.ts";
-import { ask } from "../state/bridge.ts";
-import { layersOf, pageChanges, pathTo } from "../state/layers.ts";
-import type { Target } from "../state/selection.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { ask } from "../state/frames/bridge.ts";
+import { layersOf, pageChanges, pathTo } from "../state/frames/layers.ts";
+import type { Target } from "../state/frames/selection.ts";
 
 const SEEN = ["display", "width", "height", "color", "background-color", "font-size"];
 

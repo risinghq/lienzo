@@ -4,10 +4,10 @@ import { AddImage } from "../images/AddImage.tsx";
 import { Images } from "../images/Images.tsx";
 import { Field } from "../parts/Field.tsx";
 import { Problem } from "../parts/Problem.tsx";
-import type { Answer } from "../state/answer.ts";
-import { keep } from "../state/images.ts";
-import type { Listed } from "../state/listed.ts";
-import { imageItem } from "../state/moving.ts";
+import type { Answer } from "../state/lib/answer.ts";
+import { keep } from "../state/source/images.ts";
+import type { Listed } from "../state/lib/listed.ts";
+import { imageItem } from "../state/gestures/moving.ts";
 import { place } from "./place.ts";
 
 const cargoOf = (file: string) => ({ item: imageItem(async () => ({ file })) });

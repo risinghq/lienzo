@@ -10,12 +10,12 @@ import {
   type Handle,
   type Pull,
 } from "../lib/spacing.ts";
-import { evenly, facing } from "../state/alike.ts";
-import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/drag.ts";
-import { selectAt } from "../state/pick.ts";
-import { byInsets, pullTo, type Pulled } from "../state/pulling.ts";
-import { selected } from "../state/selection.ts";
-import { onCanvasWheel } from "../state/view.ts";
+import { evenly, facing } from "../state/source/alike.ts";
+import { cancelDrag, drag, drop, dropCopy, letGo, startDrag } from "../state/gestures/drag.ts";
+import { selectAt } from "../state/frames/pick.ts";
+import { byInsets, pullTo, type Pulled } from "../state/gestures/pulling.ts";
+import { selected } from "../state/frames/selection.ts";
+import { onCanvasWheel } from "../state/frames/view.ts";
 
 const HIT = 10;
 const BAR = 3;

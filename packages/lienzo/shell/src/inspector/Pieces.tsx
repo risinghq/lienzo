@@ -2,8 +2,8 @@ import { createSignal, For, Show } from "solid-js";
 import type { TextPiece, TextPlace } from "../../../src/protocol.ts";
 import { Field } from "../parts/Field.tsx";
 import { TextArea } from "../parts/TextField.tsx";
-import { apply } from "../state/edits.ts";
-import { expected, pieces } from "../state/texts.ts";
+import { apply } from "../state/source/edits.ts";
+import { expected, pieces } from "../state/source/texts.ts";
 
 const nameOf = ({ at, path }: TextPlace) => [path.join(" › "), at].filter(Boolean).join(", ");
 

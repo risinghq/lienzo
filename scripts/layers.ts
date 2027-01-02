@@ -33,23 +33,12 @@ const PROGRAMS: Program[] = [
   {
     root: "packages/lienzo/shell/src",
     layers: {
-      lib: `lib state/answer state/awaited state/listed state/queue state/told state/hidden
-        state/written state/screens state/palette`,
-      link: `server api state/source state/project state/notice state/problems state/history
-        state/matched`,
-      frames: `state/selection state/canvas-guides state/frame-layout state/frame-snap state/frames
-        state/rulers state/panel state/boxes state/scrolls state/ready state/recorder state/view
-        state/tier state/bridge state/point state/layers state/reveal state/pick state/contextMenu
-        state/stories state/pages state/open-page`,
-      source: `state/preview state/edits state/wanted state/texts state/typing state/read
-        state/sizing state/spacing state/alike state/writing state/components state/classes
-        state/places state/added state/look state/wrapping state/family state/tokens
-        state/variations state/design state/review state/images`,
-      gestures: `state/gesture state/sweep state/area state/moving state/drag state/pulling
-        state/pageDrag state/frame-drag state/guides`,
-      features: `state/live state/pictures state/steps state/file-drag state/people state/notes
-        state/agents state/answers state/states state/tracking state/frame-actions
-        state/clipboard`,
+      lib: "lib state/lib",
+      link: "server api state/link",
+      frames: "state/frames",
+      source: "state/source",
+      gestures: "state/gestures",
+      features: "state/features",
       whole: "state/actions state/keys state/hearing channel",
       parts: "parts",
       panels: `canvas changes design flow history images insert inspector layers notes notice
@@ -62,13 +51,15 @@ const PROGRAMS: Program[] = [
   {
     root: "apps/edge/src",
     layers: {
-      lib: `tokens cookies session-state network github events streams refuse epoch control ended
-        relay r2store runner review form propose share-menu changed container-network host-callers`,
-      records: "db drafts inspect installations branches hours claims members reach",
-      views: "views session-view",
-      people: "login accounts",
-      things: "projects join hosts sessions keep session-runner job-runner room shares env",
-      routes: "access captures proposals sample session-pages pages",
+      lib: "lib",
+      records: "records",
+      github: "github",
+      views: "views",
+      people: "people",
+      captures: "captures",
+      sessions: "sessions",
+      hosts: "hosts",
+      routes: "routes",
       entry: "worker index",
     },
     shared: `step protocol project/config project/detect capture/compare capture/store

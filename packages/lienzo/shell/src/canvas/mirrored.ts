@@ -1,7 +1,7 @@
 import { BRIDGE } from "../../../src/protocol.ts";
 import { KEEP, Mirror } from "../../../src/mirror/apply.ts";
 import { MIRROR_PATH, type Delivery } from "../../../src/mirror/transport.ts";
-import type { Frame } from "../state/frames.ts";
+import type { Frame } from "../state/frames/frames.ts";
 
 // A closed socket retries after a second, then backs off, so a tab left on a
 // stopped session does not call the edge every second.

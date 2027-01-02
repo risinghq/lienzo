@@ -10,6 +10,7 @@ import { languageOf } from "../source/language.ts";
 import { stamp } from "../source/stamp.ts";
 import { canvasPlugin } from "./canvas-plugin.ts";
 import { hearing } from "./resend.ts";
+import { settle } from "./settle.ts";
 import { tagPlaces } from "./tags.ts";
 
 // Marks the elements of every file a language reads with their addresses,
@@ -165,5 +166,11 @@ export default function lienzo(
     },
   };
 
-  return [plugin, reread, places.plugin, ...(project ? [canvasPlugin(project, agents)] : [])];
+  return [
+    settle,
+    plugin,
+    reread,
+    places.plugin,
+    ...(project ? [canvasPlugin(project, agents)] : []),
+  ];
 }
