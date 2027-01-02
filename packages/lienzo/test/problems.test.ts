@@ -78,6 +78,8 @@ test("a server's errors are told apart from its other output and from a page's o
   const { ended } = hearErrors(output, (error) => told.push(error));
 
   await ended;
-  await Bun.sleep(150);
+  for (const deadline = Date.now() + 10_000; Date.now() < deadline; await Bun.sleep(20)) {
+    if (told.length > 0) break;
+  }
   expect(told).toEqual(["Cannot find module x: Error"]);
 });

@@ -41,6 +41,11 @@ test("the Stories tab sets a story's arg in its stories file", async () => {
   await page.getByRole("option", { name: "Button / Primary" }).click();
   await page.getByRole("button", { name: "Phone 390" }).click();
 
+  // An edit before the story's frame has drawn is a hot update Storybook
+  // drops (SB_PREVIEW_API_0005), and the frame never shows the new text.
+  const frame = page.frameLocator('iframe[src*="id=button--primary"]');
+  await frame.getByText("Guardar").waitFor();
+
   await page.getByRole("tab", { name: "Stories" }).click();
   const story = page.locator("[data-stories] section", { hasText: "Button / Primary" });
   const label = story.locator("input[name=label]");
@@ -49,7 +54,6 @@ test("the Stories tab sets a story's arg in its stories file", async () => {
   await label.fill("Guardar ahora");
   await label.press("Tab");
 
-  const frame = page.frameLocator('iframe[src*="id=button--primary"]');
   await frame.getByText("Guardar ahora").waitFor();
   expect(await Bun.file(path.join(root, "src/Button.stories.tsx")).text()).toContain(
     `export const Primary: Story = { args: { label: "Guardar ahora" } };`,
