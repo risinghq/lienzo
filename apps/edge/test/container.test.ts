@@ -358,6 +358,41 @@ test("an alarm that meets an externally ended session closes it as closed", asyn
   expect(runner.stopped).toBe(1);
 });
 
+// Cloudflare replaces a session's object while its container goes on.
+function replaced(old: Runner): Runner {
+  const next = new (SessionRunner as unknown as new () => Runner)();
+  next.ctx = old.ctx;
+  next.scheduled = old.scheduled;
+
+  return next;
+}
+
+test("a session whose object is replaced still ends when it has been idle", async () => {
+  await runner.fetch(start());
+  advance(60);
+  await runChecks(runner);
+
+  runner = replaced(runner);
+  advance(SESSION_IDLE_SECONDS - 60);
+  await runChecks(runner);
+
+  expect(runner.stopped).toBe(1);
+});
+
+test("a session whose object is replaced as it ends keeps the reason", async () => {
+  await runner.fetch(start());
+  // The signal is sent, and the next object is the one that hears of the stop.
+  runner.stop = async () => {};
+  await runner.end();
+  await replaced(runner).onStop(SIGNALLED);
+
+  const end = await db
+    .prepare("SELECT name FROM events WHERE session = ? AND kind = 'end'")
+    .bind(session)
+    .first<{ name: string }>();
+  expect(end?.name).toBe("closed");
+});
+
 test("nothing starts a stopped session again, since its clone is gone", async () => {
   await runner.fetch(start());
   advance(SESSION_IDLE_SECONDS);

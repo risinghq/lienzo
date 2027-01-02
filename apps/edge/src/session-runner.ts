@@ -28,6 +28,12 @@ const CONTROL_PORT = 8081;
 // Why lienzo ends a session.
 type Ending = "closed" | "idle" | "out of time";
 
+// Cloudflare can replace a session's object while its container runs, as after a
+// deploy, so what the next object must know is in its storage: the Ending, once
+// there is one, and when the session was last used.
+const ENDING = "ending";
+const LAST_USE = "last-use";
+
 // A request held open for its whole life: the canvas's event stream, the
 // mirror's socket, the dev server's hot-reload socket.
 const isStream = (request: Request) =>
@@ -62,7 +68,10 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
   interceptHttps = true;
   allowedHosts = SESSION_HOSTS;
   entrypoint = trusting("lienzo session --work /work");
-  lastUse = Date.now();
+
+  // The last use this object saw. Each check saves it, and not each request,
+  // whose answer would wait for the write.
+  private lastUse?: number;
 
   // Aborts when the links issued so far are revoked.
   private links = new AbortController();
@@ -70,10 +79,9 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
   // The save of what the container holds that is under way, if one is.
   private keeping?: Promise<void>;
 
-  // Set once, when lienzo decides to end the session: why, and the last save.
-  // Empty while it runs, and when the container stops on its own, as in a deploy
-  // or a crash.
-  private ending?: { why: Ending; kept: Promise<void> };
+  // What goes before the container's stop, once lienzo decides on it: noting why,
+  // and the last save.
+  private ending?: Promise<void>;
 
   override async onStart(): Promise<void> {
     await this.schedule(IDLE_CHECK_SECONDS, "stopWhenIdle");
@@ -83,7 +91,7 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
     if (!this.ctx.container?.running) return;
 
     const due = await this.dueEnd();
-    const why = this.ending?.why ?? due;
+    const why = (await this.decided()) ?? due;
     await (why ? this.finish(why) : this.keep());
 
     // A container that is slow to stop is asked again.
@@ -96,9 +104,20 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
   private async finish(why: Ending): Promise<void> {
     if (!this.ctx.container?.running) return;
 
-    this.ending ??= { why, kept: this.lastKeep() };
-    await this.ending.kept;
+    this.ending ??= this.prepareEnd(why);
+    await this.ending;
     if (this.ctx.container.running) await this.stop();
+  }
+
+  private async prepareEnd(why: Ending): Promise<void> {
+    if ((await this.decided()) === undefined) await this.ctx.storage.put(ENDING, why);
+    await this.lastKeep();
+  }
+
+  // Why lienzo decided to end the session. Undefined while it runs, and when the
+  // container stops on its own, as in a crash.
+  private decided(): Promise<Ending | undefined> {
+    return this.ctx.storage.get<Ending>(ENDING);
   }
 
   private get keeper(): Keeper {
@@ -128,12 +147,22 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
   // Reports the minutes the session ran, and answers why it should end now, if
   // it should.
   private async dueEnd(): Promise<Ending | undefined> {
-    const isIdle = Date.now() - this.lastUse >= SESSION_IDLE_SECONDS * 1000;
+    const isIdle = Date.now() - (await this.keepLastUse()) >= SESSION_IDLE_SECONDS * 1000;
     const reported = await this.reportHours();
     if (isIdle) return "idle";
     if (reported === "run") return undefined;
 
     return reported === "expired" ? "out of time" : "closed";
+  }
+
+  // Saves when the session was last used, and answers it. An object that saw no
+  // use yet goes by what the one before it saved.
+  private async keepLastUse(): Promise<number> {
+    const saved = await this.ctx.storage.get<number>(LAST_USE);
+    this.lastUse ??= saved ?? Date.now();
+    if (this.lastUse !== saved) await this.ctx.storage.put(LAST_USE, this.lastUse);
+
+    return this.lastUse;
   }
 
   // Answers how the session may go on. The registry being away is no reason to
@@ -157,7 +186,7 @@ export class SessionRunner extends Container<{ DB: D1Database; CAPTURES: R2Bucke
 
     if (id !== undefined) {
       await recordEnd(this.env.DB, id, at);
-      const name = this.ending?.why ?? "container stopped";
+      const name = (await this.decided()) ?? "container stopped";
       const text = `${reason}, code ${exitCode}`;
       await saveEvents(this.env.DB, id, [{ at, n: 0, kind: "end", name, text }]);
     }
