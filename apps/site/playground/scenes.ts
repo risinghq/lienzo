@@ -1,6 +1,6 @@
 // What a playground opens with, by the `scene` in its address.
-import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames.ts";
-import type { PanelId } from "../../../packages/lienzo/shell/src/state/panel.ts";
+import type { SavedFrame } from "../../../packages/lienzo/shell/src/state/frames/frames.ts";
+import type { PanelId } from "../../../packages/lienzo/shell/src/state/frames/panel.ts";
 import { leaveNotes } from "./notes.ts";
 import { writeVersions, VERSION_NAMES } from "./versions.ts";
 

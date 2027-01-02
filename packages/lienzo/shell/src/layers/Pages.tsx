@@ -1,9 +1,9 @@
 import { createEffect, createMemo, For, Show } from "solid-js";
-import { frames } from "../state/frames.ts";
-import { knowsLayers, layerFrame } from "../state/layers.ts";
-import { openPage } from "../state/open-page.ts";
-import { findPages, frameOn, sitePages } from "../state/pages.ts";
-import { stories } from "../state/stories.ts";
+import { frames } from "../state/frames/frames.ts";
+import { knowsLayers, layerFrame } from "../state/frames/layers.ts";
+import { openPage } from "../state/frames/open-page.ts";
+import { findPages, frameOn, sitePages } from "../state/frames/pages.ts";
+import { stories } from "../state/frames/stories.ts";
 
 // The pages of the site, to go from one to another.
 export function Pages() {

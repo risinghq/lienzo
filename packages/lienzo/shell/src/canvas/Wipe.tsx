@@ -1,4 +1,4 @@
-import { setSplit, split } from "../state/steps.ts";
+import { setSplit, split } from "../state/features/steps.ts";
 import styles from "./Wipe.module.css";
 
 const BY_KEY = 0.05;

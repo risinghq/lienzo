@@ -2,10 +2,10 @@ import { createEffect, createSignal, For, onCleanup, refresh, Show, untrack } fr
 import { FORCED_STATES, type ForcedState } from "../../../src/bridge/protocol.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
-import { pageChanges } from "../state/layers.ts";
-import { createAnswer } from "../state/answer.ts";
-import { ask } from "../state/bridge.ts";
-import type { Target } from "../state/selection.ts";
+import { pageChanges } from "../state/frames/layers.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { ask } from "../state/frames/bridge.ts";
+import type { Target } from "../state/frames/selection.ts";
 
 const VISIBLE_ANIMATIONS = 8;
 const AFTER_END_MS = 50;

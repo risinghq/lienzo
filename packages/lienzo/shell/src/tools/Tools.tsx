@@ -7,10 +7,10 @@ import {
 import { IconButton } from "../parts/IconButton.tsx";
 import { TipButton } from "../parts/Tooltip.tsx";
 import { keysOf } from "../state/actions.ts";
-import { isDrawing, setIsDrawing, stopDrawing } from "../state/area.ts";
-import { stepBack, stepForward } from "../state/edits.ts";
-import { setIsFinding } from "../state/palette.ts";
-import { fit, onCanvasWheel, view } from "../state/view.ts";
+import { isDrawing, startDrawing, stopDrawing } from "../state/gestures/area.ts";
+import { stepBack, stepForward } from "../state/source/edits.ts";
+import { setIsFinding } from "../state/lib/palette.ts";
+import { fit, onCanvasWheel, view } from "../state/frames/view.ts";
 import { AddFrame } from "./AddFrame.tsx";
 import { Keys } from "./Keys.tsx";
 
@@ -42,7 +42,7 @@ export function Tools() {
         tip="Draw a box on a page and write what should change in it"
         keys={keysOf("draw")}
         aria-pressed={isDrawing() ? "true" : "false"}
-        onClick={() => (isDrawing() ? stopDrawing() : setIsDrawing(true))}
+        onClick={() => (isDrawing() ? stopDrawing() : startDrawing())}
       />
 
       <Divider />

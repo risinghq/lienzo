@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
-import type { Env } from "../src/env.ts";
+import type { Env } from "../src/routes/env.ts";
 import { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 import { pem } from "./pem.ts";

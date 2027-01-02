@@ -2,7 +2,7 @@ import { For, Match, Switch } from "solid-js";
 import type { TokenData } from "../../../src/protocol.ts";
 import { colorBranches, resolveColor } from "../parts/colorValue.ts";
 import { isColor } from "../parts/colorPreview.ts";
-import { themesOf, tokensIn } from "../state/tokens.ts";
+import { themesOf, tokensIn } from "../state/source/tokens.ts";
 import styles from "./Specimen.module.css";
 
 // What a token that is no colour is drawn as, by what its name says it is for.

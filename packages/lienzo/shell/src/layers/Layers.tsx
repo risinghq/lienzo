@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { Hint } from "../parts/Hint.tsx";
-import { frames } from "../state/frames.ts";
-import { keyOf, knowsLayers, layerFrame, layersOf, pathTo } from "../state/layers.ts";
-import { selected } from "../state/selection.ts";
-import { source } from "../state/source.ts";
+import { frames } from "../state/frames/frames.ts";
+import { keyOf, knowsLayers, layerFrame, layersOf, pathTo } from "../state/frames/layers.ts";
+import { selected } from "../state/frames/selection.ts";
+import { source } from "../state/link/source.ts";
 import { Pages } from "./Pages.tsx";
 import { rowsOf, type RowData } from "./rows.ts";
 import { Search } from "./Search.tsx";

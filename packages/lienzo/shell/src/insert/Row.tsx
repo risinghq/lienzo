@@ -3,7 +3,7 @@ import { Show } from "solid-js";
 import { carryFrom } from "../canvas/carrying.ts";
 import { iconOf } from "../layers/kinds.ts";
 import { Icon } from "../parts/Icon.tsx";
-import { moving, type New } from "../state/moving.ts";
+import { moving, type New } from "../state/gestures/moving.ts";
 import { place } from "./place.ts";
 
 // Something new to drag onto a page. `off` says what it needs before it can be

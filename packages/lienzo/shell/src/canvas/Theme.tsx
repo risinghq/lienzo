@@ -1,8 +1,8 @@
 import { createSignal, For, onCleanup } from "solid-js";
-import { openInTheme, setTheme, type Frame } from "../state/frames.ts";
-import { STILL_BELOW_ZOOM } from "../state/tier.ts";
-import { themeChoices } from "../state/tokens.ts";
-import { fitFrames } from "../state/view.ts";
+import { openInTheme, setTheme, type Frame } from "../state/frames/frames.ts";
+import { STILL_BELOW_ZOOM } from "../state/frames/tier.ts";
+import { themeChoices } from "../state/source/tokens.ts";
+import { fitFrames } from "../state/frames/view.ts";
 
 const SYSTEM = "";
 

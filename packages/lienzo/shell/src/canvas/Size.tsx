@@ -1,10 +1,10 @@
 import { For } from "solid-js";
 import { worked } from "../parts/sum.ts";
 import { TextField } from "../parts/TextField.tsx";
-import { frames, resize, resizeFrom, type Frame } from "../state/frames.ts";
-import { frameGesture } from "../state/frame-drag.ts";
-import { restedZoom } from "../state/tier.ts";
-import { view } from "../state/view.ts";
+import { frames, resize, resizeFrom, type Frame } from "../state/frames/frames.ts";
+import { frameGesture } from "../state/gestures/frame-drag.ts";
+import { restedZoom } from "../state/frames/tier.ts";
+import { view } from "../state/frames/view.ts";
 
 type Side = "width" | "height";
 

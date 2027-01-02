@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ruleFor, writtenRule } from "../shell/src/state/written.ts";
+import { ruleFor, writtenRule } from "../shell/src/state/lib/written.ts";
 
 const rule = (selector: string, condition = "") => ({
   file: "src/site.css",

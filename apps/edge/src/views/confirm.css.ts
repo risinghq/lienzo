@@ -1,5 +1,5 @@
 import { css } from "hono/css";
-import { color } from "../tokens.ts";
+import { color } from "../lib/tokens.ts";
 
 export const confirm = css`
   background: ${color.surface};

@@ -23,12 +23,12 @@ import { IconButton } from "../parts/IconButton.tsx";
 import { Pick } from "../parts/Pick.tsx";
 import { ValueField } from "../parts/ValueField.tsx";
 import { ACTIONS, isReady, keysOf } from "../state/actions.ts";
-import { frames, setThemes, trySides, writeSide, type Side } from "../state/frames.ts";
-import { SCREENS } from "../state/screens.ts";
-import { selectedFrames } from "../state/selection.ts";
-import { source } from "../state/source.ts";
-import { setData } from "../state/states.ts";
-import { themeChoices } from "../state/tokens.ts";
+import { frames, setThemes, trySides, writeSide, type Side } from "../state/frames/frames.ts";
+import { SCREENS } from "../state/lib/screens.ts";
+import { selectedFrames } from "../state/frames/selection.ts";
+import { source } from "../state/link/source.ts";
+import { setData } from "../state/features/states.ts";
+import { themeChoices } from "../state/source/tokens.ts";
 
 const ICONS = { Phone: Smartphone, Tablet, Laptop, Desktop: Monitor };
 

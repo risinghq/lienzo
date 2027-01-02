@@ -1,5 +1,5 @@
 import { createEffect, Show } from "solid-js";
-import { isSearchingLayers, setIsSearchingLayers } from "../state/layers.ts";
+import { isSearchingLayers, setIsSearchingLayers } from "../state/frames/layers.ts";
 
 type SearchProps = {
   value: string;

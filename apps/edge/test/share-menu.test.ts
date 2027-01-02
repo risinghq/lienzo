@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import type { shareMenu as ShareMenu } from "../src/share-menu.ts";
+import type { shareMenu as ShareMenu } from "../src/views/share-menu.ts";
 import { deployed } from "./deployed.ts";
 
-const shareMenu = await deployed<typeof ShareMenu>("share-menu.ts", "shareMenu");
+const shareMenu = await deployed<typeof ShareMenu>("views/share-menu.ts", "shareMenu");
 
 const button = (role?: string) => {
   const attributes = new Map<string, string>();

@@ -1,6 +1,6 @@
 import { createSignal, flush } from "solid-js";
-import { selected } from "../state/selection.ts";
-import { statedStyle } from "../state/writing.ts";
+import { selected } from "../state/frames/selection.ts";
+import { statedStyle } from "../state/source/writing.ts";
 import type { Look } from "./look.ts";
 import type { Edited } from "./properties.ts";
 

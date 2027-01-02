@@ -3,8 +3,8 @@ import { iconOf } from "../layers/kinds.ts";
 import { Icon } from "../parts/Icon.tsx";
 import { MenuItem, MenuList } from "../parts/Menu.tsx";
 import { ACTIONS, isReady, keysOf, type ActionId } from "../state/actions.ts";
-import { closeContextMenu, contextMenu, type Opened } from "../state/contextMenu.ts";
-import { setHovered, setSelected } from "../state/selection.ts";
+import { closeContextMenu, contextMenu, type Opened } from "../state/frames/contextMenu.ts";
+import { setHovered, setSelected } from "../state/frames/selection.ts";
 
 const GROUPS: Record<Opened["on"], ActionId[][]> = {
   element: [

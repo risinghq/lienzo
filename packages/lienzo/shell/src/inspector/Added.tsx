@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { Field } from "../parts/Field.tsx";
 import { LiteralRow } from "../parts/LiteralRow.tsx";
-import { addedAttributes, attributeValue, setAttribute } from "../state/added.ts";
+import { addedAttributes, attributeValue, setAttribute } from "../state/source/added.ts";
 
 function Attribute(props: { package: string; name: string }) {
   const attribute = () =>

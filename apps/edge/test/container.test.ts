@@ -2,9 +2,9 @@ import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } fr
 import type { StopParams } from "@cloudflare/containers";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
-import { addProject, findProject, saveNetwork } from "../src/db.ts";
-import { digestOf, draftChanges, draftCommit } from "../src/drafts.ts";
-import { admit, recordEnd } from "../src/hours.ts";
+import { addProject, findProject, saveNetwork } from "../src/records/db.ts";
+import { digestOf, draftChanges, draftCommit } from "../src/records/drafts.ts";
+import { admit, recordEnd } from "../src/records/hours.ts";
 import { migrate } from "./d1.ts";
 
 const platform = await getPlatformProxy<{ DB: D1Database; CAPTURES: R2Bucket }>({
@@ -95,7 +95,7 @@ class FakeContainer {
 
 mock.module("@cloudflare/containers", () => ({ Container: FakeContainer }));
 
-const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/session-runner.ts");
+const { SessionRunner, SESSION_IDLE_SECONDS } = await import("../src/sessions/session-runner.ts");
 
 type Runner = InstanceType<typeof SessionRunner> & FakeContainer;
 

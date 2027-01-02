@@ -7,7 +7,7 @@ import {
   hoursUsed,
   recordEnd,
   report,
-} from "../src/hours.ts";
+} from "../src/records/hours.ts";
 import { migrate } from "./d1.ts";
 
 const MINUTE = 60_000;

@@ -1,6 +1,6 @@
 import { onSettled } from "solid-js";
 import { Button } from "./parts/Button.tsx";
-import { canvasFailed } from "./state/problems.ts";
+import { canvasFailed } from "./state/link/problems.ts";
 
 // What stands in for the canvas when drawing it fails. Edits are in the files
 // already, so nothing is lost by loading it again.

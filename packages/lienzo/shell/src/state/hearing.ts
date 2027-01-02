@@ -1,31 +1,31 @@
 import { createEffect, createRoot } from "solid-js";
 import { isNotice, isReply, type Events, type Notice } from "../../../src/bridge/protocol.ts";
 import { chords } from "./actions.ts";
-import { awoke } from "./awaited.ts";
-import { abandon, answer, ask, askAgain, originOf, tell } from "./bridge.ts";
-import { setBoxes } from "./boxes.ts";
-import { openInPage } from "./contextMenu.ts";
-import { filesCame } from "./file-drag.ts";
-import { documents, frames } from "./frames.ts";
-import { hiddenIn } from "./hidden.ts";
+import { awoke } from "./lib/awaited.ts";
+import { abandon, answer, ask, askAgain, originOf, tell } from "./frames/bridge.ts";
+import { setBoxes } from "./frames/boxes.ts";
+import { openInPage } from "./frames/contextMenu.ts";
+import { filesCame } from "./features/file-drag.ts";
+import { documents, frames } from "./frames/frames.ts";
+import { hiddenIn } from "./lib/hidden.ts";
 import { onKeyDown, onKeyUp } from "./keys.ts";
-import { forgetLayers, layerFrame, pageChanged, setLayers } from "./layers.ts";
-import { forgetCarried } from "./moving.ts";
-import { setNotice } from "./notice.ts";
-import { dragged, leaveDrag } from "./pageDrag.ts";
-import { askPointer, followPeople, pointedIn } from "./people.ts";
-import { pointerAt } from "./point.ts";
-import { saw } from "./problems.ts";
-import { addStep, recording } from "./recorder.ts";
-import { isReady, setReady } from "./ready.ts";
-import { setScroll } from "./scrolls.ts";
-import { select, setHovered } from "./selection.ts";
-import { followSelection, track, untrackFrame } from "./tracking.ts";
-import { isStill } from "./tier.ts";
-import { themeOf } from "./tokens.ts";
-import { began, ended, forgetWriting } from "./typing.ts";
-import { setDrawn } from "./variations.ts";
-import { pan, zoomByWheel } from "./view.ts";
+import { forgetLayers, layerFrame, pageChanged, setLayers } from "./frames/layers.ts";
+import { forgetCarried } from "./gestures/moving.ts";
+import { setNotice } from "./link/notice.ts";
+import { dragged, leaveDrag } from "./gestures/pageDrag.ts";
+import { askPointer, followPeople, pointedIn } from "./features/people.ts";
+import { pointerAt } from "./frames/point.ts";
+import { saw } from "./link/problems.ts";
+import { addStep, recording } from "./frames/recorder.ts";
+import { isReady, pageDrew, pageStarted, pageStopped } from "./frames/ready.ts";
+import { setScroll } from "./frames/scrolls.ts";
+import { select, setHovered } from "./frames/selection.ts";
+import { followSelection, track, untrackFrame } from "./features/tracking.ts";
+import { isStill } from "./frames/tier.ts";
+import { themeOf } from "./source/tokens.ts";
+import { began, ended, forgetWriting } from "./source/typing.ts";
+import { setDrawn } from "./source/variations.ts";
+import { pan, zoomByWheel } from "./frames/view.ts";
 
 // The page of a frame stopped. What it told of its versions and its layers
 // still holds, for the page that starts in its place.
@@ -35,7 +35,7 @@ export function sleep(frame: string) {
   abandon(frame);
   untrackFrame(frame);
   forgetWriting(frame);
-  setReady(frame, false);
+  pageStopped(frame);
 }
 
 export function forget(frame: string) {
@@ -85,7 +85,7 @@ function heard(frame: string, notice: Notice) {
 
   if (event === "ready") {
     saw({ fresh: frame });
-    setReady(frame, false);
+    pageStarted(frame);
     leaveDrag(frame);
     forgetCarried(frame);
     forgetWriting(frame);
@@ -102,7 +102,7 @@ function heard(frame: string, notice: Notice) {
   }
 
   if (event === "drawn") {
-    setReady(frame, true);
+    pageDrew(frame);
     awoke(frame);
     askAgain(frame);
   }

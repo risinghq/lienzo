@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { addStep, classInEffect, removeStep } from "../state/classes.ts";
+import { addStep, classInEffect, removeStep } from "../state/source/classes.ts";
 import type { Scale } from "./scales.ts";
 
 // The steps of a scale in a row. The one in effect is pressed, and pressing it

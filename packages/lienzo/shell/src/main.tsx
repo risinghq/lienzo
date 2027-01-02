@@ -5,10 +5,10 @@ import { Errored } from "solid-js";
 import { App } from "./App.tsx";
 import { Broken } from "./Broken.tsx";
 import { listen } from "./channel.ts";
-import { followAnswers } from "./state/answers.ts";
+import { followAnswers } from "./state/features/answers.ts";
 import { connect } from "./state/hearing.ts";
-import { dropGone } from "./state/places.ts";
-import { hearFailures } from "./state/problems.ts";
+import { dropGone } from "./state/source/places.ts";
+import { hearFailures } from "./state/link/problems.ts";
 
 hearFailures();
 render(

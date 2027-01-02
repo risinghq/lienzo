@@ -1,5 +1,5 @@
 import { followPress } from "../lib/press.ts";
-import { endArea, startArea, stopDrawing, stretchArea } from "../state/area.ts";
+import { endArea, startArea, stopDrawing, stretchArea } from "../state/gestures/area.ts";
 
 // Takes the pointer from the pages while the user draws an area on one. The
 // overlay shows the area.

@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { Copy } from "../parts/Copy.tsx";
-import { addNote, noted } from "../state/notes.ts";
-import { selected } from "../state/selection.ts";
+import { addNote, noted } from "../state/features/notes.ts";
+import { selected } from "../state/frames/selection.ts";
 
 const button = "rounded-md bg-panel/15 px-2 py-1 font-medium hover:bg-panel/25";
 

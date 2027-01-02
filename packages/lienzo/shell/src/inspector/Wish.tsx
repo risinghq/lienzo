@@ -1,8 +1,8 @@
 import { createSignal } from "solid-js";
 import { fileOf } from "../../../src/source/location.ts";
 import { createDraft } from "../notes/draft.ts";
-import { addNote, begin } from "../state/notes.ts";
-import { setGap, type Gap } from "../state/selection.ts";
+import { addNote, begin } from "../state/features/notes.ts";
+import { dropMark, type Gap } from "../state/frames/selection.ts";
 import { Ask } from "./Ask.tsx";
 import { Versions } from "./Leave.tsx";
 
@@ -14,10 +14,10 @@ export function Wish(props: { gap: Gap }) {
 
   const draft = createDraft(
     async (text, attached) => {
-      const { target, place } = props.gap;
-      const wish = { place, ...(versions() && { versions: versions() }) };
-      const result = await addNote([target], text, await attached, wish);
-      if (result.ok) setGap(undefined);
+      const { gap } = props;
+      const wish = { place: gap.place, ...(versions() && { versions: versions() }) };
+      const result = await addNote([gap.target], text, await attached, wish);
+      if (result.ok) dropMark(gap);
 
       return result;
     },
@@ -34,7 +34,7 @@ export function Wish(props: { gap: Gap }) {
       question="What should go here?"
       where={where()}
       draft={draft}
-      cancel={() => setGap(undefined)}
+      cancel={() => dropMark(props.gap)}
     >
       <Versions value={versions()} none="Write it once" counts={[2, 3]} set={setVersions} />
     </Ask>

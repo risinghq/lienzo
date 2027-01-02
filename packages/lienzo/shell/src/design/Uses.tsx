@@ -3,7 +3,7 @@ import type { PartUse } from "../../../src/protocol.ts";
 import { Hint } from "../parts/Hint.tsx";
 import { Problem } from "../parts/Problem.tsx";
 import { Spinner } from "../parts/Spinner.tsx";
-import { refreshUses, chosenUses, drawnPlace, showOnCanvas } from "../state/design.ts";
+import { refreshUses, chosenUses, drawnPlace, showOnCanvas } from "../state/source/design.ts";
 
 const placesIn = (count: number, files: number) =>
   `${count} ${count === 1 ? "place" : "places"} in ${files} ${files === 1 ? "file" : "files"}`;

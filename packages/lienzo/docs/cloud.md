@@ -134,7 +134,8 @@ A login has one session open at a time. Opening a project while another session
 runs offers that session, or ends it and opens the project. In a calendar month,
 in UTC, a login has 60 container hours and all sessions together have 100. Once
 either is used, no session opens until the 1st, and the ones already open run on
-to their own end. [hours.ts](../../../apps/edge/src/hours.ts) holds the limits.
+to their own end. [hours.ts](../../../apps/edge/src/records/hours.ts) holds the
+limits.
 
 The page's "Share" menu copies a link for someone who views or edits, or the
 command that connects Claude Code to the session. "Revoke all links" ends every

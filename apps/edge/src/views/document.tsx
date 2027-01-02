@@ -1,7 +1,7 @@
 import type { Child, FC } from "hono/jsx";
 import { css, Style } from "hono/css";
 import { HtmlEscapedCallbackPhase, resolveCallback } from "hono/utils/html";
-import { FONT_FACE, MARK, UI } from "../tokens.ts";
+import { FONT_FACE, MARK, UI } from "../lib/tokens.ts";
 
 // A class that sets `display` would show an element marked `hidden`.
 const HIDDEN = "[hidden]{display:none!important}";

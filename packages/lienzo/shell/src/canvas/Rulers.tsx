@@ -1,11 +1,11 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
-import { boxesOf } from "../state/boxes.ts";
-import { frames } from "../state/frames.ts";
-import { dragGuide } from "../state/guides.ts";
-import { marksOn, RULER } from "../state/rulers.ts";
-import { scrollOf } from "../state/scrolls.ts";
-import { selected, selectedFrames } from "../state/selection.ts";
-import { view } from "../state/view.ts";
+import { boxesOf } from "../state/frames/boxes.ts";
+import { frames } from "../state/frames/frames.ts";
+import { dragGuide } from "../state/gestures/guides.ts";
+import { marksOn, RULER } from "../state/frames/rulers.ts";
+import { scrollOf } from "../state/frames/scrolls.ts";
+import { selected, selectedFrames } from "../state/frames/selection.ts";
+import { view } from "../state/frames/view.ts";
 import styles from "./Rulers.module.css";
 
 type Axis = "x" | "y";

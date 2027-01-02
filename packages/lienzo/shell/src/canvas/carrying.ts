@@ -6,7 +6,7 @@ import {
   moving,
   startMoving,
   type Cargo,
-} from "../state/moving.ts";
+} from "../state/gestures/moving.ts";
 
 // Follows a press that may turn into a drag of the cargo onto a page. `surface`
 // takes the pointer, so its cursor shows. `pressed` runs when the pointer comes

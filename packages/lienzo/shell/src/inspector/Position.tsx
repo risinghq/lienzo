@@ -4,7 +4,7 @@ import { Show } from "solid-js";
 import { Letter } from "../parts/Glyphs.tsx";
 import { Pick } from "../parts/Pick.tsx";
 import { Row } from "../parts/Row.tsx";
-import { setStyle } from "../state/writing.ts";
+import { setStyle } from "../state/source/writing.ts";
 import type { Look } from "./look.ts";
 import { Value } from "./Value.tsx";
 

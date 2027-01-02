@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { getPlatformProxy } from "wrangler";
 import { createHash } from "node:crypto";
-import { r2Store } from "../src/r2store.ts";
+import { r2Store } from "../src/records/r2store.ts";
 
 const platform = await getPlatformProxy<{ CAPTURES: R2Bucket }>({ persist: false });
 afterAll(() => platform.dispose());

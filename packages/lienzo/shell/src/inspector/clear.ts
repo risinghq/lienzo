@@ -1,4 +1,4 @@
-import { isStatedHere, setStyle, setStyles } from "../state/writing.ts";
+import { isStatedHere, setStyle, setStyles } from "../state/source/writing.ts";
 
 // Takes away what the source states of a group of properties. What holds from
 // elsewhere, as another rule, is overridden with `none` instead.

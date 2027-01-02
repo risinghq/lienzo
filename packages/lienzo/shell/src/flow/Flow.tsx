@@ -8,10 +8,10 @@ import { Done } from "../parts/Done.tsx";
 import { Hint } from "../parts/Hint.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { ask } from "../state/bridge.ts";
-import { apply } from "../state/edits.ts";
-import { frames, type Frame } from "../state/frames.ts";
-import { createPlace } from "../state/places.ts";
+import { ask } from "../state/frames/bridge.ts";
+import { apply } from "../state/source/edits.ts";
+import { frames, type Frame } from "../state/frames/frames.ts";
+import { createPlace } from "../state/source/places.ts";
 import {
   clearSteps,
   describe,
@@ -20,8 +20,8 @@ import {
   removeStep,
   setRecording,
   steps,
-} from "../state/recorder.ts";
-import { openFlow } from "../state/states.ts";
+} from "../state/frames/recorder.ts";
+import { openFlow } from "../state/features/states.ts";
 
 function StepText(props: { step: Step }) {
   const place = createPlace(() => props.step.at);

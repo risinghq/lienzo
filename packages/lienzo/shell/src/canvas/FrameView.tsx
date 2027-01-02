@@ -2,19 +2,19 @@ import { X } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
 import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { openForFrame } from "../state/contextMenu.ts";
-import { removeFrames, surfaces, type Frame } from "../state/frames.ts";
-import { dragFrame } from "../state/frame-drag.ts";
-import { isGesturing } from "../state/gesture.ts";
-import { selectedFrames, selectFrame } from "../state/selection.ts";
+import { openForFrame } from "../state/frames/contextMenu.ts";
+import { removeFrames, surfaces, type Frame } from "../state/frames/frames.ts";
+import { dragFrame } from "../state/gestures/frame-drag.ts";
+import { isGesturing } from "../state/gestures/gesture.ts";
+import { selectedFrames, selectFrame } from "../state/frames/selection.ts";
 import { forget } from "../state/hearing.ts";
-import { isLive } from "../state/live.ts";
-import { pictureOf } from "../state/pictures.ts";
-import { isReady } from "../state/ready.ts";
-import { DATA_NAMES } from "../state/states.ts";
-import { pastOn } from "../state/steps.ts";
-import { restedZoom } from "../state/tier.ts";
-import { view } from "../state/view.ts";
+import { isLive } from "../state/features/live.ts";
+import { pictureOf } from "../state/features/pictures.ts";
+import { hasLoaded, isReady } from "../state/frames/ready.ts";
+import { DATA_NAMES } from "../state/features/states.ts";
+import { pastOn } from "../state/features/steps.ts";
+import { restedZoom } from "../state/frames/tier.ts";
+import { view } from "../state/frames/view.ts";
 import { LivePage } from "./LivePage.tsx";
 import { Loading } from "./Loading.tsx";
 import { PastPage } from "./PastPage.tsx";
@@ -48,7 +48,6 @@ function Head(props: { frame: Frame; children: JSX.Element }) {
 // The page of a frame while it runs, and otherwise a picture of it.
 function Surface(props: { frame: Frame }) {
   const id = untrack(() => props.frame.id);
-  const [isLoaded, setIsLoaded] = createSignal(false);
   const [isPictured, setIsPictured] = createSignal(false);
 
   const runs = createMemo(() => isLive(id));
@@ -77,7 +76,7 @@ function Surface(props: { frame: Frame }) {
       style={{ width: `${props.frame.width}px`, height: `${props.frame.height}px` }}
     >
       <Show when={hasPage()}>
-        <LivePage frame={props.frame} onLoad={() => setIsLoaded(true)} />
+        <LivePage frame={props.frame} />
       </Show>
 
       <Show when={!(runs() && isReady(id)) && picture()}>
@@ -86,7 +85,7 @@ function Surface(props: { frame: Frame }) {
         )}
       </Show>
 
-      <Show when={!isReady(id) && !isPictured() && !(hasPage() && isLoaded())}>
+      <Show when={!isReady(id) && !isPictured() && !(hasPage() && hasLoaded(id))}>
         <Loading path={props.frame.path} hasFailed={!runs() && picture() === null} />
       </Show>
 

@@ -8,7 +8,7 @@ import {
   onScreen,
   removeGuide,
   type GuideLine,
-} from "../state/guides.ts";
+} from "../state/gestures/guides.ts";
 import styles from "./GuideLines.module.css";
 
 const FAR = 10;

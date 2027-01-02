@@ -7,13 +7,14 @@ import {
   type ShownVersion,
 } from "../../../src/protocol.ts";
 import { pageAt } from "../server.ts";
-import { tell } from "../state/bridge.ts";
-import { documents, type Frame } from "../state/frames.ts";
+import { tell } from "../state/frames/bridge.ts";
+import { documents, type Frame } from "../state/frames/frames.ts";
+import { pageLoaded } from "../state/frames/ready.ts";
 import { sleep } from "../state/hearing.ts";
-import { loaded } from "../state/project.ts";
-import { source } from "../state/source.ts";
-import { isLayer, isStill, tierOf } from "../state/tier.ts";
-import { themeOf } from "../state/tokens.ts";
+import { loaded } from "../state/link/project.ts";
+import { source } from "../state/link/source.ts";
+import { isLayer, isStill, tierOf } from "../state/frames/tier.ts";
+import { themeOf } from "../state/source/tokens.ts";
 import { blankPage, mirrored } from "./mirrored.ts";
 
 function addScript(page: Document, source: string, module: boolean, mark?: string) {
@@ -41,7 +42,7 @@ function equip(iframe: HTMLIFrameElement, client: string | null) {
 }
 
 // The page of a frame while it runs.
-export function LivePage(props: { frame: Frame; onLoad(): void }) {
+export function LivePage(props: { frame: Frame }) {
   const id = untrack(() => props.frame.id);
   const tier = tierOf();
   let iframe!: HTMLIFrameElement;
@@ -49,7 +50,7 @@ export function LivePage(props: { frame: Frame; onLoad(): void }) {
   let stopWatching: (() => void) | undefined;
 
   function onLoad() {
-    props.onLoad();
+    pageLoaded(id);
     if (source === "snapshot") stopMirror ??= mirrored(iframe, props.frame);
     else void loaded.then(({ client }) => equip(iframe, client));
   }

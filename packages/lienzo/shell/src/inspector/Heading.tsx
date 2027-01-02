@@ -5,12 +5,12 @@ import { Icon } from "../parts/Icon.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { Place } from "../parts/Place.tsx";
 import { ACTIONS, keysOf } from "../state/actions.ts";
-import { createAnswer } from "../state/answer.ts";
-import { ask } from "../state/bridge.ts";
-import { duplicateSelected, removeSelected } from "../state/edits.ts";
-import { pageChanges } from "../state/layers.ts";
-import { linkedPage, openLink } from "../state/open-page.ts";
-import { selection, type Target } from "../state/selection.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { ask } from "../state/frames/bridge.ts";
+import { duplicateSelected, removeSelected } from "../state/source/edits.ts";
+import { pageChanges } from "../state/frames/layers.ts";
+import { linkedPage, openLink } from "../state/frames/open-page.ts";
+import { selection, type Target } from "../state/frames/selection.ts";
 
 // `tag` is undefined until the source is read.
 export function Heading(props: { target: Target; tag: string | undefined }) {

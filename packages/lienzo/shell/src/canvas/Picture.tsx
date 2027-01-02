@@ -1,8 +1,8 @@
 import { onCleanup } from "solid-js";
-import { wake } from "../state/awaited.ts";
-import { openInPage } from "../state/contextMenu.ts";
-import { selectAt } from "../state/pick.ts";
-import { isStill } from "../state/tier.ts";
+import { wake } from "../state/lib/awaited.ts";
+import { openInPage } from "../state/frames/contextMenu.ts";
+import { selectAt } from "../state/frames/pick.ts";
+import { isStill } from "../state/frames/tier.ts";
 import styles from "./Picture.module.css";
 
 // How long the pointer rests on a picture before the page starts for it.

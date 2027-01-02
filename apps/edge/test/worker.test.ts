@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { parseConfig } from "@risinghq/lienzo/config";
 import { getPlatformProxy } from "wrangler";
-import { grantUrl } from "../src/claims.ts";
-import { addProject, issueToken, recordSession, signUp } from "../src/db.ts";
-import { ended } from "../src/ended.ts";
-import type { Env } from "../src/env.ts";
-import { seal } from "../src/cookies.ts";
+import { grantUrl } from "../src/hosts/claims.ts";
+import { addProject, issueToken, recordSession, signUp } from "../src/records/db.ts";
+import { ended } from "../src/sessions/ended.ts";
+import type { Env } from "../src/routes/env.ts";
+import { seal } from "../src/lib/cookies.ts";
 import worker, { handle } from "../src/worker.ts";
 import { migrate } from "./d1.ts";
 

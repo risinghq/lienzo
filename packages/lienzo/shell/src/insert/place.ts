@@ -1,6 +1,6 @@
-import { putBy, type New } from "../state/moving.ts";
-import { setNotice } from "../state/notice.ts";
-import { selected } from "../state/selection.ts";
+import { putBy, type New } from "../state/gestures/moving.ts";
+import { setNotice } from "../state/link/notice.ts";
+import { selected } from "../state/frames/selection.ts";
 
 // Puts something new after the selection.
 export function place(cargo: New) {

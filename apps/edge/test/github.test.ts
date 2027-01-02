@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { appJwt, checkRun, openPullRequest, readToken } from "../src/github.ts";
+import { appJwt, checkRun, openPullRequest, readToken } from "../src/github/github.ts";
 import { pem } from "./pem.ts";
 
 const realFetch = globalThis.fetch;

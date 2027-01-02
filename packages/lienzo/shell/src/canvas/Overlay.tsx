@@ -1,22 +1,29 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { Box as Measured, Insets } from "../../../src/bridge/protocol.ts";
 import { fileOf } from "../../../src/source/location.ts";
-import { agentOn } from "../state/agents.ts";
-import { drawn } from "../state/area.ts";
-import { boxesOf } from "../state/boxes.ts";
-import { openInPage, openOnLabel } from "../state/contextMenu.ts";
-import { drag, isDragging } from "../state/drag.ts";
-import { surfaces } from "../state/frames.ts";
+import { agentOn } from "../state/features/agents.ts";
+import { drawn } from "../state/gestures/area.ts";
+import { boxesOf } from "../state/frames/boxes.ts";
+import { openInPage, openOnLabel } from "../state/frames/contextMenu.ts";
+import { drag, isDragging } from "../state/gestures/drag.ts";
+import { surfaces } from "../state/frames/frames.ts";
 import { holding, measuring } from "../state/keys.ts";
-import { moving } from "../state/moving.ts";
-import { notesOn } from "../state/notes.ts";
-import { frameBeneath } from "../state/point.ts";
-import { recording } from "../state/recorder.ts";
-import { area, hovered, isSame, selected, selection, type Target } from "../state/selection.ts";
-import { spacing } from "../state/spacing.ts";
-import { sweep } from "../state/sweep.ts";
-import { isWriting } from "../state/typing.ts";
-import { writable } from "../state/writing.ts";
+import { moving } from "../state/gestures/moving.ts";
+import { notesOn } from "../state/features/notes.ts";
+import { frameBeneath } from "../state/frames/point.ts";
+import { recording } from "../state/frames/recorder.ts";
+import {
+  area,
+  hovered,
+  isSame,
+  selected,
+  selection,
+  type Target,
+} from "../state/frames/selection.ts";
+import { spacing } from "../state/source/spacing.ts";
+import { sweep } from "../state/gestures/sweep.ts";
+import { isWriting } from "../state/source/typing.ts";
+import { writable } from "../state/source/writing.ts";
 import { AgentBox } from "./AgentBox.tsx";
 import { distancesBetween, type Distances } from "./distances.ts";
 import { Grip, Handles } from "./Handles.tsx";

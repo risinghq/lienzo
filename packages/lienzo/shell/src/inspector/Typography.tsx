@@ -18,7 +18,7 @@ import {
 } from "lucide";
 import { Icon } from "../parts/Icon.tsx";
 import { Choices, type Choice } from "../parts/Choices.tsx";
-import { setStyle } from "../state/writing.ts";
+import { setStyle } from "../state/source/writing.ts";
 import { setOrClear } from "./clear.ts";
 import type { Look } from "./look.ts";
 import { Value } from "./Value.tsx";

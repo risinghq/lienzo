@@ -1,9 +1,9 @@
 import type { FC } from "hono/jsx";
-import type { Branch, Branches } from "../branches.ts";
-import type { Project } from "../db.ts";
-import type { Listed } from "../drafts.ts";
-import type { Open } from "../hours.ts";
-import type { Folder } from "../inspect.ts";
+import type { Branch, Branches } from "../github/branches.ts";
+import type { Project } from "../records/db.ts";
+import type { Listed } from "../records/drafts.ts";
+import type { Open } from "../records/hours.ts";
+import type { Folder } from "../github/inspect.ts";
 import { primary, quiet } from "./button.css.ts";
 import { Confirm } from "./confirm.tsx";
 import { Icon } from "./icons.tsx";

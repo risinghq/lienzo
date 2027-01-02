@@ -1,7 +1,7 @@
 import { createMemo } from "solid-js";
-import { isDrawing, setIsDrawing, stopDrawing } from "./area.ts";
-import { copySelected, cutSelected, hasCopy, paste } from "./clipboard.ts";
-import { setIsDesigning } from "./design.ts";
+import { isDrawing, startDrawing, stopDrawing } from "./gestures/area.ts";
+import { copySelected, cutSelected, hasCopy, paste } from "./features/clipboard.ts";
+import { setIsDesigning } from "./source/design.ts";
 import {
   apply,
   naming,
@@ -9,32 +9,32 @@ import {
   removeSelected,
   stepBack,
   stepForward,
-} from "./edits.ts";
-import { enter, toParent, toSibling } from "./family.ts";
-import { enterFrame, saveFramePicture } from "./frame-actions.ts";
-import { cancelGesture, isGesturing } from "./gesture.ts";
+} from "./source/edits.ts";
+import { enter, toParent, toSibling } from "./source/family.ts";
+import { enterFrame, saveFramePicture } from "./features/frame-actions.ts";
+import { cancelGesture, isGesturing } from "./gestures/gesture.ts";
 import {
   duplicateFrames,
   frames,
   nudgeFrames,
   removeSelectedFrames,
   tidyFrames,
-} from "./frames.ts";
-import { addGuide, hasGuides, removeGuides } from "./guides.ts";
-import { setIsSearchingLayers } from "./layers.ts";
-import { copyStyle, hasStyle, pasteStyle } from "./look.ts";
-import { setNotice } from "./notice.ts";
-import { linkedPage, openLink } from "./open-page.ts";
-import { setIsFinding } from "./palette.ts";
-import { setIsBare, setIsOpen, setPanel, type PanelId } from "./panel.ts";
-import { recording } from "./recorder.ts";
-import { addresses, isGone, selected, selectedFrames, setSelected } from "./selection.ts";
-import { hasRulers, showRulers } from "./rulers.ts";
-import { source } from "./source.ts";
-import { canOpenStates, openSelectedStates } from "./states.ts";
-import { backToNow, shown } from "./steps.ts";
-import { fit, fitSelection, zoomBy, zoomTo } from "./view.ts";
-import { wrapSelected } from "./wrapping.ts";
+} from "./frames/frames.ts";
+import { addGuide, hasGuides, removeGuides } from "./gestures/guides.ts";
+import { setIsSearchingLayers } from "./frames/layers.ts";
+import { copyStyle, hasStyle, pasteStyle } from "./source/look.ts";
+import { setNotice } from "./link/notice.ts";
+import { linkedPage, openLink } from "./frames/open-page.ts";
+import { setIsFinding } from "./lib/palette.ts";
+import { setIsBare, setIsOpen, setPanel, type PanelId } from "./frames/panel.ts";
+import { recording } from "./frames/recorder.ts";
+import { addresses, isGone, selected, selectedFrames, setSelected } from "./frames/selection.ts";
+import { hasRulers, showRulers } from "./frames/rulers.ts";
+import { source } from "./link/source.ts";
+import { canOpenStates, openSelectedStates } from "./features/states.ts";
+import { backToNow, shown } from "./features/steps.ts";
+import { fit, fitSelection, zoomBy, zoomTo } from "./frames/view.ts";
+import { wrapSelected } from "./source/wrapping.ts";
 
 export type Group = "Selection" | "Edit" | "View" | "Panels";
 
@@ -213,7 +213,7 @@ export const ACTIONS = {
     group: "Edit",
     keys: ["A"],
     can: canDraw,
-    run: () => setIsDrawing(true),
+    run: startDrawing,
   },
 
   fit: { label: "Zoom to fit every frame", group: "View", keys: ["Shift+1"], run: fit },

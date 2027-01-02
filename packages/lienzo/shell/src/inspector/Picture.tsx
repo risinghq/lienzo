@@ -6,9 +6,15 @@ import { Images } from "../images/Images.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { apply, revision } from "../state/edits.ts";
-import { fileName, keep, listImages, pictureUrl, type Picture as Shown } from "../state/images.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { apply, revision } from "../state/source/edits.ts";
+import {
+  fileName,
+  keep,
+  listImages,
+  pictureUrl,
+  type Picture as Shown,
+} from "../state/source/images.ts";
 import styles from "./Picture.module.css";
 
 // The file an `<img>` shows, and the project's others to show in its place.

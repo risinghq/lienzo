@@ -3,9 +3,9 @@ import { createEffect, createMemo, For, Show } from "solid-js";
 import { waitsForAgent } from "../../../src/protocol.ts";
 import { startable } from "../api.ts";
 import { Button } from "../parts/Button.tsx";
-import { createAnswer } from "../state/answer.ts";
-import { asked, problem, startAgent, stopAgents } from "../state/agents.ts";
-import { listening, unresolved } from "../state/notes.ts";
+import { createAnswer } from "../state/lib/answer.ts";
+import { asked, problem, startAgent, stopAgents } from "../state/features/agents.ts";
+import { listening, unresolved } from "../state/features/notes.ts";
 
 const TITLES: Record<string, string> = { claude: "Claude Code", codex: "Codex" };
 const titleOf = (name: string) => TITLES[name] ?? name;

@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import type { PageVariation } from "../../../src/bridge/protocol.ts";
 import { Button } from "../parts/Button.tsx";
-import { openedFrom, type Frame } from "../state/frames.ts";
+import { openedFrom, type Frame } from "../state/frames/frames.ts";
 import {
   closeVersions,
   compare,
@@ -9,7 +9,7 @@ import {
   keep,
   pick,
   variationsOf,
-} from "../state/variations.ts";
+} from "../state/source/variations.ts";
 
 // The versions of one element, to go through them in the frame itself.
 function Choices(props: { frame: Frame; variation: PageVariation; named: boolean }) {

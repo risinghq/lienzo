@@ -20,21 +20,21 @@ import {
   type SelectionData,
 } from "../../src/protocol.ts";
 import { events as serverEvents, request } from "./server.ts";
-import { hearListening, setWorking, showEdit } from "./state/agents.ts";
-import { bumpRevision } from "./state/edits.ts";
-import { frames } from "./state/frames.ts";
-import { ask } from "./state/bridge.ts";
-import { setIsRefused } from "./state/live.ts";
-import { introduce, setOthers, setPerson } from "./state/people.ts";
-import { canvas, pictureDrawn, streamOpened } from "./state/pictures.ts";
-import { setProblems } from "./state/problems.ts";
-import { reviewFrame } from "./state/review.ts";
-import { selected } from "./state/selection.ts";
-import { source } from "./state/source.ts";
-import { openStates } from "./state/states.ts";
-import { stepsChanged } from "./state/steps.ts";
-import { themeOf } from "./state/tokens.ts";
-import { openVariation } from "./state/variations.ts";
+import { hearListening, setWorking, showEdit } from "./state/features/agents.ts";
+import { bumpRevision } from "./state/source/edits.ts";
+import { frames } from "./state/frames/frames.ts";
+import { ask } from "./state/frames/bridge.ts";
+import { setIsRefused } from "./state/features/live.ts";
+import { introduce, setOthers, setPerson } from "./state/features/people.ts";
+import { canvas, pictureDrawn, streamOpened } from "./state/features/pictures.ts";
+import { setProblems } from "./state/link/problems.ts";
+import { reviewFrame } from "./state/source/review.ts";
+import { selected } from "./state/frames/selection.ts";
+import { source } from "./state/link/source.ts";
+import { openStates } from "./state/features/states.ts";
+import { stepsChanged } from "./state/features/steps.ts";
+import { themeOf } from "./state/source/tokens.ts";
+import { openVariation } from "./state/source/variations.ts";
 
 const RECONNECT_MS = 2_000;
 
@@ -102,22 +102,27 @@ function hearPeople(events: EventSource) {
   events.addEventListener("error", () => setOthers([]));
 }
 
-// Files may have changed while the stream was down.
 let isBroken = false;
 
-function hearProject(events: EventSource) {
-  events.addEventListener("open", streamOpened);
+// Files may have changed while the stream was down.
+function connected() {
+  streamOpened();
+  if (isBroken) {
+    bumpRevision();
+    stepsChanged();
+  }
+  isBroken = false;
+}
 
-  events.addEventListener("error", () => {
-    isBroken = true;
-  });
-  events.addEventListener("open", () => {
-    if (isBroken) {
-      bumpRevision();
-      stepsChanged();
-    }
-    isBroken = false;
-  });
+function lost() {
+  isBroken = true;
+  hearListening([]);
+  setWorking([]);
+}
+
+function hearProject(events: EventSource) {
+  events.addEventListener("open", connected);
+  events.addEventListener("error", lost);
 
   events.addEventListener(PICTURE_DRAWN, ({ data }: MessageEvent<string>) =>
     pictureDrawn(JSON.parse(data) as FramePicture),
@@ -144,11 +149,6 @@ function hearProject(events: EventSource) {
   events.addEventListener(AGENTS_WORKING, ({ data }: MessageEvent<string>) =>
     setWorking(JSON.parse(data) as AgentWork[]),
   );
-
-  events.addEventListener("error", () => {
-    hearListening([]);
-    setWorking([]);
-  });
 
   events.onmessage = async (event: MessageEvent<string>) => {
     const { id, name, about = "" } = JSON.parse(event.data) as Question;

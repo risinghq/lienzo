@@ -25,7 +25,7 @@ import { Show } from "solid-js";
 import { Choices, type Choice } from "../parts/Choices.tsx";
 import { Pick } from "../parts/Pick.tsx";
 import { Row } from "../parts/Row.tsx";
-import { setStyle } from "../state/writing.ts";
+import { setStyle } from "../state/source/writing.ts";
 import { setOrClear } from "./clear.ts";
 import type { Look } from "./look.ts";
 import type { Edited } from "./properties.ts";

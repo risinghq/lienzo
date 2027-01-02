@@ -3,7 +3,7 @@ import { AddFile, DraftAttached } from "../notes/Attached.tsx";
 import { createDraft } from "../notes/draft.ts";
 import { Button } from "../parts/Button.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { addNote, begin, noted } from "../state/notes.ts";
+import { addNote, begin, noted } from "../state/features/notes.ts";
 
 // How many versions the agent writes, or "" for none to choose from.
 export function Versions(props: {

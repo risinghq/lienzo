@@ -4,7 +4,7 @@ import { Button } from "../parts/Button.tsx";
 import { createFinder, hasWords } from "../parts/Finder.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { TextField } from "../parts/TextField.tsx";
-import { addFrame } from "../state/frames.ts";
+import { addFrame } from "../state/frames/frames.ts";
 import {
   asked,
   exampleOf,
@@ -13,10 +13,10 @@ import {
   parameterOf,
   setAsked,
   type Page,
-} from "../state/pages.ts";
-import { SCREENS } from "../state/screens.ts";
-import { STILL_BELOW_ZOOM } from "../state/tier.ts";
-import { fitFrames } from "../state/view.ts";
+} from "../state/frames/pages.ts";
+import { SCREENS } from "../state/lib/screens.ts";
+import { STILL_BELOW_ZOOM } from "../state/frames/tier.ts";
+import { fitFrames } from "../state/frames/view.ts";
 
 const ON_ENTER = 1280;
 
