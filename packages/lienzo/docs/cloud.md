@@ -131,10 +131,10 @@ one of its branch. So it never undoes what was merged meanwhile, and GitHub
 shows a conflict when the two touch the same lines.
 
 A login has one session open at a time. Opening a project while another session
-runs offers that session, or ends it and opens the project. All sessions
-together have 100 container hours in a calendar month, in UTC. Once those are
-used, no session opens until the 1st, and the ones already open run on to their
-own end. [hours.ts](../../../apps/edge/src/hours.ts) holds the limits.
+runs offers that session, or ends it and opens the project. In a calendar month,
+in UTC, a login has 60 container hours and all sessions together have 100. Once
+either is used, no session opens until the 1st, and the ones already open run on
+to their own end. [hours.ts](../../../apps/edge/src/hours.ts) holds the limits.
 
 The page's "Share" menu copies a link for someone who views or edits, or the
 command that connects Claude Code to the session. "Revoke all links" ends every
